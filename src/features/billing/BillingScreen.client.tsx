@@ -517,6 +517,7 @@ export function BillingScreen({
             setPayFrame(null);
             setBusy(null);
           }}
+          keepOnOutside
           title={b.pay.title}
           description={fmt(b.pay.body, {
             product: b.products[payFrame.product],
