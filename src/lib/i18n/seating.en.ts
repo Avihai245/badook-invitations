@@ -140,6 +140,16 @@ export const seatingEn: SeatingDict = {
     allSeated: 'Everyone coming has a seat',
     none: 'Nobody has confirmed yet',
   },
+  notice: {
+    empty: 'No guests on the list yet. Add them in the guest list, and they show up here to be seated.',
+    toList: 'To the guest list',
+    pending: {
+      one: 'No one has confirmed yet, but there is 1 guest on your list. You can already seat by the list, and update when the replies come in.',
+      other:
+        'No one has confirmed yet, but there are {n} guests on your list. You can already seat by the list, and update when the replies come in.',
+    },
+    seatByList: 'Seat by the list',
+  },
   save: {
     saving: 'Saving…',
     saved: 'All changes saved',

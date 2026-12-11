@@ -5,6 +5,7 @@ import {
   Bell,
   Check,
   ChevronLeft,
+  ChevronRight,
   Clock,
   Download,
   Filter,
@@ -44,6 +45,7 @@ import {
 } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { hostApi, loginUrl } from '../api';
+import { seatingInUse, useEventInfo } from '../workspace/context';
 import { publishHref } from '../workspace/paths';
 import type { DietaryKey } from '../../contracts/types';
 import { isLocale } from '../../lib/locales';
@@ -73,8 +75,17 @@ const REFRESH_MS = 30_000;
  * searchable table and a drawer with the whole reply (delete included); CSV export, notification
  * setting. Refreshes itself while open.
  */
-export function ResponsesDashboard({ data }: { data: DashboardData }) {
+export function ResponsesDashboard({
+  data,
+  unsent = 0,
+}: {
+  data: DashboardData;
+  /** guests on the list the invitation wasn't sent to yet (the empty state sends the host to send it) */
+  unsent?: number;
+}) {
   const ui = useUi();
+  // the guests who said yes are seated in the seating (when the event has it)
+  const toSeating = seatingInUse(useEventInfo()?.caps);
   const { t, fmt, plural, number } = ui;
   const r = t.responses;
   const router = useRouter();
@@ -317,9 +328,25 @@ export function ResponsesDashboard({ data }: { data: DashboardData }) {
                 title={r.emptyTitle}
                 description={r.emptyBody}
                 action={
-                  <Button icon={<Share2 />} asChild>
-                    <Link href={`/app/invitations/${data.id}/share`}>{r.share}</Link>
-                  </Button>
+                  unsent > 0 ? (
+                    <>
+                      <Button icon={<Send className="icon-dir" />} asChild>
+                        <Link
+                          href={`/app/invitations/${data.id}/guests?send=1`}
+                          data-testid="responses-to-send"
+                        >
+                          {r.toSend}
+                        </Link>
+                      </Button>
+                      <Button variant="secondary" icon={<Share2 />} asChild>
+                        <Link href={`/app/invitations/${data.id}/share`}>{r.share}</Link>
+                      </Button>
+                    </>
+                  ) : (
+                    <Button icon={<Share2 />} asChild>
+                      <Link href={`/app/invitations/${data.id}/share`}>{r.share}</Link>
+                    </Button>
+                  )
                 }
               />
             )}
@@ -331,19 +358,33 @@ export function ResponsesDashboard({ data }: { data: DashboardData }) {
                 icon={<Users />}
                 label={r.kpi.attending}
                 value={number(rsvp.coming)}
-                sub={[
-                  plural(r.kpi.people, rsvp.comingPeople, { n: number(rsvp.comingPeople) }),
-                  fmt(r.kpi.attendingSub, {
-                    adults: plural(t.common.adults, stats.adults, { n: number(stats.adults) }),
-                    children: plural(t.common.children, stats.children, { n: number(stats.children) }),
-                  }),
-                  // with no guest list, every reply came through the general link: nothing to say
-                  rsvp.listed && rsvp.comingFromLink
-                    ? plural(r.kpi.fromLink, rsvp.comingFromLink, { n: number(rsvp.comingFromLink) })
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                sub={
+                  <>
+                    {[
+                      plural(r.kpi.people, rsvp.comingPeople, { n: number(rsvp.comingPeople) }),
+                      fmt(r.kpi.attendingSub, {
+                        adults: plural(t.common.adults, stats.adults, { n: number(stats.adults) }),
+                        children: plural(t.common.children, stats.children, { n: number(stats.children) }),
+                      }),
+                      // with no guest list, every reply came through the general link: nothing to say
+                      rsvp.listed && rsvp.comingFromLink
+                        ? plural(r.kpi.fromLink, rsvp.comingFromLink, { n: number(rsvp.comingFromLink) })
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    {toSeating && rsvp.coming > 0 ? (
+                      <Link
+                        href={`/app/invitations/${data.id}/seating`}
+                        data-testid="responses-to-seating"
+                        className="mt-1 flex w-fit items-center gap-0.5 text-[12.5px] font-semibold text-brand-deep hover:underline"
+                      >
+                        {r.toSeating}
+                        <ChevronRight aria-hidden className="icon-dir size-3.5" />
+                      </Link>
+                    ) : null}
+                  </>
+                }
               />
               <KpiCard
                 icon={<Mail />}

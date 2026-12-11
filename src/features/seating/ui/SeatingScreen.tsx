@@ -10,6 +10,7 @@ import {
   Printer,
   Sparkles,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Hint, PageHeader, Segmented, cn, useToast } from '@/components/app';
 import type { SeatingDayInfo } from '@/features/event-day/server/pages';
@@ -179,6 +180,11 @@ export function SeatingScreen({
     const expected = units.filter((u) => u.status !== 'declined').reduce((n, u) => n + u.seats, 0);
     return expected || 100;
   }, [stats.confirmed, units]);
+  // the guest list's people who didn't answer yet (the notice under the summary counts them)
+  const pendingPeople = useMemo(() => {
+    const pending = units.filter((u) => u.status === 'pending');
+    return pending.reduce((n, u) => n + u.seats, 0) || pending.length;
+  }, [units]);
   const [learnOpen, setLearnOpen] = useState(false);
   // "start from the empty hall": the ready-made halls step aside until the next visit
   const [blank, setBlank] = useState(false);
@@ -758,6 +764,39 @@ export function SeatingScreen({
           ) : null}
         </span>
       </div>
+
+      {/* one guest list for the invitation and the seating: where it is, and seating before the replies */}
+      {!units.length ? (
+        <div
+          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-subtle px-3.5 py-3 text-[13.5px]"
+          data-testid="seating-guests-notice"
+        >
+          <p className="min-w-0 flex-1 basis-64">{s.notice.empty}</p>
+          <Button asChild size="sm" variant="secondary">
+            <Link href={`/app/invitations/${id}/guests`}>{s.notice.toList}</Link>
+          </Button>
+        </div>
+      ) : !stats.confirmed && pendingPeople > 0 && !showPending ? (
+        <div
+          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 rounded-card border border-line bg-subtle px-3.5 py-3 text-[13.5px]"
+          data-testid="seating-guests-notice"
+        >
+          <p className="min-w-0 flex-1 basis-64">{plural(s.notice.pending, pendingPeople)}</p>
+          <Button
+            size="sm"
+            onClick={() => {
+              setShowPending(true);
+              setTab('guests');
+            }}
+            data-testid="seating-seat-by-list"
+          >
+            {s.notice.seatByList}
+          </Button>
+          <Button asChild size="sm" variant="ghost">
+            <Link href={`/app/invitations/${id}/guests`}>{s.notice.toList}</Link>
+          </Button>
+        </div>
+      ) : null}
 
       {/* what needs attention */}
       <div className="mt-2 flex flex-col gap-2">

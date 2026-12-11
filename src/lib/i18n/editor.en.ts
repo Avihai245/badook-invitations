@@ -3,6 +3,7 @@ import type { EditorDict } from './editor.he';
 /** Editor strings, English. Same shape as editor.he.ts (checked by the type). */
 export const editorEn: EditorDict = {
   back: 'Back to the event',
+  toGuests: 'To guests and sending',
   titleSeparator: ' · ',
   save: {
     saving: 'Saving…',
@@ -1024,6 +1025,10 @@ export const editorEn: EditorDict = {
     open: 'Open the invitation',
     toShare: 'Share on WhatsApp',
     moreSharing: 'QR and a ready message',
+    nextTitle: 'Next: your guests',
+    nextBody:
+      'Add your guest list, and each guest gets a personal invitation on WhatsApp and replies in their own name.',
+    toGuests: 'Continue to the guests',
     published: 'Invitation published',
     translations: {
       one: '1 machine translation in {language} waits for your review',

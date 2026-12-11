@@ -23,6 +23,14 @@ export const guestsEn: typeof guestsHe = {
     declined: { one: 'one not coming', other: '{n} not coming' },
     hint: 'These count people, not families: “invited” is how many you invited, “coming” how many confirmed. The seating and the event day work by these numbers.',
   },
+  /** from the guest list to the seating (when the event has it): the same list is seated there */
+  toSeating: {
+    confirmed: {
+      one: 'One guest confirmed. Seat them at a table',
+      other: '{n} guests confirmed. Seat them at the tables',
+    },
+    early: 'You can already set up the hall and the tables',
+  },
   /** the host's own answer for a guest, and their requests to bring more */
   answer: {
     column: 'Coming',
@@ -406,6 +414,7 @@ export const guestsEn: typeof guestsHe = {
       one: 'Sent to 1 guest. The status updates as the message is delivered and read.',
       other: 'Sent to {n} guests. Statuses update as the messages are delivered and read.',
     },
+    toResponses: 'To the RSVPs',
     failed: {
       one: '1 message failed (its credit is back)',
       other: '{n} messages failed (their credits are back)',

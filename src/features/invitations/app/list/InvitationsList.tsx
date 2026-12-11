@@ -40,6 +40,7 @@ import { HelpFor } from '../HelpFor';
 import { track } from '@/features/analytics/track';
 import { TOOLS, type ToolKey } from '../../lib/tools';
 import { journey, type HomeFacts, type JourneyStep } from '../home/journey';
+import { summaryFacts } from '../home/now';
 import { TOOL_ICONS } from '../tools/ToolsPicker';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { FollowUpDialog, followUpTypes } from './FollowUpDialog';
@@ -328,7 +329,7 @@ function InvitationCard({
   const base = `/app/invitations/${item.id}`;
   const archived = item.status === 'archived';
   const invite = tools.includes('invite');
-  const path = archived ? null : journey(item.id, cardFacts(item, daysLeft, planning), new Set(tools));
+  const path = archived ? null : journey(item.id, summaryFacts(item, daysLeft, planning), new Set(tools));
   const next = path?.current ?? null;
   const shortDate = date(item.date, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
   const enter = (via: 'card' | 'button') => track('event_enter', { invitationId: item.id, props: { via } });
@@ -539,25 +540,6 @@ function EnterLabel({ label, pending }: { label: string; pending: string }) {
       <ArrowRight aria-hidden className="icon-dir size-4" />
     </>
   );
-}
-
-/** What the list knows of an event, as the path's facts (the replies counted on the list; no seating). */
-function cardFacts(item: InvitationSummary, daysLeft: number, planning: CardPlanning): HomeFacts {
-  return {
-    daysLeft,
-    status: item.status,
-    unpublishedChanges: item.unpublishedChanges,
-    guests: item.guests,
-    sent: item.sent,
-    // guests without a reply of their own (a general-link reply not matched yet answers nobody)
-    notAnswered: Math.max(0, item.guests - (item.answered ?? item.responses)),
-    unmatched: 0,
-    responses: item.responses,
-    planning,
-    seating: null,
-    eventDay: false,
-    gallery: false,
-  };
 }
 
 /** The last card: a new event — an invitation, a plan or the seating, whatever the host needs. */

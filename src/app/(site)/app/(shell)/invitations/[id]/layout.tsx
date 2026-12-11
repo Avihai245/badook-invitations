@@ -76,7 +76,11 @@ export default async function InvitationLayout({
           insights: features.has('analytics'),
           tools,
         }}
-        plan={planning?.planned ? { open: planning.open, week: planning.week } : null}
+        plan={
+          planning?.planned
+            ? { open: planning.open, week: planning.week, totalBudget: planning.totalBudget }
+            : null
+        }
         seating={planning?.seating ?? null}
         account={<UserMenu email={user.email ?? null} admin={admin} unread={unread} compact />}
         thumb={

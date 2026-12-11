@@ -5,7 +5,8 @@ import { LOCAL, api, newHost, open, sql } from '../support/phase5b';
 // The event's stages (workspace/EventSpace.tsx): on a computer, numbered steps on one line that open and
 // close — what has work left and the stage being looked at are open, a finished stage folds into its ✓
 // row, "celebrate" waits for the month before the event; the host's own folding is kept for the event,
-// and going to a screen of a folded stage opens it. On a phone, each stage's sheet says which step it is.
+// and going to a screen of a folded stage opens it. On a phone, a stage's button opens a sheet with its
+// screens — or, with one screen (the seating), goes straight to it.
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
@@ -138,13 +139,26 @@ test.describe('the event’s stages', () => {
     await expect(navItem(page, 'live')).toBeVisible();
   });
 
-  test('on a phone: each stage’s sheet says which step it is', async ({ page }, testInfo) => {
+  test('on a phone: a stage opens a sheet with its screens, a stage with one screen goes straight there', async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'the bottom bar is a phone’s');
     const host = await plannedHost(page, 57);
     await open(page, `/app/invitations/${host.id}`);
     await page.getByTestId('event-bottom-bar').locator('[data-stage-button="invite"]').click();
     const sheet = page.getByRole('dialog', { name: 'ההזמנה והמוזמנים' });
-    await expect(sheet.getByText('שלב 2 מתוך 4', { exact: true })).toBeVisible();
     await expect(sheet.locator('[data-nav="guests"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    // the short words on the bar; the full names are the buttons' names
+    const bar = page.getByTestId('event-bottom-bar');
+    await expect(bar.locator('[data-stage-button="invite"]')).toHaveText('הזמנה');
+    await expect(bar.getByRole('button', { name: 'ההזמנה והמוזמנים' })).toBeVisible();
+    // the seating has one screen: its button is a link to it
+    const arrange = bar.locator('[data-stage-button="arrange"]');
+    await expect(arrange).toHaveAttribute('href', `/app/invitations/${host.id}/seating`);
+    await arrange.click();
+    await page.waitForURL(/\/seating$/);
+    await expect(bar.locator('[data-stage-button="arrange"]')).toHaveAttribute('aria-current', 'page');
   });
 });

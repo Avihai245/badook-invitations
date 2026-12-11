@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-/** Each screen of an event's space and the stage whose sheet holds it on a phone (workspace/stages.ts). */
+/** Each screen of an event's space and the stage that holds it on a phone's bar (workspace/stages.ts). */
 const STAGE_OF: Record<string, string> = {
   tasks: 'plan',
   budget: 'plan',
@@ -25,7 +25,7 @@ export const navItem = (page: Page, key: string) =>
 
 /**
  * Goes to a screen of the event the way a host does: the sidebar on a computer (opening its stage first
- * when it's folded), the stage's sheet on a phone.
+ * when it's folded), the stage's button on a phone (its sheet, or the screen itself when it has one).
  */
 export async function navTo(page: Page, key: string) {
   const side = page.getByTestId('event-sidebar');
@@ -37,8 +37,11 @@ export async function navTo(page: Page, key: string) {
     return;
   }
   if (stage) {
-    await page.getByTestId('event-bottom-bar').locator(`[data-stage-button="${stage}"]`).click();
-    await page.getByRole('dialog').locator(`[data-nav="${key}"]`).click();
+    const button = page.getByTestId('event-bottom-bar').locator(`[data-stage-button="${stage}"]`);
+    // a stage with one screen is a link straight to it; the others open a sheet with their screens
+    const direct = (await button.evaluate((el) => el.tagName)) === 'A';
+    await button.click();
+    if (!direct) await page.getByRole('dialog').locator(`[data-nav="${key}"]`).click();
   } else
     await page.goto(page.url().replace(/(\/app\/invitations\/[^/]+).*$/, `$1/${key === 'home' ? '' : key}`));
 }

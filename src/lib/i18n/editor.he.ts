@@ -4,6 +4,7 @@
  */
 export const editorHe = {
   back: 'חזרה לאירוע',
+  toGuests: 'למוזמנים ושליחה',
   titleSeparator: ' · ',
   save: {
     saving: 'שומר…',
@@ -1016,6 +1017,9 @@ export const editorHe = {
     open: 'פתיחת ההזמנה',
     toShare: 'לשיתוף בוואטסאפ',
     moreSharing: 'QR והודעה מוכנה',
+    nextTitle: 'השלב הבא: המוזמנים',
+    nextBody: 'מוסיפים את רשימת המוזמנים, וכל אחד מקבל הזמנה אישית בוואטסאפ ומאשר הגעה בשמו.',
+    toGuests: 'ממשיכים למוזמנים',
     published: 'ההזמנה פורסמה',
     translations: {
       one: 'תרגום אוטומטי אחד ב{language} מחכה לבדיקה שלכם',
