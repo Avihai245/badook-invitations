@@ -21,7 +21,7 @@ frontend:
           if [ "${AWS_BRANCH:-}" = "main" ]; then
             case "${INVITES_PUBLIC_BASE_URL:-}" in
               '' | *.amplifyapp.com | *.amplifyapp.com/)
-                export INVITES_PUBLIC_BASE_URL=https://invitations.badooks.com
+                export INVITES_PUBLIC_BASE_URL=https://rsvp.badooks.com
                 sed -i '/^INVITES_PUBLIC_BASE_URL=/d' .env.production
                 echo "INVITES_PUBLIC_BASE_URL=$INVITES_PUBLIC_BASE_URL" >> .env.production
                 ;;

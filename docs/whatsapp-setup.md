@@ -22,7 +22,7 @@
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `להזמנה ולאישור הגעה`, URL: `https://invitations.badooks.com/i/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `להזמנה ולאישור הגעה`, URL: `https://rsvp.badooks.com/i/{{1}}` |
 
 **Body** (בדיוק כך, כולל שורות ואימוג'י):
 
@@ -55,7 +55,7 @@
 
 קוד השפה במשתנה הוא הקוד של Meta: `he`, `en` (או `en_US` / `en_GB`, לפי מה שהגשתם), `ru`, `ar`, `fr`, `es` (או `es_ES` / `es_MX`). למשל `INVITES_WHATSAPP_TEMPLATE_LANGS=he,en_US,ru,ar,fr,es`.
 
-בכל השפות: Category **Marketing**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://invitations.badooks.com/i/{{1}}`, ואותם ארבעה משתנים בגוף ההודעה (1 המוזמן, 2 המארחים, 3 האירוע עם מילת היחס, 4 התאריך). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
+בכל השפות: Category **Marketing**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://rsvp.badooks.com/i/{{1}}`, ואותם ארבעה משתנים בגוף ההודעה (1 המוזמן, 2 המארחים, 3 האירוע עם מילת היחס, 4 התאריך). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
 
 **English (`en`)**
 
@@ -135,7 +135,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 
 ב-App Dashboard → WhatsApp → Configuration:
 
-- **Callback URL:** `https://invitations.badooks.com/api/whatsapp/webhook`
+- **Callback URL:** `https://rsvp.badooks.com/api/whatsapp/webhook`
 - **Verify token:** הערך של `INVITES_WHATSAPP_VERIFY_TOKEN`
 - **Webhook fields:** להירשם ל-`messages`
 
@@ -152,7 +152,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 
 אפשר להוסיף גם תזמון חיצוני שרץ כל 10 דקות גם כשאין פעילות: ה-workflow `.github/workflows/whatsapp-queue.yml`. הוא צריך שני Secrets ב-GitHub (Settings → Secrets and variables → Actions), אותם Secrets שמשמשים לריצה היומית:
 
-- `INVITES_CRON_URL`: הכתובת הציבורית, למשל `https://invitations.badooks.com`
+- `INVITES_CRON_URL`: הכתובת הציבורית, למשל `https://rsvp.badooks.com`
 - `INVITES_CRON_SECRET`: אותו ערך כמו `INVITES_CRON_SECRET` ב-Amplify
 
 ## 6. עלויות, קרדיטים ומדיניות
@@ -186,7 +186,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `למפה ולשולחן`, URL: `https://invitations.badooks.com/e/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `למפה ולשולחן`, URL: `https://rsvp.badooks.com/e/{{1}}` |
 
 **Body** (בדיוק כך):
 
@@ -207,7 +207,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 
 אותה רשימת שפות משמשת את כל הטמפלטים (ההזמנה, השולחן והגלריה — סעיף 9), ולכן מגישים את `badook_table` בכל שפה שכבר ב-`INVITES_WHATSAPP_TEMPLATE_LANGS`. אם שפה אושרה להזמנה ועדיין לא לשולחן, Meta עונה 132001 וההודעה נשלחת מיד שוב בשפה הבאה ולא נכשלת.
 
-בכל השפות: אותו שם (`badook_table`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://invitations.badooks.com/e/{{1}}`, ואותם שלושה משתנים (1 המשפחה או המוזמן, 2 המארחים, 3 מספר השולחן). "שליחה מהוואטסאפ שלי" שולחת את אותו תוכן בשפה של המוזמן, עם הקישור בגוף ההודעה (`src/features/event-day/messages.ts`).
+בכל השפות: אותו שם (`badook_table`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://rsvp.badooks.com/e/{{1}}`, ואותם שלושה משתנים (1 המשפחה או המוזמן, 2 המארחים, 3 מספר השולחן). "שליחה מהוואטסאפ שלי" שולחת את אותו תוכן בשפה של המוזמן, עם הקישור בגוף ההודעה (`src/features/event-day/messages.ts`).
 
 **English (`en`)**
 
@@ -284,7 +284,7 @@ Footer: `Enviado con Badook` · Button: `Plano y mesa` · דוגמאות: `Famil
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `לגלריה`, URL: `https://invitations.badooks.com/e/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לגלריה`, URL: `https://rsvp.badooks.com/e/{{1}}` |
 
 **Body** (בדיוק כך):
 
@@ -304,7 +304,7 @@ Footer: `Enviado con Badook` · Button: `Plano y mesa` · דוגמאות: `Famil
 
 אותה רשימת שפות משמשת את שלושת הטמפלטים, ולכן מגישים את `badook_gallery` בכל שפה שכבר ב-`INVITES_WHATSAPP_TEMPLATE_LANGS`. אם שפה אושרה להזמנה ועדיין לא לגלריה, Meta עונה 132001 וההודעה נשלחת מיד שוב בשפה הבאה ולא נכשלת.
 
-בכל השפות: אותו שם (`badook_gallery`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://invitations.badooks.com/e/{{1}}`, ואותם שני משתנים (1 האורח, 2 המארחים). "שליחה מהוואטסאפ שלי" ו"העתקת ההודעה עם הקישור" נותנות את אותו תוכן בשפה של האורח, עם הקישור בגוף ההודעה (`src/features/live-gallery/messages.ts`). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
+בכל השפות: אותו שם (`badook_gallery`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://rsvp.badooks.com/e/{{1}}`, ואותם שני משתנים (1 האורח, 2 המארחים). "שליחה מהוואטסאפ שלי" ו"העתקת ההודעה עם הקישור" נותנות את אותו תוכן בשפה של האורח, עם הקישור בגוף ההודעה (`src/features/live-gallery/messages.ts`). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
 
 **English (`en`)**
 
@@ -379,7 +379,7 @@ Footer: `Enviado con Badook` · Button: `Ir a la galería` · דוגמאות: `D
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `לאלבום`, URL: `https://invitations.badooks.com/e/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לאלבום`, URL: `https://rsvp.badooks.com/e/{{1}}` |
 
 **Body** (בדיוק כך):
 
@@ -468,8 +468,8 @@ Footer: `Enviado con Badook` · Button: `Ver el álbum` · דוגמאות: `Dana
 
 | הודעה | שם מומלץ | משתנה סביבה | Category | משתנים | כפתור |
 |---|---|---|---|---|---|
-| תזכורת לאישור הגעה | `badook_rsvp_reminder` | `INVITES_WHATSAPP_REMINDER_TEMPLATE` | Marketing | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 התאריך (כמו ההזמנה) | Dynamic `https://invitations.badooks.com/i/{{1}}` — `לאישור הגעה` |
-| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Utility | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://invitations.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
+| תזכורת לאישור הגעה | `badook_rsvp_reminder` | `INVITES_WHATSAPP_REMINDER_TEMPLATE` | Marketing | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 התאריך (כמו ההזמנה) | Dynamic `https://rsvp.badooks.com/i/{{1}}` — `לאישור הגעה` |
+| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Utility | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://rsvp.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
 | תודה בלי אלבום | `badook_thanks` | `INVITES_WHATSAPP_THANKS_TEMPLATE` | Utility | 1 מוזמן · 2 איפה חגגו (`בחתונה שלנו`) · 3 בעלי השמחה | ללא |
 
 הטקסטים בכל השפות: `REMINDER_TEMPLATE_TEXT`, `EVENT_TEMPLATE_TEXT`, `THANKS_TEMPLATE_TEXT` ב-`src/features/whatsapp/template-text.ts` (אותם טקסטים שהתצוגה המקדימה מציגה). מגישים כל אחד בכל שפה שב-`INVITES_WHATSAPP_TEMPLATE_LANGS`, Header ללא, Footer `נשלח באמצעות Badook`. התודה עם האלבום משתמשת בטמפלט מסעיף 10; אם האלבום לא זמין כשמגיע הזמן, נשלחת התודה בלי אלבום (אם אושרה), אחרת השלב לא נשלח.
@@ -493,7 +493,7 @@ Footer: `Enviado con Badook` · Button: `Ver el álbum` · דוגמאות: `Dana
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `הודעת מערכת מ־Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `לשליחה מחדש`, URL: `https://invitations.badooks.com/app/invitations/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לשליחה מחדש`, URL: `https://rsvp.badooks.com/app/invitations/{{1}}` |
 
 **Body** (בדיוק כך):
 

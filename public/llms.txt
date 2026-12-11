@@ -4,12 +4,12 @@
 
 ## Pages
 
-- [Home](https://invitations.badooks.com/): what Badook does, sample invitations, designs, pricing and questions (Hebrew)
-- [Home in English](https://invitations.badooks.com/en): the same page in English
-- [Contact](https://invitations.badooks.com/contact): questions and support
-- [Privacy policy](https://invitations.badooks.com/privacy)
-- [Terms of use](https://invitations.badooks.com/terms)
-- [Accessibility statement](https://invitations.badooks.com/accessibility)
+- [Home](https://rsvp.badooks.com/): what Badook does, sample invitations, designs, pricing and questions (Hebrew)
+- [Home in English](https://rsvp.badooks.com/en): the same page in English
+- [Contact](https://rsvp.badooks.com/contact): questions and support
+- [Privacy policy](https://rsvp.badooks.com/privacy)
+- [Terms of use](https://rsvp.badooks.com/terms)
+- [Accessibility statement](https://rsvp.badooks.com/accessibility)
 
 ## Notes
 
