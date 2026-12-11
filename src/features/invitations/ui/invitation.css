@@ -3273,6 +3273,10 @@ html[data-framed] body::-webkit-scrollbar {
 
 /* countdown */
 .cd {
+  /* days · hours · minutes · seconds from the left in every language, the way a clock reads
+     (12:22:58:04): Hebrew and Arabic write the time left to right too, and with the cells laid out
+     from the right the running seconds sat on the left, reading as a clock written backwards */
+  direction: ltr;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
