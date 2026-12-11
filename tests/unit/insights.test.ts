@@ -89,7 +89,7 @@ describe('what a page load reports', () => {
   });
 
   it('tells a personal link, a QR code, a shared link and another site apart', () => {
-    const own = 'invitations.badooks.com';
+    const own = 'rsvp.badooks.com';
     expect(sourceOf('?g=AbCdEfGhIjKlMnOpQr', '', own)).toBe('personal');
     expect(sourceOf('?g=short', '', own)).toBe('shared');
     expect(sourceOf('?src=qr', '', own)).toBe('qr');
@@ -414,7 +414,7 @@ describe('the gallery section on the invitation', () => {
   });
 
   it('keeps the guest’s personal link on the gallery’s address, and the language they read in', () => {
-    const url = 'https://invitations.badooks.com/e/noa-itay/upload?t=AbCdEfGhIjKlMnOpQrStUvWx';
+    const url = 'https://rsvp.badooks.com/e/noa-itay/upload?t=AbCdEfGhIjKlMnOpQrStUvWx';
     expect(galleryHref(url, 'GuestToken_0123456789')).toBe(`${url}&g=GuestToken_0123456789`);
     expect(galleryHref(url, null)).toBe(url);
     expect(galleryHref(url, 'bad token!')).toBe(url);

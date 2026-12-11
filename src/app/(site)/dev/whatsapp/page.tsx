@@ -67,7 +67,7 @@ export default async function DevWhatsAppPage({ searchParams }: Props) {
     eventType: 'wedding',
     locale: 'he',
     locales: ['he', 'en'],
-    publicBaseUrl: 'https://invitations.badooks.com',
+    publicBaseUrl: 'https://rsvp.badooks.com',
     guests,
     replies: [],
     greeting: null,
