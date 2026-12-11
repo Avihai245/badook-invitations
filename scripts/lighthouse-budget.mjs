@@ -3,8 +3,8 @@
  * A published invitation against the performance budget (perf-budget.json) — Lighthouse's mobile
  * preset (Moto G Power, Slow 4G, 4x CPU), the median of `--runs` runs per page:
  *
- *   node scripts/lighthouse-budget.mjs --url https://invitations.badooks.com/i/<slug> [--url …]
- *   node scripts/lighthouse-budget.mjs --slug <slug> [--base https://invitations.badooks.com]
+ *   node scripts/lighthouse-budget.mjs --url https://rsvp.badooks.com/i/<slug> [--url …]
+ *   node scripts/lighthouse-budget.mjs --slug <slug> [--base https://rsvp.badooks.com]
  *   node scripts/lighthouse-budget.mjs --recent [--hours 24]
  *        the invitations published in the last hours (GET /api/cron/recent-invitations with
  *        INVITES_CRON_URL + INVITES_CRON_SECRET, like the other scheduled jobs)
@@ -43,7 +43,7 @@ async function recentUrls() {
 const urls = [
   ...all('url'),
   ...all('slug').map(
-    (slug) => `${one('base', 'https://invitations.badooks.com').replace(/\/+$/, '')}/i/${slug}`,
+    (slug) => `${one('base', 'https://rsvp.badooks.com').replace(/\/+$/, '')}/i/${slug}`,
   ),
   ...(args.includes('--recent') ? await recentUrls() : []),
 ];

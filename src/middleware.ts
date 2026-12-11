@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { legacyRedirect } from '@/lib/legacy-host';
 import {
   SIGNED_IN_COOKIE,
   authAnswerRedirect,
@@ -33,6 +34,13 @@ const runtimeEnv = (name: string): string | undefined => process.env[name] || un
 
 export async function middleware(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
+  // the former address (invitations.badooks.com) → the configured one, same path and query (legacy-host.ts)
+  const moved = legacyRedirect(
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
+    runtimeEnv('INVITES_PUBLIC_BASE_URL'),
+    pathname + search,
+  );
+  if (moved) return NextResponse.redirect(moved, 308);
   const answer = authAnswerRedirect(pathname, searchParams);
   if (answer) return NextResponse.redirect(new URL(answer, request.url));
   if (pathname.startsWith('/dev')) {
@@ -97,6 +105,8 @@ export const config = {
   runtime: 'nodejs',
   // (the config is read at build time: literal values only)
   matcher: [
+    // every path on the former address (legacy-host.ts); the current address never matches this one
+    { source: '/:path*', has: [{ type: 'host', value: 'invitations.badooks.com' }] },
     '/dev/:path*',
     '/app/:path*',
     '/login',

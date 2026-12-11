@@ -20,7 +20,7 @@
 
 1. שני המסופים פעילים, ובמסוף ה־iframe **טוקנים מופעלים** (`TranzilaTK`). מסוף הטוקנים צריך לאשר חיוב בטוקן **בלי CVV** (ובלי ת״ז, אם אפשר: הת״ז מועברת רק בתשלום הראשון ולא נשמרת).
 2. **מפתחות API** (ממשק טרנזילה → הגדרות → API): Application key (ציבורי) ו־Secret (פרטי). כל קריאה חתומה: `X-tranzila-api-app-key`, `X-tranzila-api-request-time`, `X-tranzila-api-nonce` ו־`X-tranzila-api-access-token` = HMAC-SHA256 של ה־app key במפתח secret + time + nonce.
-3. **הכתובות** שהמסוף צריך לאשר (אם טרנזילה מגבילה): `https://invitations.badooks.com/api/billing/tranzila/notify` (הודעת שרת) ו־`https://invitations.badooks.com/api/billing/tranzila/return` (העמוד שה־iframe עובר אליו בהצלחה ובכישלון).
+3. **הכתובות** שהמסוף צריך לאשר (אם טרנזילה מגבילה): `https://rsvp.badooks.com/api/billing/tranzila/notify` (הודעת שרת) ו־`https://rsvp.badooks.com/api/billing/tranzila/return` (העמוד שה־iframe עובר אליו בהצלחה ובכישלון).
 4. **חשבוניות**: מפעילים במסוף הפקת חשבונית/קבלה אוטומטית לעסקאות (כולל החיובים החודשיים בטוקן), אם רוצים שטרנזילה תפיק אותן.
 5. **Handshake (למסוף ה־iframe)**: ב־my.tranzila.com → Settings → Terminal → iFrame → לשונית Advanced → **Enable Hand Shake**. אחרי ההפעלה הטופס דורש `thtk` תקף בכתובת ודוחה סכום שונה מזה שננעל (״Illegal Operation 912791״). השרת מבקש את ה־`thtk` מ־`POST https://api.tranzila.com/v2/handshake/create` (באותן כותרות חתימה של מפתחות ה־API, בלי סיסמת מסוף) ומוסיף אותו לכתובת ה־iframe.
 
@@ -99,7 +99,7 @@
 ## 3. איך זה עובד
 
 1. המשתמש לוחץ על חבילה או על חבילת הודעות. המערכת רושמת את הרכישה ופותחת עמוד תשלום של PayPlus (`PaymentPages/generateLink`) עם מספר הרכישה שלנו. חבילה חודשית נפתחת כחיוב חוזר חודשי.
-2. אחרי התשלום PayPlus מחזירה את המשתמש למסך החיובים, ובמקביל שולחת הודעת שרת אל `https://invitations.badooks.com/api/billing/payplus/callback`.
+2. אחרי התשלום PayPlus מחזירה את המשתמש למסך החיובים, ובמקביל שולחת הודעת שרת אל `https://rsvp.badooks.com/api/billing/payplus/callback`.
 3. **לפני שהמערכת נותנת משהו, היא בודקת מול PayPlus** (`PaymentPages/ipn`) שהתשלום של אותו עמוד תשלום באמת עבר, ושהסכום נכון. הודעה מזויפת לא מקבלת כלום.
 4. חבילה: מופעלת מיד, מתחדשת בעוד חודש, ומקבלת את הקרדיטים החודשיים שלה (Pro: 50, Business: 300). חבילת הודעות: הקרדיטים נוספים ליתרה.
 5. **חידוש חודשי**: PayPlus מחייבת כל חודש ושולחת הודעה חתומה (כותרת `hash`, HMAC-SHA256 עם ה־Secret Key). המערכת מאריכה את החבילה בחודש ומוסיפה את הקרדיטים. חיוב שנכשל מסמן את החבילה ״לא שולמה״, והיא נשארת פעילה עוד 14 יום.
