@@ -91,6 +91,7 @@ export function ArrangeDialog({
         return fmt(L.edited, { table: line.table, changes: parts.join(' · ') });
       }
       case 'cleared':
+        if (!line.ok) return fmt(line.reason === 'empty' ? L.emptyTable : L.noTable, { table: line.table });
         return plural(L.cleared, line.units, { table: line.table });
       case 'unseated':
         return fmt(L.unseated, { names: people(line.units) });
@@ -107,6 +108,7 @@ export function ArrangeDialog({
               })
             : fmt(L.seatDeclined, { name: names.get(line.unit) ?? '?' });
       case 'removed':
+        if (!line.ok) return fmt(L.noTable, { table: line.table });
         return line.units
           ? plural(L.removedSeated, line.units, { table: line.table })
           : fmt(L.removed, { table: line.table });

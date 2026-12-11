@@ -390,6 +390,7 @@ export type ArrangeLine =
       value?: number;
     }
   | { kind: 'cleared'; ok: true; table: number; units: number }
+  | { kind: 'cleared'; ok: false; table: number; reason: 'no_table' | 'empty' }
   | { kind: 'unseated'; ok: true; units: string[] }
   | { kind: 'seated'; ok: true; table: number; units: string[] }
   | {
@@ -402,6 +403,7 @@ export type ArrangeLine =
       needed?: number;
     }
   | { kind: 'removed'; ok: true; table: number; units: number }
+  | { kind: 'removed'; ok: false; table: number; reason: 'no_table' }
   | { kind: 'rules'; ok: true; count: number }
   | { kind: 'wishes'; ok: true; count: number };
 
@@ -494,7 +496,11 @@ export function applyArrange(
   for (const n of answer.clearTables) {
     const table = tableOf(n);
     const seated = table ? unitsAt(next, table.id) : [];
-    if (!table || !seated.length) continue;
+    if (!table || !seated.length) {
+      // said, so the host doesn't wonder why nothing happened to it
+      lines.push({ kind: 'cleared', ok: false, table: n, reason: table ? 'empty' : 'no_table' });
+      continue;
+    }
     next = unassign(next, seated);
     lines.push({ kind: 'cleared', ok: true, table: n, units: seated.length });
   }
@@ -537,7 +543,10 @@ export function applyArrange(
 
   for (const n of answer.removeTables) {
     const table = tableOf(n);
-    if (!table) continue;
+    if (!table) {
+      lines.push({ kind: 'removed', ok: false, table: n, reason: 'no_table' });
+      continue;
+    }
     const seated = unitsAt(next, table.id).length;
     next = removeItems(next, new Set([table.id]));
     lines.push({ kind: 'removed', ok: true, table: n, units: seated });

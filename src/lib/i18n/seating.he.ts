@@ -106,6 +106,7 @@ export const seatingHe = {
       accessible: 'נגיש לכיסא גלגלים',
       notAccessible: 'לא מסומן כנגיש',
       noTable: 'אין שולחן {table}.',
+      emptyTable: 'שולחן {table} כבר ריק.',
       numberTaken: 'שולחן {table}: המספר {number} כבר תפוס.',
       belowSeated: 'שולחן {table}: כבר יושבים בו {seated}, ואי אפשר פחות מקומות מזה.',
       cleared: {

@@ -299,9 +299,13 @@ describe('an answer on the plan', () => {
     expect(unitsAt(res.plan, second!.id)).toEqual([u(1)]);
     expect(res.lines).toEqual([
       { kind: 'cleared', ok: true, table: 1, units: 1 },
+      // what can't be done is said, never skipped in silence
+      { kind: 'cleared', ok: false, table: 2, reason: 'empty' },
       { kind: 'seated', ok: true, table: 1, units: [u(2), u(4)] },
       { kind: 'seated', ok: true, table: 2, units: [u(1)] },
+      { kind: 'removed', ok: false, table: 7, reason: 'no_table' },
     ]);
+    expect(res.done).toBe(3);
     const gone = applyArrange(
       res.plan,
       units,

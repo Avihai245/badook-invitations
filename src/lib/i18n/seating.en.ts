@@ -111,6 +111,7 @@ export const seatingEn: SeatingDict = {
       accessible: 'wheelchair accessible',
       notAccessible: 'not marked accessible',
       noTable: 'There is no table {table}.',
+      emptyTable: 'Table {table} is already empty.',
       numberTaken: 'Table {table}: the number {number} is taken.',
       belowSeated: 'Table {table}: {seated} already sit there, so it cannot have fewer seats.',
       cleared: {
