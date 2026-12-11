@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   LoaderCircle,
   Maximize,
+  MessageSquareText,
   PlayCircle,
   Printer,
   Sparkles,
@@ -52,6 +53,8 @@ import {
 import type { SolverProgress, SolverResult } from '../solver';
 import { applyTemplate, type HallTemplate } from '../templates';
 import { applyWords } from '../words';
+import { applyArrange, type ArrangeAnswer } from '../arrange';
+import { ArrangeDialog } from './ArrangeDialog';
 import { AutoDialog, AutoResult, AutoUpgrade, runSolver, WordsPanel } from './auto';
 import { CanvasToolbar, SeatingHelp } from './CanvasToolbar';
 import { AddGuestsPicker, RulesDialog, SeatPicker, UnitDialog } from './dialogs';
@@ -74,6 +77,7 @@ type DialogState =
   | { kind: 'plan' }
   | { kind: 'line'; a: Point; b: Point }
   | { kind: 'auto' }
+  | { kind: 'arrange' }
   | { kind: 'upgrade' }
   | null;
 
@@ -97,12 +101,15 @@ export function SeatingScreen({
   planBase,
   day = null,
   wordsAi = false,
+  arrangeAi = 'off',
 }: {
   id: string;
   initial: SeatingState;
   auto: AutoAccess;
   /** the AI that reads rules in words is there (with the automatic seating) */
   wordsAi?: boolean;
+  /** "change it in words" (arrange.ts): there, in a bigger package, or not offered */
+  arrangeAi?: AutoAccess;
   /** the package (and its plan) that has the automatic seating, for the upgrade prompt */
   autoPackage: { name: string; plan: string };
   planBase: string;
@@ -620,6 +627,41 @@ export function SeatingScreen({
       </Hint>
     );
 
+  const arrangeButton =
+    arrangeAi === 'off' ? null : (
+      <Hint
+        text={
+          arrangeAi === 'plan'
+            ? fmt(s.actions.autoLockedHint, { package: autoPackage.name })
+            : s.actions.arrangeHint
+        }
+      >
+        <Button
+          variant="secondary"
+          icon={<MessageSquareText className="text-brand-deep" />}
+          onClick={() => setDialog({ kind: arrangeAi === 'plan' ? 'upgrade' : 'arrange' })}
+          data-testid="arrange-open"
+        >
+          {s.actions.arrange}
+        </Button>
+      </Hint>
+    );
+  /** the host approved an instruction in words: one step, asked first when it moves told families */
+  const applyArranged = (answer: ArrangeAnswer, done: number) => {
+    setDialog(null);
+    setSelection([]);
+    edit(
+      (p) => applyArrange(p, units, answer, newId).plan,
+      null,
+      () =>
+        toast({
+          variant: 'success',
+          title: plural(s.arrange.done, done),
+          action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
+        }),
+    );
+  };
+
   const editorHeight = full ? 'min-h-0 flex-1' : 'h-[72dvh] min-h-[460px] lg:h-[min(76dvh,860px)]';
 
   return (
@@ -632,6 +674,7 @@ export function SeatingScreen({
         actions={
           <>
             {autoButton}
+            {arrangeButton}
             {dayTools.actions}
             <Hint text={s.actions.printHint}>
               <Button
@@ -820,6 +863,7 @@ export function SeatingScreen({
               />
             </div>
             {autoButton ? <div className="max-sm:hidden">{autoButton}</div> : null}
+            {arrangeButton ? <div className="max-sm:hidden">{arrangeButton}</div> : null}
             <Button size="sm" variant="secondary" onClick={() => setFull(false)}>
               {s.actions.exitFullScreen}
             </Button>
@@ -1100,6 +1144,18 @@ export function SeatingScreen({
               />
             ) : undefined
           }
+        />
+      ) : null}
+      {dialog?.kind === 'arrange' ? (
+        <ArrangeDialog
+          id={id}
+          plan={plan}
+          units={units}
+          names={names}
+          whenSaved={whenSaved}
+          onApply={applyArranged}
+          onAuto={openAuto}
+          onClose={() => setDialog(null)}
         />
       ) : null}
       {dialog?.kind === 'upgrade' ? (

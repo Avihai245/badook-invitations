@@ -51,6 +51,7 @@ const translateRequests = [];
 const artAiRequests = [];
 const planningAiRequests = [];
 const seatingAiRequests = [];
+const arrangeAiRequests = [];
 let n = 0;
 
 const ANSWERS = [
@@ -113,6 +114,8 @@ async function answerAi(req, res) {
     return answerPlanning(res, body);
   if (typeof body.system === 'string' && body.system.startsWith('You help a host seat'))
     return answerSeating(res, body);
+  if (typeof body.system === 'string' && body.system.startsWith('You arrange the tables'))
+    return answerArrange(res, body);
   const photo = Array.isArray(body.messages?.[0]?.content)
     ? body.messages[0].content.find((c) => c?.type === 'image')
     : null;
@@ -224,6 +227,85 @@ function answerSeating(res, body) {
     content: [{ type: 'text', text: JSON.stringify(out) }],
     stop_reason: 'end_turn',
     usage: { input_tokens: 500, output_tokens: 80 },
+  });
+}
+
+/**
+ * "Change the plan in words" (src/features/seating/arrange.ts): a small reader of the phrases the
+ * tests write, clause by clause (split on commas) — add N tables (of M), name table N "X", clear /
+ * delete table N, make table N a table of M, seat <names> at table N, "everyone" → auto.
+ */
+function answerArrange(res, body) {
+  let task = null;
+  try {
+    task = JSON.parse(String(body.messages?.[0]?.content ?? ''));
+  } catch {
+    // not the expected request
+  }
+  arrangeAiRequests.push({ model: body.model, structured: !!body.output_config?.format, task });
+  const units = Array.isArray(task?.units) ? task.units : [];
+  const out = {
+    add_tables: [],
+    edit_tables: [],
+    clear_tables: [],
+    unseat: [],
+    seat: [],
+    remove_tables: [],
+    rules: [],
+    zones: [],
+    accessible_units: [],
+    auto: false,
+    unclear: [],
+    reply: 'הכנתי את השינויים.',
+  };
+  const edit = (table, patch) =>
+    out.edit_tables.push({
+      table,
+      name: null,
+      seats: null,
+      shape: null,
+      new_number: null,
+      accessible: null,
+      ...patch,
+    });
+  for (const clause of String(task?.instruction ?? '').split(/[,،]/)) {
+    const c = clause.trim();
+    if (!c) continue;
+    const table = Number(c.match(/(?:שולחן|table)\s*(\d+)/i)?.[1] ?? NaN);
+    const add = c.match(/(?:הוסי|להוסיף|add)\D*(\d+)\s*(?:שולחנות|tables)/i);
+    const of = Number(c.match(/(?:של|of)\s*(\d+)/i)?.[1] ?? NaN);
+    const quoted = c.match(/["״“]([^"״”]+)["״”]/)?.[1];
+    if (add)
+      out.add_tables.push({
+        count: Number(add[1]),
+        shape: /מלבנ|rect/i.test(c) ? 'rect' : 'round',
+        seats: Number.isFinite(of) ? of : 10,
+        name: quoted ?? null,
+        near: /במה|stage/i.test(c) ? 'stage' : null,
+      });
+    else if (/כולם|everyone/i.test(c)) out.auto = true;
+    else if (!Number.isFinite(table)) out.unclear.push(c);
+    else if (/לפנות|clear/i.test(c)) out.clear_tables.push(table);
+    else if (/למחוק|delete/i.test(c)) out.remove_tables.push(table);
+    else if (quoted) edit(table, { name: quoted });
+    else if (Number.isFinite(of)) edit(table, { seats: of });
+    else if (/להושיב|seat/i.test(c)) {
+      const words = c.split(/\s+/).filter((x) => x.length > 2 && !/להושיב|שולחן|seat|table/i.test(x));
+      const named = units
+        .filter((u) => words.some((x) => u.name.includes(x) || (u.group && u.group.includes(x))))
+        .map((u) => u.ref);
+      if (named.length) out.seat.push({ units: named, table });
+      else out.unclear.push(c);
+    } else out.unclear.push(c);
+  }
+  return json(res, 200, {
+    id: `msg_e2e_arrange_${arrangeAiRequests.length}`,
+    type: 'message',
+    role: 'assistant',
+    model: body.model,
+    content: [{ type: 'text', text: JSON.stringify(out) }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 700, output_tokens: 120 },
   });
 }
 
@@ -469,6 +551,7 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/__ai/translate') return json(res, 200, translateRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/planning') return json(res, 200, planningAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/seating') return json(res, 200, seatingAiRequests);
+  if (req.method === 'GET' && url.pathname === '/__ai/arrange') return json(res, 200, arrangeAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/art') return json(res, 200, artAiRequests);
   if (req.method === 'POST' && url.pathname === '/v1/messages') return answerAi(req, res);
   if (req.method === 'GET' && url.pathname === '/__ai/images') return json(res, 200, imageRequests);

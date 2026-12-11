@@ -218,6 +218,7 @@ describe('POST …/seating/words', () => {
           unclear: [],
         },
       })),
+      arrange: vi.fn(async () => ({ status: 'refused' as const })),
     },
     ...over,
   });
@@ -261,7 +262,7 @@ describe('POST …/seating/words', () => {
 
   it('a refusal, a failure and an answer with nothing in it, each its own code', async () => {
     const withAi = (r: Awaited<ReturnType<NonNullable<SeatingDeps['ai']>['readWords']>>) =>
-      deps({ ai: { readWords: async () => r } });
+      deps({ ai: { readWords: async () => r, arrange: async () => r } });
     expect((await readWords(OWNER, ID, { text: 'abc def' }, withAi({ status: 'refused' }))).body.code).toBe(
       'refused',
     );

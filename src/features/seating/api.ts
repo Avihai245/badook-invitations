@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { packageFor, whyOff, type Feature, type FeatureInput } from '../flags/features';
 import { LIMITS, readState, SaveSchema, toDbPlan, type SeatingState } from './model';
 import type { SeatingAi } from './server-ai';
+import { arrangeContext, tidyArrange } from './arrange';
 import { tidyWords, wordsUnits } from './words';
 
 /**
@@ -172,5 +173,38 @@ export async function readWords(
   if (res.status === 'refused') return fail(422, 'refused');
   if (res.status === 'error') return fail(502, 'ai_failed');
   const answer = tidyWords(res.json, ids);
+  return answer ? ok({ answer }) : fail(422, 'not_understood');
+}
+
+/**
+ * POST …/seating/arrange { text } — an instruction in words ("add three round tables of ten, call
+ * table 4 'the army friends', seat the Cohens at table 1") read into changes to the plan (arrange.ts,
+ * feature `seating_auto`): `{ answer }` with unit ids and table numbers, for the screen to show on the
+ * plan as it is and the host to approve — nothing is saved here. Same gates and codes as the words.
+ */
+export async function arrangeWords(
+  userId: string,
+  id: string,
+  raw: unknown,
+  deps: SeatingDeps,
+): Promise<ApiResult> {
+  const refused = await gate(userId, id, deps, 'seating_auto');
+  if (refused) return refused;
+  const parsed = WordsSchema.safeParse(raw);
+  if (!parsed.success) return fail(400, 'invalid');
+  if (!deps.ai) return fail(503, 'ai_unavailable');
+  if (deps.rateHit && deps.rateKey && deps.aiLimits) {
+    const account = await deps.rateHit(deps.rateKey('account', userId), deps.aiLimits.perAccount, DAY);
+    const site = await deps.rateHit(deps.rateKey('site', 'all'), deps.aiLimits.site, DAY);
+    if (!account || !site) return fail(429, 'rate_limited');
+  }
+  const state = await deps.state(id, userId);
+  if (!state) return notFound;
+  const { plan, units } = readState(state);
+  const { context, ids } = arrangeContext(plan, units);
+  const res = await deps.ai.arrange({ text: parsed.data.text, context, locale: parsed.data.locale });
+  if (res.status === 'refused') return fail(422, 'refused');
+  if (res.status === 'error') return fail(502, 'ai_failed');
+  const answer = tidyArrange(res.json, ids);
   return answer ? ok({ answer }) : fail(422, 'not_understood');
 }
