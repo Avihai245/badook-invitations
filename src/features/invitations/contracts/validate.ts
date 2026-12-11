@@ -155,7 +155,8 @@ export interface ValidationResult {
 export const CAPS = {
   hostName: 20,
   eyebrow: 40,
-  locationLine: 40,
+  // two lines: the place, and its address under it
+  locationLine: 80,
   heroTitle: 40,
   title: 32,
   subtitle: 60,

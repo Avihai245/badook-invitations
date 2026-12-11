@@ -492,6 +492,7 @@ export const editorEn: EditorDict = {
     showDate: 'Show the date',
     showDateHelp: 'Gregorian + Hebrew',
     locationLine: 'Location line',
+    locationLineHelp: 'Press Enter for a new line: the place on one line, its address below.',
     overlay: 'Background dimming',
     captions: 'Show subtitles',
     greeting: "A personal greeting with the guest's name",

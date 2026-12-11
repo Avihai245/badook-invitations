@@ -490,6 +490,7 @@ export const editorHe = {
     showDate: 'הצגת תאריך',
     showDateHelp: 'לועזי + עברי',
     locationLine: 'שורת מיקום',
+    locationLineHelp: 'אפשר לרדת שורה (Enter): שם המקום בשורה אחת, הכתובת מתחתיו.',
     overlay: 'הכהיית רקע',
     captions: 'הצגת כתוביות',
     greeting: 'ברכה אישית עם שם המוזמן',
