@@ -263,6 +263,31 @@
   }
 }
 
+/* While someone types on a phone the keyboard leaves half a screen: the floating buttons (accessibility,
+   the assistant) step aside until the field loses focus, instead of sitting over the form. */
+@media (hover: none) and (pointer: coarse) {
+  body:has(
+      :is(
+        input:not(
+          [type='checkbox'],
+          [type='radio'],
+          [type='range'],
+          [type='color'],
+          [type='file'],
+          [type='button'],
+          [type='submit'],
+          [type='reset'],
+          [type='image']
+        ),
+        textarea,
+        [contenteditable]:not([contenteditable='false'])
+      ):focus
+    )
+    :is(.a11y-launcher, .support-launcher) {
+    visibility: hidden;
+  }
+}
+
 /* ── the accessibility menu's modes (AccessibilityMenu.client.tsx) ──────────────────────────── */
 html[data-a11y-text='1'] body {
   zoom: 1.15;

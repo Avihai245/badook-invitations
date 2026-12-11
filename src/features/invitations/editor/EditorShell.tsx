@@ -218,7 +218,8 @@ export function EditorShell({
             </div>
             <FormPanel
               className={cn(
-                'min-h-0 overflow-auto border-line bg-canvas p-5 lg:border-e',
+                // max-lg:pb-20: the last row scrolls clear of the assistant's button above the tab bar
+                'min-h-0 overflow-auto border-line bg-canvas p-5 max-lg:pb-20 lg:border-e',
                 mobileView !== 'edit' && 'max-lg:hidden',
               )}
             />
