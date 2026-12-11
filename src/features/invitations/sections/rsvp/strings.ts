@@ -14,6 +14,7 @@ export const RSVP_KEYS = [
   'rsvp.decrease',
   'rsvp.increase',
   'rsvp.adultDetails',
+  'rsvp.contactDetails',
   'rsvp.childDetails',
   'rsvp.primaryContact',
   'rsvp.invitedFor',

@@ -42,6 +42,7 @@
   "rsvp.decrease": "Меньше",
   "rsvp.increase": "Больше",
   "rsvp.adultDetails": "Данные взрослых",
+  "rsvp.contactDetails": "Ваши данные",
   "rsvp.childDetails": "Данные детей",
   "rsvp.primaryContact": "Контактное лицо",
   "rsvp.person": "Гость {n}",

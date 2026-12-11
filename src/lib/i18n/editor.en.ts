@@ -609,7 +609,7 @@ export const editorEn: EditorDict = {
       askMessage: 'Message field',
       askMessageHelp: 'A place for guests to write a wish or a note',
       perAttendee: 'Name and preferences for each guest',
-      perAttendeeHelp: 'Off — just the counts and a contact',
+      perAttendeeHelp: 'Off — a guest fills in only their own name and phone, and how many are coming',
       dietaryEnabled: 'Ask about dietary preferences',
       dietaryOptions: 'Options in the form',
       dietaryNote: 'Note under the options',

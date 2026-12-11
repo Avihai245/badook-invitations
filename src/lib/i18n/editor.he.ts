@@ -606,7 +606,7 @@ export const editorHe = {
       askMessage: 'שדה ברכה',
       askMessageHelp: 'מקום לאורחים לכתוב ברכה או הערה',
       perAttendee: 'שם והעדפות לכל אורח',
-      perAttendeeHelp: 'כבוי — רק מספר מגיעים ופרטי איש קשר',
+      perAttendeeHelp: 'כבוי — האורח ממלא רק את השם והטלפון של עצמו ואת מספר המגיעים',
       dietaryEnabled: 'לשאול על העדפות תזונה',
       dietaryOptions: 'האפשרויות בטופס',
       dietaryNote: 'הערה מתחת לאפשרויות',

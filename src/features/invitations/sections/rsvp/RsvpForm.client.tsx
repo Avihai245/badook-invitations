@@ -749,14 +749,20 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
           </div>
 
           <div className="grp">
-            <p className="q">{t(L, 'rsvp.adultDetails')}</p>
+            {/* Without details per guest, only the person answering is asked — as "your details", not
+                as the first of a list of guests (which read as if the hosts' setting were ignored). */}
+            <p className="q">
+              {t(L, config.perAttendeeDetails ? 'rsvp.adultDetails' : 'rsvp.contactDetails')}
+            </p>
             {adults.map((p, i) =>
               i > 0 && !config.perAttendeeDetails ? null : (
                 <div className="person" key={i}>
-                  <h4>
-                    {t(L, 'rsvp.person', { n: i + 1 })}
-                    {i === 0 ? <span className="tag">{t(L, 'rsvp.primaryContact')}</span> : null}
-                  </h4>
+                  {config.perAttendeeDetails ? (
+                    <h4>
+                      {t(L, 'rsvp.person', { n: i + 1 })}
+                      {i === 0 ? <span className="tag">{t(L, 'rsvp.primaryContact')}</span> : null}
+                    </h4>
+                  ) : null}
                   {config.nameFormat === 'full' ? (
                     input(
                       `a${i}.fullName`,
