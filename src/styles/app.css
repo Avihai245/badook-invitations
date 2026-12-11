@@ -7,3 +7,25 @@
 @import './site-app.css';
 @import './theme.css';
 @import './app-screens.css';
+
+/* Phones and tablets: iOS Safari zooms the page in when a field under 16px takes focus and leaves it
+   zoomed after the keyboard closes, so the screen ends up cut off at the side until the host pinches
+   back out. Text fields read at 16px on touch screens (unlayered: it wins over the 14px utilities). */
+@media (hover: none) and (pointer: coarse) {
+  input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='color'],
+    [type='file'],
+    [type='button'],
+    [type='submit'],
+    [type='reset'],
+    [type='image']
+  ),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']) {
+    font-size: 16px;
+  }
+}

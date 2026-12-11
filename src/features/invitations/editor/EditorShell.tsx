@@ -4,7 +4,7 @@ import { CloudOff, Eye, Palette, PenLine, Send, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dialog, IconButton, cn, useDir, useToast } from '@/components/app';
+import { Button, Dialog, IconButton, cn, useDir, useMedia, useToast } from '@/components/app';
 import { ReviewDrawer } from '@/features/review/ui/host/ReviewDrawer';
 import { useReview } from '@/features/review/ui/host/ReviewProvider';
 import { useUi } from '@/lib/i18n/client';
@@ -60,6 +60,9 @@ export function EditorShell({
 
   const review = useReview();
   const frame = useRef<HTMLIFrameElement>(null);
+  // Below 1024px the form and the preview take turns (and the rail lives in the bottom sheet).
+  const desktop = useMedia('(min-width: 1024px)', true);
+  const [mobileView, setMobileView] = useState<MobileView>('edit');
   const channel = usePreviewChannel(frame, {
     doc,
     locale,
@@ -67,6 +70,7 @@ export function EditorShell({
     // the family's comments as numbered pins; a click on one opens it in the comments drawer
     pins: review?.previewPins ?? null,
     onPin: (id) => review?.openDrawer(id),
+    paused: !desktop && mobileView !== 'preview',
     onSelect: (path) => {
       const m = /^sections\.(\d+)/.exec(path);
       const section = m ? doc.sections[Number(m[1])] : undefined;
@@ -107,7 +111,6 @@ export function EditorShell({
   }, [editor.selection]);
 
   const [device, setDevice] = useState<Device>('mobile');
-  const [mobileView, setMobileView] = useState<MobileView>('edit');
   const [sheet, setSheet] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [versions, setVersions] = useState(false);
@@ -210,7 +213,8 @@ export function EditorShell({
 
           <div className="grid min-h-0 flex-1 max-lg:pb-14 lg:grid-cols-[64px_360px_minmax(0,1fr)] xl:grid-cols-[280px_400px_minmax(0,1fr)]">
             <div className="hidden min-h-0 border-e border-line lg:flex lg:flex-col [&_aside]:flex-1">
-              <Rail />
+              {/* not on a phone: a hidden copy would re-render with every keystroke */}
+              {desktop ? <Rail /> : null}
             </div>
             <FormPanel
               className={cn(
