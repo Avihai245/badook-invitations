@@ -135,13 +135,25 @@ export function useAutosave({
       e.preventDefault();
       e.returnValue = '';
     };
+    // Phones never send `beforeunload`: the host switches to WhatsApp or locks the screen, and the
+    // browser may drop the tab in the background. Save as the page goes out of view, not 800ms later.
+    const leave = () => {
+      if (latest.current !== saved.current) void save();
+    };
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') leave();
+    };
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
     window.addEventListener('beforeunload', beforeUnload);
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', hidden);
     return () => {
       window.removeEventListener('online', online);
       window.removeEventListener('offline', offline);
       window.removeEventListener('beforeunload', beforeUnload);
+      window.removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', hidden);
       window.clearTimeout(timer.current);
     };
   }, [save]);
