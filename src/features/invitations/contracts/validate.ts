@@ -400,7 +400,7 @@ function* assetRefs(doc: InvitationDocument): Generator<{
 }
 
 /** Today's date (YYYY-MM-DD) in the document's time zone. */
-function todayIn(timezone: string, now: number): string {
+export function todayIn(timezone: string, now: number): string {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: timezone,
     year: 'numeric',

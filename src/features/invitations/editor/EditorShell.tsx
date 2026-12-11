@@ -58,6 +58,40 @@ export function EditorShell({
   });
   useTranslationsFlush(autosave.flush);
 
+  // The draft this screen was opened with may be behind the server's: the browser's Back brings the
+  // editor back with the props of its first load, and a tab left open doesn't know what another
+  // device saved. Catch up on arrival and whenever the page comes back into view.
+  // The editor fills the screen and scrolls inside its panels: a drag past the top of one must not
+  // become the browser's pull-to-refresh, which reloads the page under the host's hands.
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = 'none';
+    return () => {
+      root.style.overscrollBehaviorY = before;
+    };
+  }, []);
+
+  const { sync } = autosave;
+  const replaceRef = useRef(replace);
+  replaceRef.current = replace;
+  useEffect(() => {
+    let last = 0;
+    const catchUp = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 15_000) return;
+      last = Date.now();
+      const newer = await sync();
+      if (newer) replaceRef.current(newer, true);
+    };
+    void catchUp();
+    document.addEventListener('visibilitychange', catchUp);
+    window.addEventListener('pageshow', catchUp);
+    return () => {
+      document.removeEventListener('visibilitychange', catchUp);
+      window.removeEventListener('pageshow', catchUp);
+    };
+  }, [sync]);
+
   const review = useReview();
   const frame = useRef<HTMLIFrameElement>(null);
   // Below 1024px the form and the preview take turns (and the rail lives in the bottom sheet).
@@ -219,7 +253,7 @@ export function EditorShell({
             <FormPanel
               className={cn(
                 // max-lg:pb-20: the last row scrolls clear of the assistant's button above the tab bar
-                'min-h-0 overflow-auto border-line bg-canvas p-5 max-lg:pb-20 lg:border-e',
+                'min-h-0 overflow-auto overscroll-contain border-line bg-canvas p-5 max-lg:pb-20 lg:border-e',
                 mobileView !== 'edit' && 'max-lg:hidden',
               )}
             />
@@ -255,7 +289,13 @@ export function EditorShell({
             }}
           />
 
-          {publishing ? <PublishDialog onClose={() => setPublishing(false)} flush={autosave.flush} /> : null}
+          {publishing ? (
+            <PublishDialog
+              onClose={() => setPublishing(false)}
+              flush={autosave.flush}
+              onPublished={autosave.touched}
+            />
+          ) : null}
           {versions ? (
             <VersionsDrawer
               onClose={() => setVersions(false)}
@@ -364,24 +404,30 @@ function SectionsSheet({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden" />
-        <RadixDialog.Content
-          dir={dir}
-          className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none lg:hidden"
-        >
-          <div className="flex items-center justify-between border-b border-line px-4 py-2">
-            <RadixDialog.Title className="text-[15px] font-bold">{t.editor.sectionsSheet}</RadixDialog.Title>
-            <RadixDialog.Close asChild>
-              <IconButton label={t.common.close}>
-                <X />
-              </IconButton>
-            </RadixDialog.Close>
-          </div>
-          <RadixDialog.Description className="sr-only">{t.editor.rail.label}</RadixDialog.Description>
-          <div className="flex min-h-0 flex-1 flex-col [&_aside]:min-h-0 [&_aside]:flex-1">
-            <Rail onNavigate={onNavigate} />
-          </div>
-        </RadixDialog.Content>
+        {/* The sheet is inside the overlay, as in components/app/Dialog: the overlay is what locks the
+            page's scroll, and only what is under it in the React tree — the "add section" list and the
+            help bubbles, which open in portals — may still be scrolled by touch. */}
+        <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden">
+          <RadixDialog.Content
+            dir={dir}
+            className="fixed inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none"
+          >
+            <div className="flex items-center justify-between border-b border-line px-4 py-2">
+              <RadixDialog.Title className="text-[15px] font-bold">
+                {t.editor.sectionsSheet}
+              </RadixDialog.Title>
+              <RadixDialog.Close asChild>
+                <IconButton label={t.common.close}>
+                  <X />
+                </IconButton>
+              </RadixDialog.Close>
+            </div>
+            <RadixDialog.Description className="sr-only">{t.editor.rail.label}</RadixDialog.Description>
+            <div className="flex min-h-0 flex-1 flex-col [&_aside]:min-h-0 [&_aside]:flex-1">
+              <Rail onNavigate={onNavigate} />
+            </div>
+          </RadixDialog.Content>
+        </RadixDialog.Overlay>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );

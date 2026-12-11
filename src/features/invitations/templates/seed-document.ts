@@ -30,6 +30,8 @@ export interface WizardInput {
   endTime?: HHmm | null;
   timezone: string;
   slug?: string;
+  /** Today in the event's time zone. With it, the default RSVP deadline never starts out already passed. */
+  today?: ISODate;
 }
 
 /** The languages most Israeli invitations are written in — their venues get a Waze button. */
@@ -203,6 +205,24 @@ const addDays = (iso: ISODate, days: number): ISODate => {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 };
+
+/** How long before the event guests are asked to answer, longest first. */
+const DEADLINE_LEADS = [14, 7, 3, 1] as const;
+
+/**
+ * The RSVP deadline a new invitation starts with: two weeks before the event, or — for an event
+ * that is closer than that — the longest lead that is still ahead of `today`. An event within a day
+ * or two gets none, so the form stays open until the hosts decide: a deadline that has already
+ * passed replaces the form with "RSVPs are closed" before a single guest has seen it.
+ */
+export function defaultRsvpDeadline(eventDate: ISODate, today?: ISODate): ISODate | null {
+  if (!today) return addDays(eventDate, -DEADLINE_LEADS[0]);
+  for (const lead of DEADLINE_LEADS) {
+    const deadline = addDays(eventDate, -lead);
+    if (deadline > today) return deadline;
+  }
+  return null;
+}
 
 /** Seals (≤ 5 glyphs) get initials — "נ&א" / "J"; wider overlays (tickets) get the name — "DANA". */
 function monogram(hosts: WizardInput['hosts'], locales: readonly Locale[], maxGlyphs: number): L10n {
@@ -523,7 +543,7 @@ export function seedDocument(
       endTime,
       hebrewDate: locales.includes('he') ? 'day' : 'off',
       timeFormat: null,
-      rsvpDeadline: saveTheDate ? null : addDays(input.date, -14),
+      rsvpDeadline: saveTheDate ? null : defaultRsvpDeadline(input.date, input.today),
     },
     theme: { fontPairId: template.fontPairs[0]!.id, palette: null },
     cover: {

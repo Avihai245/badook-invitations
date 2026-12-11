@@ -3,7 +3,11 @@ import { InvitationDocumentSchema } from '@/features/invitations/contracts/schem
 import type { EventType, L10n, Locale } from '@/features/invitations/contracts/types';
 import { visibleGlyphCount } from '@/features/invitations/lib/text';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
-import { resolveEventDefaults, seedDocument } from '@/features/invitations/templates/seed-document';
+import {
+  defaultRsvpDeadline,
+  resolveEventDefaults,
+  seedDocument,
+} from '@/features/invitations/templates/seed-document';
 
 const LOCALE_SETS: { locales: Locale[]; defaultLocale: Locale }[] = [
   { locales: ['he'], defaultLocale: 'he' },
@@ -128,5 +132,42 @@ describe('seedDocument', () => {
     const resolved = resolveEventDefaults(defaults, 'baby_shower');
     expect(resolved).toMatchObject({ eventType: 'brit', exact: false });
     expect(resolveEventDefaults(defaults, 'brit').exact).toBe(true);
+  });
+});
+
+describe('defaultRsvpDeadline', () => {
+  it('is two weeks before the event when that is still ahead', () => {
+    expect(defaultRsvpDeadline('2027-06-17')).toBe('2027-06-03');
+    expect(defaultRsvpDeadline('2027-06-17', '2027-01-01')).toBe('2027-06-03');
+    expect(defaultRsvpDeadline('2027-06-17', '2027-06-02')).toBe('2027-06-03');
+  });
+
+  it('never starts out already passed: an event closer than two weeks gets a shorter lead', () => {
+    // The day two weeks before is today or behind us → a week before; then three days; then the eve.
+    expect(defaultRsvpDeadline('2026-12-24', '2026-12-11')).toBe('2026-12-17');
+    expect(defaultRsvpDeadline('2026-12-24', '2026-12-10')).toBe('2026-12-17');
+    expect(defaultRsvpDeadline('2026-12-24', '2026-12-17')).toBe('2026-12-21');
+    expect(defaultRsvpDeadline('2026-12-24', '2026-12-21')).toBe('2026-12-23');
+  });
+
+  it('sets none for an event that is tomorrow, today or in the past', () => {
+    expect(defaultRsvpDeadline('2026-12-24', '2026-12-23')).toBeNull();
+    expect(defaultRsvpDeadline('2026-12-24', '2026-12-24')).toBeNull();
+    expect(defaultRsvpDeadline('2026-12-24', '2027-01-05')).toBeNull();
+  });
+
+  it('seeds a new invitation with it', () => {
+    const { manifest, defaults } = TEMPLATES.get('sahar-bordeaux')!;
+    const doc = seedDocument(manifest, defaults, {
+      eventType: 'wedding',
+      locales: ['he'],
+      defaultLocale: 'he',
+      hosts,
+      date: '2026-12-24',
+      startTime: '19:30',
+      timezone: 'Asia/Jerusalem',
+      today: '2026-12-11',
+    });
+    expect(doc.event.rsvpDeadline).toBe('2026-12-17');
   });
 });

@@ -40,7 +40,16 @@ type PublishResponse =
 /** A language at the end of an issue's path ('…label.ru'): the field itself is what to focus. */
 const LOCALE_SUFFIX = new RegExp(`\\.(${LOCALES.join('|')})$`);
 
-export function PublishDialog({ onClose, flush }: { onClose: () => void; flush: () => Promise<boolean> }) {
+export function PublishDialog({
+  onClose,
+  flush,
+  onPublished,
+}: {
+  onClose: () => void;
+  flush: () => Promise<boolean>;
+  /** publishing moves the row's `updatedAt`: the autosave's next save has to start from the new one */
+  onPublished?: (updatedAt: string) => void;
+}) {
   const { doc, template, meta, setMeta, publicBaseUrl, select, setShowIssues } = useEditor();
   const shareAuto = useShareAuto();
   const { t, locale: ui, plural, date } = useUi();
@@ -111,6 +120,7 @@ export function PublishDialog({ onClose, flush }: { onClose: () => void; flush: 
     });
     const body = res.body;
     if (res.ok && body?.ok) {
+      onPublished?.(body.updatedAt);
       setMeta({
         slug: body.slug,
         status: 'published',

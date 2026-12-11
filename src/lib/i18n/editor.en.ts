@@ -658,6 +658,8 @@ export const editorEn: EditorDict = {
       deadlineHelp: 'Event date: {date} · empty = no deadline',
       deadlineAfterEvent:
         'Later than the event date ({date}). If the event moved, change its date in “Event details”.',
+      deadlinePassed:
+        'This date has passed — guests see the closed message instead of the RSVP form. To reopen, pick a later date or clear it.',
     },
     cover: {
       enabled: 'Opening envelope',

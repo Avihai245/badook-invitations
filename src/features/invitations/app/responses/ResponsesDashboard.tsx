@@ -91,7 +91,8 @@ export function ResponsesDashboard({ data }: { data: DashboardData }) {
   // live stats: refresh while the tab is visible, and when the host comes back to it
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState !== 'visible') return;
+      // offline, a refresh falls back to a full page load — the browser's "no internet" page
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
       startRefresh(() => router.refresh());
     };
     const timer = window.setInterval(refresh, REFRESH_MS);

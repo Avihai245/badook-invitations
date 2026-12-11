@@ -144,7 +144,9 @@ export function GuestsScreen({
 
   const refresh = () => startRefresh(() => router.refresh());
   useEffect(() => {
-    const tick = () => document.visibilityState === 'visible' && refresh();
+    // not offline: a refresh that can't reach the server falls back to a full page load, which would
+    // replace the screen (and an open dialog) with the browser's "no internet" page
+    const tick = () => document.visibilityState === 'visible' && navigator.onLine && refresh();
     const timer = window.setInterval(tick, REFRESH_MS);
     window.addEventListener('focus', tick);
     return () => {
