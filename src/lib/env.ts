@@ -111,6 +111,9 @@ const ServerEnvSchema = z.object({
   // plan drafts and idea summaries made by the AI a day per account (feature planning_ai); the site's
   // ceiling for them is INVITES_AI_DAILY_LIMIT
   INVITES_PLANNING_AI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(10),
+  // instructions in words read by the AI a day per account (the editor's "change it in words"); the
+  // site's ceiling for them is INVITES_AI_DAILY_LIMIT
+  INVITES_EDIT_AI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(30),
 
   // ── the invitation read aloud (feature `voice`): Azure AI Speech, text to speech (REST) ──
   // without the key and region the guest's "listen" uses the device's own voice (when it has one)

@@ -17,6 +17,7 @@ import {
   Redo2,
   Send,
   Smartphone,
+  Sparkles,
   Undo2,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -43,6 +44,7 @@ export function Topbar({
   onVersions,
   onPreview,
   onComments,
+  onAssist,
 }: {
   status: SaveStatus;
   device: Device;
@@ -52,6 +54,8 @@ export function Topbar({
   onPreview: () => void;
   /** the family's review (features/review) — absent when the event doesn't have it */
   onComments?: () => void;
+  /** "change it in words" (AssistDialog) — absent where there is no model */
+  onAssist?: () => void;
 }) {
   const { doc, meta, locale, setLocale, undo, redo, canUndo, canRedo } = useEditor();
   const { t, locale: ui, plural } = useUi();
@@ -145,6 +149,20 @@ export function Topbar({
           <Redo2 className="icon-dir" />
         </IconButton>
         <div className="hidden items-center gap-2 md:flex">
+          {onAssist ? (
+            <Hint text={e.assist.openHint}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Sparkles />}
+                onClick={onAssist}
+                aria-label={e.assist.barLabel}
+                data-testid="assist-open"
+              >
+                <span className="max-xl:sr-only">{e.assist.open}</span>
+              </Button>
+            </Hint>
+          ) : null}
           <IconButton
             label={t.support.open}
             tooltip
@@ -190,6 +208,7 @@ export function Topbar({
               </IconButton>
             }
             items={[
+              ...(onAssist ? [{ label: e.assist.open, icon: <Sparkles />, onSelect: onAssist }] : []),
               { label: e.preview, icon: <Eye />, onSelect: onPreview },
               { label: e.redo, icon: <Redo2 className="icon-dir" />, onSelect: redo, disabled: !canRedo },
               { label: e.versions, icon: <History />, onSelect: onVersions },

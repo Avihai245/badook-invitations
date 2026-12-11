@@ -11,8 +11,10 @@ import { useUi } from '@/lib/i18n/client';
 import type { InvitationDocument } from '../contracts/types';
 import { loginUrl } from '../app/api';
 import { fontFaceCss, templateFontFamilies } from '../fonts';
+import type { EditResult } from '../assist/edits';
+import { AssistDialog } from './AssistDialog';
 import { Canvas, type Device } from './Canvas';
-import { OPEN_PUBLISH_EVENT } from './events';
+import { OPEN_ASSIST_EVENT, OPEN_PUBLISH_EVENT } from './events';
 import { PreviewControlsProvider } from './fields/fields';
 import { FormPanel } from './FormPanel';
 import { usePreviewChannel } from './preview/usePreviewChannel';
@@ -41,7 +43,7 @@ export function EditorShell({
 }) {
   const editor = useEditor();
   const { doc, locale, meta, setMeta, select, undo, redo, replace, apply, setRailTab } = editor;
-  const { t } = useUi();
+  const { t, plural } = useUi();
   const e = t.editor;
   const router = useRouter();
   const { toast, dismiss } = useToast();
@@ -148,6 +150,47 @@ export function EditorShell({
   const [sheet, setSheet] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [versions, setVersions] = useState(false);
+  const [assisting, setAssisting] = useState(false);
+  const canAssist = !!editor.features.assist;
+
+  // "change it in words": the form panel's line, the top bar's button
+  useEffect(() => {
+    if (!canAssist) return;
+    const open = () => setAssisting(true);
+    window.addEventListener(OPEN_ASSIST_EVENT, open);
+    return () => window.removeEventListener(OPEN_ASSIST_EVENT, open);
+  }, [canAssist]);
+
+  // the document as it is now, for the "undo" of a toast that outlives the render it was made in
+  const docNow = useRef(doc);
+  docNow.current = doc;
+  const assisted = useRef<InvitationDocument | null>(null);
+  useEffect(() => {
+    // the first document after the approved changes is theirs
+    if (assisted.current === PENDING) assisted.current = doc;
+  }, [doc]);
+  const onAssisted = (result: EditResult) => {
+    setAssisting(false);
+    assisted.current = PENDING;
+    // the first part that changed, in the form and on the page (a phone: the page)
+    if (result.focus) select({ kind: 'section', id: result.focus });
+    setMobileView('preview');
+    toast({
+      id: 'assist',
+      title: plural(e.assist.done, result.done),
+      variant: 'success',
+      duration: 12_000,
+      action: {
+        label: e.assist.undo,
+        altText: e.undo,
+        onClick: () => {
+          // only while these changes are the last thing that happened to the document
+          if (assisted.current === docNow.current) undo();
+          else toast({ title: e.assist.undoLater });
+        },
+      },
+    });
+  };
 
   // e.g. the share panel's "publish" button
   useEffect(() => {
@@ -234,6 +277,7 @@ export function EditorShell({
             onVersions={() => setVersions(true)}
             onPreview={openPreview}
             onComments={review?.access ? () => review.openDrawer() : undefined}
+            onAssist={canAssist ? () => setAssisting(true) : undefined}
           />
           {autosave.status === 'offline' ? (
             <div
@@ -296,6 +340,7 @@ export function EditorShell({
               onPublished={autosave.touched}
             />
           ) : null}
+          {assisting ? <AssistDialog onApplied={onAssisted} onClose={() => setAssisting(false)} /> : null}
           {versions ? (
             <VersionsDrawer
               onClose={() => setVersions(false)}
@@ -345,6 +390,9 @@ export function EditorShell({
     </FlushContext.Provider>
   );
 }
+
+/** Marks "the next document is the one the approved changes made" (EditorShell's `assisted`). */
+const PENDING = {} as InvitationDocument;
 
 /** Below 1024px: [עריכה | תצוגה | עיצוב | פרסום] (§9B.3-D). */
 function MobileTabs({

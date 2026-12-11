@@ -7,6 +7,7 @@ import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { borrowedCopy } from '../templates/seed-document';
 import { LOCKED_TYPES } from './catalog';
+import { openAssistDialog } from './events';
 import { sectionName, useFocusRequest } from './fields/fields';
 import { GlobalPanel } from './panels/GlobalPanels';
 import { ReviewTextsNote, SectionForm } from './panels/SectionForms';
@@ -143,6 +144,19 @@ export function FormPanel({ className }: { className?: string }) {
 
   return (
     <div ref={ref} className={className} data-testid="form-panel">
+      {features.assist ? (
+        // "change it in words": looks like the field it opens, so it reads as "write here"
+        <button
+          type="button"
+          onClick={openAssistDialog}
+          aria-label={e.assist.barLabel}
+          data-testid="assist-bar"
+          className="mb-4 flex h-11 w-full items-center gap-2 rounded-btn border border-brand-line bg-surface px-3 text-start text-[14px] text-muted shadow-sm transition-colors hover:border-brand hover:text-ink"
+        >
+          <Sparkles aria-hidden size={17} strokeWidth={1.75} className="shrink-0 text-brand" />
+          <span className="min-w-0 flex-1 truncate">{e.assist.bar}</span>
+        </button>
+      ) : null}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1">

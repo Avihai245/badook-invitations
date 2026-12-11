@@ -52,6 +52,7 @@ const artAiRequests = [];
 const planningAiRequests = [];
 const seatingAiRequests = [];
 const arrangeAiRequests = [];
+const assistAiRequests = [];
 let n = 0;
 
 const ANSWERS = [
@@ -116,6 +117,8 @@ async function answerAi(req, res) {
     return answerSeating(res, body);
   if (typeof body.system === 'string' && body.system.startsWith('You arrange the tables'))
     return answerArrange(res, body);
+  if (typeof body.system === 'string' && body.system.startsWith('You edit a digital invitation'))
+    return answerAssist(res, body);
   const photo = Array.isArray(body.messages?.[0]?.content)
     ? body.messages[0].content.find((c) => c?.type === 'image')
     : null;
@@ -306,6 +309,105 @@ function answerArrange(res, body) {
     content: [{ type: 'text', text: JSON.stringify(out) }],
     stop_reason: 'end_turn',
     usage: { input_tokens: 700, output_tokens: 120 },
+  });
+}
+
+/**
+ * "Change the invitation in words" (src/features/invitations/assist/edits.ts): a small reader of the
+ * phrases the tests write, clause by clause (split on commas) — the title of a section "X", hide a
+ * section, add questions, add a quote "X", the time HH:MM, a colour #RRGGBB; a photo is not its to change.
+ */
+function answerAssist(res, body) {
+  let task = null;
+  try {
+    task = JSON.parse(String(body.messages?.[0]?.content ?? ''));
+  } catch {
+    // not the expected request
+  }
+  assistAiRequests.push({ model: body.model, structured: !!body.output_config?.format, task });
+  const inv = task?.invitation ?? {};
+  const sections = Array.isArray(inv.sections) ? inv.sections : [];
+  const out = {
+    set: [],
+    add_sections: [],
+    remove_sections: [],
+    move_sections: [],
+    add_items: [],
+    remove_items: [],
+    colours: [],
+    font: null,
+    unclear: [],
+    reply: 'הכנתי את השינויים.',
+  };
+  const KINDS = [
+    [/ספירה|countdown/i, 'countdown'],
+    [/סיפור|story/i, 'story'],
+    [/שאלות|questions/i, 'faq'],
+    [/מתנות|gifts/i, 'gifts'],
+    [/לבוש|dress/i, 'dress_code'],
+    [/סדר|schedule/i, 'timeline'],
+  ];
+  const sectionIn = (c) => {
+    const kind = KINDS.find(([re]) => re.test(c))?.[1];
+    return kind ? sections.find((s) => s.kind === kind) : undefined;
+  };
+  for (const clause of String(task?.instruction ?? '').split(/[,،]/)) {
+    const c = clause.trim();
+    if (!c) continue;
+    const quoted = c.match(/["״“]([^"״”]+)["״”]/)?.[1];
+    const time = c.match(/\b(\d{1,2}:\d{2})\b/)?.[1];
+    const hex = c.match(/#[0-9a-f]{6}\b/i)?.[0];
+    const section = sectionIn(c);
+    if (/תמונה|photo/i.test(c)) out.unclear.push('להחליף תמונה');
+    else if (/ציטוט|quote/i.test(c) && quoted) {
+      const id = (inv.canAdd ?? []).find((x) => x.kind === 'quote')?.id ?? 'quote';
+      out.add_sections.push({ kind: 'quote', after: null, note: 'ציטוט חדש' });
+      out.set.push({ path: `sections.@${id}.data.text`, value: quoted, note: 'הטקסט של הציטוט' });
+    } else if (/למחוק|delete/i.test(c) && section)
+      out.remove_sections.push({ id: section.id, note: `מחיקת ${section.id}` });
+    else if (/להסתיר|hide/i.test(c) && section)
+      out.set.push({
+        path: `sections.@${section.id}.enabled`,
+        value: false,
+        note: `להסתיר את ${section.id}`,
+      });
+    else if (/להוסיף שאלות|add questions/i.test(c) && section?.list) {
+      out.add_items.push({
+        list: section.list,
+        replace: true,
+        items: [
+          [
+            { key: 'q', value: 'יש חניה במקום?' },
+            { key: 'a', value: 'כן, חניה חינם לכל האורחים.' },
+          ],
+          [
+            { key: 'q', value: 'יש הסעות?' },
+            { key: 'a', value: 'הסעה תצא מתל אביב בשעה 18:00.' },
+          ],
+        ],
+        note: 'שתי שאלות על חניה והסעות',
+      });
+      out.set.push({ path: `sections.@${section.id}.enabled`, value: true, note: 'להציג את השאלות' });
+    } else if (/כותרת|title/i.test(c) && section && quoted)
+      out.set.push({
+        path: `sections.@${section.id}.data.title`,
+        value: quoted,
+        note: `כותרת חדשה: ${quoted}`,
+      });
+    else if (/שעה|time/i.test(c) && time)
+      out.set.push({ path: 'event.startTime', value: time.padStart(5, '0'), note: `האירוע מתחיל ב־${time}` });
+    else if (/צבע|colour|color/i.test(c) && hex)
+      out.colours.push({ key: 'accent', value: hex, note: 'צבע חדש' });
+    else out.unclear.push(c);
+  }
+  return json(res, 200, {
+    id: `msg_e2e_assist_${assistAiRequests.length}`,
+    type: 'message',
+    role: 'assistant',
+    model: body.model,
+    content: [{ type: 'text', text: JSON.stringify(out) }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 3000, output_tokens: 200 },
   });
 }
 
@@ -552,6 +654,7 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/__ai/planning') return json(res, 200, planningAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/seating') return json(res, 200, seatingAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/arrange') return json(res, 200, arrangeAiRequests);
+  if (req.method === 'GET' && url.pathname === '/__ai/assist') return json(res, 200, assistAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/art') return json(res, 200, artAiRequests);
   if (req.method === 'POST' && url.pathname === '/v1/messages') return answerAi(req, res);
   if (req.method === 'GET' && url.pathname === '/__ai/images') return json(res, 200, imageRequests);
