@@ -58,9 +58,6 @@ export function EditorShell({
   });
   useTranslationsFlush(autosave.flush);
 
-  // The draft this screen was opened with may be behind the server's: the browser's Back brings the
-  // editor back with the props of its first load, and a tab left open doesn't know what another
-  // device saved. Catch up on arrival and whenever the page comes back into view.
   // The editor fills the screen and scrolls inside its panels: a drag past the top of one must not
   // become the browser's pull-to-refresh, which reloads the page under the host's hands.
   useEffect(() => {
@@ -72,6 +69,9 @@ export function EditorShell({
     };
   }, []);
 
+  // The draft this screen was opened with may be behind the server's: the browser's Back brings the
+  // editor back with the props of its first load, and a tab left open doesn't know what another
+  // device saved. Catch up on arrival and whenever the page comes back into view.
   const { sync } = autosave;
   const replaceRef = useRef(replace);
   replaceRef.current = replace;

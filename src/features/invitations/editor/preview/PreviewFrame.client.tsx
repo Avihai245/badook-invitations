@@ -66,6 +66,17 @@ export function PreviewFrame({
   const [pins, setPins] = useState<{ pins: LabeledPin[]; label: string }>({ pins: [], label: '' });
   const docRef = useRef<InvitationDocument | null>(null);
   docRef.current = state?.doc ?? null;
+  // A document that has arrived but isn't on the page yet, and the play that came right behind it
+  // (the editor sends the two together): the play waits for that render, or it would measure — and
+  // look for its section on — the page as it was.
+  const rendering = useRef(false);
+  const afterRender = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    rendering.current = false;
+    const run = afterRender.current;
+    afterRender.current = null;
+    run?.();
+  }, [state]);
   const pinsRef = useRef(pins.pins);
   pinsRef.current = pins.pins;
 
@@ -122,9 +133,10 @@ export function PreviewFrame({
           : null;
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         el?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-      } else if (msg.type === 'doc')
+      } else if (msg.type === 'doc') {
+        rendering.current = true;
         setState({ doc: msg.doc, locale: msg.locale, cinematic: msg.cinematic ?? true });
-      else if (msg.type === 'pins') setPins({ pins: msg.pins, label: msg.label });
+      } else if (msg.type === 'pins') setPins({ pins: msg.pins, label: msg.label });
       else if (msg.type === 'revealPin') {
         const doc = docRef.current;
         const pin = pinsRef.current.find((p) => p.id === msg.id);
@@ -161,11 +173,15 @@ export function PreviewFrame({
         };
         // a play (or the opening) still running shows the live page, which has no editing marks to
         // find the section by: back to the editing page first, then measure there
-        if (liveNow.current) {
-          setReplay(0);
-          setPlay(null);
-          requestAnimationFrame(() => requestAnimationFrame(start));
-        } else start();
+        const begin = () => {
+          if (liveNow.current) {
+            setReplay(0);
+            setPlay(null);
+            requestAnimationFrame(() => requestAnimationFrame(start));
+          } else start();
+        };
+        if (rendering.current) afterRender.current = begin;
+        else begin();
       }
     };
     window.addEventListener('message', onMessage);
