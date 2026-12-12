@@ -135,7 +135,11 @@ volumes (the built-in sender is rate-limited).
 ### Database
 
 Migrations are in [`supabase/migrations/`](supabase/migrations/) (tables, RLS, RPCs, storage buckets —
-MASTER_PROMPT §4). Apply them with the Supabase CLI (`supabase db push`) or the SQL editor, then seed:
+MASTER_PROMPT §4). On a new database, apply them with the Supabase CLI (`supabase db push`) or the
+SQL editor, then seed (below). **Production:** apply each new file by hand, one at a time, in the SQL
+editor (each one inside `begin; … commit;`). Production's migration history doesn't carry the files'
+names, so `db push` would refuse or, with `--include-all`, replay files that must stay off, such as
+`20261013000100_legal_compliance.sql` (legal v2, off until the operator's details are set). Seeding:
 
 ```bash
 npm run db:seed > seed.sql          # 8 templates + the 3 examples + a demo per template/event type
