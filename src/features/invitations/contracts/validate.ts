@@ -174,7 +174,7 @@ export const MAX_VENUES = 4;
 const OPTIONAL_TEXTS = new Set<FieldKey>(['share.ogTitle', 'share.ogDescription', 'media.alt']);
 const MIN_TEXT_CONTRAST = 4.5;
 /** Text / background pairs whose contrast a palette override is checked for. */
-const CONTRAST_PAIRS: [keyof Palette, keyof Palette][] = [
+export const CONTRAST_PAIRS: [keyof Palette, keyof Palette][] = [
   ['ink', 'bg'],
   ['inkMuted', 'bg'],
   ['accentInk', 'accent'],

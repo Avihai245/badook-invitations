@@ -12,6 +12,7 @@ import type { InvitationDocument } from '../contracts/types';
 import { loginUrl } from '../app/api';
 import { fontFaceCss, templateFontFamilies } from '../fonts';
 import type { EditResult } from '../assist/edits';
+import { AssistBar } from './AssistBar';
 import { AssistDialog } from './AssistDialog';
 import { Canvas, type Device } from './Canvas';
 import { OPEN_ASSIST_EVENT, OPEN_PUBLISH_EVENT } from './events';
@@ -43,7 +44,7 @@ export function EditorShell({
 }) {
   const editor = useEditor();
   const { doc, locale, meta, setMeta, select, undo, redo, replace, apply, setRailTab } = editor;
-  const { t, plural } = useUi();
+  const { t, fmt, plural, locale: ui } = useUi();
   const e = t.editor;
   const router = useRouter();
   const { toast, dismiss } = useToast();
@@ -151,9 +152,11 @@ export function EditorShell({
   const [publishing, setPublishing] = useState(false);
   const [versions, setVersions] = useState(false);
   const [assisting, setAssisting] = useState(false);
+  // what the host wrote there: closing the dialog doesn't lose it, approving clears it
+  const [asked, setAsked] = useState('');
   const canAssist = !!editor.features.assist;
 
-  // "change it in words": the form panel's line, the top bar's button
+  // "write what to change": the one line that opens it (AssistBar)
   useEffect(() => {
     if (!canAssist) return;
     const open = () => setAssisting(true);
@@ -169,8 +172,9 @@ export function EditorShell({
     // the first document after the approved changes is theirs
     if (assisted.current === PENDING) assisted.current = doc;
   }, [doc]);
-  const onAssisted = (result: EditResult) => {
+  const onAssisted = (result: EditResult, where: string[]) => {
     setAssisting(false);
+    setAsked('');
     assisted.current = PENDING;
     // the first part that changed, in the form and on the page (a phone: the page)
     if (result.focus) select({ kind: 'section', id: result.focus });
@@ -178,8 +182,13 @@ export function EditorShell({
     toast({
       id: 'assist',
       title: plural(e.assist.done, result.done),
+      description: where.length
+        ? fmt(e.assist.doneIn, {
+            list: new Intl.ListFormat(ui === 'he' ? 'he' : 'en', { type: 'conjunction' }).format(where),
+          })
+        : undefined,
       variant: 'success',
-      duration: 12_000,
+      duration: 8_000,
       action: {
         label: e.assist.undo,
         altText: e.undo,
@@ -277,8 +286,13 @@ export function EditorShell({
             onVersions={() => setVersions(true)}
             onPreview={openPreview}
             onComments={review?.access ? () => review.openDrawer() : undefined}
-            onAssist={canAssist ? () => setAssisting(true) : undefined}
           />
+          {canAssist && !desktop ? (
+            // a phone: over the form and the page alike (a wide screen has it at the top of the form)
+            <div className="border-b border-line bg-surface px-3 py-2">
+              <AssistBar />
+            </div>
+          ) : null}
           {autosave.status === 'offline' ? (
             <div
               role="status"
@@ -340,7 +354,14 @@ export function EditorShell({
               onPublished={autosave.touched}
             />
           ) : null}
-          {assisting ? <AssistDialog onApplied={onAssisted} onClose={() => setAssisting(false)} /> : null}
+          {assisting ? (
+            <AssistDialog
+              text={asked}
+              onText={setAsked}
+              onApplied={onAssisted}
+              onClose={() => setAssisting(false)}
+            />
+          ) : null}
           {versions ? (
             <VersionsDrawer
               onClose={() => setVersions(false)}

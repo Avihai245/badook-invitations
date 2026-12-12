@@ -17,8 +17,10 @@ export function assistDeps(host: Pick<HostDeps, 'features'>): AssistDeps {
   return {
     draft: async (id, ownerId) => (await hostDb.get(id, ownerId))?.draft ?? null,
     template: getTemplate,
-    liveGallery: async (id) =>
-      (await (host.features ? host.features(id) : featuresFor(id))).has('live_gallery'),
+    features: async (id) => {
+      const has = await (host.features ? host.features(id) : featuresFor(id));
+      return { liveGallery: has.has('live_gallery'), cinematic: has.has('cinematic') };
+    },
     ai: assistAi(translateAi(), ask, EDIT_PROMPT, EDIT_SCHEMA),
     async rateHit(key, limit, windowSeconds) {
       const { data, error } = await serviceDb().rpc('gallery_rate_hit', {

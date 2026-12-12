@@ -12,7 +12,12 @@ import {
   type EditOp,
 } from '@/features/invitations/assist/edits';
 import { ASSIST_TEXT_MAX } from '@/features/invitations/assist/limits';
-import { editInWords, type AssistAi, type AssistDeps } from '@/features/invitations/assist/server';
+import {
+  DIGEST_MAX,
+  editInWords,
+  type AssistAi,
+  type AssistDeps,
+} from '@/features/invitations/assist/server';
 import { InvitationDocumentSchema } from '@/features/invitations/contracts/schemas';
 import type { InvitationDocument, Section } from '@/features/invitations/contracts/types';
 import { validateDocument } from '@/features/invitations/contracts/validate';
@@ -30,9 +35,12 @@ const OWNER = '22222222-2222-4222-8222-222222222222';
 
 const entry = TEMPLATES.get('sahar-bordeaux')!;
 const ctx: EditContext = { template: entry.manifest, defaults: entry.defaults, liveGallery: false };
-const seed = (locales: ('he' | 'en')[] = ['he']): InvitationDocument =>
+const seed = (
+  locales: ('he' | 'en')[] = ['he'],
+  eventType: InvitationDocument['eventType'] = 'wedding',
+): InvitationDocument =>
   seedDocument(entry.manifest, entry.defaults, {
-    eventType: 'wedding',
+    eventType,
     locales,
     defaultLocale: 'he',
     hosts: { primary: { he: 'נועה', en: 'Noa' }, secondary: { he: 'איתי', en: 'Itay' } },
@@ -78,16 +86,40 @@ describe('what the model is shown (editFields / editDigest)', () => {
     expect(fields.has('sections.@hero.enabled')).toBe(false);
     expect(fields.has('sections.@footer.enabled')).toBe(false);
     expect(fields.has('sections.@story.enabled')).toBe(true);
+    // the music is chosen in its own panel
+    expect(paths.filter((p) => p.startsWith('music'))).toEqual([]);
+  });
+
+  it('offers a second host only where the event has two, and no opening looks without the plan for them', () => {
+    expect(fields.has('hosts.secondary')).toBe(true);
+    const one = editFields(seed(['he'], 'bar_mitzvah'), 'he');
+    expect(one.has('hosts.primary')).toBe(true);
+    expect(one.has('hosts.secondary')).toBe(false);
+    expect(one.has('hosts.joiner')).toBe(false);
+    const plain = [...editFields(doc, 'he', { cinematic: false }).keys()];
+    expect(plain.filter((p) => p.split('.').includes('opening'))).toEqual([]);
+  });
+
+  it('gives a number its range', () => {
+    const adults = [...fields.values()].find((f) => f.path.endsWith('maxAdults'));
+    if (adults) expect(adults).toMatchObject({ kind: 'number', min: 1, max: 10 });
   });
 
   it('describes the sections, what can be added (with the id it will get), the colours and the fonts', () => {
     const d = editDigest(doc, ctx, 'he');
     expect(d.sections[0]).toEqual({ id: 'hero', kind: 'hero', shown: true, fixed: true });
+    expect(d.sections.find((s) => s.id === 'story')).toMatchObject({ kind: 'story', shown: true });
+    expect(d.sections.find((s) => s.id === 'story')?.title).toBeTruthy();
     expect(d.sections.find((s) => s.id === 'faq')).toMatchObject({
       list: 'sections.@faq.data.items',
       item: ['q', 'a'],
     });
-    expect(d.canAdd.find((c) => c.kind === 'quote')).toEqual({ kind: 'quote', id: 'quote' });
+    // a section to add comes with the id it will get and what of it can be set in the same answer
+    expect(d.canAdd.find((c) => c.kind === 'quote')).toEqual({
+      kind: 'quote',
+      id: 'quote',
+      fields: ['enabled', 'data.text', 'data.attribution'],
+    });
     expect(d.canAdd.find((c) => c.kind === 'story')?.id).toBe('story-2');
     // a section there can be only one of, and one this event doesn't have, are not offered
     expect(d.canAdd.some((c) => c.kind === 'rsvp')).toBe(false);
@@ -95,6 +127,16 @@ describe('what the model is shown (editFields / editDigest)', () => {
     expect(Object.keys(d.colours).sort()).toEqual([...entry.manifest.tokens.editablePaletteKeys].sort());
     expect(d.fonts).toContain(d.font);
     expect(d.fields.every((f) => !('at' in f))).toBe(true);
+    // what a new colour has to stay readable against
+    expect(d.contrast).toContainEqual(['accentInk', 'accent']);
+    expect(d.fixedColours).toMatchObject({ accentInk: '#FFFFFF' });
+    expect(d.otherLanguages).toEqual([]);
+    expect(editDigest(seed(['he', 'en']), ctx, 'he').otherLanguages).toEqual(['en']);
+    // the schedule's icons are listed once, not on every item
+    expect(d.icons).toContain('glass');
+    expect(d.fields.find((f) => f.path === 'sections.@timeline.data.items.@t1.icon')).not.toHaveProperty(
+      'options',
+    );
   });
 
   it('the prompt and the schema name every change the answer may carry', () => {
@@ -169,6 +211,42 @@ describe('the answer made safe (tidyEdits)', () => {
     expect(a.ops.find((o) => o.op === 'colours')).toMatchObject({ values: { accent: '#112233' } });
     expect(a.unclear).toEqual(['להחליף את התמונה']);
     expect(a.reply).toBe('הכנתי');
+  });
+
+  it('reads the shapes a model without the schema answers in', () => {
+    const a = tidyEdits({
+      add_sections: ['quote', { kind: 'menu' }, { kind: 'menu' }],
+      remove_sections: ['gifts'],
+      remove_items: ['sections.@timeline.data.items.@t5'],
+      add_items: [{ list: 'sections.@faq.data.items', items: [{ q: 'יש חניה?', a: 'כן' }] }],
+      colours: { accent: '#112233', bg: 'cream' },
+      reply: 'x'.repeat(900),
+    })!;
+    expect(a.ops.map((o) => o.op)).toEqual([
+      'add_section',
+      'add_section',
+      'remove_section',
+      'remove_item',
+      'add_items',
+      'colours',
+    ]);
+    expect(a.ops.find((o) => o.op === 'add_items')).toMatchObject({
+      replace: false,
+      items: [{ q: 'יש חניה?', a: 'כן' }],
+    });
+    expect(a.reply.length).toBeLessThanOrEqual(400);
+  });
+
+  it('answers each colour as a change of its own, so one that cannot be read does not take the others with it', () => {
+    const a = tidyEdits({
+      colours: [
+        { key: 'accent', value: '#112233', note: 'כהה' },
+        { key: 'bg', value: '#FFFDF8', note: 'רקע' },
+        { key: 'accent', value: '#445566', note: 'שוב' },
+      ],
+    })!;
+    expect(a.ops).toHaveLength(2);
+    expect(a.ops.map((o) => (o.op === 'colours' ? Object.keys(o.values) : []))).toEqual([['accent'], ['bg']]);
   });
 
   it('caps the number of changes and the length of a note', () => {
@@ -298,6 +376,7 @@ describe('what the answer does to the invitation (applyEdits)', () => {
         { op: 'remove_section', id: 'nope', note: '' },
         { op: 'move_section', id: 'faq', after: 'hero', note: '' },
         { op: 'move_section', id: 'footer', after: 'hero', note: '' },
+        // "last" is said as "after the closing": the last place there is, just before it
         { op: 'move_section', id: 'story', after: 'footer', note: '' },
         { op: 'move_section', id: 'faq', after: 'hero', note: '' },
       ),
@@ -309,13 +388,13 @@ describe('what the answer does to the invitation (applyEdits)', () => {
       'unknown',
       'ok',
       'fixed',
-      'fixed',
+      'ok',
       'same',
     ]);
     const ids = res.doc.sections.map((s) => s.id);
     expect(ids).not.toContain('gifts');
     expect(ids.slice(0, 2)).toEqual(['hero', 'faq']);
-    expect(ids.at(-1)).toBe('footer');
+    expect(ids.slice(-2)).toEqual(['story', 'footer']);
   });
 
   it('adds list items — replacing the examples when asked — and removes one', () => {
@@ -383,12 +462,158 @@ describe('what the answer does to the invitation (applyEdits)', () => {
     );
   });
 
+  it('a text emptied is "no text", not a text still to write — publishing is not held up by it', () => {
+    const doc = seed();
+    const before = validateDocument(doc, entry.manifest, { mode: 'publish' }).errors.length;
+    const res = applyEdits(doc, ctx, answer(set('sections.@hero.data.eyebrow', '')), 'he');
+    expect(res.lines.map((l) => (l.ok ? 'ok' : l.reason))).toEqual(['ok']);
+    expect(section<'hero'>(res.doc, 'hero').data.eyebrow ?? null).toBeNull();
+    expect(validateDocument(res.doc, entry.manifest, { mode: 'publish' }).errors.length).toBe(before);
+    // with another language still written, only this one is emptied
+    const two = seed(['he', 'en']);
+    const kept = applyEdits(two, ctx, answer(set('sections.@hero.data.eyebrow', '')), 'he');
+    expect(section<'hero'>(kept.doc, 'hero').data.eyebrow).toMatchObject({
+      he: '',
+      en: section<'hero'>(two, 'hero').data.eyebrow!.en,
+    });
+  });
+
+  it('a rewrite keeps what fills in by itself, and counts it as the text it becomes', () => {
+    const doc = seed();
+    const res = applyEdits(
+      doc,
+      ctx,
+      answer(
+        set('sections.@story.data.body', 'ב־17 ביוני 2027 אנחנו מתחתנים!'),
+        set('sections.@story.data.body', 'ב־{date} אנחנו מתחתנים, ואתם איתנו.'),
+        set('sections.@rsvp.data.subtitle', ''),
+      ),
+      'he',
+    );
+    expect(res.lines.map((l) => (l.ok ? 'ok' : l.reason))).toEqual(['placeholder', 'ok', 'ok']);
+    expect(section<'text'>(res.doc, 'story').data.body!.he).toContain('{date}');
+  });
+
+  it('a section added where the plan has no cinematic looks carries none (the save would be refused)', () => {
+    const doc = seed();
+    const plain = { ...ctx, cinematic: false };
+    const res = applyEdits(
+      doc,
+      plain,
+      answer(
+        { op: 'add_section', kind: 'quote', after: null, note: '' },
+        { op: 'add_section', kind: 'menu', after: null, note: '' },
+      ),
+      'he',
+    );
+    expect(res.done).toBe(2);
+    for (const id of ['quote', 'menu']) {
+      const added = section(res.doc, id) as unknown as Record<string, unknown>;
+      expect(added.presentation ?? null).toBeNull();
+    }
+    expect(valid(res.doc)).toBe(true);
+  });
+
+  it('a list keeps its limits: a text too long, rows that are no rows, a list that is full', () => {
+    const doc = seed();
+    const row = (n: number) => ({ q: `שאלה ${n}`, a: 'תשובה' });
+    const res = applyEdits(
+      doc,
+      ctx,
+      answer(
+        {
+          op: 'add_items',
+          list: 'sections.@faq.data.items',
+          replace: false,
+          items: [{ nope: 'x' }],
+          note: '',
+        },
+        {
+          op: 'add_items',
+          list: 'sections.@timeline.data.items',
+          replace: false,
+          items: [{ time: '23:30', label: 'קינוחים, קפה ומשהו מתוק לדרך הביתה' }],
+          note: '',
+        },
+        {
+          op: 'add_items',
+          list: 'sections.@faq.data.items',
+          replace: false,
+          items: Array.from({ length: 23 }, (_, i) => row(i)),
+          note: '',
+        },
+        { op: 'add_items', list: 'sections.@faq.data.items', replace: false, items: [row(99)], note: '' },
+      ),
+      'he',
+    );
+    expect(res.lines.map((l) => (l.ok ? 'ok' : l.reason))).toEqual(['invalid', 'too_long', 'ok', 'full']);
+    expect(res.lines[2]).toMatchObject({ ok: true, dropped: 3 });
+    expect(section<'faq'>(res.doc, 'faq').data.items).toHaveLength(20);
+  });
+
+  it('a list replaced keeps the rows it names again as they were: their id, their other languages', () => {
+    const base = seed(['he', 'en']);
+    const first = applyEdits(
+      base,
+      ctx,
+      answer({
+        op: 'add_items',
+        list: 'sections.@faq.data.items',
+        replace: false,
+        items: [
+          { q: 'יש חניה?', a: 'כן' },
+          { q: 'יש הסעות?', a: 'לא' },
+        ],
+        note: '',
+      }),
+      'he',
+    ).doc;
+    const withEnglish: InvitationDocument = {
+      ...first,
+      sections: first.sections.map((s) =>
+        s.type === 'faq'
+          ? {
+              ...s,
+              data: {
+                ...s.data,
+                items: s.data.items.map((i) => ({ ...i, q: { ...i.q, en: 'Q' }, a: { ...i.a, en: 'A' } })),
+              },
+            }
+          : s,
+      ),
+    };
+    const ids = section<'faq'>(withEnglish, 'faq').data.items.map((i) => i.id);
+    const res = applyEdits(
+      withEnglish,
+      ctx,
+      answer({
+        op: 'add_items',
+        list: 'sections.@faq.data.items',
+        replace: true,
+        items: [
+          { q: 'מה ללבוש?', a: 'חגיגי' },
+          { q: 'יש חניה?', a: 'כן, חינם' },
+        ],
+        note: '',
+      }),
+      'he',
+    );
+    expect(res.lines[0]).toMatchObject({ ok: true, replaced: 2 });
+    const items = section<'faq'>(res.doc, 'faq').data.items;
+    expect(items.map((i) => i.q.he)).toEqual(['מה ללבוש?', 'יש חניה?']);
+    expect(items[1]).toMatchObject({ id: ids[0], q: { en: 'Q' }, a: { he: 'כן, חינם', en: 'A' } });
+    expect(new Set(items.map((i) => i.id)).size).toBe(2);
+    expect(valid(res.doc)).toBe(true);
+  });
+
   it("changes only the design's own colours, and not into ones text can't be read in", () => {
     const doc = seed();
     const res = applyEdits(
       doc,
       ctx,
       answer(
+        // a bright gold under the white text of a button can't be read; a deep one can
+        { op: 'colours', values: { accent: '#D4AF37' }, note: 'זהב בהיר' },
         { op: 'colours', values: { accent: '#7A5C1E' }, note: 'זהב' },
         { op: 'colours', values: { ink: '#FBF8F4' }, note: 'בהיר' },
         { op: 'colours', values: { surface: '#000000' } as never, note: '' },
@@ -400,6 +625,7 @@ describe('what the answer does to the invitation (applyEdits)', () => {
       'he',
     );
     expect(res.lines.map((l) => (l.ok ? 'ok' : l.reason))).toEqual([
+      'unreadable',
       'ok',
       'unreadable',
       'unknown',
@@ -467,7 +693,8 @@ describe('POST /api/invitations/:id/assist (editInWords)', () => {
     const d: AssistDeps = {
       draft: async (id, owner) => (id === ID && owner === OWNER ? seed() : null),
       template: (id) => TEMPLATES.get(id),
-      liveGallery: async () => false,
+      features: async () => ({ liveGallery: false, cinematic: false }),
+      now: () => new Date('2027-03-01T22:30:00Z'),
       ai: { edit },
       rateHit,
       rateKey: (scope, value) => `${scope}:${value}`,
@@ -483,12 +710,12 @@ describe('POST /api/invitations/:id/assist (editInWords)', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ ok: true, locale: 'he' });
     expect((res.body.answer as EditAnswer).ops).toHaveLength(1);
-    const sent = edit.mock.calls[0]![0] as {
-      text: string;
-      language: string;
-      invitation: { fields: unknown[] };
-    };
+    const sent = edit.mock.calls[0]![0]!;
     expect(sent.language).toBe('Hebrew');
+    expect(sent.hostLanguage).toBe('Hebrew');
+    // the day it is where the event is (past midnight there), and the weekday of the event
+    expect(sent.today).toBe('2027-03-02');
+    expect(sent.eventWeekday).toBe('Thursday');
     expect(sent.invitation.fields.length).toBeGreaterThan(20);
     expect(JSON.stringify(sent.invitation)).not.toContain('"share"');
     expect(rateHit.mock.calls.map((c) => c[0])).toEqual([`account:${OWNER}`, 'site:all']);
@@ -520,21 +747,60 @@ describe('POST /api/invitations/:id/assist (editInWords)', () => {
     const none = deps({ ai: null });
     expect((await editInWords(OWNER, ID, { text: 'לשנות' }, none.d)).body.code).toBe('ai_unavailable');
     expect(none.rateHit).not.toHaveBeenCalled();
-    const limited = deps({ rateHit: vi.fn(async (key: string) => !key.startsWith('account')) });
+    // a host past their own number never touches the number every host shares
+    const mine = vi.fn(async (key: string) => !key.startsWith('account'));
+    const limited = deps({ rateHit: mine });
     const res = await editInWords(OWNER, ID, { text: 'לשנות' }, limited.d);
     expect(res.status).toBe(429);
+    expect(mine.mock.calls.map((c) => c[0])).toEqual([`account:${OWNER}`]);
     expect(limited.edit).not.toHaveBeenCalled();
+    const site = deps({ rateHit: vi.fn(async (key: string) => key.startsWith('account')) });
+    expect((await editInWords(OWNER, ID, { text: 'לשנות' }, site.d)).status).toBe(429);
+    expect(site.edit).not.toHaveBeenCalled();
   });
 
-  it('422 when the model declines, or when nothing in its answer can be done', async () => {
+  it('413 for an invitation too long to answer whole, before anything is counted', async () => {
+    const long = seed();
+    const huge: InvitationDocument = {
+      ...long,
+      sections: long.sections.map((s) =>
+        s.type === 'faq'
+          ? {
+              ...s,
+              data: {
+                ...s.data,
+                items: Array.from({ length: 20 }, (_, i) => ({
+                  id: `q${i}`,
+                  q: { he: `שאלה ${i}` },
+                  a: { he: 'ת'.repeat(Math.ceil(DIGEST_MAX / 20)) },
+                })),
+              },
+            }
+          : s,
+      ),
+    };
+    const { d, edit, rateHit } = deps({ draft: async () => huge });
+    const res = await editInWords(OWNER, ID, { text: 'לשנות' }, d);
+    expect(res).toMatchObject({ status: 413, body: { code: 'too_large' } });
+    expect(rateHit).not.toHaveBeenCalled();
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('422 when the model declines or its answer is none, 504 when it takes too long', async () => {
     const refused = deps({ ai: { edit: async () => ({ status: 'refused' as const }) } });
     expect((await editInWords(OWNER, ID, { text: 'לשנות' }, refused.d)).body.code).toBe('refused');
     const failed = deps({ ai: { edit: async () => ({ status: 'error' as const, error: 'x' }) } });
     expect((await editInWords(OWNER, ID, { text: 'לשנות' }, failed.d)).status).toBe(502);
     const junk = deps({}, { hello: 'world' });
     expect((await editInWords(OWNER, ID, { text: 'לשנות' }, junk.d)).body.code).toBe('not_understood');
+    const slow = deps({ ai: { edit: async () => ({ status: 'error' as const, error: 'timeout' }) } });
+    expect(await editInWords(OWNER, ID, { text: 'לשנות' }, slow.d)).toMatchObject({
+      status: 504,
+      body: { code: 'ai_slow' },
+    });
+    // understood, but the editor will turn it down: the host is shown why, change by change
     const nowhere = deps({}, { set: [{ path: 'share.slug', value: 'mine' }] });
-    expect((await editInWords(OWNER, ID, { text: 'לשנות' }, nowhere.d)).body.code).toBe('not_understood');
+    expect((await editInWords(OWNER, ID, { text: 'לשנות' }, nowhere.d)).status).toBe(200);
     // "that is not mine to change" is an answer
     const unclear = deps({}, { unclear: ['להחליף את התמונה'] });
     expect((await editInWords(OWNER, ID, { text: 'להחליף תמונה' }, unclear.d)).status).toBe(200);
@@ -542,7 +808,9 @@ describe('POST /api/invitations/:id/assist (editInWords)', () => {
 
   it('writes in the language asked for only when the invitation has it', async () => {
     const { d, edit } = deps();
-    await editInWords(OWNER, ID, { text: 'make it warmer', locale: 'en' }, d);
-    expect((edit.mock.calls[0]![0] as { language: string }).language).toBe('Hebrew');
+    await editInWords(OWNER, ID, { text: 'make it warmer', locale: 'en', ui: 'en' }, d);
+    expect(edit.mock.calls[0]![0]!.language).toBe('Hebrew');
+    // the notes and the reply are in the language of the host's screen
+    expect(edit.mock.calls[0]![0]!.hostLanguage).toBe('English');
   });
 });

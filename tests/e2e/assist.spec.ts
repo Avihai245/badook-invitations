@@ -85,11 +85,18 @@ test.describe('the editor: change the invitation in words', () => {
     expect(sectionOf(before, 'countdown').enabled).toBe(true);
     expect(sectionOf(before, 'faq').enabled).toBe(false);
 
-    // the line above the form reads as "write here" and opens the dialog; nothing fits on its own yet
+    // the one line that reads as "write here" opens the dialog; an empty page has ideas to start from
+    await expect(page.getByTestId('assist-bar')).toHaveCount(1);
     await page.getByTestId('assist-bar').click();
-    const dialog = page.getByRole('dialog', { name: 'שינוי בהזמנה, במילים' });
+    const dialog = page.getByRole('dialog', { name: 'מה לשנות בהזמנה?' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId('assist-ask')).toBeDisabled();
+    await expect(dialog.getByText('רעיונות להתחלה')).toBeVisible();
+    await expect(dialog).toContainText('נשלחים לשירות בינה מלאכותית');
+    await dialog.getByRole('button', { name: 'לשנות את שעת האירוע ל־19:30' }).click();
+    await expect(dialog.getByTestId('assist-text')).toHaveValue('לשנות את שעת האירוע ל־19:30');
+    // with words of the host's own, the ideas are out of the way
+    await expect(dialog.getByText('רעיונות להתחלה')).toBeHidden();
     await dialog
       .getByTestId('assist-text')
       .fill('הכותרת של הסיפור "הדרך שלנו", להסתיר את הספירה, להוסיף שאלות, להחליף תמונה');
@@ -101,7 +108,15 @@ test.describe('the editor: change the invitation in words', () => {
     await expect(preview).toContainText('זה מה שישתנה:');
     await expect(preview).toContainText('כותרת חדשה: הדרך שלנו');
     await expect(preview).toContainText('שתי שאלות על חניה והסעות');
-    await expect(preview).toContainText('לא בוצע: "להחליף תמונה"');
+    // where each change is, and the new value itself — not only the model's word for it
+    await expect(preview).toContainText('הסיפור שלנו:');
+    await expect(preview).toContainText('ספירה לאחור:');
+    await expect(preview).toContainText('יוסתר מההזמנה');
+    await expect(preview).toContainText('יש חניה במקום?');
+    await expect(preview).toContainText('זה לא ישתנה:');
+    await expect(preview).toContainText('להחליף תמונה');
+    await expect(preview).toContainText('את זה לא הבנו, או שאי אפשר לשנות מכאן');
+    await expect(dialog.getByTestId('assist-apply')).toHaveText('לאשר 4 שינויים');
     expect(sectionOf(await draft(page, id), 'story').data.title?.he).not.toBe('הדרך שלנו');
     if (mobile) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -112,6 +127,7 @@ test.describe('the editor: change the invitation in words', () => {
     await dialog.getByTestId('assist-apply').click();
     await expect(dialog).toBeHidden();
     await expect(toast(page, '4 שינויים בוצעו')).toBeVisible();
+    await expect(toast(page, '4 שינויים בוצעו')).toContainText('השתנו:');
     await saved(page);
     const after = await draft(page, id);
     expect(sectionOf(after, 'story').data.title?.he).toBe('הדרך שלנו');
@@ -140,18 +156,21 @@ test.describe('the editor: change the invitation in words', () => {
     expect(errors).toEqual([]);
   });
 
-  test('words that change nothing say so; the top bar opens it too', async ({ page }, testInfo) => {
+  test('words that change nothing say so, and closing the dialog keeps what was written', async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
-    const mobile = testInfo.project.name === 'mobile';
     await signUp(page);
     const { id } = await createInvitation(page);
     await open(page, `/app/invitations/${id}/edit`);
-    if (mobile) {
-      await page.getByRole('button', { name: 'פעולות נוספות' }).click();
-      await page.getByRole('menuitem', { name: 'שינוי במילים' }).click();
-    } else await page.getByTestId('assist-open').click();
-    const dialog = page.getByRole('dialog', { name: 'שינוי בהזמנה, במילים' });
+    await page.getByTestId('assist-bar').click();
+    const dialog = page.getByRole('dialog', { name: 'מה לשנות בהזמנה?' });
     await dialog.getByTestId('assist-text').fill('להחליף תמונה');
+    // closed by mistake: the words are still there
+    await dialog.getByTestId('assist-cancel').click();
+    await expect(dialog).toBeHidden();
+    await page.getByTestId('assist-bar').click();
+    await expect(dialog.getByTestId('assist-text')).toHaveValue('להחליף תמונה');
     await dialog.getByTestId('assist-ask').click();
     const preview = dialog.getByTestId('assist-preview');
     await expect(preview).toContainText('אין כאן שינוי לבצע');
@@ -161,6 +180,7 @@ test.describe('the editor: change the invitation in words', () => {
     await expect(dialog.getByTestId('assist-text')).toHaveValue('להחליף תמונה');
     await dialog.getByTestId('assist-text').fill('בלה בלה בלה');
     await dialog.getByTestId('assist-ask').click();
-    await expect(dialog.getByTestId('assist-preview')).toContainText('לא בוצע: "בלה בלה בלה"');
+    await expect(dialog.getByTestId('assist-preview')).toContainText('בלה בלה בלה');
+    await expect(dialog.getByTestId('assist-preview')).toContainText('זה לא ישתנה:');
   });
 });
