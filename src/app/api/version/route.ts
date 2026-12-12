@@ -10,7 +10,16 @@ export const dynamic = 'force-dynamic';
  */
 export function GET() {
   return NextResponse.json(
-    { commit: process.env.NEXT_PUBLIC_BUILD_COMMIT ?? null, agent: agentAvailable() },
+    { commit: process.env.NEXT_PUBLIC_BUILD_COMMIT ?? null, agent: agentState() },
     { headers: { 'cache-control': 'no-store' } },
   );
+}
+
+/** null when the settings can't be read: the build's commit is answered whatever happens */
+function agentState(): boolean | null {
+  try {
+    return agentAvailable();
+  } catch {
+    return null;
+  }
 }

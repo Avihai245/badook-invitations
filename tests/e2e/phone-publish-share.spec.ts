@@ -87,31 +87,63 @@ test('the sections reorder by a touch drag on the handle, and the order is saved
     );
   const before = await names();
 
-  // the handle is small to the eye but takes a finger: the row's whole height
-  const target = await handles.first().evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const after = getComputedStyle(el, '::after');
-    return { h: r.height + parseFloat(after.top) * -1 + parseFloat(after.bottom) * -1 };
+  // the handle is small to the eye but takes a finger: from the row's edge, over its whole height —
+  // and the section's name, right after it, is still the name
+  const hits = await handles.first().evaluate((el) => {
+    const row = el.parentElement!.getBoundingClientRect();
+    const name = el.nextElementSibling as HTMLElement;
+    const n = name.getBoundingClientRect();
+    const rtl = getComputedStyle(el).direction === 'rtl';
+    const edge = rtl ? row.right - 2 : row.left + 2;
+    const intoName = rtl ? n.right - 2 : n.left + 2;
+    const at = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('button');
+    return {
+      edgeTop: at(edge, row.top + 2) === el,
+      edgeBottom: at(edge, row.bottom - 2) === el,
+      name: at(intoName, row.top + row.height / 2) === name,
+    };
   });
-  expect(target.h).toBeGreaterThanOrEqual(44);
+  expect(hits).toEqual({ edgeTop: true, edgeBottom: true, name: true });
 
-  // a real touch drag (touch events, as a finger sends them): the first section to the third's place
-  const boxes = await handles.evaluateAll((els) =>
-    els.map((e) => {
-      const r = e.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    }),
-  );
-  const [from, to] = [boxes[0]!, boxes[2]!];
+  // real touch events, as a finger sends them
   const cdp = await context.newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
-  await touch('touchStart', from.x, from.y);
-  for (let i = 1; i <= 12; i++) {
-    await touch('touchMove', from.x, from.y + ((to.y - from.y) * i) / 12 + 4);
-    await page.waitForTimeout(30);
-  }
-  await touch('touchEnd');
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+    });
+  // where a finger lands near a row's edge (inside the handle's touch area, not on the icon)
+  const grips = await handles.evaluateAll((els) =>
+    els.map((e) => {
+      const row = e.parentElement!.getBoundingClientRect();
+      const rtl = getComputedStyle(e).direction === 'rtl';
+      return { x: rtl ? row.right - 4 : row.left + 4, y: row.top + 6, mid: row.top + row.height / 2 };
+    }),
+  );
+  const drag = async (from: { x: number; y: number }, toY: number, holdMs: number) => {
+    await touch('touchStart', from.x, from.y);
+    if (holdMs) await page.waitForTimeout(holdMs);
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', from.x, from.y + ((toY - from.y) * i) / 12);
+      await page.waitForTimeout(holdMs ? 30 : 8);
+    }
+    await touch('touchEnd');
+  };
+
+  // a quick swipe along the edge scrolls; it never moves a section
+  await drag(grips[0]!, grips[3]!.mid, 0);
+  await page.waitForTimeout(500);
+  expect(await names()).toEqual(before);
+
+  // press and hold, then drag: the first section to the third's place
+  const now = await handles.evaluateAll((els) =>
+    els.map((e) => {
+      const row = e.parentElement!.getBoundingClientRect();
+      const rtl = getComputedStyle(e).direction === 'rtl';
+      return { x: rtl ? row.right - 4 : row.left + 4, y: row.top + 6, mid: row.top + row.height / 2 };
+    }),
+  );
+  await drag(now[0]!, now[2]!.mid + 4, 350);
 
   const expected = [before[1], before[2], before[0], ...before.slice(3)];
   await expect.poll(names).toEqual(expected);
