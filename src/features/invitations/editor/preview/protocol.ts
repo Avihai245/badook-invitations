@@ -65,4 +65,5 @@ export function closestRenderedPath(path: string, has: (p: string) => boolean): 
  * choice, the steppers, the fields), a question that opens. A phone has the form and the page take
  * turns, so flipping to the form on such a tap throws the host out of what they were trying.
  */
-export const TRYING = 'form, summary, [aria-expanded], input, select, textarea, label';
+export const TRYING =
+  'form, [data-insight-area="rsvp"], summary, [aria-expanded], input, select, textarea, label';
