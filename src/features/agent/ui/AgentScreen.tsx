@@ -115,6 +115,7 @@ function Screen({ persist }: { persist: boolean }) {
       ref={root}
       className="agent-screen flex h-dvh flex-col overflow-hidden bg-canvas text-ink"
       data-testid="agent-screen"
+      data-ready={agent.ready ? 'true' : undefined}
     >
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 sm:px-4">
         <Link

@@ -113,6 +113,8 @@ interface AgentApi {
   userId: string;
   event: EventData | null;
   items: ThreadItem[];
+  /** the browser's copy of the conversation was read (what is on the screen is all there is) */
+  ready: boolean;
   /** a thread from an earlier visit is on the screen */
   restored: boolean;
   /** how many of the lines on the screen came from an earlier visit */
@@ -816,6 +818,7 @@ export function AgentProvider({
     userId,
     event,
     items,
+    ready: loaded,
     restored,
     restoredCount,
     busy,

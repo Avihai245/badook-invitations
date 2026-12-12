@@ -27,6 +27,9 @@ async function sql<T = Record<string, unknown>>(text: string, params: unknown[] 
 async function open(page: Page, url: string) {
   const res = await page.goto(url);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  // an agent screen: the conversation kept in this browser is on the screen before anything is counted
+  if (/\/agent(?:[?#]|$)/.test(url))
+    await page.locator('[data-testid="agent-screen"][data-ready="true"]').waitFor({ state: 'attached' });
   return res;
 }
 
@@ -252,6 +255,8 @@ test.describe('the smart agent', () => {
     // the conversation is this browser's: there after a reload, gone with "a new chat"
     await open(page, `/app/invitations/${id}/agent`);
     await expect(page.getByTestId('agent-user').first()).toContainText('הדרך שלנו');
+    // said where the host is reading: this is an earlier visit's conversation
+    await expect(page.getByTestId('agent-restored')).toBeVisible();
     // what was done stays as a line of record (the cards themselves are this visit's)
     await expect(page.locator('[data-testid="agent-past"][data-kind="publish"]').last()).toHaveAttribute(
       'data-state',
@@ -406,6 +411,9 @@ test.describe('the smart agent', () => {
     const free = await say(page, 'הושיבו את כולם');
     await expect(free.getByTestId('agent-card-upgrade')).toBeVisible();
     await expect(free.getByTestId('agent-card-auto_seat')).toHaveCount(0);
+    // the words above the notice are the device's own (the model's spoke of a change no card makes)
+    await expect(free).toContainText('אי אפשר לעשות מכאן כרגע');
+    await expect(free).not.toContainText('אפשר להושיב את כל מי שאישר');
 
     await setPlan(email, 'pro');
     await open(page, `/app/invitations/${id}/agent`);
