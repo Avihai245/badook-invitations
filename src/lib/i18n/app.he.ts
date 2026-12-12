@@ -17,6 +17,7 @@ import { aiPhotosHe } from './ai-photos.he';
 import { scheduleHe } from './schedule.he';
 import { planningHe } from './planning.he';
 import { waMessagesHe } from './wa-messages.he';
+import { agentHe } from './agent.he';
 import { heCore } from './app-core.he';
 import { heMore } from './app-more.he';
 
@@ -33,6 +34,7 @@ export const he = {
   billing: billingHe,
   editor: editorHe,
   seating: seatingHe,
+  agent: agentHe,
   liveGallery: liveGalleryHe,
   eventDay: eventDayHe,
   studio: studioHe,
@@ -89,6 +91,7 @@ export type AppOnlyKey =
   | 'aiPhotos'
   | 'schedule'
   | 'planning'
-  | 'waMessages';
+  | 'waMessages'
+  | 'agent';
 /** What the public pages' client components get (provider-lazy `site`). */
 export type SiteDict = Omit<AppDict, AppOnlyKey>;

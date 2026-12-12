@@ -30,6 +30,11 @@
 // and one with "garbage" / "זבל" answers something that isn't JSON. Each request is remembered
 // (GET /__ai/planning).
 //
+// The smart agent (POST /v1/messages, not streamed, a `system` LIST whose first text opens with the
+// agent's prompts — features/agent/model/prompt.ts): a small reader of the phrases the tests write
+// (answerAgent), answering the whole JSON of the profile's schema. Each request is remembered
+// (GET /__ai/agent). "נפילה" / "crash" fails (overloaded); "לאט" / "slow" answers after a few seconds.
+//
 // Seating rules in words (POST /v1/messages, the seating prompt — features/seating/words.ts): each
 // comma-separated wish is matched to the units whose name (or group) it mentions — "near the stage" /
 // "ליד הבמה" a zone wish, "not" / "לא" apart, else together; a wish that names nobody comes back as
@@ -110,6 +115,9 @@ async function answerAi(req, res) {
   let raw = '';
   for await (const chunk of req) raw += chunk;
   const body = JSON.parse(raw || '{}');
+  const opening = Array.isArray(body.system) ? String(body.system[0]?.text ?? '') : '';
+  if (opening.startsWith('You run an event for its host')) return answerAgent(res, body, 'event');
+  if (opening.startsWith('You start a new event for its host')) return answerAgent(res, body, 'start');
   if (typeof body.system === 'string' && body.system.includes('art director')) return answerArt(res, body);
   if (typeof body.system === 'string' && body.system.startsWith('You help a host plan'))
     return answerPlanning(res, body);
@@ -238,6 +246,179 @@ function answerSeating(res, body) {
  * tests write, clause by clause (split on commas) — add N tables (of M), name table N "X", clear /
  * delete table N, make table N a table of M, seat <names> at table N, "everyone" → auto.
  */
+const agentAiRequests = [];
+
+const textOf = (content) =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((c) => (c?.type === 'text' ? String(c.text ?? '') : '')).join('\n\n')
+      : '';
+
+const NO_WHO = { refs: [], names: [], group: '', status: 'any' };
+const AGENT_EVENT_TYPES = [
+  [/חתונה|wedding/i, 'wedding'],
+  [/אירוסין|engagement/i, 'engagement'],
+  [/חינה|henna/i, 'henna'],
+  [/בר מצוו?ה|bar mitzvah/i, 'bar_mitzvah'],
+  [/בת מצוו?ה|bat mitzvah/i, 'bat_mitzvah'],
+  [/ברית|brit/i, 'brit'],
+  [/יום הולדת|birthday/i, 'birthday'],
+];
+
+/** The event chat's answer to the host's last words (every key of AGENT_EVENT_SCHEMA, always). */
+function agentEventAnswer(host) {
+  const out = {
+    edit: '',
+    seating: { instruction: '', auto: 'no', tables: 0, seats: 0 },
+    addGuests: [],
+    updateGuests: [],
+    removeGuests: { ...NO_WHO },
+    setAnswers: [],
+    show: { list: 'none', who: { ...NO_WHO } },
+    publish: false,
+    screen: 'none',
+    options: [],
+    suggestions: [],
+    reply: '',
+  };
+  const tables = host.match(/(\d+)\s*(?:שולחנות|tables)/i);
+  const seats = host.match(/(?:של|of)\s*(\d+)/i);
+  const add = host.match(
+    /(?:הוסי(?:ף|פו)|להוסיף|add) את ([^,.\n]+?)(?:\s+(\[\[tel\d+\]\]))?(?:\s+(\d+) (?:אנשים|people))?\s*$/im,
+  );
+  const remove = host.match(/(?:הסי?רו?|להסיר|מחקו?|remove) את ([^,.\n]+)/i);
+  const coming = host.match(/(?:סמנו?|mark) ש?(.+?) (לא )?(?:מגיעי?ם?|מגיעה|coming)/i);
+  if (/שתי פעולות|two things/i.test(host)) {
+    // two writes in one answer: the product keeps the first and says the second waits
+    out.edit = 'כותרת החלק "ברוכים הבאים"';
+    out.publish = true;
+    out.reply = 'הכנתי את שני הדברים.';
+  } else if (/בוצע|done already/i.test(host)) {
+    // a model that claims it did something: the product says what is true instead
+    out.publish = true;
+    out.reply = 'פרסמתי את ההזמנה, הכל בוצע.';
+  } else if (/מי לא ענה|who hasn.t answered/i.test(host)) {
+    out.show = { list: 'guests', who: { ...NO_WHO, status: 'no_answer' } };
+    out.reply = 'אלה המוזמנים שעוד לא ענו.';
+    out.suggestions = ['איך שולחים תזכורת?'];
+  } else if (/מי מגיע|who is coming/i.test(host)) {
+    out.show = { list: 'guests', who: { ...NO_WHO, status: 'coming' } };
+    out.reply = 'אלה המוזמנים שאישרו הגעה.';
+  } else if (tables && /הוסי|להוסיף|add/i.test(host)) {
+    out.seating.tables = Number(tables[1]);
+    out.seating.seats = seats ? Number(seats[1]) : 10;
+    out.reply = 'הכנתי את השולחנות לאישור.';
+  } else if (/הושי?בו? את כולם|seat everyone/i.test(host)) {
+    out.seating.auto = 'confirmed';
+    out.reply = 'אפשר להושיב את כל מי שאישר הגעה.';
+  } else if (/הושי?ב|להושיב|לפנות|seat |clear /i.test(host)) {
+    out.seating.instruction = host;
+    out.reply = 'הכנתי את השינוי בשולחנות לאישור.';
+  } else if (add) {
+    out.addGuests = [
+      { name: add[1].trim(), phone: add[2] ?? '', partySize: add[3] ? Number(add[3]) : 0, group: '' },
+    ];
+    out.reply = 'הכנתי את המוזמן להוספה.';
+  } else if (remove) {
+    out.removeGuests = { ...NO_WHO, names: [remove[1].trim()] };
+    out.reply = 'הכנתי את ההסרה לאישור.';
+  } else if (coming) {
+    out.setAnswers = [
+      { who: { ...NO_WHO, names: [coming[1].trim()] }, answer: coming[2] ? 'declined' : 'coming', count: 0 },
+    ];
+    out.reply = 'הכנתי את העדכון לאישור.';
+  } else if (/פרסמו?|לפרסם|publish/i.test(host)) {
+    out.publish = true;
+    out.reply = 'אפשר לפרסם את ההזמנה.';
+  } else if (/שנו?[ ה]|לשנות|כותרת|הסתיר|change|title|hide/i.test(host)) {
+    out.edit = host.replace(/^(?:שנו?|לשנות|change)\s+(?:את\s+)?/i, '');
+    out.reply = 'הכנתי את השינוי לאישור.';
+  } else if (/איך שולחים|how do i send/i.test(host)) {
+    out.screen = 'guests_send';
+    out.reply = 'שולחים את ההזמנה ממסך השליחה.';
+  } else if (/שתי אפשרויות|options/i.test(host)) {
+    out.reply = 'מה מתאים יותר?';
+    out.options = ['מי לא ענה?', 'לפרסם את ההזמנה'];
+  } else {
+    out.reply = 'אפשר לעזור עם ההזמנה, המוזמנים והשולחנות. מה תרצו לעשות?';
+    out.suggestions = ['מי לא ענה?'];
+  }
+  return out;
+}
+
+/** The start chat's answer: the details the host's words hold (every key of AGENT_START_SCHEMA). */
+function agentStartAnswer(host) {
+  const details = {
+    eventType: '',
+    primary: '',
+    secondary: '',
+    parents: '',
+    age: 0,
+    date: '',
+    startTime: '',
+    venueName: '',
+    venueAddress: '',
+  };
+  details.eventType = AGENT_EVENT_TYPES.find(([re]) => re.test(host))?.[1] ?? '';
+  const pair = host.match(/(?:של|of)\s+([^\s,]+)\s+(?:ו-?|and\s+)([^\s,]+)/i);
+  const one = host.match(/(?:של|of)\s+([^\s,]+)/i);
+  if (pair) [details.primary, details.secondary] = [pair[1], pair[2]];
+  else if (one) details.primary = one[1];
+  const iso = host.match(/\b(20\d\d)-(\d\d)-(\d\d)\b/);
+  const dmy = host.match(/\b(\d{1,2})[./](\d{1,2})[./](20\d\d)\b/);
+  if (iso) details.date = iso[0];
+  else if (dmy) details.date = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  const time = host.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (time) details.startTime = `${time[1].padStart(2, '0')}:${time[2]}`;
+  const venue = host.match(/(?:באולם|at)\s+["״“]([^"״”]+)["״”]/i);
+  if (venue) details.venueName = venue[1];
+  const any = Object.values(details).some(Boolean);
+  return {
+    details,
+    templates: [],
+    screen: /האירועים שלי|my events/i.test(host) ? 'events' : 'none',
+    options: any ? [] : ['חתונה', 'בר מצווה', 'יום הולדת'],
+    suggestions: [],
+    reply: any ? 'מעולה, רשמתי. מה עוד חסר?' : 'איזה אירוע חוגגים?',
+  };
+}
+
+async function answerAgent(res, body, profile) {
+  const last = body.messages?.at(-1);
+  const whole = textOf(last?.content);
+  const host = whole.includes("The host's message:\n")
+    ? whole.slice(whole.lastIndexOf("The host's message:\n") + 20).trim()
+    : whole.trim();
+  agentAiRequests.push({
+    profile,
+    model: body.model,
+    structured: !!body.output_config?.format,
+    system: body.system.map((b) => b.text),
+    messages: body.messages.map((m) => ({ role: m.role, content: textOf(m.content) })),
+    host,
+  });
+  if (last?.role !== 'user' || body.stream)
+    return json(res, 400, {
+      type: 'error',
+      error: { type: 'invalid_request_error', message: 'bad request' },
+    });
+  if (/נפילה|crash/i.test(host))
+    return json(res, 529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } });
+  if (/לאט|slow/i.test(host)) await new Promise((r) => setTimeout(r, 4000));
+  if (res.destroyed) return;
+  const out = profile === 'event' ? agentEventAnswer(host) : agentStartAnswer(host);
+  return json(res, 200, {
+    id: `msg_e2e_agent_${agentAiRequests.length}`,
+    type: 'message',
+    role: 'assistant',
+    model: body.model,
+    content: [{ type: 'text', text: JSON.stringify(out) }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 2400, output_tokens: 160, cache_read_input_tokens: 2000 },
+  });
+}
+
 function answerArrange(res, body) {
   let task = null;
   try {
@@ -653,6 +834,7 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/__ai/translate') return json(res, 200, translateRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/planning') return json(res, 200, planningAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/seating') return json(res, 200, seatingAiRequests);
+  if (req.method === 'GET' && url.pathname === '/__ai/agent') return json(res, 200, agentAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/arrange') return json(res, 200, arrangeAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/assist') return json(res, 200, assistAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/art') return json(res, 200, artAiRequests);

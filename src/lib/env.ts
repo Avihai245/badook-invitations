@@ -114,6 +114,15 @@ const ServerEnvSchema = z.object({
   // instructions in words read by the AI a day per account (the editor's "change it in words"); the
   // site's ceiling for them is INVITES_AI_DAILY_LIMIT
   INVITES_EDIT_AI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(30),
+  // the smart agent (the chat that runs an event; features/agent) uses the same key: on wherever a model
+  // is set up, unless switched off here
+  INVITES_AGENT: flag(true),
+  // its own model (a faster one is enough for it); empty: INVITES_AI_MODEL
+  INVITES_AGENT_AI_MODEL: z.string().trim().default(''),
+  // the host's messages to it a day per account: on a paid plan, on the free plan; and for the whole site
+  INVITES_AGENT_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(60),
+  INVITES_AGENT_FREE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(25),
+  INVITES_AGENT_SITE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(3000),
 
   // ── the invitation read aloud (feature `voice`): Azure AI Speech, text to speech (REST) ──
   // without the key and region the guest's "listen" uses the device's own voice (when it has one)

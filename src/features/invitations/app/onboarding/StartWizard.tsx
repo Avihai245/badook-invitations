@@ -11,6 +11,7 @@ import type { EventType, Locale } from '../../contracts/types';
 import { browserTimezone, DEFAULT_TIMEZONE } from '../../lib/timezones';
 import { TEMPLATES } from '../../templates/registry';
 import type { ToolKey } from '../../lib/tools';
+import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { track } from '@/features/analytics/track';
 import { ToolsPicker, saveEventTools } from '../tools/ToolsPicker';
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
@@ -53,7 +54,11 @@ type Step = 1 | 2 | 3;
  * without it the event is created at once with a design for its type (kept for later) and lands on the
  * event's home (its tour opens). "Skip" goes straight to the gallery from any screen.
  */
-export function StartWizard() {
+export function StartWizard({
+  agent = false,
+}: {
+  /** the smart agent is offered (feature agent) */ agent?: boolean;
+}) {
   const { t, locale, number, fmt } = useUi();
   const S = t.start;
   const router = useRouter();
@@ -240,6 +245,27 @@ export function StartWizard() {
                   );
                 })}
               </div>
+              {agent ? (
+                <Link
+                  href="/app/agent"
+                  data-testid="start-with-agent"
+                  className="mt-6 flex max-w-[640px] items-center gap-3.5 rounded-[20px] border border-brand-line bg-linear-to-br from-brand-soft/80 to-surface p-4 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none"
+                >
+                  <AgentMark size={40} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-[15.5px] font-bold">
+                      {t.agent.entry.startTitle}
+                      <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
+                        {t.agent.entry.badge}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-[13.5px] text-pretty text-muted">
+                      {t.agent.entry.startBody}
+                    </span>
+                  </span>
+                  <ArrowRight aria-hidden className="icon-dir size-5 shrink-0 text-brand-deep" />
+                </Link>
+              ) : null}
               <details className="group mt-8 max-w-[640px]">
                 <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-brand-line bg-surface px-4 py-2 text-[14px] font-semibold text-brand-deep hover:bg-brand-soft [&::-webkit-details-marker]:hidden">
                   {S.video.cta}

@@ -34,6 +34,7 @@ import { usePathname } from 'next/navigation';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Badge, BrandLogo, Button, cn, useDir } from '@/components/app';
+import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import { hostsLine } from '../../lib/text';
@@ -41,7 +42,7 @@ import type { InvitationSummary } from '../../server/host-db';
 import { CountdownChip, daysUntilEvent, useToday } from '../countdown';
 import { journey, type JourneyStep } from '../home/journey';
 import { barNow, summaryFacts } from '../home/now';
-import { useOpenTools } from './context';
+import { useEventInfo, useOpenTools } from './context';
 import { publishHref } from './paths';
 import {
   NAV_PATHS,
@@ -84,6 +85,9 @@ export const STAGE_ICONS: Record<StageKey, LucideIcon> = {
   arrange: Armchair,
   celebrate: PartyPopper,
 };
+
+/** The event's chat with the smart agent (feature agent; a full-screen page, like the editor). */
+export const agentHref = (id: string) => `/app/invitations/${id}/agent`;
 
 export interface EventSpaceData {
   item: InvitationSummary;
@@ -317,6 +321,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
   const loc = item.locales.includes(locale) ? locale : item.defaultLocale;
   const name = hostsLine(item.hosts, loc) || t.eventTypes[item.eventType];
   const stages = STAGES.filter((s) => stageItems(s, caps).length);
+  const agent = useEventInfo()?.agent ?? false;
 
   return (
     <aside
@@ -355,6 +360,20 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
         aria-label={N.label}
         className="mt-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-2 [scrollbar-width:thin]"
       >
+        {agent ? (
+          <Link
+            href={agentHref(item.id)}
+            data-nav="agent"
+            title={t.agent.entry.navHint}
+            className="mb-1.5 flex h-11 items-center gap-2.5 rounded-[12px] border border-brand-line bg-linear-to-br from-brand-soft/70 to-surface px-2.5 text-[13.5px] font-bold text-brand-deep transition-shadow hover:shadow-sm motion-reduce:transition-none"
+          >
+            <AgentMark size={24} />
+            <span className="min-w-0 truncate">{t.agent.entry.nav}</span>
+            <span className="ms-auto rounded-full bg-brand px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
+              {t.agent.entry.badge}
+            </span>
+          </Link>
+        ) : null}
         <NavItem id={item.id} navKey="home" current={current === 'home'} />
         <h2 className="px-2 pt-3 pb-1.5 text-[11.5px] font-semibold text-muted">{N.stagesTitle}</h2>
         <ol className="flex flex-col">
@@ -528,6 +547,7 @@ export function EventBar({ data }: { data: EventSpaceData }) {
   const name = hostsLine(item.hosts, loc) || t.eventTypes[item.eventType];
   const live = item.status === 'published';
   const archived = item.status === 'archived';
+  const agent = useEventInfo()?.agent ?? false;
   if (onHome) return null;
   return (
     <header
@@ -578,6 +598,18 @@ export function EventBar({ data }: { data: EventSpaceData }) {
       </div>
       {archived ? null : (
         <div className="flex shrink-0 items-center gap-2">
+          {/* phones and tablets have no sidebar: the agent is one tap away from every screen */}
+          {agent ? (
+            <Link
+              href={agentHref(item.id)}
+              data-testid="event-bar-agent"
+              aria-label={t.agent.entry.nav}
+              title={t.agent.entry.nav}
+              className="grid size-10 shrink-0 place-items-center rounded-full lg:hidden"
+            >
+              <AgentMark size={30} />
+            </Link>
+          ) : null}
           {live ? (
             <Button
               variant="secondary"

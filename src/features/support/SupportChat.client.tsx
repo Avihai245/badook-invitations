@@ -305,6 +305,9 @@ export function SupportChat() {
   const stick = useRef(true);
   // the full-screen editor: the launcher is a small round button there (the preview's corner)
   const inEditor = /^\/app\/invitations\/[^/]+\/edit/.test(path);
+  // the smart agent's screen is a chat of its own: help opens from its top bar, and no second chat
+  // button sits over the box the host writes in
+  const inAgent = /^\/app\/(?:agent|invitations\/[^/]+\/agent)(?:\/|$)/.test(path);
   const brand = t.brand;
   // for substituting a ":id" the assistant reused from its own screen note (chat.ts's screenNote())
   const invitationId = currentInvitationId(path);
@@ -469,7 +472,7 @@ export function SupportChat() {
           the preview's corner, clear of the phone and above the phone editor's own bottom bar */}
       <button
         type="button"
-        hidden={open}
+        hidden={open || inAgent}
         onClick={() => openHelp()}
         // its visible words are its name; the editor's round button has none, so it is named
         aria-label={inEditor ? s.open : undefined}

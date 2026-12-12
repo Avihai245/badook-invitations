@@ -1,5 +1,6 @@
 'use client';
 
+import { purgeThreads } from '@/features/agent/client/store';
 import { CreditCard, KeyRound, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -55,8 +56,11 @@ export function AccountScreen({ data }: { data: AccountScreenData }) {
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { chargeStopped?: boolean } | null;
     // the sign-in page confirms it (and says so when the monthly charge is left to support)
-    if (res?.ok)
+    if (res?.ok) {
+      // the conversations with the smart agent that this browser keeps go with the account
+      purgeThreads(null);
       return window.location.assign(`/login?deleted=${body?.chargeStopped === false ? 'charge' : '1'}`);
+    }
     setDeleting(false);
     toast({ title: a.error, variant: 'danger' });
   };
