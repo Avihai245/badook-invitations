@@ -295,8 +295,11 @@ test.describe('the smart agent', () => {
     await expect(add).toContainText('הוספת 4 מוזמנים');
     await expect(add).toContainText('משפחת כהן');
     await expect(add).toContainText('0501234567');
-    // (the mock is shared by the workers: other tests' calls may come in meanwhile, but none holds this list)
-    expect(JSON.stringify((await sentToModel()).slice(asked))).not.toContain('חברים מהצבא');
+    // (the mock is shared by the workers: other tests' calls may come in meanwhile, but none holds this
+    // list — what is looked for is the conversation, not the agent's rules, which use the same group
+    // name as an example)
+    const conversations = (await sentToModel()).slice(asked).map((s) => s.messages);
+    expect(JSON.stringify(conversations)).not.toMatch(/יוסי פרץ|0541112233|חברים מהצבא 0541/);
     expect(await guestsOf(id)).toHaveLength(0);
     await approve(page, 'add_guests');
     await done(page, 'add_guests');

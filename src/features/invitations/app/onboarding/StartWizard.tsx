@@ -98,19 +98,31 @@ export function StartWizard({
     names,
   });
 
+  /** On to the designs: the button shows it's on its way, and a navigation that never lands (seen on a
+   *  busy server) is made a full page load, so the host is never left on a button that did nothing. */
+  function toGallery(eventType: string) {
+    const href = `/app/invitations/new?gallery=1&type=${eventType}`;
+    const from = window.location.href;
+    setBusy(true);
+    router.push(href);
+    window.setTimeout(() => {
+      if (window.location.href === from) window.location.assign(href);
+    }, 8000);
+  }
+
   async function finish() {
     const a = answers();
     track('tools_set', { props: { tools: a.tools.join(','), source: 'start' } });
     if (a.tools.includes('invite')) {
       saveAnswers(a);
-      router.push(`/app/invitations/new?gallery=1&type=${a.eventType}`);
+      toGallery(a.eventType);
       return;
     }
     // no invitation needed (only planning, seating…): the event with a design for its type, in one go
     const tpl = defaultTemplate(a.eventType, locale);
     if (!tpl) {
       saveAnswers(a);
-      router.push(`/app/invitations/new?gallery=1&type=${a.eventType}`);
+      toGallery(a.eventType);
       return;
     }
     setBusy(true);
