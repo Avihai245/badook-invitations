@@ -187,7 +187,8 @@ interface PastedRow extends NewGuestRow {
 
 /** Marks a copied line carries unseen (direction marks, a zero-width space, a byte-order mark). */
 // (not the joiners, U+200C and U+200D: an emoji of a family is made with them)
-const UNSEEN = /[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const UNSEEN =
+  /[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]|(?<=[\d+(])[\u200c\u200d\u2060]+(?=[\d(])/g;
 
 /** A table's title row ("שם", "טלפון", "Name"): not a guest. */
 const HEADING =
@@ -245,6 +246,16 @@ export function readPastedGuests(text: string): { rows: NewGuestRow[]; skipped: 
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length && /[:：]$/.test(lines[0]!) && !/\d{7,}/.test(lines[0]!.replace(/\D/g, '')))
+    lines = lines.slice(1);
+  // a copied table's title row is not one of the lines that must read as a guest
+  if (
+    lines.length &&
+    lines[0]!
+      .split(/[\t,;|]+/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .every((p) => HEADING.test(p))
+  )
     lines = lines.slice(1);
   if (lines.length < 3) return null;
   const rows: PastedRow[] = [];

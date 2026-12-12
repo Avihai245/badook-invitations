@@ -94,7 +94,12 @@ export async function agentTurn(
           details: Object.fromEntries(
             Object.entries(parsed.data.details).map(([k, v]) => [
               k,
-              typeof v === 'string' ? scrubPhones(v) : v,
+              // (a detail holds no phone: one that came in is taken out, not marked)
+              typeof v === 'string'
+                ? scrubPhones(v)
+                    .replace(/\s*\[tel\]/g, '')
+                    .trim()
+                : v,
             ]),
           ) as typeof parsed.data.details,
         }

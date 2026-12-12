@@ -163,7 +163,7 @@ export async function askAgent(
         structured &&
         // the provider's words about the format itself, never about a message of the conversation
         // (a refused message must not switch the format off for every later host)
-        !/\bmessages?[.[ ]/i.test(message) &&
+        !/\bmessages?[.[ :]/i.test(message) &&
         /output_config|output_format|json_schema|structured output|schema|grammar|compil/i.test(message)
       ) {
         state.noFormat.add(input.profile);

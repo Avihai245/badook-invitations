@@ -68,6 +68,16 @@ const digitsOf = (text: string) =>
 /** Any spelling of a phone's placeholder ("[[tel1]]", "[tel]", "[[ TEL 12 ]]"). */
 const ANY_PLACEHOLDER = /\[\[?\s*tel\s*\d*\s*\]?\]/gi;
 const FILE_NAME = /\.(?:xlsx?|csv|pdf|docx?|txt|vcf|jpe?g|png|gif|webp|heic|mp[34]|mov)$/i;
+/** The endings an address written without "http" or "www" most often has. */
+const COMMON_ENDING =
+  /\.(?:com|net|org|io|co|il|me|ly|app|info|biz|link|site|xyz|online|shop|dev|ai|tv|gg|to|cc|us|uk|de|fr|ru|cn|in|es|it|nl|eu|ca|au|br|club|top|page|click|live|store|tech|pro|vip|icu|tk|ml|ga|cf|gq|pw|ws|mobi|cloud|digital|email|world|today|life|fun|blog|news|media|events|wedding|party|photos?|pics|gallery|video|zip)(?:\/|$)/i;
+/**
+ * Whether a match of URL_SOURCE inside a NAME is an address: with its scheme or "www." always; a bare
+ * one only with a common ending ("J.Smith", "Dr.Cohen" and "work.friends" are names).
+ */
+const addressInName = (url: string) =>
+  /^(?:https?:\/\/|www\.)/i.test(url) ||
+  COMMON_ENDING.test(url.replace(/[.,;:!?)]+$/, '').replace(/\/.*$/, ''));
 
 /**
  * A name or a group as a card may show it: one line, no handle of the model's and no markup; empty
@@ -82,7 +92,12 @@ function label(v: unknown, max: number, hostText: string): string {
   );
   if (!text) return '';
   const host = hostText.toLowerCase();
-  if (urlsOf(text).some((url) => !FILE_NAME.test(url) && !host.includes(url.toLowerCase()))) return '';
+  if (
+    urlsOf(text).some(
+      (url) => addressInName(url) && !FILE_NAME.test(url) && !host.includes(url.toLowerCase()),
+    )
+  )
+    return '';
   const joined = hostText.replace(/\D+/g, '');
   if (findPhones(text).some((p) => !joined.includes(p.text.replace(/\D+/g, '')))) return '';
   return text;
@@ -143,7 +158,7 @@ const HE_WAS = new Set(
     'טופל טופלה צורף צורפה צורפו הועלה הועלתה באוויר'
   ).split(' '),
 );
-const HE_NOT = new Set(['לא', 'טרם', 'בלי', 'אל', 'אין']);
+const HE_NOT = new Set(['לא', 'טרם', 'בלי']);
 /** A word as it may be read: as written, and without "ו", "ש", "כש" in front ("ושמרתי" is "שמרתי"). */
 const heForms = (word: string): string[] => {
   const out = [word];
@@ -154,24 +169,26 @@ const heForms = (word: string): string[] => {
 
 /** How a Hebrew reply claims something was done: 'said' (first person), 'was' (no person), or not. */
 function hebrewClaim(reply: string): 'said' | 'was' | null {
-  const words = reply.split(/[^א-ת]+/).filter(Boolean);
   let was = false;
-  for (let i = 0; i < words.length; i++) {
-    const raw = words[i]!;
-    const forms = heForms(raw);
-    // "לא הוספתי", "עוד לא פורסמה": not a claim
-    if (HE_NOT.has(words[i - 1] ?? '') || HE_NOT.has(words[i - 2] ?? '')) continue;
-    if (forms.some((w) => HE_DID.has(w))) return 'said';
-    if (forms.some((w) => HE_WAS.has(w))) was = true;
-    // any other first-person past verb ("…תי") that is not one of the harmless ones
-    else if (
-      forms.every((w) => !HE_HARMLESS.has(w)) &&
-      /^[א-ת]{2,}תי$/.test(raw) &&
-      !raw.endsWith('ותי') &&
-      // "שמתי לב": noticing, not placing
-      !(forms.includes('שמתי') && words[i + 1] === 'לב')
-    )
-      was = true;
+  // a "no" belongs to its own part of the sentence: "לא, הוספתי את דנה" and "אין בעיה. שמרתי" are claims
+  for (const part of reply.split(/[,.;:!?\n]+/)) {
+    const words = part.split(/[^א-ת]+/).filter(Boolean);
+    for (let i = 0; i < words.length; i++) {
+      const raw = words[i]!;
+      const forms = heForms(raw);
+      // "לא הוספתי", "עוד לא פורסמה": not a claim
+      if (HE_NOT.has(words[i - 1] ?? '') || HE_NOT.has(words[i - 2] ?? '')) continue;
+      if (forms.some((w) => HE_DID.has(w))) return 'said';
+      // "שמתי את משפחת כהן בשולחן 3" (placing) — "שמתי לב" is noticing
+      if (raw === 'שמתי' || raw === 'ושמתי') {
+        if (words[i + 1] !== 'לב') return 'said';
+        continue;
+      }
+      if (forms.some((w) => HE_WAS.has(w))) was = true;
+      // any other first-person past verb ("…תי") that is not one of the harmless ones
+      else if (forms.every((w) => !HE_HARMLESS.has(w)) && /^[א-ת]{2,}תי$/.test(raw) && !raw.endsWith('ותי'))
+        was = true;
+    }
   }
   return was ? 'was' : null;
 }
@@ -193,7 +210,7 @@ const EN_WAS = new RegExp(
   'i',
 );
 const EN_NOT =
-  /\b(?:not|never|yet|once|after|when|if|will|would|can|could|should|to)\b[^.!?]{0,24}$|n['’]t\b[^.!?]{0,24}$/i;
+  /\b(?:not|never|nothing|no|yet|once|after|until|before|unless|when|if|will|would|can|could|should|to)\b[^.!?]{0,24}$|n['’]t\b[^.!?]{0,24}$/i;
 
 function englishClaim(reply: string): 'said' | 'was' | null {
   const said = EN_SAID.exec(reply);
@@ -345,10 +362,15 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   const rows: NewGuestRow[] = [];
   const rawRows = arr(r.addGuests);
   let badPhone = false;
+  let refusedRow = false;
   for (const item of rawRows) {
     const g = rec(item);
     const name = label(g.name, AGENT.nameMax, ctx.hostText);
-    if (!name) continue;
+    if (!name) {
+      // a name that was there and could not be shown (an address or a number in it): said, not hidden
+      if (oneLine(g.name, AGENT.nameMax)) refusedRow = true;
+      continue;
+    }
     const phone = oneLine(g.phone, 40);
     if (phone && !isPlaceholder(phone)) badPhone = true;
     const party = int(g.partySize);
@@ -364,6 +386,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     else {
       if (rows.length > AGENT.addGuests) drop('add_guests', 'too_many');
       if (badPhone) drop('add_guests', 'bad_phone');
+      if (refusedRow) drop('add_guests', 'invalid');
       cards.push({ kind: 'add_guests', rows: rows.slice(0, AGENT.addGuests) });
     }
   }
@@ -386,6 +409,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     const set: GuestChange['set'] = {};
     const name = label(g.name, AGENT.nameMax, ctx.hostText);
     if (name && name !== guest.name) set.name = name;
+    else if (!name && oneLine(g.name, AGENT.nameMax)) drop('update_guests', 'invalid', { name: guest.name });
     const phone = oneLine(g.phone, 40);
     if (isPlaceholder(phone)) set.phone = phone;
     else if (phone) drop('update_guests', 'bad_phone', { name: guest.name });
