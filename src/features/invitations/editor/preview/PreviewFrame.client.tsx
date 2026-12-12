@@ -19,6 +19,7 @@ import {
   closestRenderedPath,
   isEnvelope,
   PREVIEW_CHANNEL,
+  TRYING,
   type FrameToParent,
   type ParentToFrame,
 } from './protocol';
@@ -236,7 +237,10 @@ export function PreviewFrame({
       if (target?.closest('a[href], button[type="submit"], form button:not([type])')) e.preventDefault();
       const node = target?.closest('[data-edit-path]');
       const path = node?.getAttribute('data-edit-path');
-      if (path) post({ type: 'select', path });
+      // a control the page itself answers — a reply-form choice, a field, a question that opens — is
+      // being tried, not picked for editing: a phone stays on the page instead of flipping to the form
+      const trying = !!target?.closest(TRYING);
+      if (path) post({ type: 'select', path, ...(trying ? { trying: true } : {}) });
     };
     const onSubmit = (e: Event) => e.preventDefault();
     document.addEventListener('click', onClick, true);

@@ -73,6 +73,24 @@ afterEach(() => {
 });
 
 describe('RSVP form', () => {
+  it('without details per guest asks the one answering for a name and a phone, plainly', () => {
+    render(<RsvpForm config={config('plain-details')} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect(screen.getByLabelText(new RegExp(t('he', 'rsvp.fullName')))).toBeTruthy();
+    expect(screen.getByLabelText(new RegExp(t('he', 'rsvp.phone')))).toBeTruthy();
+    // no heading of a list of guests, no "guest 1" card: the hosts turned that off
+    expect(screen.queryByText(t('he', 'rsvp.adultDetails'))).toBeNull();
+    expect(screen.queryByText(t('he', 'rsvp.person', { n: 1 }))).toBeNull();
+    expect(document.querySelector('.person')).toBeNull();
+  });
+
+  it('with details per guest lists every adult under its heading', () => {
+    render(<RsvpForm config={{ ...config('per-guest'), perAttendeeDetails: true }} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect(screen.getByText(t('he', 'rsvp.adultDetails'))).toBeTruthy();
+    expect(document.querySelectorAll('.person')).toHaveLength(1);
+  });
+
   it('says where the reply goes, with the privacy policy', () => {
     render(<RsvpForm config={config('privacy-note')} />);
     fireEvent.click(screen.getByLabelText(t('he', 'rsvp.no')));

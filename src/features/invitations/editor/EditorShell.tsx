@@ -108,14 +108,17 @@ export function EditorShell({
     pins: review?.previewPins ?? null,
     onPin: (id) => review?.openDrawer(id),
     paused: !desktop && mobileView !== 'preview',
-    onSelect: (path) => {
+    onSelect: (path, trying) => {
       const m = /^sections\.(\d+)/.exec(path);
       const section = m ? doc.sections[Number(m[1])] : undefined;
       if (section) {
         fromFrame.current = true;
-        select({ kind: 'section', id: section.id }, path);
+        // trying the page (a reply-form choice, a field): its section is the one in hand, and no
+        // field of the editor's form takes the keyboard from the one being typed in
+        select({ kind: 'section', id: section.id }, trying ? undefined : path);
       }
-      setMobileView('edit');
+      // a phone shows one of the two: it stays on the page while the host is trying it
+      if (!trying) setMobileView('edit');
     },
   });
   const { highlight, replay, play: playSection } = channel;

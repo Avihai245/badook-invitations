@@ -30,8 +30,11 @@ export type ParentToFrame =
 
 export type FrameToParent =
   | { type: 'ready' }
-  /** the host clicked an element with data-edit-path */
-  | { type: 'select'; path: string }
+  /**
+   * the host clicked an element with data-edit-path. `trying`: on a control the page itself answers
+   * (TRYING) — the section is the one being looked at, but the host isn't asking to edit it
+   */
+  | { type: 'select'; path: string; trying?: boolean }
   /** the host clicked a comment's pin */
   | { type: 'pin'; id: string };
 
@@ -56,3 +59,10 @@ export function closestRenderedPath(path: string, has: (p: string) => boolean): 
   }
   return null;
 }
+
+/**
+ * What a host taps in the preview to try the page, not to edit it: anything in the reply form (the
+ * choice, the steppers, the fields), a question that opens. A phone has the form and the page take
+ * turns, so flipping to the form on such a tap throws the host out of what they were trying.
+ */
+export const TRYING = 'form, summary, [aria-expanded], input, select, textarea, label';
