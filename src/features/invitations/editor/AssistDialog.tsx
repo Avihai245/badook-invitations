@@ -1,32 +1,16 @@
 'use client';
 
-import { CircleAlert, CircleCheck, LoaderCircle, Trash2, WandSparkles } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CircleCheck, LoaderCircle, WandSparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { hostApi } from '../app/api';
-import {
-  applyEdits,
-  editFields,
-  type EditAnswer,
-  type EditContext,
-  type EditLine,
-  type EditOp,
-  type EditResult,
-} from '../assist/edits';
+import { applyEdits, type EditAnswer, type EditContext, type EditResult } from '../assist/edits';
 import { ASSIST_TEXT_MAX } from '../assist/limits';
 import type { Locale } from '../contracts/types';
-import { sectionName } from './fields/fields';
+import { useEditPreview } from './assist-rows';
 import { useEditor } from './state/EditorProvider';
 import { useFlush } from './state/flush';
-
-/** The longest piece of a new text the list of changes shows. */
-const SNIPPET = 220;
-/** The most rows of a list a change shows before "and N more". */
-const ROWS = 6;
-
-const sectionIdIn = (path: string) => /^sections\.@([^.]+)/.exec(path)?.[1];
-const cut = (text: string) => (text.length > SNIPPET ? `${text.slice(0, SNIPPET).trimEnd()}…` : text);
 
 /**
  * "Write what to change" (assist/edits.ts): the host writes what to change on the invitation — a text
@@ -49,7 +33,7 @@ export function AssistDialog({
 }) {
   const { doc, template, defaults, features, meta, locale, apply } = useEditor();
   const flush = useFlush();
-  const { t, fmt, plural, locale: ui } = useUi();
+  const { t, plural, locale: ui } = useUi();
   const e = t.editor;
   const A = e.assist;
   const [busy, setBusy] = useState(false);
@@ -68,18 +52,7 @@ export function AssistDialog({
     [template, defaults, features.liveGallery, features.cinematic],
   );
   // what the answer does to the invitation as it is right now
-  const preview = useMemo(
-    () => (answer ? applyEdits(doc, ctx, answer.answer, answer.locale) : null),
-    [answer, doc, ctx],
-  );
-  const kinds = useMemo(
-    () => (preview && answer ? editFields(preview.doc, answer.locale, ctx) : null),
-    [preview, answer, ctx],
-  );
-  const rows = preview?.lines.map((line, i) => ({ line, op: answer!.answer.ops[i]! })) ?? [];
-  const will = rows.filter((r) => r.line.ok);
-  const wont = rows.filter((r) => !r.line.ok);
-  const unclear = answer?.answer.unclear ?? [];
+  const { preview, will, wont, unclear, places, row, unclearRow } = useEditPreview(doc, ctx, answer);
 
   // the answer is read out, and the keyboard is on it
   useEffect(() => {
@@ -87,109 +60,6 @@ export function AssistDialog({
   }, [answer]);
   // a request still on its way when the dialog goes is nobody's
   useEffect(() => () => request.current?.abort(), []);
-
-  /** The part of the invitation a change is in, by the name the editor's list gives it. */
-  const where = (op: EditOp, line: EditLine): string | null => {
-    const named = (id?: string) => {
-      const section = preview?.doc.sections.find((s) => s.id === id) ?? doc.sections.find((s) => s.id === id);
-      return section ? sectionName(section, e, answer?.locale ?? locale) : null;
-    };
-    switch (op.op) {
-      case 'set': {
-        if (op.path.startsWith('sections.')) return named(sectionIdIn(op.path));
-        if (op.path.startsWith('event.')) return A.where.event;
-        if (op.path.startsWith('hosts.')) return A.where.hosts;
-        if (op.path.startsWith('cover.')) return e.names.cover;
-        return null;
-      }
-      case 'add_section':
-        return line.ok ? named(line.sectionId) : null;
-      case 'remove_section':
-      case 'move_section':
-        return named(op.id);
-      case 'add_items':
-        return named(sectionIdIn(op.list));
-      case 'remove_item':
-        return named(sectionIdIn(op.path));
-      case 'colours':
-      case 'font':
-        return A.where.design;
-    }
-  };
-
-  /** The new value itself, so what is approved is what was read — not only the model's word for it. */
-  const detail = (op: EditOp, line: EditLine): ReactNode => {
-    if (op.op === 'set') {
-      const kind = kinds?.get(op.path)?.kind;
-      const v = op.value;
-      if (typeof v === 'boolean')
-        return op.path.endsWith('.enabled')
-          ? v
-            ? A.values.shown
-            : A.values.hidden
-          : v
-            ? A.values.on
-            : A.values.off;
-      if (kind === 'choice') return null;
-      if (v === null || v === '') return A.values.empty;
-      if (kind === 'date' && typeof v === 'string') {
-        const at = new Date(`${v}T12:00:00Z`);
-        return Number.isNaN(at.getTime())
-          ? v
-          : new Intl.DateTimeFormat(ui === 'he' ? 'he-IL' : 'en-GB', {
-              dateStyle: 'full',
-              timeZone: 'UTC',
-            }).format(at);
-      }
-      return <bdi className="whitespace-pre-line">{cut(String(v))}</bdi>;
-    }
-    if (op.op === 'add_items') {
-      const shown = op.items.slice(0, ROWS);
-      return (
-        <>
-          {line.ok && line.replaced ? (
-            <span className="block font-semibold text-ink">{plural(A.values.replaces, line.replaced)}</span>
-          ) : null}
-          {shown.map((item, i) => {
-            const [first, ...rest] = Object.values(item);
-            return (
-              <span key={i} className="block">
-                <bdi className="font-semibold">{first || A.values.empty}</bdi>
-                {rest.map((value, k) => (
-                  <span key={k}>
-                    {' · '}
-                    <bdi>{value ? cut(value) : A.values.empty}</bdi>
-                  </span>
-                ))}
-              </span>
-            );
-          })}
-          {op.items.length > ROWS ? (
-            <span className="block">{fmt(A.values.more, { n: op.items.length - ROWS })}</span>
-          ) : null}
-          {line.ok && line.dropped ? (
-            <span className="block font-semibold text-ink">{plural(A.values.dropped, line.dropped)}</span>
-          ) : null}
-        </>
-      );
-    }
-    if (op.op === 'colours')
-      return (
-        <span className="flex flex-wrap items-center gap-1.5">
-          {Object.entries(op.values).map(([key, value]) => (
-            <span key={key} className="inline-flex items-center gap-1">
-              <span
-                aria-hidden
-                className="inline-block size-4 rounded-full border border-line"
-                style={{ backgroundColor: value }}
-              />
-              <bdi dir="ltr">{value}</bdi>
-            </span>
-          ))}
-        </span>
-      );
-    return null;
-  };
 
   const ask = async () => {
     const control = new AbortController();
@@ -246,42 +116,10 @@ export function AssistDialog({
 
   const approve = () => {
     if (!answer || !preview?.done) return;
-    const names = [...new Set(will.map((r) => where(r.op, r.line)).filter((n): n is string => !!n))];
+    const names = places();
     // on the document as it is at that moment — the same checks, one undo step
     apply((d) => applyEdits(d, ctx, answer.answer, answer.locale).doc, null);
     onApplied(preview, names);
-  };
-
-  const row = (op: EditOp, line: EditLine, i: number) => {
-    const name = where(op, line);
-    const more = line.ok ? detail(op, line) : null;
-    const gone = line.ok && (op.op === 'remove_section' || op.op === 'remove_item');
-    return (
-      <li
-        key={i}
-        className={
-          !line.ok
-            ? 'flex items-start gap-2 rounded-btn bg-warning-bg/60 px-2.5 py-1.5 text-[13.5px]'
-            : gone
-              ? 'flex items-start gap-2 rounded-btn bg-subtle px-2.5 py-1.5 text-[13.5px]'
-              : 'flex items-start gap-2 rounded-btn bg-success-bg/60 px-2.5 py-1.5 text-[13.5px]'
-        }
-      >
-        {!line.ok ? (
-          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-        ) : gone ? (
-          <Trash2 aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
-        ) : (
-          <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-        )}
-        <span className="min-w-0">
-          {name ? <b className="font-bold">{name}: </b> : null}
-          {line.note || A.ops[line.op]}
-          {more ? <span className="mt-0.5 block text-[12.5px] text-muted">{more}</span> : null}
-          {!line.ok ? <span className="block text-[12.5px] text-muted">{A.reasons[line.reason]}</span> : null}
-        </span>
-      </li>
-    );
   };
 
   return (
@@ -349,7 +187,7 @@ export function AssistDialog({
             {will.length ? (
               <div className="flex flex-col gap-1.5">
                 <p className="text-[13px] font-bold">{A.willTitle}</p>
-                <ul className="flex flex-col gap-1">{will.map(({ line, op }, i) => row(op, line, i))}</ul>
+                <ul className="flex flex-col gap-1">{will.map((r, i) => row(r, i))}</ul>
               </div>
             ) : (
               <p className="text-[13.5px] font-semibold">{A.nothing}</p>
@@ -358,19 +196,8 @@ export function AssistDialog({
               <div className="flex flex-col gap-1.5">
                 <p className="text-[13px] font-bold">{A.wontTitle}</p>
                 <ul className="flex flex-col gap-1">
-                  {wont.map(({ line, op }, i) => row(op, line, i))}
-                  {unclear.map((words, i) => (
-                    <li
-                      key={`u${i}`}
-                      className="flex items-start gap-2 rounded-btn bg-warning-bg/60 px-2.5 py-1.5 text-[13.5px]"
-                    >
-                      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-                      <span className="min-w-0">
-                        <bdi>“{words}”</bdi>
-                        <span className="block text-[12.5px] text-muted">{A.unclearWhy}</span>
-                      </span>
-                    </li>
-                  ))}
+                  {wont.map((r, i) => row(r, i))}
+                  {unclear.map((words, i) => unclearRow(words, `u${i}`))}
                 </ul>
               </div>
             ) : null}
