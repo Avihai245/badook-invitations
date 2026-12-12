@@ -477,17 +477,18 @@ test.describe('seating', () => {
       { name: 'משפחת פרץ', party: 2, coming: 2, group: 'צד החתן' },
     ]);
 
-    // the free package: the same upgrade prompt as the automatic seating
+    // the free package: the automatic seating's upgrade prompt, under this tool's own name
     await open(page, `/app/invitations/${id}/seating`);
     await page.getByTestId('arrange-open').first().click();
-    const upgrade = page.getByRole('dialog', { name: 'סידור אוטומטי' });
+    const upgrade = page.getByRole('dialog', { name: 'כתבו מה לשנות' });
     await expect(upgrade).toContainText('חבילת Premium (תוכנית Pro)');
+    await expect(upgrade).toContainText('יחד עם הסידור האוטומטי');
     await upgrade.getByRole('button', { name: 'לא עכשיו' }).click();
 
     await setPlan(email, 'pro');
     await open(page, `/app/invitations/${id}/seating`);
     await page.getByTestId('arrange-open').first().click();
-    const dialog = page.getByRole('dialog', { name: 'שינוי בסידור, במילים' });
+    const dialog = page.getByRole('dialog', { name: 'מה לשנות בסידור השולחנות?' });
     await expect(dialog.getByTestId('arrange-ask')).toBeDisabled();
     await dialog
       .getByTestId('arrange-text')
@@ -497,10 +498,11 @@ test.describe('seating', () => {
     // the list of what would happen, on the plan as it is — nothing has changed yet
     const preview = dialog.getByTestId('arrange-preview');
     await expect(preview).toBeVisible({ timeout: 20_000 });
-    await expect(preview).toContainText('זה מה שיקרה:');
+    await expect(preview).toContainText('זה מה שישתנה:');
     await expect(preview).toContainText('2 שולחנות חדשים');
     await expect(preview).toContainText('משפחת כהן');
-    await expect(preview).toContainText('זה לא יבוצע:');
+    await expect(preview).toContainText('זה לא ישתנה:');
+    await expect(preview).toContainText('אין שולחן 7');
     expect(
       await sql(`select 1 from seating_tables where invitation_id = $1 and deleted_at is null`, [id]),
     ).toHaveLength(0);
@@ -535,9 +537,11 @@ test.describe('seating', () => {
 
     const sent = (await (
       await fetch('http://127.0.0.1:' + (process.env.MOCK_WHATSAPP_PORT || 54340) + '/__ai/arrange')
-    ).json()) as { structured: boolean; task: { units: { name: string }[] } }[];
+    ).json()) as { structured: boolean; task: { units: { name: string; status: string }[] } }[];
     expect(sent.at(-1)!.structured).toBe(true);
     expect(sent.at(-1)!.task.units.map((u) => u.name)).toContain('משפחת כהן');
+    // every unit goes with its reply
+    expect(sent.at(-1)!.task.units.find((u) => u.name === 'משפחת כהן')!.status).toBe('confirmed');
     expect(errors).toEqual([]);
   });
 

@@ -386,14 +386,22 @@ export function AutoResult({
   );
 }
 
-/** The automatic seating isn't in this plan's package: what it is and where to get it. */
+/**
+ * The automatic seating isn't in this plan's package: what it is and where to get it. Another tool of
+ * the same package ("write what to change") opens it under its own name: `title`, and `body` with
+ * {package} and {plan}.
+ */
 export function AutoUpgrade({
   packageName,
   planName,
+  title,
+  body,
   onClose,
 }: {
   packageName: string;
   planName: string;
+  title?: string;
+  body?: string;
   onClose(): void;
 }) {
   const { t, fmt } = useUi();
@@ -402,8 +410,8 @@ export function AutoUpgrade({
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={a.upgradeTitle}
-      description={fmt(a.upgradeBody, { package: packageName, plan: planName })}
+      title={title ?? a.upgradeTitle}
+      description={fmt(body ?? a.upgradeBody, { package: packageName, plan: planName })}
       closeLabel={t.common.close}
       footer={
         <>

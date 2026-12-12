@@ -5,10 +5,10 @@ import {
   FileSpreadsheet,
   LoaderCircle,
   Maximize,
-  MessageSquareText,
   PlayCircle,
   Printer,
   Sparkles,
+  WandSparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -79,7 +79,8 @@ type DialogState =
   | { kind: 'line'; a: Point; b: Point }
   | { kind: 'auto' }
   | { kind: 'arrange' }
-  | { kind: 'upgrade' }
+  /** `tool`: the one that was asked for (the dialog is named after it) */
+  | { kind: 'upgrade'; tool: 'auto' | 'arrange' }
   | null;
 
 type Drag = { unitId: string; x: number; y: number; over: { tableId: string; ok: boolean } | null };
@@ -165,6 +166,8 @@ export function SeatingScreen({
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<SolverProgress | null>(null);
   const [autoError, setAutoError] = useState<string | null>(null);
+  // what the host wrote in "write what to change": kept while the dialog is closed, until it is done
+  const [arrangeText, setArrangeText] = useState('');
   const [result, setResult] = useState<SolverResult | null>(null);
   const [runs, setRuns] = useState(0);
   const cancelRun = useRef<(() => void) | null>(null);
@@ -484,6 +487,17 @@ export function SeatingScreen({
     toast({ variant: 'success', title: s.plan.calibratedToast });
   };
 
+  /** the map, where a change just landed: on a phone it is the other view, below the buttons */
+  const showMap = () => {
+    setTab('map');
+    requestAnimationFrame(() => {
+      const el = editor.current;
+      if (!el || full || el.getBoundingClientRect().top < window.innerHeight / 2) return;
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    });
+  };
+
   // ── the automatic seating ──
   const run = (seed = Math.floor(Math.random() * 2 ** 31)) => {
     if (!plan.tables.length) {
@@ -512,14 +526,7 @@ export function SeatingScreen({
           setRuns((n) => n + 1);
         });
         setDialog(null);
-        setTab('map');
-        // on a phone the map is below the buttons: bring it (with the result) into view
-        requestAnimationFrame(() => {
-          const el = editor.current;
-          if (!el || full || el.getBoundingClientRect().top < window.innerHeight / 2) return;
-          const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-        });
+        showMap();
       },
       error: () => {
         setRunning(false);
@@ -529,7 +536,7 @@ export function SeatingScreen({
     });
   };
   const openAuto = () => {
-    if (auto === 'plan') setDialog({ kind: 'upgrade' });
+    if (auto === 'plan') setDialog({ kind: 'upgrade', tool: 'auto' });
     else {
       setAutoError(null);
       setDialog({ kind: 'auto' });
@@ -544,11 +551,13 @@ export function SeatingScreen({
   // print and Excel read what is saved: wait for the last change to be stored first
   const statusRef = useRef<SaveStatus>(save.status);
   statusRef.current = save.status;
-  const whenSaved = async () => {
+  /** resolves once the last change is stored — false when it isn't (saving failed, or is taking long) */
+  const whenSaved = async (): Promise<boolean> => {
     for (let i = 0; i < 40 && statusRef.current !== 'saved'; i++) {
       if (statusRef.current === 'failed' || statusRef.current === 'over') break;
       await new Promise((r) => setTimeout(r, 150));
     }
+    return statusRef.current === 'saved';
   };
 
   const selectedTable = selection.length === 1 ? tablesById.get(selection[0]!) : undefined;
@@ -644,29 +653,39 @@ export function SeatingScreen({
       >
         <Button
           variant="secondary"
-          icon={<MessageSquareText className="text-brand-deep" />}
-          onClick={() => setDialog({ kind: arrangeAi === 'plan' ? 'upgrade' : 'arrange' })}
+          icon={<WandSparkles className="text-brand-deep" />}
+          onClick={() =>
+            setDialog(arrangeAi === 'plan' ? { kind: 'upgrade', tool: 'arrange' } : { kind: 'arrange' })
+          }
           data-testid="arrange-open"
         >
           {s.actions.arrange}
         </Button>
       </Hint>
     );
-  /** the host approved an instruction in words: one step, asked first when it moves told families */
-  const applyArranged = (answer: ArrangeAnswer, done: number) => {
-    setDialog(null);
-    setSelection([]);
+  /**
+   * the host approved an instruction in words: one step, asked first when it moves told families. The
+   * dialog (with the answer) stays until the change is really made — "no" to that question is not the
+   * end of what was prepared.
+   */
+  const applyArranged = (answer: ArrangeAnswer, done: number) =>
     edit(
       (p) => applyArrange(p, units, answer, newId).plan,
       null,
-      () =>
+      () => {
+        setDialog(null);
+        setSelection([]);
+        setArrangeText('');
+        showMap();
         toast({
           variant: 'success',
           title: plural(s.arrange.done, done),
+          // long enough to read what was done and still reach "undo"
+          duration: 8000,
           action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
-        }),
+        });
+      },
     );
-  };
 
   const editorHeight = full ? 'min-h-0 flex-1' : 'h-[72dvh] min-h-[460px] lg:h-[min(76dvh,860px)]';
 
@@ -1191,6 +1210,8 @@ export function SeatingScreen({
           plan={plan}
           units={units}
           names={names}
+          text={arrangeText}
+          onText={setArrangeText}
           whenSaved={whenSaved}
           onApply={applyArranged}
           onAuto={openAuto}
@@ -1201,6 +1222,7 @@ export function SeatingScreen({
         <AutoUpgrade
           packageName={autoPackage.name}
           planName={autoPackage.plan}
+          {...(dialog.tool === 'arrange' ? { title: s.actions.arrange, body: s.arrange.upgradeBody } : {})}
           onClose={() => setDialog(null)}
         />
       ) : null}

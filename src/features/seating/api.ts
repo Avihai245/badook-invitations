@@ -42,6 +42,8 @@ export interface SeatingDeps {
   rateHit?(key: string, limit: number, windowSeconds: number): Promise<boolean>;
   rateKey?(scope: 'account' | 'site', value: string): string;
   aiLimits?: { perAccount: number; site: number };
+  /** "change it in words" a day per account: its own count, apart from the rules in words */
+  arrangeLimit?: number;
 }
 
 const isUuid = (v: string) => z.uuid().safeParse(v).success;
@@ -141,6 +143,19 @@ const WordsSchema = z.strictObject({
 });
 
 const DAY = 86_400;
+/** "Change it in words" a day per account, when the deployment sets no number. */
+const ARRANGE_DAILY = 30;
+
+/**
+ * The AI's daily caps: the account's own count first, and the whole site's only when the account
+ * still has room — an account past its cap must not use up everyone's. False: over one of them.
+ */
+async function underCaps(deps: SeatingDeps, accountKey: string, perAccount?: number): Promise<boolean> {
+  if (!deps.rateHit || !deps.rateKey || !deps.aiLimits) return true;
+  const limit = perAccount ?? deps.aiLimits.perAccount;
+  if (!(await deps.rateHit(deps.rateKey('account', accountKey), limit, DAY))) return false;
+  return deps.rateHit(deps.rateKey('site', 'all'), deps.aiLimits.site, DAY);
+}
 
 /**
  * POST …/seating/words { text } — the host's wishes in words read into rules (words.ts, feature
@@ -159,11 +174,7 @@ export async function readWords(
   const parsed = WordsSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
   if (!deps.ai) return fail(503, 'ai_unavailable');
-  if (deps.rateHit && deps.rateKey && deps.aiLimits) {
-    const account = await deps.rateHit(deps.rateKey('account', userId), deps.aiLimits.perAccount, DAY);
-    const site = await deps.rateHit(deps.rateKey('site', 'all'), deps.aiLimits.site, DAY);
-    if (!account || !site) return fail(429, 'rate_limited');
-  }
+  if (!(await underCaps(deps, userId))) return fail(429, 'rate_limited');
   const state = await deps.state(id, userId);
   if (!state) return notFound;
   const { plan, units } = readState(state);
@@ -180,7 +191,8 @@ export async function readWords(
  * POST …/seating/arrange { text } — an instruction in words ("add three round tables of ten, call
  * table 4 'the army friends', seat the Cohens at table 1") read into changes to the plan (arrange.ts,
  * feature `seating_auto`): `{ answer }` with unit ids and table numbers, for the screen to show on the
- * plan as it is and the host to approve — nothing is saved here. Same gates and codes as the words.
+ * plan as it is and the host to approve — nothing is saved here. Same gates and codes as the words,
+ * with its own daily count per account (`arrangeLimit`) and 504 `ai_slow` when the model took too long.
  */
 export async function arrangeWords(
   userId: string,
@@ -193,18 +205,17 @@ export async function arrangeWords(
   const parsed = WordsSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
   if (!deps.ai) return fail(503, 'ai_unavailable');
-  if (deps.rateHit && deps.rateKey && deps.aiLimits) {
-    const account = await deps.rateHit(deps.rateKey('account', userId), deps.aiLimits.perAccount, DAY);
-    const site = await deps.rateHit(deps.rateKey('site', 'all'), deps.aiLimits.site, DAY);
-    if (!account || !site) return fail(429, 'rate_limited');
-  }
+  if (!(await underCaps(deps, `arrange:${userId}`, deps.arrangeLimit ?? ARRANGE_DAILY)))
+    return fail(429, 'rate_limited');
   const state = await deps.state(id, userId);
   if (!state) return notFound;
   const { plan, units } = readState(state);
   const { context, ids } = arrangeContext(plan, units);
   const res = await deps.ai.arrange({ text: parsed.data.text, context, locale: parsed.data.locale });
   if (res.status === 'refused') return fail(422, 'refused');
-  if (res.status === 'error') return fail(502, 'ai_failed');
+  // the model ran out of the time a person waits for (server-ai.ts): its own code, so the screen can
+  // say "ask for less" instead of "try again"
+  if (res.status === 'error') return res.error === 'timeout' ? fail(504, 'ai_slow') : fail(502, 'ai_failed');
   const answer = tidyArrange(res.json, ids);
   return answer ? ok({ answer }) : fail(422, 'not_understood');
 }
