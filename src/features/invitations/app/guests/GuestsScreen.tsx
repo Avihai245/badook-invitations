@@ -11,7 +11,6 @@ import {
   Download,
   FileSpreadsheet,
   Filter,
-  Info,
   Languages,
   Link2,
   MailCheck,
@@ -37,6 +36,7 @@ import {
   DataTable,
   Dialog,
   Hint,
+  InfoTip,
   IconButton,
   Input,
   Menu,
@@ -601,15 +601,12 @@ export function GuestsScreen({
                   <span className="text-[15px] font-semibold text-muted">
                     {fmt(g.summary.invited, { n: number(people.invited) })}
                   </span>
-                  <Hint text={g.summary.hint}>
-                    <button
-                      type="button"
-                      aria-label={g.summary.hint}
-                      className="self-center text-faint hover:text-ink"
-                    >
-                      <Info aria-hidden className="size-4" />
-                    </button>
-                  </Hint>
+                  <InfoTip
+                    text={g.summary.hint}
+                    label={t.common.explain}
+                    className="self-center"
+                    testId="guests-count-info"
+                  />
                 </p>
                 <p className="mt-1 text-[13.5px] text-muted">
                   {[

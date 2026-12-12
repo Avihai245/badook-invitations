@@ -20,6 +20,7 @@ import {
   Badge,
   Button,
   Hint,
+  InfoTip,
   IconButton,
   Input,
   Menu,
@@ -213,12 +214,13 @@ export function GuestsPanel({
             </Select>
           ) : null}
         </div>
-        <label className="flex items-center gap-2 text-[12.5px] text-muted">
-          <Switch label={g.showPending} checked={showPending} onCheckedChange={onShowPending} />
-          <Hint text={g.showPendingHint}>
+        <div className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-[12.5px] text-muted">
+            <Switch label={g.showPending} checked={showPending} onCheckedChange={onShowPending} />
             <span>{g.showPending}</span>
-          </Hint>
-        </label>
+          </label>
+          <InfoTip text={g.showPendingHint} label={t.common.explain} />
+        </div>
       </div>
 
       {listed.length === 0 ? (

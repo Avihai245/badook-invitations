@@ -373,6 +373,10 @@ test.describe('seating', () => {
     await expect(result).toContainText('הסידור מוכן');
     await expect(result).toContainText('הושבו 25 אנשים');
     await expect(result.getByTestId('auto-score')).toContainText('ציון:');
+    // what the score means: a tap opens it (a phone has no hover)
+    await result.getByRole('button', { name: 'הסבר' }).click();
+    await expect(page.getByText('נקודות קנס על מה שלא הסתדר')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('seating-summary')).toContainText('כל מאשרי ההגעה יושבים');
     await saved(page);
     await shot(page, 'auto-he', testInfo.project.name);

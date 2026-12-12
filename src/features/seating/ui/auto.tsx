@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { Button, Dialog, Hint, IconButton, Segmented, Switch, cn } from '@/components/app';
+import { Button, Dialog, Hint, IconButton, InfoTip, Segmented, Switch, cn } from '@/components/app';
 import { hostApi } from '@/features/invitations/app/api';
 import type { AppDict } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
@@ -321,15 +321,8 @@ export function AutoResult({
           <h3 className="text-[14px] font-bold">{a.resultTitle}</h3>
           <p className="text-[12.5px] text-muted">
             {plural(a.seated, result.seated)} ·{' '}
-            <Hint text={a.scoreHint}>
-              <span
-                className="underline decoration-dotted underline-offset-2"
-                data-testid="auto-score"
-                tabIndex={0}
-              >
-                {fmt(a.score, { score: result.score })}
-              </span>
-            </Hint>
+            <span data-testid="auto-score">{fmt(a.score, { score: result.score })}</span>
+            <InfoTip text={a.scoreHint} label={t.common.explain} className="-my-1 align-middle" />
           </p>
         </div>
         <IconButton label={a.close} size="sm" onClick={onClose}>
