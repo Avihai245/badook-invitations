@@ -1,3 +1,4 @@
+import { scrubPhones } from './paste';
 import { AGENT, type CardEvent, type StartDetails, type Turn } from './protocol';
 import { mentioned } from './who';
 
@@ -51,6 +52,8 @@ export interface EventSnapshot {
     guestLimit: number;
     publishesPremium: boolean;
     seating: boolean;
+    /** the seating is off by this event's own switch (the plan has it) */
+    seatingSwitchedOff?: boolean;
     seatingAuto: boolean;
   };
   /** null: the list could not be read just now */
@@ -60,8 +63,11 @@ export interface EventSnapshot {
 }
 
 const clean = (text: string, max: number) =>
-  text
-    .replace(/[\u0000-\u001F\u007F|]/g, ' ')
+  // (a phone someone wrote into a name or a label stays here)
+  scrubPhones(text)
+    .replace(/[\u0000-\u001F\u007F\u0085|]/g, ' ')
+    // marks no one sees (a direction override would turn the line around)
+    .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
@@ -94,7 +100,7 @@ export function eventDigest(s: EventSnapshot, recent: readonly string[]): string
     e.blockers.length
       ? `Publishing is blocked by: ${e.blockers.slice(0, 8).join('; ')}.`
       : 'Nothing blocks publishing.',
-    `Plan: ${s.plan.name}; up to ${s.plan.guestLimit} guests; premium designs ${s.plan.publishesPremium ? 'can' : 'cannot'} be published on it; seating screen ${s.plan.seating ? 'on' : 'off'}; seating in words and automatic seating ${s.plan.seatingAuto ? 'included' : 'NOT included (Premium package)'}.`,
+    `Plan: ${s.plan.name}; up to ${s.plan.guestLimit} guests; premium designs ${s.plan.publishesPremium ? 'can' : 'cannot'} be published on it; seating screen ${s.plan.seating ? 'on' : s.plan.seatingSwitchedOff ? 'SWITCHED OFF for this event (it is turned on in the event settings, screen "settings"; no plan change is needed)' : 'off (not part of this plan)'}; seating in words and automatic seating ${s.plan.seatingAuto ? 'included' : 'NOT included (Premium package)'}.`,
   ];
   if (!s.guests) lines.push('Guests: the list could not be read right now (do not propose guest changes).');
   else {

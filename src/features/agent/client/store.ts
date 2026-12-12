@@ -56,6 +56,8 @@ export type ThreadItem =
       past?: CardEvent[];
       options: string[];
       suggestions: string[];
+      /** the answer held a second change back (one change at a time) */
+      later?: boolean;
     };
 
 let seq = 0;
@@ -244,9 +246,15 @@ export function saveThread(
           : {
               role: 'agent',
               text: i.text,
-              events: [...(i.past ?? []), ...i.cards.filter((c) => writes(c.card.kind)).map(cardEvent)].slice(
-                -AGENT.eventsPerTurn,
-              ),
+              events: [
+                ...(i.past ?? []),
+                ...i.cards
+                  .filter((c) => writes(c.card.kind))
+                  .map(cardEvent)
+                  // a card still waiting is not on the screen of the next visit: the model must not
+                  // send the host to a button that is gone
+                  .map((e) => (e.state === 'proposed' ? { ...e, state: 'expired' as const } : e)),
+              ].slice(-AGENT.eventsPerTurn),
             },
       ),
       chips: [...chips],
@@ -263,5 +271,58 @@ export function clearThread(key: string) {
     storage()?.removeItem(key);
   } catch {
     // nothing kept
+  }
+}
+
+const ASK_KEY = 'badook.agent.ask';
+
+/**
+ * Words written on the event's home, on their way to its chat. They travel in this tab's own storage,
+ * never in the address: a link from somewhere else cannot put words in the host's mouth, and nothing
+ * the host wrote lands in a history or a log.
+ */
+export function markAsk(eventId: string, text: string): boolean {
+  try {
+    window.sessionStorage.setItem(ASK_KEY, JSON.stringify({ eventId, text, at: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The words waiting for this event's chat (taken once; a minute old at most). */
+export function takeAsk(eventId: string | null): string {
+  try {
+    const raw = window.sessionStorage.getItem(ASK_KEY);
+    if (raw === null) return '';
+    window.sessionStorage.removeItem(ASK_KEY);
+    const v = JSON.parse(raw) as { eventId?: unknown; text?: unknown; at?: unknown };
+    if (v.eventId !== eventId || typeof v.text !== 'string' || typeof v.at !== 'number') return '';
+    return Date.now() - v.at < 60_000 ? v.text : '';
+  } catch {
+    return '';
+  }
+}
+
+const HANDOFF_KEY = 'badook.agent.handoff';
+
+/** The start chat just created this event: its thread opens there as the same conversation, going on. */
+export function markHandoff(eventId: string) {
+  try {
+    window.sessionStorage.setItem(HANDOFF_KEY, eventId);
+  } catch {
+    // no storage: the thread opens as an earlier conversation
+  }
+}
+
+/** Whether this event's thread came along from the start chat just now (asked once). */
+export function takeHandoff(eventId: string | null): boolean {
+  try {
+    const id = window.sessionStorage.getItem(HANDOFF_KEY);
+    if (id === null) return false;
+    window.sessionStorage.removeItem(HANDOFF_KEY);
+    return id === eventId;
+  } catch {
+    return false;
   }
 }

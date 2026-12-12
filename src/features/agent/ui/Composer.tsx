@@ -34,6 +34,15 @@ export const Composer = forwardRef<ComposerHandle, { hint?: string | null }>(fun
   const [text, setText] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
+  // the words on the line hold a pasted block of lines (a list of guests is read from one)
+  const pasted = useRef(false);
+  const lines = (v: string) => v.split('\n').length;
+  const change = (next: string) => {
+    // a paste shows as many lines arriving at once (some keyboards paste without the paste event)
+    if (next.length - text.length > 12 && lines(next) - lines(text) >= 2) pasted.current = true;
+    if (!next.trim()) pasted.current = false;
+    setText(next);
+  };
 
   useImperativeHandle(ref, () => ({
     focus: () => field.current?.focus(),
@@ -54,7 +63,10 @@ export const Composer = forwardRef<ComposerHandle, { hint?: string | null }>(fun
   const locked = agent.busy || agent.working;
   const submit = () => {
     if (locked || !text.trim()) return;
-    if (agent.send(text)) setText('');
+    if (agent.send(text, { pasted: pasted.current })) {
+      pasted.current = false;
+      setText('');
+    }
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== 'Enter' || e.shiftKey || composing.current || e.nativeEvent.isComposing) return;
@@ -79,7 +91,10 @@ export const Composer = forwardRef<ComposerHandle, { hint?: string | null }>(fun
             <textarea
               ref={field}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => change(e.target.value)}
+              onPaste={(e) => {
+                if (lines(e.clipboardData.getData('text')) >= 3) pasted.current = true;
+              }}
               onKeyDown={onKeyDown}
               onCompositionStart={() => (composing.current = true)}
               onCompositionEnd={() => (composing.current = false)}

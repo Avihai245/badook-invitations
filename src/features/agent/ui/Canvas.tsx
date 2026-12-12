@@ -40,12 +40,20 @@ function Invitation({ ev, shown }: { ev: EventData; shown: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const scale = useFitScale(box, 412, 866);
   const doc = proposal?.doc ?? ev.doc;
-  usePreviewChannel(frame, {
+  const { reveal } = usePreviewChannel(frame, {
     doc,
     locale: doc.defaultLocale,
     cinematic: ev.features.cinematic,
     paused: !shown,
   });
+  // a proposed change is shown where it is: the page scrolls to its section (after the document arrives)
+  const focusAt = proposal?.focus ? doc.sections.findIndex((s) => s.id === proposal.focus) : -1;
+  const proposedBy = proposal?.entryId;
+  useEffect(() => {
+    if (focusAt < 0 || !shown) return;
+    const timer = window.setTimeout(() => reveal(`sections.${focusAt}`), 500);
+    return () => window.clearTimeout(timer);
+  }, [focusAt, proposedBy, shown, reveal]);
   return (
     <div
       ref={box}
@@ -53,7 +61,7 @@ function Invitation({ ev, shown }: { ev: EventData; shown: boolean }) {
     >
       <span
         data-testid="agent-preview-state"
-        data-proposed={proposal ? '' : undefined}
+        data-proposed={proposal ? 'true' : 'false'}
         className={cn(
           'absolute top-3 z-10 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold shadow-sm',
           proposal
@@ -117,10 +125,8 @@ function Guests({ ev }: { ev: EventData }) {
     const list = guests ?? [];
     return {
       total: list.length,
-      coming: list.reduce(
-        (n, g) => n + (g.response?.attending ? g.response.adults + g.response.children : 0),
-        0,
-      ),
+      // families, like the other three (together they are the whole list)
+      coming: list.filter((g) => g.response?.attending).length,
       declined: list.filter((g) => g.response && !g.response.attending).length,
       waiting: list.filter((g) => !g.response).length,
     };

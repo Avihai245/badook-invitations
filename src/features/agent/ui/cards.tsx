@@ -33,6 +33,7 @@ import type { Locale } from '@/features/invitations/contracts/types';
 import { validateDocument, type Issue } from '@/features/invitations/contracts/validate';
 import { useEditPreview } from '@/features/invitations/editor/assist-rows';
 import { issueText, sectionName } from '@/features/invitations/editor/fields/fields';
+import { normalizeGuestPhone } from '@/features/invitations/lib/guest-import';
 import { wasSent } from '@/features/invitations/lib/guest-status';
 import { browserTimezone, DEFAULT_TIMEZONE } from '@/features/invitations/lib/timezones';
 import type { GuestRecord } from '@/features/invitations/server/guests';
@@ -47,6 +48,7 @@ import { useUi } from '@/lib/i18n/client';
 import {
   addGuests,
   changeSeating,
+  fetchDraft,
   createEvent,
   publishNow,
   removeGuests,
@@ -65,8 +67,9 @@ import {
 } from '../client/actions';
 import { useAgent, type EventData, type RunOutcome } from '../client/AgentProvider';
 import { writes, type CardEntry } from '../client/store';
-import { showPhones } from '../model/paste';
+import { showPhones, showPhonesDeep } from '../model/paste';
 import { screenHref, type AgentCard } from '../model/protocol';
+import { groupMatcher, nameKey } from '../model/who';
 
 /**
  * The agent's cards: each is an offer drawn in the screen's own words — what would change, exactly —
@@ -503,7 +506,11 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
         if (res.ok && res.body?.answer) {
           setAsked({
             status: 'ready',
-            answer: { answer: res.body.answer, locale: res.body.locale ?? locale },
+            // (a phone the host wrote went as a placeholder; here, on the device, it is put back)
+            answer: {
+              answer: showPhonesDeep(res.body.answer, agent.phones),
+              locale: res.body.locale ?? locale,
+            },
           });
           return;
         }
@@ -541,7 +548,7 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
   );
   const proposed = live && preview?.done ? preview.doc : null;
   useEffect(() => {
-    agent.propose(entry.id, proposed);
+    agent.propose(entry.id, proposed, preview?.focus ?? null);
     return () => agent.propose(entry.id, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proposed, entry.id]);
@@ -614,7 +621,7 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
     >
       <p className="rounded-btn bg-subtle px-3 py-2 text-[13px] text-muted">
         <span className="sr-only">{A.edit.asked} </span>
-        <bdi>{card.instruction}</bdi>
+        <bdi>{showPhones(card.instruction, agent.phones)}</bdi>
       </p>
       {!live ? null : asked.status === 'asking' ? (
         <p role="status" className="mt-3 flex items-center gap-2 text-[13.5px] text-muted">
@@ -677,6 +684,13 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
     );
   };
   const approve = async (): Promise<RunOutcome> => {
+    // what is published is the draft as it is stored: when it is not the one this card checked (it was
+    // changed in the editor meanwhile), the card reads it again first
+    const now = await fetchDraft(ev.id);
+    if (now.ok && Date.parse(now.result.updatedAt) !== Date.parse(ev.updatedAt)) {
+      ev.setDraft(now.result.draft, now.result.updatedAt);
+      return { ok: false, error: P.changed, code: 'changed' };
+    }
     const res = await publishNow(ev.id);
     if (!res.ok) {
       const known = common(res);
@@ -734,6 +748,7 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
               </li>
             ))}
           </ul>
+          {live ? <p className="mt-2 text-[12.5px] text-pretty text-muted">{P.fixHere}</p> : null}
         </>
       ) : (
         <>
@@ -765,17 +780,46 @@ const Phone = ({ value }: { value: string }) =>
     </bdi>
   ) : null;
 
+/** A row of an "add guests" card, read against the list as it is: what approving it would do. */
+type AddMark = 'bad_phone' | 'taken' | 'exists' | null;
+
 function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_guests'>; ev: EventData }) {
   const agent = useAgent();
   const { t, fmt, plural } = useUi();
   const G = t.agent.guests;
   const common = useCommonFailure();
-  const rows = useMemo(
-    () => card.rows.map((r) => ({ ...r, phone: showPhones(r.phone, agent.phones) })),
-    [card.rows, agent.phones],
+  const live = entry.phase === 'ready';
+  const rows = useMemo(() => {
+    const list = Array.isArray(ev.guests) ? ev.guests : [];
+    const byPhone = new Map(list.filter((g) => g.phone).map((g) => [g.phone!, g]));
+    const byName = new Map(list.map((g) => [nameKey(g.name), g]));
+    const seen = new Set<string>();
+    return card.rows.map((r) => {
+      const typed = showPhones(r.phone, agent.phones);
+      const e164 = typed ? normalizeGuestPhone(typed) : null;
+      const owner = e164 ? byPhone.get(e164) : undefined;
+      const key = nameKey(r.name);
+      // the import updates whoever has this phone — under another name that would rename a guest
+      const mark: AddMark =
+        owner && nameKey(owner.name) !== key
+          ? 'taken'
+          : owner || (!e164 && (byName.has(key) || seen.has(key)))
+            ? 'exists'
+            : typed && !e164
+              ? 'bad_phone'
+              : null;
+      seen.add(key);
+      return { ...r, phone: e164 ? typed : '', typed, mark, owner: owner?.name ?? '' };
+    });
+  }, [card.rows, agent.phones, ev.guests]);
+  // left out: a phone that is another guest's, and a name already on the list that brings no phone
+  const sending = useMemo(
+    () => rows.filter((r) => r.mark !== 'taken' && !(r.mark === 'exists' && !r.phone)),
+    [rows],
   );
   const approve = async (): Promise<RunOutcome> => {
-    const res = await addGuests(ev.id, rows);
+    if (!sending.length) return { ok: false, error: G.add.nothing, code: 'empty', final: true };
+    const res = await addGuests(ev.id, sending);
     if (!res.ok) {
       const known = common(res);
       if (known) return known;
@@ -789,7 +833,7 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
       if (res.code === 'bad_phone')
         return {
           ok: false,
-          error: fmt(G.add.bad_phone, { name: rows[Number(res.extra?.index ?? 0)]?.name ?? '' }),
+          error: fmt(G.add.bad_phone, { name: sending[Number(res.extra?.index ?? 0)]?.name ?? '' }),
           code: res.code,
           final: true,
         };
@@ -799,13 +843,15 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
     void ev.reloadSeating();
     return { ok: true, result: res.result, count: res.result.added + res.result.updated };
   };
+  const left = rows.length - sending.length;
   return (
     <Shell
       entry={entry}
       icon={<UserPlus />}
-      title={plural(G.add.title, rows.length)}
+      title={plural(G.add.title, live ? sending.length || rows.length : rows.length)}
       approve={approve}
       approveLabel={G.add.approve}
+      canApprove={sending.length > 0}
       doneLine={fmt(G.add.done, {
         added: Number(entry.result?.added ?? 0),
         updated: Number(entry.result?.updated ?? 0),
@@ -822,19 +868,42 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
       <Rows
         items={rows}
         render={(r) => (
-          <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <bdi className="font-semibold">{r.name}</bdi>
-            <Phone value={r.phone} />
-            {r.partySize ? <span className="text-muted">{plural(G.show.people, r.partySize)}</span> : null}
-            {r.group ? (
-              <span className="rounded-full bg-subtle px-2 py-px text-[12px] text-muted">
-                <bdi>{r.group}</bdi>
+          <span className="flex flex-col gap-0.5">
+            <span
+              className={cn(
+                'flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5',
+                live && (r.mark === 'taken' || (r.mark === 'exists' && !r.phone)) && 'opacity-60',
+              )}
+            >
+              <bdi className="font-semibold">{r.name}</bdi>
+              <Phone value={r.typed} />
+              {r.partySize ? <span className="text-muted">{plural(G.show.people, r.partySize)}</span> : null}
+              {r.group ? (
+                <span className="rounded-full bg-subtle px-2 py-px text-[12px] text-muted">
+                  <bdi>{r.group}</bdi>
+                </span>
+              ) : null}
+            </span>
+            {live && r.mark ? (
+              <span
+                data-testid="agent-add-mark"
+                data-mark={r.mark}
+                className="text-[12.5px] text-warn-strong"
+              >
+                {r.mark === 'taken'
+                  ? fmt(G.add.marks.taken, { name: r.owner })
+                  : r.mark === 'bad_phone'
+                    ? G.add.marks.bad_phone
+                    : r.phone
+                      ? G.add.marks.update
+                      : G.add.marks.exists}
               </span>
             ) : null}
           </span>
         )}
       />
       {entry.skipped ? <Note warn>{plural(G.add.skipped, entry.skipped)}</Note> : null}
+      {live && left ? <Note warn>{plural(G.add.left, left)}</Note> : null}
       <Note>{G.add.note}</Note>
     </Shell>
   );
@@ -964,7 +1033,9 @@ function RemoveGuestsCard({
       icon={<Trash2 />}
       title={plural(G.remove.title, card.guests.length)}
       approve={approve}
-      approveLabel={G.remove.approve}
+      approveLabel={
+        card.guests.length > 1 ? plural(G.remove.approveMany, card.guests.length) : G.remove.approve
+      }
       doneLine={plural(G.remove.done, Number(entry.result?.n ?? 0))}
     >
       <Rows items={card.guests} render={(g) => <bdi className="font-semibold">{g.name}</bdi>} />
@@ -1039,10 +1110,12 @@ function ShowGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'sho
   const loading = ev.guests === null;
   const list = useMemo(() => {
     const ids = card.ids ? new Set(card.ids) : null;
-    const group = card.group?.trim().toLowerCase() ?? null;
-    return guestList(ev).filter((g) => {
+    const all = guestList(ev);
+    // the group as a change would read it (a group called exactly that, else the ones holding its words)
+    const inGroup = card.group?.trim() ? groupMatcher(all, card.group) : null;
+    return all.filter((g) => {
       if (ids && !ids.has(g.id)) return false;
-      if (group && (g.group ?? '').trim().toLowerCase() !== group) return false;
+      if (inGroup && !inGroup(g)) return false;
       switch (card.status) {
         case 'coming':
           return g.response?.attending === true;
@@ -1236,7 +1309,8 @@ function ArrangeCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'arrang
       method: 'POST',
       body: { text: card.instruction, locale },
     }).then((res) => {
-      if (res.ok && res.body?.answer) return setAsked({ status: 'ready', answer: res.body.answer });
+      if (res.ok && res.body?.answer)
+        return setAsked({ status: 'ready', answer: showPhonesDeep(res.body.answer, agent.phones) });
       const code = res.body?.code;
       setAsked({
         status: 'error',
@@ -1306,7 +1380,7 @@ function ArrangeCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'arrang
     >
       <p className="rounded-btn bg-subtle px-3 py-2 text-[13px] text-muted">
         <span className="sr-only">{A.tables.arrange.asked} </span>
-        <bdi>{card.instruction}</bdi>
+        <bdi>{showPhones(card.instruction, agent.phones)}</bdi>
       </p>
       {!live ? null : asked.status === 'asking' || (asked.status === 'ready' && !state) ? (
         <p role="status" className="mt-3 flex items-center gap-2 text-[13.5px] text-muted">
@@ -1482,22 +1556,32 @@ function LinkCard({ card, eventId }: { card: Kind<'link'>; eventId: string | nul
   );
 }
 
-function UpgradeCard({ card }: { card: Kind<'upgrade'> }) {
+function UpgradeCard({ card, eventId }: { card: Kind<'upgrade'>; eventId: string | null }) {
   const { t } = useUi();
   const U = t.agent.upgrade;
+  // (a switch of this event's own: no package changes it)
+  const own = card.reason === 'seating_switched_off';
+  const href = own ? screenHref('settings', eventId) : '/app/billing';
   return (
     <section
       data-testid="agent-card-upgrade"
+      data-reason={card.reason}
       className="flex flex-col gap-2.5 rounded-card border border-brand-line bg-brand-soft/50 px-4 py-3.5"
     >
       <h3 className="flex items-center gap-2 text-[14.5px] font-bold">
-        <Crown aria-hidden className="size-4 text-brand" />
-        {U.title}
+        {own ? (
+          <CircleAlert aria-hidden className="size-4 text-brand" />
+        ) : (
+          <Crown aria-hidden className="size-4 text-brand" />
+        )}
+        {own ? U.offTitle : U.title}
       </h3>
       <p className="text-[13.5px] leading-snug">{U[card.reason]}</p>
-      <div>
-        <LinkButton href="/app/billing">{U.go}</LinkButton>
-      </div>
+      {href ? (
+        <div>
+          <LinkButton href={href}>{own ? U.goSettings : U.go}</LinkButton>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -1508,7 +1592,7 @@ export function CardView({ entry }: { entry: CardEntry }) {
   const card = entry.card;
   if (card.kind === 'create') return <CreateCard entry={entry} card={card} />;
   if (card.kind === 'link') return <LinkCard card={card} eventId={event?.id ?? null} />;
-  if (card.kind === 'upgrade') return <UpgradeCard card={card} />;
+  if (card.kind === 'upgrade') return <UpgradeCard card={card} eventId={event?.id ?? null} />;
   // every other card is about an event
   if (!event || (!writes(card.kind) && card.kind !== 'show_guests')) return null;
   switch (card.kind) {

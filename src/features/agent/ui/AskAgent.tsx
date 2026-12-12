@@ -4,12 +4,14 @@ import { ArrowUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useUi } from '@/lib/i18n/client';
+import { markAsk } from '../client/store';
 import { AGENT } from '../model/protocol';
 import { AgentMark } from './AgentMark';
 
 /**
  * The agent, from the event's home: one line to write what to do. Sending opens the event's chat with
- * the words already asked (`?q=`, read once by the chat); an empty line just opens the chat.
+ * the words already asked (handed over in the tab's storage, read once by the chat); an empty line
+ * just opens the chat.
  */
 export function AskAgent({ eventId }: { eventId: string }) {
   const { t } = useUi();
@@ -26,7 +28,8 @@ export function AskAgent({ eventId }: { eventId: string }) {
         if (going) return;
         setGoing(true);
         const q = text.trim();
-        router.push(`/app/invitations/${eventId}/agent${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+        if (q) markAsk(eventId, q);
+        router.push(`/app/invitations/${eventId}/agent`);
       }}
     >
       <label htmlFor="ask-agent-input" className="flex items-center gap-2 text-[14px] font-bold">

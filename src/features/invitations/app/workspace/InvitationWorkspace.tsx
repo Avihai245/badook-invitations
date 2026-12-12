@@ -44,7 +44,15 @@ export function InvitationWorkspace({
   const [toolsOpen, setToolsOpen] = useState(false);
   const openTools = useCallback(() => setToolsOpen(true), []);
   const info = useMemo(
-    () => ({ id: item.id, caps, agent: agent && item.status !== 'archived' }),
+    () => ({
+      id: item.id,
+      caps,
+      // the agent works on the invitation, the guests and the tables: offered where one of them is in use
+      agent:
+        agent &&
+        item.status !== 'archived' &&
+        (caps.tools.includes('invite') || caps.tools.includes('seating')),
+    }),
     [item.id, item.status, caps, agent],
   );
   return (

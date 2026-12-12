@@ -100,7 +100,7 @@ export function agentDeps(ui: 'he' | 'en' = 'he'): AgentDeps {
     },
     rateKey: (scope, value) => rateKey('agent', scope, value),
     limits: {
-      perMinute: 8,
+      perMinute: 12,
       perDay: env.INVITES_AGENT_DAILY_LIMIT,
       perDayFree: env.INVITES_AGENT_FREE_DAILY_LIMIT,
       site: env.INVITES_AGENT_SITE_DAILY_LIMIT,

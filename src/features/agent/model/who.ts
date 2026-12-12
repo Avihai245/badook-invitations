@@ -28,22 +28,32 @@ export interface WhoSelector {
 const REF_RE = /^g[0-9a-f]{6,32}$/;
 export const isRef = (v: string) => REF_RE.test(v.trim().toLowerCase());
 
-/** id → reference: "g" and the record id's first six hex digits (more when two guests share them). */
+/**
+ * id → reference: "g" and the record id's first six hex digits; guests whose ids open alike each get as
+ * many more as tell them apart. It depends on the ids alone, never on the list's order.
+ */
 export function guestRefs(guests: readonly { id: string }[]): Map<string, string> {
   const hex = (id: string) => id.replace(/[^0-9a-f]/gi, '').toLowerCase();
   const out = new Map<string, string>();
-  const taken = new Map<string, string>();
-  for (const g of guests) {
-    const h = hex(g.id);
-    let len = 6;
-    let ref = `g${h.slice(0, len)}`;
-    while (taken.has(ref) && taken.get(ref) !== g.id && len < h.length) {
-      len += 2;
-      ref = `g${h.slice(0, len)}`;
+  const place = (items: { id: string; h: string }[], len: number) => {
+    const by = new Map<string, { id: string; h: string }[]>();
+    for (const item of items) {
+      const key = item.h.slice(0, len);
+      const group = by.get(key);
+      if (group) group.push(item);
+      else by.set(key, [item]);
     }
-    taken.set(ref, g.id);
-    out.set(g.id, ref);
-  }
+    for (const [key, group] of by) {
+      if (group.length === 1 || group.every((item) => item.h.length <= len))
+        for (const item of group) out.set(item.id, `g${key}`);
+      else place(group, len + 2);
+    }
+  };
+  const seen = new Set<string>();
+  place(
+    guests.filter((g) => !seen.has(g.id) && seen.add(g.id)).map((g) => ({ id: g.id, h: hex(g.id) })),
+    6,
+  );
   return out;
 }
 
@@ -51,7 +61,9 @@ export function guestRefs(guests: readonly { id: string }[]): Map<string, string
 export const nameKey = (name: string) =>
   name
     .toLowerCase()
-    .replace(/[֑-ׇ]/g, '')
+    // the Hebrew hyphen sits inside the niqqud's range: it separates words like any hyphen
+    .replace(/\u05BE/g, ' ')
+    .replace(/[\u0591-\u05C7]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
@@ -71,8 +83,11 @@ export const nameTokens = (name: string): string[] =>
     .filter((t) => t.length > 1 && !WORDS_TO_SKIP.has(t));
 
 /**
- * The guests a name means, best first: the same name, then every word of it found in the guest's name
- * (a word may carry an attached particle). Empty when nothing fits.
+ * The guests a name means, best first: the same name; then every word of it found whole in the guest's
+ * name; then every word of it opening a word of the guest's name ("דני" for "דניאל", words of three
+ * letters and more). A word is taken as it is written: its first letter is never dropped as a particle
+ * ("שגיא" is not "גיא", "לוי" is not "ויקי") — a name that is not on the list is said not to be.
+ * Empty when nothing fits.
  */
 export function matchName<G extends { name: string }>(name: string, guests: readonly G[]): G[] {
   const key = nameKey(name);
@@ -81,18 +96,50 @@ export function matchName<G extends { name: string }>(name: string, guests: read
   if (exact.length) return exact;
   const tokens = nameTokens(name);
   if (!tokens.length) return [];
-  return guests.filter((g) => {
-    const words = nameKey(g.name).split(' ');
-    return tokens.every((t) => variants(t).some((v) => words.some((w) => w === v || w.startsWith(v))));
-  });
+  const listed = guests.map((g) => ({ g, words: nameKey(g.name).split(' ') }));
+  const whole = listed.filter(({ words }) => tokens.every((t) => words.includes(t)));
+  if (whole.length) return whole.map(({ g }) => g);
+  return listed
+    .filter(({ words }) =>
+      tokens.every((t) => words.includes(t) || (t.length >= 3 && words.some((w) => w.startsWith(t)))),
+    )
+    .map(({ g }) => g);
 }
 
+/**
+ * A group's name against the one asked for, word by word: every word asked for is a word of the group's
+ * name, as it is or with one attached particle off either of them ("כלה" is "צד הכלה", "מהעבודה" is
+ * "העבודה") — never a part of a word ("הורים" is not "מורים", "כלה" is not "קהילה").
+ */
 const groupFits = (group: string | null, wanted: string) => {
   const a = nameKey(group ?? '');
   const b = nameKey(wanted);
   if (!a || !b) return false;
-  return a === b || a.includes(b) || variants(b).some((v) => a === v || a.includes(v));
+  if (a === b) return true;
+  const have = a.split(' ');
+  // a word and what is left of it without one particle, or two ("מהצבא" → "הצבא" → "צבא")
+  const forms = (w: string) => {
+    const one = w.replace(PREFIX, '');
+    return [w, one, one.replace(PREFIX, '')];
+  };
+  return b
+    .split(' ')
+    .every((w) => have.some((h) => forms(w).includes(h) || (w.length >= 3 && forms(h).includes(w))));
 };
+
+/**
+ * Who is in the group asked for, on this list: a group called exactly that is the one meant ("חברים" is
+ * not also "חברים מהצבא"); when there is none, the groups whose names hold its words.
+ */
+export function groupMatcher(
+  guests: readonly { group: string | null }[],
+  wanted: string,
+): (g: { group: string | null }) => boolean {
+  const key = nameKey(wanted);
+  if (!key) return () => false;
+  const exact = guests.some((g) => nameKey(g.group ?? '') === key);
+  return (g) => (exact ? nameKey(g.group ?? '') === key : groupFits(g.group, wanted));
+}
 
 const statusFits = (g: WhoGuest, status: GuestStatusFilter) => {
   switch (status) {
@@ -131,6 +178,10 @@ export function resolveWho<G extends WhoGuest>(
     const ref = refs.get(g.id);
     if (ref) byRef.set(ref, g);
   }
+  const group = who.group.trim();
+  const narrowing = !!group || who.status !== 'any';
+  const inGroup = groupMatcher(guests, group);
+  const fits = (g: G) => (!group || inGroup(g)) && statusFits(g, who.status);
   const named = new Map<string, G>();
   const wanted = [...who.refs, ...who.names].map((v) => v.trim()).filter(Boolean);
   for (const item of wanted) {
@@ -143,21 +194,26 @@ export function resolveWho<G extends WhoGuest>(
     if (isRef(item)) return { ok: false, reason: 'unknown_guest' };
     const found = matchName(item, guests);
     if (!found.length) return { ok: false, reason: 'unknown_guest', name: item.slice(0, 60) };
-    if (strict && found.length > 1)
+    if (strict && found.length > 1) {
+      // the group or the answer given with the name may tell which of them is meant
+      const one = narrowing ? found.filter(fits) : [];
+      if (one.length === 1) {
+        named.set(one[0]!.id, one[0]!);
+        continue;
+      }
       return {
         ok: false,
         reason: 'ambiguous_guest',
         name: item.slice(0, 60),
-        candidates: found.slice(0, 5).map((g) => g.name),
+        candidates: (one.length ? one : found).slice(0, 5).map((g) => g.name),
       };
+    }
     for (const g of found) named.set(g.id, g);
   }
-  const group = who.group.trim();
-  const narrowing = !!group || who.status !== 'any';
   if (!wanted.length && !narrowing)
     return allowAll ? { ok: true, guests: [...guests] } : { ok: false, reason: 'empty' };
   const pool = wanted.length ? [...named.values()] : [...guests];
-  const out = pool.filter((g) => (!group || groupFits(g.group, group)) && statusFits(g, who.status));
+  const out = pool.filter(fits);
   return out.length ? { ok: true, guests: out } : { ok: false, reason: 'nobody' };
 }
 

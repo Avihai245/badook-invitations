@@ -29,17 +29,21 @@ import {
   type AgentCard,
   type AgentFailure,
   type CardKind,
+  missingDetails,
   type StartDetails,
 } from '../model/protocol';
-import { fetchGuests, fetchSeating } from './actions';
+import { fetchDraft, fetchGuests, fetchSeating } from './actions';
 import {
   AREA,
   buildTurns,
   clearThread,
+  markHandoff,
   loadThread,
   newItemId,
   purgeThreads,
   saveThread,
+  takeAsk,
+  takeHandoff,
   threadKey,
   writes,
   type CardEntry,
@@ -117,7 +121,7 @@ interface AgentApi {
   phones: PhoneBook;
   trimmed: boolean;
   /** true: taken (the composer clears) */
-  send(text: string, opts?: { plain?: boolean }): boolean;
+  send(text: string, opts?: { plain?: boolean; pasted?: boolean }): boolean;
   stop(): void;
   retry(): void;
   reset(): void;
@@ -125,8 +129,9 @@ interface AgentApi {
   undo(entryId: string, action: () => Promise<RunOutcome>): Promise<void>;
   decline(entryId: string): void;
   /** an invitation a card proposes, shown on the canvas instead of the draft */
-  proposal: { entryId: string; doc: InvitationDocument } | null;
-  propose(entryId: string, doc: InvitationDocument | null): void;
+  /** `focus`: the section the change is in (the canvas scrolls to it) */
+  proposal: { entryId: string; doc: InvitationDocument; focus: string | null } | null;
+  propose(entryId: string, doc: InvitationDocument | null, focus?: string | null): void;
   /** the canvas's tab, and whether it is open over the chat (a phone has no room for both) */
   tab: CanvasTab;
   canvasOpen: boolean;
@@ -150,7 +155,7 @@ export function useAgent(): AgentApi {
 
 /** The device's words for an answer whose reply could not be used (model/tidy.ts `scripted`). */
 export function scriptedReply(
-  answer: Pick<AgentAnswer, 'dropped' | 'cards'>,
+  answer: Pick<AgentAnswer, 'dropped' | 'cards' | 'details'>,
   A: AgentDict,
   fill: (template: string, vars?: Record<string, string | number>) => string,
 ): string {
@@ -180,8 +185,20 @@ export function scriptedReply(
       lines.push(line);
     }
   }
-  if (answer.cards.length) lines.push(S.withCards);
-  else if (!lines.length) lines.push(S.nothing);
+  if (answer.details) {
+    // the start chat: the card, or the first thing still missing
+    const missing = missingDetails(answer.details)[0];
+    if (answer.cards.some((c) => c.kind === 'create')) lines.push(S.startReady);
+    else if (answer.cards.some((c) => c.kind === 'upgrade')) lines.push(S.notice);
+    else if (missing) lines.push(S.ask[missing]);
+    else if (!answer.cards.length) lines.push(S.nothing);
+    return lines.join(' ').slice(0, AGENT.agentMax);
+  }
+  if (answer.cards.some((c) => writes(c.kind))) lines.push(S.withCards);
+  else if (answer.cards.some((c) => c.kind === 'upgrade')) lines.push(S.notice);
+  else if (answer.cards.length) {
+    if (!lines.length) lines.push(S.seeBelow);
+  } else if (!lines.length) lines.push(S.nothing);
   if (answer.dropped.some((d) => d.reason === 'later')) lines.push(S.later);
   return lines.join(' ').slice(0, AGENT.agentMax);
 }
@@ -227,6 +244,7 @@ export function AgentProvider({
   itemsRef.current = items;
   const detailsRef = useRef(details);
   detailsRef.current = details;
+  const seatingOffRef = useRef(false);
   const moved = useRef(false);
 
   // ── the browser's copy ──
@@ -235,9 +253,10 @@ export function AgentProvider({
     const stored = persist ? loadThread(key) : null;
     if (stored) {
       setItems(stored.items);
-      setChips(stored.chips);
+      setChips(stored.chips.filter((c) => c !== A.scripted.notList));
       if (stored.details) setDetails(stored.details);
-      setRestored(true);
+      // the thread that came along from the start chat a moment ago is not "an earlier conversation"
+      setRestored(!takeHandoff(eventId));
     }
     setLoaded(true);
     // once per screen: the key is this screen's
@@ -274,6 +293,35 @@ export function AgentProvider({
     void reloadGuests();
     void reloadSeating();
   }, [reloadGuests, reloadSeating]);
+  seatingOffRef.current = seating === 'off';
+
+  // back on this screen (from the editor, from another tab): the event may have changed meanwhile —
+  // the cards and the canvas read it again, so nothing is approved against an old picture
+  const updatedAtRef = useRef(updatedAt);
+  updatedAtRef.current = updatedAt;
+  useEffect(() => {
+    if (!eventId) return;
+    let at = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - at < 4000 || workingRef.current) return;
+      at = Date.now();
+      void reloadGuests();
+      void reloadSeating();
+      void fetchDraft(eventId).then((res) => {
+        if (!res.ok || workingRef.current) return;
+        if (Date.parse(res.result.updatedAt) === Date.parse(updatedAtRef.current)) return;
+        setDoc(res.result.draft);
+        setUpdatedAt(res.result.updatedAt);
+        setUnpublished(true);
+      });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, [eventId, reloadGuests, reloadSeating]);
 
   const templateId = doc?.templateId;
   const edit: EditContext | null = useMemo(() => {
@@ -372,6 +420,14 @@ export function AgentProvider({
   const workingRef = useRef(working);
   workingRef.current = working;
 
+  /** The canvas shows the part of the event a card is about (its tab only: a phone's chat stays on top). */
+  const follow = useCallback((kind: CardKind) => {
+    const area = kind === 'show_guests' ? 'guests' : AREA[kind];
+    if (area === 'guests') setTab('guests');
+    else if (area === 'seating') setTab('tables');
+    else if (area === 'invitation') setTab('invitation');
+  }, []);
+
   const run = useCallback(
     async (entryId: string, action: () => Promise<RunOutcome>) => {
       const entry = entryOf(entryId);
@@ -394,8 +450,18 @@ export function AgentProvider({
         });
         expireArea(entry.card.kind, entryId);
         setProposal((p) => (p?.entryId === entryId ? null : p));
+        follow(entry.card.kind);
         const next = (A.next as Partial<Record<CardKind, string[]>>)[entry.card.kind];
-        if (next) setChips(next);
+        const seatingOff = seatingOffRef.current;
+        const held = itemsRef.current.some(
+          (i) => i.role === 'agent' && i.later && i.cards.some((c) => c.id === entryId),
+        );
+        if (next || held)
+          setChips([
+            // the answer held a second change back: one tap goes on to it
+            ...(held ? [A.next.goOn] : []),
+            ...(next ?? []).filter((c) => !seatingOff || !A.next.needsSeating.includes(c)),
+          ]);
       } else {
         patchEntry(entryId, {
           phase: outcome.final ? 'failed' : 'ready',
@@ -405,7 +471,7 @@ export function AgentProvider({
         if (outcome.final) setProposal((p) => (p?.entryId === entryId ? null : p));
       }
     },
-    [A, expireArea, patchEntry],
+    [A, expireArea, follow, patchEntry],
   );
 
   const undo = useCallback(
@@ -436,9 +502,12 @@ export function AgentProvider({
     [patchEntry],
   );
 
-  const propose = useCallback((entryId: string, next: InvitationDocument | null) => {
-    setProposal((p) => (next ? { entryId, doc: next } : p?.entryId === entryId ? null : p));
-  }, []);
+  const propose = useCallback(
+    (entryId: string, next: InvitationDocument | null, focus: string | null = null) => {
+      setProposal((p) => (next ? { entryId, doc: next, focus } : p?.entryId === entryId ? null : p));
+    },
+    [],
+  );
 
   // ── the conversation ──
   const failLast = (itemId: string) =>
@@ -489,8 +558,13 @@ export function AgentProvider({
           });
           return;
         }
+        // the model's words, and under them what it could not know: a second change was held back
         const text =
-          answer.scripted || !answer.reply.trim() ? scriptedReply(answer, A, fmt) : answer.reply.trim();
+          answer.scripted || !answer.reply.trim()
+            ? scriptedReply(answer, A, fmt)
+            : answer.dropped.some((d) => d.reason === 'later')
+              ? `${answer.reply.trim()}\n\n${A.scripted.later}`
+              : answer.reply.trim();
         const cards: CardEntry[] = answer.cards.map((card: AgentCard) => ({
           id: newItemId(),
           card,
@@ -514,10 +588,12 @@ export function AgentProvider({
             role: 'agent',
             text,
             cards,
+            ...(answer.dropped.some((d) => d.reason === 'later' && writes(d.kind)) && { later: true }),
             options: answer.options ?? [],
             suggestions: answer.suggestions ?? [],
           },
         ]);
+        if (cards[0]) follow(cards[0].card.kind);
         setChips([...(answer.options ?? []), ...(answer.suggestions ?? [])].slice(0, 6));
         if (answer.details) setDetails(answer.details);
       } catch (err) {
@@ -533,16 +609,18 @@ export function AgentProvider({
         }
       }
     },
-    [A, eventId, fmt, ui],
+    [A, eventId, fmt, follow, ui],
   );
 
   const send = useCallback(
-    (raw: string, opts: { plain?: boolean } = {}): boolean => {
+    (raw: string, opts: { plain?: boolean; pasted?: boolean } = {}): boolean => {
       const text = raw.trim();
       if (!text || request.current || workingRef.current) return false;
       setError(null);
       setRestored(false);
-      const pasted = eventId && !opts.plain ? readPastedGuests(text) : null;
+      // only words that were pasted are read as a list: on a phone Enter is a new line, and a message
+      // of a few short lines is still a message
+      const pasted = eventId && opts.pasted && !opts.plain ? readPastedGuests(text) : null;
       if (pasted) {
         const rows = pasted.rows.slice(0, PASTE_MAX);
         const userId_ = newItemId();
@@ -591,16 +669,21 @@ export function AgentProvider({
   const notList = useCallback(() => {
     const paste = lastPaste.current;
     if (!paste) return;
+    // (too long to send as one message: the card stays, and the composer says why)
+    if (paste.text.length > AGENT.userMax) {
+      setError({ message: A.composer.tooLong, retry: false });
+      return;
+    }
     lastPaste.current = null;
     const ids = new Set(paste.ids);
     const rest = itemsRef.current.filter((i) => !ids.has(i.id));
     itemsRef.current = rest;
     setItems(rest);
     send(paste.text, { plain: true });
-  }, [send]);
+  }, [A, send]);
 
   const sendOrChip = useCallback(
-    (text: string, opts?: { plain?: boolean }) => {
+    (text: string, opts?: { plain?: boolean; pasted?: boolean }) => {
       if (text === A.scripted.notList && lastPaste.current) {
         notList();
         return true;
@@ -610,14 +693,11 @@ export function AgentProvider({
     [A, notList, send],
   );
 
-  // a question typed on the event's home (`?q=`): asked here once, and gone from the address
+  // a question typed on the event's home: asked here once (it comes in this tab's own storage, never
+  // in the address — a link cannot ask in the host's name)
   useEffect(() => {
     if (!loaded) return;
-    const url = new URL(window.location.href);
-    const q = url.searchParams.get('q');
-    if (q === null) return;
-    url.searchParams.delete('q');
-    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    const q = takeAsk(eventId);
     if (q.trim()) sendOrChip(q.slice(0, AGENT.userMax));
     // once, when the stored thread is in
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -691,6 +771,7 @@ export function AgentProvider({
           null,
         );
         clearThread(key);
+        markHandoff(id);
       }
       router.replace(`/app/invitations/${id}/agent`);
     },

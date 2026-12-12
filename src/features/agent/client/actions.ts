@@ -167,6 +167,19 @@ export interface Each {
 const stops = (code: string) => code === 'network' || code === 'unauthorized';
 
 /**
+ * A card of many stopped in the middle: when some were already made, the card must say so (each of
+ * the rest carries the reason); when none was, it simply failed.
+ */
+function stopped<T extends { id: string; name: string }>(
+  out: Each[],
+  rest: readonly T[],
+  code: string,
+): Outcome<Each[]> {
+  if (!out.some((x) => !x.code)) return failed(code);
+  return { ok: true, result: [...out, ...rest.map((x) => ({ id: x.id, name: x.name, code }))] };
+}
+
+/**
  * Each change on the guest as they are now: the form replaces the whole record, so what the card does
  * not change is sent back as it is stored (the phone, the email).
  */
@@ -175,24 +188,28 @@ export async function updateGuests(id: string, changes: readonly GuestChange[]):
   if (!list.ok) return list;
   const byId = new Map(list.result.map((g) => [g.id, g]));
   const out: Each[] = [];
-  for (const change of changes) {
+  for (const [i, change] of changes.entries()) {
     const g = byId.get(change.id);
     if (!g) {
       out.push({ id: change.id, name: change.name, code: 'missing' });
       continue;
     }
+    // a guest who answered "coming" is never left with fewer invited than came: one without a number
+    // (a name pasted alone) keeps none only while the card sets none and the server takes it
+    const confirmed = g.response?.attending ? g.response.adults + g.response.children : 0;
     const res = await hostApi<Body>(`/api/invitations/${id}/guests/${g.id}`, {
       method: 'PATCH',
       body: {
         name: change.set.name ?? g.name,
-        phone: change.set.phone ?? g.phone,
+        // (a placeholder that could not be put back is no phone: the stored one stays)
+        phone: change.set.phone || g.phone,
         email: g.email,
-        partySize: change.set.partySize ?? g.partySize,
+        partySize: change.set.partySize ?? g.partySize ?? (confirmed > 0 ? confirmed : null),
         group: change.set.group !== undefined ? change.set.group || null : g.group,
       },
     });
     const code = res.ok ? null : refusal(res).code;
-    if (code && stops(code)) return failed(code);
+    if (code && stops(code)) return stopped(out, changes.slice(i), code);
     out.push({ id: g.id, name: g.name, code });
   }
   return { ok: true, result: out };
@@ -215,7 +232,7 @@ export async function setAnswers(id: string, answers: readonly GuestAnswer[]): P
   if (!list.ok) return list;
   const byId = new Map(list.result.map((g) => [g.id, g]));
   const out: Each[] = [];
-  for (const a of answers) {
+  for (const [i, a] of answers.entries()) {
     const g = byId.get(a.id);
     if (!g) {
       out.push({ id: a.id, name: a.name, code: 'missing' });
@@ -226,12 +243,21 @@ export async function setAnswers(id: string, answers: readonly GuestAnswer[]): P
       body: {
         kind: 'answer',
         attending: a.attending,
-        // coming without a number: as many as they were invited with
-        count: a.attending ? Math.min(99, Math.max(1, a.count ?? g.partySize ?? 1)) : null,
+        // coming without a number: as many as they said themselves, or as they were invited with
+        count: a.attending
+          ? Math.min(
+              99,
+              Math.max(
+                1,
+                a.count ??
+                  ((g.response?.attending ? g.response.adults + g.response.children : 0) || g.partySize || 1),
+              ),
+            )
+          : null,
       },
     });
     const code = res.ok ? null : refusal(res).code;
-    if (code && stops(code)) return failed(code);
+    if (code && stops(code)) return stopped(out, answers.slice(i), code);
     out.push({ id: g.id, name: g.name, code });
   }
   return { ok: true, result: out };

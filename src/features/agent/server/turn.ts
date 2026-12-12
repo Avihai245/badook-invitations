@@ -8,6 +8,7 @@ import {
   type AgentFailure,
 } from '../model/protocol';
 import { AGENT_EVENT_SCHEMA, AGENT_START_SCHEMA } from '../model/schema';
+import { scrubPhones } from '../model/paste';
 import { tidyEvent, tidyStart, type CatalogTemplate } from '../model/tidy';
 import type { WhoGuest } from '../model/who';
 import type { AskAgentInput, AskAgentResult } from './ai';
@@ -83,7 +84,22 @@ export async function agentTurn(
 ): Promise<ApiResult> {
   const parsed = AgentRequestSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
-  const req = parsed.data;
+  // the device swaps every phone the host types for a placeholder before it sends; the server's own net
+  // under it: a phone that still arrives (an older tab, another client) never goes on to the model
+  const req = {
+    ...parsed.data,
+    turns: parsed.data.turns.map((t) => ({ ...t, text: scrubPhones(t.text) })),
+    ...(parsed.data.details
+      ? {
+          details: Object.fromEntries(
+            Object.entries(parsed.data.details).map(([k, v]) => [
+              k,
+              typeof v === 'string' ? scrubPhones(v) : v,
+            ]),
+          ) as typeof parsed.data.details,
+        }
+      : {}),
+  };
   const now = (deps.now ?? (() => new Date()))();
 
   const event = req.eventId ? await deps.event(req.eventId, user.id) : null;
@@ -146,6 +162,7 @@ export async function agentTurn(
       paid: start.plan.publishesPremium,
       canCreate: start.plan.canCreate,
       today,
+      hostText: hostTexts.join('\n'),
     });
   } else {
     const { snapshot, guests, refs } = await deps.snapshot(event.id, user.id);
@@ -163,6 +180,7 @@ export async function agentTurn(
       guests: snapshot.guests ? guests : [],
       refs,
       seating: snapshot.plan.seating,
+      seatingSwitchedOff: snapshot.plan.seatingSwitchedOff,
       seatingAuto: snapshot.plan.seatingAuto,
       hostText: hostTexts.join('\n'),
     });

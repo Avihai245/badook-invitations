@@ -68,6 +68,9 @@ function AgentTurn({ item }: { item: Extract<ThreadItem, { role: 'agent' }> }) {
             {item.past.map((e, i) => (
               <li
                 key={i}
+                data-testid="agent-past"
+                data-kind={e.kind}
+                data-state={e.state}
                 className={cn(
                   'rounded-full border px-2.5 py-1 text-[12px]',
                   e.state === 'done'

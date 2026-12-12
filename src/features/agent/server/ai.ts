@@ -161,7 +161,10 @@ export async function askAgent(
       if (
         res.status === 400 &&
         structured &&
-        /output_config|format|json_schema|structured|schema|compil/i.test(message)
+        // the provider's words about the format itself, never about a message of the conversation
+        // (a refused message must not switch the format off for every later host)
+        !/\bmessages?[.[ ]/i.test(message) &&
+        /output_config|output_format|json_schema|structured output|schema|grammar|compil/i.test(message)
       ) {
         state.noFormat.add(input.profile);
         attempt--;
@@ -174,8 +177,8 @@ export async function askAgent(
       break;
     }
     if (body?.stop_reason === 'refusal') return { status: 'refused' };
-    const text = (body?.content ?? [])
-      .filter((b) => b.type === 'text' && typeof b.text === 'string')
+    const text = (Array.isArray(body?.content) ? body.content : [])
+      .filter((b) => !!b && typeof b === 'object' && b.type === 'text' && typeof b.text === 'string')
       .map((b) => b.text)
       .join('');
     const json = parseJson(text);
@@ -195,6 +198,8 @@ export async function askAgent(
       };
     }
     last = { status: 'error', error: body?.stop_reason === 'max_tokens' ? 'cut_short' : 'not_json' };
+    // an answer that ran out of room would run out again
+    if (last.error === 'cut_short') break;
   }
   return last;
 }

@@ -35,7 +35,7 @@ export const AGENT = {
   minAttemptMs: 9_000,
   maxTokens: 4096,
   /** a burst of messages (a script, a stuck key) */
-  perMinute: 8,
+  perMinute: 12,
   /** guests listed to the model by name; past it: the totals, the groups and the names the host mentioned */
   guestRows: 250,
   /** what one card may carry */
@@ -179,7 +179,8 @@ export interface TemplateChoice {
 }
 
 /** What gating a card ran into, for the upgrade card's words. */
-export type UpgradeReason = 'seating_auto' | 'seating_off' | 'events_limit';
+/** (`seating_switched_off`: the plan has the seating; this event's own switch is off — no package changes that) */
+export type UpgradeReason = 'seating_auto' | 'seating_off' | 'seating_switched_off' | 'events_limit';
 
 export type AgentCard =
   | { kind: 'create'; details: StartDetails; templates: TemplateChoice[] }
@@ -349,12 +350,14 @@ const Timezone = z
   .string()
   .min(1)
   .max(64)
-  .refine((tz) => {
+  // a zone this server does not know ("Etc/Unknown", as some browsers say) is no reason to refuse the
+  // host: the product's own zone is used
+  .transform((tz) => {
     try {
       new Intl.DateTimeFormat('en-US', { timeZone: tz });
-      return true;
+      return tz;
     } catch {
-      return false;
+      return 'Asia/Jerusalem';
     }
   });
 
@@ -368,7 +371,7 @@ export const AgentRequestSchema = z
     /** the start chat: the details gathered so far */
     details: RawDetailsSchema.optional(),
   })
-  .refine((r) => r.turns[r.turns.length - 1]!.role === 'user', { path: ['turns'] })
+  .refine((r) => r.turns[r.turns.length - 1]?.role === 'user', { path: ['turns'] })
   .refine((r) => r.turns.reduce((n, t) => n + t.text.length, 0) <= AGENT.totalMax, { path: ['turns'] });
 export type AgentRequest = z.infer<typeof AgentRequestSchema>;
 

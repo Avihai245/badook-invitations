@@ -68,7 +68,8 @@ export async function loadSnapshot(
   ]);
   const plan = input?.plan ?? 'free';
   const limits = PLAN_LIMITS[plan];
-  const seatingOn = !!input && whyOff('seating', input) === null;
+  const seatingWhy = input ? whyOff('seating', input) : 'unavailable';
+  const seatingOn = seatingWhy === null;
   const seatingAuto = !!input && whyOff('seating_auto', input) === null;
 
   // where each guest sits, and how full the tables are
@@ -154,6 +155,7 @@ export async function loadSnapshot(
       guestLimit: limits.guestsPerInvitation,
       publishesPremium: limits.premiumTemplates,
       seating: seatingOn,
+      ...(seatingWhy === 'switched_off' && { seatingSwitchedOff: true }),
       seatingAuto,
     },
     guests,

@@ -19,6 +19,7 @@ import {
   type StartDetails,
   type TemplateChoice,
 } from './protocol';
+import { findPhones } from './paste';
 import { START_SCREENS } from './schema';
 import { resolveOne, resolveWho, type WhoGuest, type WhoSelector } from './who';
 
@@ -38,34 +39,67 @@ const str = (v: unknown, max: number): string => {
   if (typeof v !== 'string') return '';
   const text = v
     // control characters (a line break is the reply's own)
-    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ')
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F\u0085]/g, ' ')
+    // marks no one sees (direction overrides, zero-width spaces)
+    .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
     .replace(/[ \t]+/g, ' ')
     .trim();
   return [...text].slice(0, max).join('').trim();
 };
 const oneLine = (v: unknown, max: number) =>
-  str(v, max * 2)
-    .replace(/\s+/g, ' ')
-    .slice(0, max)
-    .trim();
+  [...str(v, max * 2).replace(/\s+/g, ' ')].slice(0, max).join('').trim();
 const int = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) ? v : 0);
 
 /** A phone the host typed never reaches the model: the device sends a placeholder and puts it back. */
 export const PHONE_PLACEHOLDER = /\[\[tel(\d{1,3})\]\]/g;
 const isPlaceholder = (v: string) => /^\[\[tel\d{1,3}\]\]$/.test(v);
 
-const URL_RE = /(https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|il|me|app|link|ly|biz|info|xyz)\b/i;
+/** An address: with its scheme or "www.", or a bare name with a dot and an ending of letters. */
+const URL_SOURCE = String.raw`(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}\b(?:\/\S*)?`;
+const URL_RE = new RegExp(URL_SOURCE, 'i');
+const urlsOf = (text: string) => [...text.matchAll(new RegExp(URL_SOURCE, 'gi'))].map((m) => m[0]);
+const REF_WORD = /\bg[0-9a-f]{6,32}\b/gi;
 const digitsOf = (text: string) =>
   text
     .replace(/\D+/g, ' ')
     .split(' ')
     .filter((d) => d.length >= 7);
 
+/** Any spelling of a phone's placeholder ("[[tel1]]", "[tel]", "[[ TEL 12 ]]"). */
+const ANY_PLACEHOLDER = /\[\[?\s*tel\s*\d*\s*\]?\]/gi;
+const FILE_NAME = /\.(?:xlsx?|csv|pdf|docx?|txt|vcf|jpe?g|png|gif|webp|heic|mp[34]|mov)$/i;
+
+/**
+ * A name or a group as a card may show it: one line, no handle of the model's and no markup; empty
+ * when it carries an address or a phone the host did not write (a name has neither).
+ */
+function label(v: unknown, max: number, hostText: string): string {
+  const text = oneLine(
+    oneLine(v, max * 2)
+      .replace(ANY_PLACEHOLDER, ' ')
+      .replace(/[<>]/g, ' '),
+    max,
+  );
+  if (!text) return '';
+  const host = hostText.toLowerCase();
+  if (urlsOf(text).some((url) => !FILE_NAME.test(url) && !host.includes(url.toLowerCase()))) return '';
+  const joined = hostText.replace(/\D+/g, '');
+  if (findPhones(text).some((p) => !joined.includes(p.text.replace(/\D+/g, '')))) return '';
+  return text;
+}
+
 /** A chip's words: short, plain, nothing that could carry an address or a number. */
 function chips(v: unknown, max: number): string[] {
   const out: string[] = [];
   for (const item of arr(v)) {
-    const text = oneLine(item, AGENT.chipMax).replace(/[*_`#<>[\]]/g, '');
+    const line = oneLine(item, AGENT.chipMax);
+    // a guest's reference and a phone's placeholder are the model's handles, never words to tap
+    if (new RegExp(REF_WORD.source, 'i').test(line) || new RegExp(ANY_PLACEHOLDER.source, 'i').test(line))
+      continue;
+    const text = line
+      .replace(/[*_`#<>[\]]/g, '')
+      .replace(/ {2,}/g, ' ')
+      .trim();
     if (!text || URL_RE.test(text) || /\d{5,}/.test(text)) continue;
     if (!out.includes(text)) out.push(text);
     if (out.length >= max) break;
@@ -73,17 +107,157 @@ function chips(v: unknown, max: number): string[] {
   return out;
 }
 
-/** Something already done, said in the first person: only a card does things, and only once approved. */
-const DONE_CLAIM =
-  /(?:^|[\s,.!:(])(?:שלחתי|פרסמתי|הוספתי|מחקתי|הסרתי|עדכנתי|שמרתי|שיניתי|יצרתי|סידרתי|הושבתי|סימנתי|ביטלתי|העברתי)(?=[\s,.!:)]|$)|\bI(?:'ve| have)? (?:sent|published|added|removed|deleted|updated|saved|changed|created|seated|marked|moved)\b/i;
+// ─── "it is done" ─────────────────────────────────────────────────────────────────────────────────
+// Only a card does things, and only once the host approves it. A reply that says something was already
+// done is dropped for the device's own words. It is read word by word, so that "עוד לא הוספתי" and
+// "I haven't sent anything" stay, and so that the same rule holds for a verb nobody listed.
+
+/** First person, past, of something the product does: a claim wherever it stands. */
+const HE_DID = new Set(
+  (
+    'שלחתי פרסמתי הוספתי מחקתי הסרתי עדכנתי שמרתי שיניתי יצרתי סידרתי הושבתי סימנתי ביטלתי העברתי ביצעתי הכנסתי החלפתי תיקנתי ' +
+    'צירפתי העליתי טיפלתי עשיתי פתחתי הקמתי מילאתי קבעתי הגדרתי הזמנתי שיבצתי הורדתי הזזתי כתבתי הפכתי סגרתי אישרתי ' +
+    'שלחנו פרסמנו הוספנו מחקנו הסרנו שמרנו שינינו יצרנו סידרנו הושבנו ביטלנו העברנו ביצענו הכנסנו החלפנו תיקנו ' +
+    'צירפנו העלינו טיפלנו עשינו פתחנו הקמנו מילאנו קבענו הגדרנו'
+  ).split(' '),
+);
+/**
+ * Words that end like a first-person verb and claim nothing: what the agent may truly say it did
+ * ("הכנתי", "בדקתי", "מצאתי"), and words that are no verb at all ("אותי", "מתי", "משפחתי").
+ */
+const HE_HARMLESS = new Set(
+  (
+    'הכנתי בדקתי מצאתי ראיתי הבנתי חשבתי רציתי התכוונתי ניסיתי הצלחתי קיבלתי רשמתי זיהיתי ספרתי חישבתי השוויתי עברתי קראתי ' +
+    'ידעתי יכולתי הצעתי המלצתי סיכמתי ריכזתי אספתי טעיתי שאלתי עניתי ציינתי אמרתי ניסחתי תכננתי חיפשתי בחרתי התחלתי הייתי ' +
+    'התבלבלתי פספסתי שכחתי הנחתי התלבטתי שמעתי נתקלתי הסתכלתי הצגתי פירטתי תיארתי ' +
+    'אותי איתי מתי אמיתי שתי בלתי לדעתי דעתי מבחינתי בעזרתי משפחתי אשתי ביתי בתי חברתי מסורתי קבוצתי דתי שנתי בעייתי ' +
+    'חווייתי תכליתי אופנתי כיתתי סבתי דודתי כלתי זוגתי בקשתי תשובתי עבודתי כוונתי מטרתי עונתי אמנותי'
+  ).split(' '),
+);
+/** The same without a person ("נוספו", "עודכנה", "פורסם"): a claim beside a change waiting for approval. */
+const HE_WAS = new Set(
+  // (not "נוסף" and "שונה": "שולחן נוסף", "נוסח שונה")
+  (
+    'בוצע בוצעה בוצעו נוספה נוספו עודכן עודכנה עודכנו נשמר נשמרה נשמרו נמחק נמחקה נמחקו הוסר הוסרה הוסרו פורסם פורסמה ' +
+    'נשלח נשלחה נשלחו שונתה שונו סודר סודרו הושבו סומן סומנה סומנו הוחלף הוחלפה נוצר נוצרה נוצרו הוקם הוקמה נפתח נפתחה ' +
+    'טופל טופלה צורף צורפה צורפו הועלה הועלתה באוויר'
+  ).split(' '),
+);
+const HE_NOT = new Set(['לא', 'טרם', 'בלי', 'אל', 'אין']);
+/** A word as it may be read: as written, and without "ו", "ש", "כש" in front ("ושמרתי" is "שמרתי"). */
+const heForms = (word: string): string[] => {
+  const out = [word];
+  for (const p of ['ו', 'ש', 'וש', 'כש', 'וכש'])
+    if (word.startsWith(p) && word.length - p.length >= 3) out.push(word.slice(p.length));
+  return out;
+};
+
+/** How a Hebrew reply claims something was done: 'said' (first person), 'was' (no person), or not. */
+function hebrewClaim(reply: string): 'said' | 'was' | null {
+  const words = reply.split(/[^א-ת]+/).filter(Boolean);
+  let was = false;
+  for (let i = 0; i < words.length; i++) {
+    const raw = words[i]!;
+    const forms = heForms(raw);
+    // "לא הוספתי", "עוד לא פורסמה": not a claim
+    if (HE_NOT.has(words[i - 1] ?? '') || HE_NOT.has(words[i - 2] ?? '')) continue;
+    if (forms.some((w) => HE_DID.has(w))) return 'said';
+    if (forms.some((w) => HE_WAS.has(w))) was = true;
+    // any other first-person past verb ("…תי") that is not one of the harmless ones
+    else if (
+      forms.every((w) => !HE_HARMLESS.has(w)) &&
+      /^[א-ת]{2,}תי$/.test(raw) &&
+      !raw.endsWith('ותי') &&
+      // "שמתי לב": noticing, not placing
+      !(forms.includes('שמתי') && words[i + 1] === 'לב')
+    )
+      was = true;
+  }
+  return was ? 'was' : null;
+}
+
+const EN_DID =
+  'sent|published|added|removed|deleted|updated|saved|changed|created|seated|marked|moved|set|done|replaced|fixed|cancell?ed|renamed|invited|assigned|placed';
+const EN_SAID = new RegExp(
+  // "I've added", "we just saved"
+  String.raw`\b(?:I|we)(?:['’]ve| have| just|['’]ve just| have just)? (?:now |already |just )?(?:${EN_DID})\b` +
+    // "Done!", "All set.", "Saved."
+    String.raw`|(?:^|[.!?]\s+)(?:all )?(?:done|set|saved|added|updated|removed|deleted|published|sent|changed|created)\s*[.!,]` +
+    // "Added Dana to the list.", "Invitations sent!"
+    String.raw`|(?:^|[.!?]\s+)(?:added|removed|deleted|updated|saved|published|sent|created|changed|seated|marked|moved|renamed)\s+\S` +
+    String.raw`|\b(?:sent|created|added|published|saved|updated|removed|deleted)\s*!`,
+  'i',
+);
+const EN_WAS = new RegExp(
+  String.raw`\b(?:has|have|was|were|is|are|got) (?:now |been |already |all )*(?:${EN_DID}|live)\b`,
+  'i',
+);
+const EN_NOT =
+  /\b(?:not|never|yet|once|after|when|if|will|would|can|could|should|to)\b[^.!?]{0,24}$|n['’]t\b[^.!?]{0,24}$/i;
+
+function englishClaim(reply: string): 'said' | 'was' | null {
+  const said = EN_SAID.exec(reply);
+  if (said) return 'said';
+  const was = EN_WAS.exec(reply);
+  // "has not been saved", "once it is published": not a claim
+  if (
+    was &&
+    !EN_NOT.test(
+      reply.slice(0, was.index + was[0].length).replace(new RegExp(`(?:${EN_DID}|live)$`, 'i'), ''),
+    )
+  )
+    return 'was';
+  return null;
+}
+
+/** "בוצע.", "השינוי בוצע בהצלחה", "נעשה!": a whole sentence that only says "done". */
+const HE_BARE =
+  /(?:^|[.!?\n]\s*)(?:(?:זה|הכול|הכל|ה[א-ת]+)\s+)?(?:בוצעה?|בוצעו|נעשה|טופל|סודר|נשמרה?|עודכנה?|נוספה?|נוספו)(?:\s+בהצלחה)?\s*(?:[.!]|$)/;
+
+/**
+ * Whether the reply says something was already done. `beside`: the answer carries a change waiting for
+ * approval, or the chat is one where nothing is ever a plain fact about the past (the start chat) —
+ * there "נוספו 3 אורחים" can only be read as "it is done"; elsewhere it may be what the host asked
+ * about ("ההזמנה פורסמה אתמול").
+ */
+function claimsDone(reply: string, beside: boolean): boolean {
+  const he = hebrewClaim(reply);
+  const en = englishClaim(reply);
+  if (he === 'said' || en === 'said' || HE_BARE.test(reply)) return true;
+  return beside && (he === 'was' || en === 'was');
+}
+
+/**
+ * An address or a phone in the reply that the host never wrote: the model has none to give (it is
+ * never shown one), so it is made up or carried in from somewhere it should not be read from.
+ */
+function foreignContact(reply: string, hostText: string): boolean {
+  const host = hostText.toLowerCase();
+  for (const m of reply.matchAll(new RegExp(URL_SOURCE, 'gi'))) {
+    const url = m[0].replace(/[.,;:!?)]+$/, '');
+    // "…רשימה.Next" is a missing space, not an address
+    if (!/^(?:https?:\/\/|www\.)/i.test(url) && !url.includes('/') && /\.[A-Z][^.]*$/.test(url)) continue;
+    // "guests.xlsx" is a file's name
+    if (FILE_NAME.test(url)) continue;
+    if (!host.includes(url.toLowerCase())) return true;
+  }
+  const joined = hostText.replace(/\D+/g, '');
+  return findPhones(reply).some((p) => !joined.includes(p.text.replace(/\D+/g, '')));
+}
 
 function tidyReply(v: unknown, refNames: ReadonlyMap<string, string>): string {
   let reply = str(v, AGENT.replyMax * 2)
-    .replace(/\s*[—–]\s*/g, ', ')
+    // a dash between words is a pause (a range, "19:00–20:00", keeps its dash)
+    .replace(/(\d)?[ \t]*[—–][ \t]*(?=(\d)?)/g, (_m, a: string | undefined, b: string | undefined) =>
+      a && b ? `${a}–` : `${a ?? ''}, `,
+    )
+    .replace(/(^|\n)[ \t]*,[ \t]*/g, '$1')
+    .replace(/,[ \t]*(?=\n|$)/g, '')
     .replace(/\n{3,}/g, '\n\n');
   // a guest's reference is the model's handle, never a word for the host
-  reply = reply.replace(/\bg[0-9a-f]{6,32}\b/gi, (ref) => refNames.get(ref.toLowerCase()) ?? '');
-  reply = reply.replace(PHONE_PLACEHOLDER, '').replace(/ {2,}/g, ' ');
+  // (a word that only looks like one — no digit in it, no guest behind it — is left alone)
+  reply = reply.replace(REF_WORD, (ref) => refNames.get(ref.toLowerCase()) ?? (/\d/.test(ref) ? '' : ref));
+  reply = reply.replace(ANY_PLACEHOLDER, '').replace(/ {2,}/g, ' ');
   return [...reply].slice(0, AGENT.replyMax).join('').trim();
 }
 
@@ -115,6 +289,8 @@ export interface EventContext {
   refs: ReadonlyMap<string, string>;
   /** the seating screen is part of this event (its tool is on and the feature is there) */
   seating: boolean;
+  /** the plan has the seating screen, and it is this event's own switch that is off */
+  seatingSwitchedOff?: boolean;
   /** changing the tables in words and the automatic seating (the Premium package) */
   seatingAuto: boolean;
   /** everything the host typed in this conversation (a link or a long number must come from them) */
@@ -122,16 +298,25 @@ export interface EventContext {
 }
 
 const MAX_CARDS = 3;
+/** More guests than a reply's few words can be trusted to describe. */
+const BULK = 10;
 
 /** An instruction for one of the two specialists: complete words, nothing the host didn't write. */
 function instruction(v: unknown, max: number, hostText: string): { text: string; bad: boolean } {
   const text = str(v, max);
   if (!text) return { text: '', bad: false };
   if (text.length < 3) return { text: '', bad: true };
-  const url = URL_RE.exec(text)?.[0];
-  if (url && !hostText.toLowerCase().includes(url.toLowerCase())) return { text: '', bad: true };
+  // every address must be one the host wrote
+  const host = hostText.toLowerCase();
+  if (urlsOf(text).some((url) => !host.includes(url.toLowerCase().replace(/[.,;:!?)]+$/, ''))))
+    return { text: '', bad: true };
+  // and every long number; a phone the host typed reaches here as a placeholder, so one written out
+  // in any spelling ("050-123-4567") is the model's own
   const known = hostText.replace(/\D+/g, ' ');
   if (digitsOf(text).some((d) => !known.includes(d))) return { text: '', bad: true };
+  const joined = hostText.replace(/\D+/g, '');
+  if (findPhones(text).some((p) => !joined.includes(p.text.replace(/\D+/g, ''))))
+    return { text: '', bad: true };
   return { text, bad: false };
 }
 
@@ -141,6 +326,8 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   const dropped: Dropped[] = [];
   const drop = (kind: CardKind, reason: Dropped['reason'], more: Partial<Dropped> = {}) =>
     dropped.push({ kind, reason, ...more });
+  /** cards whose guests were chosen by a group or an answer, not one by one */
+  const byFilter = new Set<CardKind>();
   const refNames = new Map<string, string>();
   for (const g of ctx.guests) {
     const ref = ctx.refs.get(g.id);
@@ -160,7 +347,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   let badPhone = false;
   for (const item of rawRows) {
     const g = rec(item);
-    const name = oneLine(g.name, AGENT.nameMax);
+    const name = label(g.name, AGENT.nameMax, ctx.hostText);
     if (!name) continue;
     const phone = oneLine(g.phone, 40);
     if (phone && !isPlaceholder(phone)) badPhone = true;
@@ -169,7 +356,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
       name,
       phone: isPlaceholder(phone) ? phone : '',
       partySize: party >= 1 && party <= 50 ? party : null,
-      group: oneLine(g.group, AGENT.groupMax) || null,
+      group: label(g.group, AGENT.groupMax, ctx.hostText) || null,
     });
   }
   if (rawRows.length) {
@@ -184,6 +371,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   // changes to guests on the list
   const changes: GuestChange[] = [];
   const rawChanges = arr(r.updateGuests);
+  if (rawChanges.length > AGENT.updateGuests) drop('update_guests', 'too_many');
   for (const item of rawChanges.slice(0, AGENT.updateGuests)) {
     const g = rec(item);
     const found = resolveOne(oneLine(g.guest, AGENT.nameMax), ctx.guests, ctx.refs);
@@ -196,18 +384,20 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     }
     const guest = found.guests[0]!;
     const set: GuestChange['set'] = {};
-    const name = oneLine(g.name, AGENT.nameMax);
+    const name = label(g.name, AGENT.nameMax, ctx.hostText);
     if (name && name !== guest.name) set.name = name;
     const phone = oneLine(g.phone, 40);
     if (isPlaceholder(phone)) set.phone = phone;
     else if (phone) drop('update_guests', 'bad_phone', { name: guest.name });
     const party = int(g.partySize);
     if (party >= 1 && party <= 50) set.partySize = party;
-    const group = oneLine(g.group, AGENT.groupMax);
+    const group = label(g.group, AGENT.groupMax, ctx.hostText);
     if (group && group !== (guest.group ?? '')) set.group = group;
     if (!Object.keys(set).length) continue;
-    if (changes.some((c) => c.id === guest.id)) continue;
-    changes.push({ id: guest.id, name: guest.name, set });
+    // two entries for one guest are one change
+    const same = changes.find((c) => c.id === guest.id);
+    if (same) Object.assign(same.set, set);
+    else changes.push({ id: guest.id, name: guest.name, set });
   }
   if (rawChanges.length) {
     if (changes.length) cards.push({ kind: 'update_guests', changes });
@@ -221,6 +411,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     const a = rec(item);
     const who = selector(a.who);
     if (emptySelector(who)) continue;
+    if (!who.refs.length && !who.names.length) byFilter.add('set_answers');
     const found = resolveWho(who, ctx.guests, ctx.refs, { strict: true });
     if (!found.ok) {
       drop('set_answers', found.reason === 'empty' ? 'invalid' : found.reason, {
@@ -253,6 +444,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   // guests to remove
   const removing = selector(r.removeGuests);
   if (!emptySelector(removing)) {
+    if (!removing.refs.length && !removing.names.length) byFilter.add('remove_guests');
     const found = resolveWho(removing, ctx.guests, ctx.refs, { strict: true });
     if (!found.ok)
       drop('remove_guests', found.reason === 'empty' ? 'invalid' : found.reason, {
@@ -270,10 +462,15 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   const auto = seating.auto === 'confirmed' || seating.auto === 'everyone' ? seating.auto : 'no';
   const wantsSeating = tables > 0 || !!arrange.text || arrange.bad || auto !== 'no';
   if (wantsSeating) {
-    if (!ctx.seating) cards.push({ kind: 'upgrade', reason: 'seating_off' });
+    if (!ctx.seating)
+      cards.push({
+        kind: 'upgrade',
+        reason: ctx.seatingSwitchedOff ? 'seating_switched_off' : 'seating_off',
+      });
     else {
       if (tables > 0) {
         const seats = int(seating.seats);
+        if (tables > AGENT.newTables) drop('add_tables', 'too_many');
         cards.push({
           kind: 'add_tables',
           count: Math.min(tables, AGENT.newTables),
@@ -343,7 +540,24 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   let reply = tidyReply(r.reply, refNames);
   // the reply was written before anything was checked: when a proposal fell out, or it says something
   // was already done, the device says what is true instead
-  const scripted = dropped.some((d) => d.reason !== 'later') || DONE_CLAIM.test(reply) || !reply;
+  // … or speaks of a second change that was held back, or comes with a card that reaches many guests
+  // (its own count is the one to read)
+  const sweeping = kept.some(
+    (c) =>
+      (c.kind === 'remove_guests' && (c.guests.length > BULK || byFilter.has('remove_guests'))) ||
+      (c.kind === 'set_answers' && (c.answers.length > BULK || byFilter.has('set_answers'))),
+  );
+  const scripted =
+    dropped.some((d) => d.reason !== 'later' || WRITE_KINDS.includes(d.kind)) ||
+    sweeping ||
+    // the seating is not there at all: the reply spoke of tables that no card will add
+    kept.some((c) => c.kind === 'upgrade' && c.reason !== 'seating_auto') ||
+    claimsDone(
+      reply,
+      kept.some((c) => WRITE_KINDS.includes(c.kind)),
+    ) ||
+    foreignContact(reply, ctx.hostText) ||
+    !reply;
   if (scripted) reply = '';
   return {
     reply,
@@ -375,6 +589,8 @@ export interface StartContext {
   canCreate: boolean;
   /** the host's today ("YYYY-MM-DD"): an event cannot be on a day that passed */
   today: string;
+  /** everything the host typed in this conversation */
+  hostText?: string;
 }
 
 /** Three designs for the event: the model's picks that fit it, then the gallery's first (free ones first on the free plan). */
@@ -391,21 +607,66 @@ export function pickTemplates(
     if (t && !out.includes(t)) out.push(t);
     if (out.length >= AGENT.templates) break;
   }
-  const rest = paid ? fits : [...fits.filter((t) => !t.premium), ...fits.filter((t) => t.premium)];
+  const free = fits.filter((t) => !t.premium);
+  const rest = paid ? fits : [...free, ...fits.filter((t) => t.premium)];
   for (const t of rest) {
     if (out.length >= AGENT.templates) break;
     if (!out.includes(t)) out.push(t);
   }
+  // on the free plan the designs that plan publishes come first (the first is the one chosen to begin
+  // with), and at most one of the three is a premium one — while there are free ones to show
+  if (!paid) {
+    const picked = [...out.filter((t) => !t.premium), ...out.filter((t) => t.premium).slice(0, 1)];
+    for (const t of free) {
+      if (picked.length >= AGENT.templates) break;
+      if (!picked.includes(t)) picked.splice(picked.filter((x) => !x.premium).length, 0, t);
+    }
+    for (const t of out) {
+      if (picked.length >= AGENT.templates) break;
+      if (!picked.includes(t)) picked.push(t);
+    }
+    out.splice(0, out.length, ...picked.slice(0, AGENT.templates));
+  }
   return out.map(({ id, name, premium, animated }) => ({ id, name, premium, animated }));
 }
 
+const TEXT_DETAILS = new Set(['primary', 'secondary', 'parents', 'venueName', 'venueAddress']);
+
 export function tidyStart(raw: unknown, ctx: StartContext): AgentAnswer {
   const r = rec(raw);
-  const found = sanitizeDetails(
-    Object.fromEntries(Object.entries(rec(r.details)).map(([k, v]) => [k, v === '' || v === 0 ? null : v])),
+  const hostText = ctx.hostText ?? '';
+  const given = Object.fromEntries(
+    Object.entries(rec(r.details)).map(([k, v]) => [
+      k,
+      v === '' || v === 0 || v === '-'
+        ? null
+        : // a name or a place is words: no handle, no markup, no address or phone of the model's own
+          typeof v === 'string' && TEXT_DETAILS.has(k)
+          ? label(v, 200, hostText) || null
+          : v,
+    ]),
   );
+  // what belongs to one kind of event (the second name, the parents, the age) is read by the kind the
+  // model gives, or — when it leaves it empty — by the one already known
+  const found = sanitizeDetails({ ...given, eventType: given.eventType ?? ctx.known.eventType });
+  if (given.eventType == null) found.eventType = null;
   if (found.date && found.date < ctx.today) found.date = null;
+  // something the model gave was not taken (a day that passed, "25:99", a kind of event there isn't):
+  // its reply was written as if it had been
+  const refused = (Object.keys(found) as (keyof StartDetails)[]).some(
+    (k) =>
+      rec(r.details)[k] &&
+      rec(r.details)[k] !== '-' &&
+      found[k] === null &&
+      !(k === 'eventType' && given.eventType == null),
+  );
   const details = mergeDetails(ctx.known, found);
+  // "-": the host took a detail back ("בלי מקום בינתיים") — only the ones an event can do without
+  for (const k of ['venueName', 'venueAddress', 'parents'] as const)
+    if (typeof rec(r.details)[k] === 'string' && (rec(r.details)[k] as string).trim() === '-')
+      details[k] = null;
+  // a day that has passed is asked for again, wherever it came from
+  if (details.date && details.date < ctx.today) details.date = null;
   const cards: AgentCard[] = [];
   const missing = missingDetails(details);
   if (!missing.length && details.eventType) {
@@ -424,7 +685,12 @@ export function tidyStart(raw: unknown, ctx: StartContext): AgentAnswer {
   )
     cards.push({ kind: 'link', screen: r.screen as Screen });
   let reply = tidyReply(r.reply, new Map());
-  const scripted = DONE_CLAIM.test(reply) || !reply;
+  const scripted =
+    refused ||
+    // (nothing here is a plain fact about the past: "האירוע הוקם" can only be a claim)
+    claimsDone(reply, true) ||
+    foreignContact(reply, hostText) ||
+    !reply;
   if (scripted) reply = '';
   return {
     reply,
