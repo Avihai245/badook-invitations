@@ -97,7 +97,8 @@ export async function agentTurn(
   if (!(await deps.rateHit(deps.rateKey('minute', who), deps.limits.perMinute, 60))) return fail(429, 'busy');
   const perDay = staff || (await deps.paid(user)) ? deps.limits.perDay : deps.limits.perDayFree;
   if (!(await deps.rateHit(deps.rateKey('day', who), perDay, DAY))) return fail(429, 'rate_limited');
-  if (!(await deps.rateHit(deps.rateKey('site', 'all'), deps.limits.site, DAY))) return fail(429, 'rate_limited');
+  if (!(await deps.rateHit(deps.rateKey('site', 'all'), deps.limits.site, DAY)))
+    return fail(429, 'rate_limited');
 
   const hostTexts = req.turns.filter((t) => t.role === 'user').map((t) => t.text);
   const ask = async (input: Omit<AskAgentInput, 'budgetMs'>): Promise<AskAgentResult | ApiResult> => {
@@ -128,11 +129,12 @@ export async function agentTurn(
   if (!event) {
     const start = await deps.start(user);
     const known = sanitizeDetails(req.details ?? {});
+    const today = dayIn(req.tz, now);
     const res = await ask({
       profile: 'start',
       system: startPrompt(deps.brand, req.ui, start.catalog),
       state: startDigest(known, start.events, start.plan),
-      messages: chatOf(req.turns, tailNote(dayIn(req.tz, now), req.ui)),
+      messages: chatOf(req.turns, tailNote(today, req.ui)),
       schema: AGENT_START_SCHEMA,
     });
     if ('body' in res) return res;
@@ -143,6 +145,7 @@ export async function agentTurn(
       catalog: start.catalog,
       paid: start.plan.publishesPremium,
       canCreate: start.plan.canCreate,
+      today,
     });
   } else {
     const { snapshot, guests, refs } = await deps.snapshot(event.id, user.id);

@@ -77,7 +77,21 @@ export function schemaFaults(schema: unknown, path = '$'): string[] {
   const faults: string[] = [];
   if (!schema || typeof schema !== 'object') return [`${path}: not a schema`];
   const node = schema as Json;
-  for (const key of ['anyOf', 'oneOf', 'allOf', 'not', '$ref', 'minItems', 'maxItems', 'minimum', 'maximum', 'minLength', 'maxLength', 'pattern', 'format'])
+  for (const key of [
+    'anyOf',
+    'oneOf',
+    'allOf',
+    'not',
+    '$ref',
+    'minItems',
+    'maxItems',
+    'minimum',
+    'maximum',
+    'minLength',
+    'maxLength',
+    'pattern',
+    'format',
+  ])
     if (key in node) faults.push(`${path}: ${key}`);
   if (Array.isArray(node.type)) faults.push(`${path}: a list of types`);
   if (node.type === 'object') {

@@ -154,7 +154,8 @@ export function resolveWho<G extends WhoGuest>(
   }
   const group = who.group.trim();
   const narrowing = !!group || who.status !== 'any';
-  if (!wanted.length && !narrowing) return allowAll ? { ok: true, guests: [...guests] } : { ok: false, reason: 'empty' };
+  if (!wanted.length && !narrowing)
+    return allowAll ? { ok: true, guests: [...guests] } : { ok: false, reason: 'empty' };
   const pool = wanted.length ? [...named.values()] : [...guests];
   const out = pool.filter((g) => (!group || groupFits(g.group, group)) && statusFits(g, who.status));
   return out.length ? { ok: true, guests: out } : { ok: false, reason: 'nobody' };
@@ -173,14 +174,23 @@ export function resolveOne<G extends WhoGuest>(
  * The guests worth naming to the model when the list is longer than it is shown: the ones whose names
  * share a word with what the host wrote lately.
  */
-export function mentioned<G extends { name: string }>(texts: readonly string[], guests: readonly G[], max: number): G[] {
+export function mentioned<G extends { name: string }>(
+  texts: readonly string[],
+  guests: readonly G[],
+  max: number,
+): G[] {
   const words = new Set<string>();
   for (const text of texts) for (const t of nameTokens(text)) for (const v of variants(t)) words.add(v);
   if (!words.size) return [];
   const out: G[] = [];
   for (const g of guests) {
     if (out.length >= max) break;
-    if (nameKey(g.name).split(' ').some((w) => w.length > 1 && words.has(w))) out.push(g);
+    if (
+      nameKey(g.name)
+        .split(' ')
+        .some((w) => w.length > 1 && words.has(w))
+    )
+      out.push(g);
   }
   return out;
 }

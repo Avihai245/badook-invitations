@@ -3,6 +3,7 @@ import {
   AGENT,
   GUEST_STATUSES,
   SCREENS,
+  WRITE_KINDS,
   missingDetails,
   mergeDetails,
   sanitizeDetails,
@@ -42,7 +43,11 @@ const str = (v: unknown, max: number): string => {
     .trim();
   return [...text].slice(0, max).join('').trim();
 };
-const oneLine = (v: unknown, max: number) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max).trim();
+const oneLine = (v: unknown, max: number) =>
+  str(v, max * 2)
+    .replace(/\s+/g, ' ')
+    .slice(0, max)
+    .trim();
 const int = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) ? v : 0);
 
 /** A phone the host typed never reaches the model: the device sends a placeholder and puts it back. */
@@ -50,7 +55,11 @@ export const PHONE_PLACEHOLDER = /\[\[tel(\d{1,3})\]\]/g;
 const isPlaceholder = (v: string) => /^\[\[tel\d{1,3}\]\]$/.test(v);
 
 const URL_RE = /(https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|il|me|app|link|ly|biz|info|xyz)\b/i;
-const digitsOf = (text: string) => text.replace(/\D+/g, ' ').split(' ').filter((d) => d.length >= 7);
+const digitsOf = (text: string) =>
+  text
+    .replace(/\D+/g, ' ')
+    .split(' ')
+    .filter((d) => d.length >= 7);
 
 /** A chip's words: short, plain, nothing that could carry an address or a number. */
 function chips(v: unknown, max: number): string[] {
@@ -220,7 +229,8 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
       });
       continue;
     }
-    const attending = a.answer === 'coming' ? true : a.answer === 'declined' ? false : a.answer === 'none' ? null : undefined;
+    const attending =
+      a.answer === 'coming' ? true : a.answer === 'declined' ? false : a.answer === 'none' ? null : undefined;
     if (attending === undefined) continue;
     const count = int(a.count);
     for (const g of found.guests) {
@@ -295,7 +305,8 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
         strict: false,
         allowAll: true,
       });
-      if (!found.ok) drop('show_guests', found.reason === 'empty' ? 'invalid' : found.reason, { name: found.name });
+      if (!found.ok)
+        drop('show_guests', found.reason === 'empty' ? 'invalid' : found.reason, { name: found.name });
       else
         cards.push({
           kind: 'show_guests',
@@ -307,18 +318,32 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   }
 
   // a screen to go to
-  if (typeof r.screen === 'string' && r.screen !== 'none' && (SCREENS as readonly string[]).includes(r.screen)) {
+  if (
+    typeof r.screen === 'string' &&
+    r.screen !== 'none' &&
+    (SCREENS as readonly string[]).includes(r.screen)
+  ) {
     cards.push({ kind: 'link', screen: r.screen as Screen });
   }
 
-  // a few cards at a time: the rest is told to the model, to offer again
-  const kept = cards.slice(0, MAX_CARDS);
-  for (const extra of cards.slice(MAX_CARDS)) drop(extra.kind, 'too_many');
+  // one change at a time: the first write stays, a later one is offered again once it is settled
+  // (each proposal is then made on the event as it really is); a list or a link may come with it
+  const kept: AgentCard[] = [];
+  let wrote = false;
+  for (const card of cards) {
+    const writes = WRITE_KINDS.includes(card.kind);
+    if (writes && wrote) drop(card.kind, 'later');
+    else if (kept.length >= MAX_CARDS) drop(card.kind, 'later');
+    else {
+      kept.push(card);
+      wrote ||= writes;
+    }
+  }
 
   let reply = tidyReply(r.reply, refNames);
   // the reply was written before anything was checked: when a proposal fell out, or it says something
   // was already done, the device says what is true instead
-  const scripted = dropped.length > 0 || DONE_CLAIM.test(reply) || !reply;
+  const scripted = dropped.some((d) => d.reason !== 'later') || DONE_CLAIM.test(reply) || !reply;
   if (scripted) reply = '';
   return {
     reply,
@@ -348,6 +373,8 @@ export interface StartContext {
   paid: boolean;
   /** the plan has room for one more event */
   canCreate: boolean;
+  /** the host's today ("YYYY-MM-DD"): an event cannot be on a day that passed */
+  today: string;
 }
 
 /** Three designs for the event: the model's picks that fit it, then the gallery's first (free ones first on the free plan). */
@@ -377,6 +404,7 @@ export function tidyStart(raw: unknown, ctx: StartContext): AgentAnswer {
   const found = sanitizeDetails(
     Object.fromEntries(Object.entries(rec(r.details)).map(([k, v]) => [k, v === '' || v === 0 ? null : v])),
   );
+  if (found.date && found.date < ctx.today) found.date = null;
   const details = mergeDetails(ctx.known, found);
   const cards: AgentCard[] = [];
   const missing = missingDetails(details);

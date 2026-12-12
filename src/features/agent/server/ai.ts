@@ -137,7 +137,10 @@ export async function askAgent(
       });
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
-      last = { status: 'error', error: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'failed' };
+      last = {
+        status: 'error',
+        error: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'failed',
+      };
       if (last.error === 'timeout') break;
       continue;
     }
@@ -155,7 +158,11 @@ export async function askAgent(
         attempt--;
         continue;
       }
-      if (res.status === 400 && structured && /output_config|format|json_schema|structured|schema|compil/i.test(message)) {
+      if (
+        res.status === 400 &&
+        structured &&
+        /output_config|format|json_schema|structured|schema|compil/i.test(message)
+      ) {
         state.noFormat.add(input.profile);
         attempt--;
         continue;

@@ -92,7 +92,12 @@ export async function loadSnapshot(
         seating = {
           tables: [...seats.tables]
             .sort((a, b) => a.number - b.number)
-            .map((t) => ({ number: t.number, label: t.label, capacity: t.capacity, taken: taken.get(t.id) ?? 0 })),
+            .map((t) => ({
+              number: t.number,
+              label: t.label,
+              capacity: t.capacity,
+              taken: taken.get(t.id) ?? 0,
+            })),
           unseated,
         };
       }
@@ -119,7 +124,9 @@ export async function loadSnapshot(
   const entry = getTemplate(doc.templateId);
   const premium = !!entry && isPremiumTemplate(entry.manifest);
   const locale = doc.defaultLocale;
-  const names = [text(doc.hosts.primary, locale), text(doc.hosts.secondary, locale)].filter(Boolean).join(' & ');
+  const names = [text(doc.hosts.primary, locale), text(doc.hosts.secondary, locale)]
+    .filter(Boolean)
+    .join(' & ');
   const snapshot: EventSnapshot = {
     event: {
       type: doc.eventType.replace(/_/g, ' '),
@@ -154,7 +161,13 @@ export async function loadSnapshot(
   };
   return {
     snapshot,
-    guests: (guests ?? []).map((g) => ({ id: g.id, name: g.name, group: g.group, status: g.status, sent: g.sent })),
+    guests: (guests ?? []).map((g) => ({
+      id: g.id,
+      name: g.name,
+      group: g.group,
+      status: g.status,
+      sent: g.sent,
+    })),
     refs,
   };
 }

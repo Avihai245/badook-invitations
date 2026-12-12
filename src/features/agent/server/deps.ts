@@ -36,7 +36,10 @@ export function agentCatalog(ui: 'he' | 'en'): CatalogTemplate[] {
     }));
 }
 
-const hostsName = (hosts: { primary: Record<string, string | undefined>; secondary: Record<string, string | undefined> | null }) =>
+const hostsName = (hosts: {
+  primary: Record<string, string | undefined>;
+  secondary: Record<string, string | undefined> | null;
+}) =>
   [Object.values(hosts.primary).find(Boolean), Object.values(hosts.secondary ?? {}).find(Boolean)]
     .filter(Boolean)
     .join(' & ');

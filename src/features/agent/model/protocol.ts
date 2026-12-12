@@ -205,7 +205,9 @@ export type DropReason =
   | 'empty'
   | 'invalid'
   | 'bad_phone'
-  | 'unavailable';
+  | 'unavailable'
+  /** a second change in one answer: one step at a time (it is offered again after the first) */
+  | 'later';
 
 export interface Dropped {
   kind: CardKind;
@@ -280,8 +282,7 @@ export function sanitizeDetails(raw: unknown): StartDetails {
     eventType,
     primary: line(d.primary, CAPS.hostName),
     secondary: eventType && COUPLE_EVENTS.includes(eventType) ? line(d.secondary, CAPS.hostName) : null,
-    parents:
-      eventType === 'bar_mitzvah' || eventType === 'bat_mitzvah' ? line(d.parents, PARENTS_MAX) : null,
+    parents: eventType === 'bar_mitzvah' || eventType === 'bat_mitzvah' ? line(d.parents, PARENTS_MAX) : null,
     age: eventType === 'birthday' && Number.isInteger(age) && age >= 1 && age <= 120 ? age : null,
     date: date.success ? date.data : null,
     startTime: time.success ? time.data : null,
