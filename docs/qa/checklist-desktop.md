@@ -1,6 +1,6 @@
 # צ'קליסט כפתורים — מחשב
 
-מסכים: 75 · פקדים שנבדקו: 5336 · מגיבים: 4906 · מידע/כמתוכנן: 428 · תוקנו: 2 · פתוחים: 0
+מסכים: 75 · פקדים שנבדקו: 5336 · מגיבים: 4782 · מידע/כמתוכנן: 547 · תוקנו: 7 · פתוחים: 0
 קישורים פנימיים: 80 · שבורים (4xx/5xx): 5
 
 מקרא: ✅ מגיב · 🔗 קישור · ⚪ מושבת כמתוכנן · 🛑 אישור הרסני שלא אושר · ⏭️ דולג · 🔧 תוקן · ℹ️ כמתוכנן (הסבר) · ❌/❓ פתוח
@@ -146,7 +146,7 @@
 | 4.7 | ↳ ריווח שורות | switch | ✅ מגיב |
 | 4.8 | ↳ עצירת אנימציות | switch | ✅ מגיב |
 | 4.9 | ↳ סמן גדול | switch | ✅ מגיב |
-| 4.10 | ↳ איפוס | button | ℹ️ כשאין הגדרת נגישות פעילה אין מה לאפס, ולכן אין שינוי. עם הגדרה פעילה הכפתור מאפס אותה |
+| 4.10 | ↳ איפוס | button | 🔧 כשאין הגדרת נגישות פעילה לא היה מה לאפס. תוקן: הכפתור מושבת עד שמשנים הגדרה (נבדק אוטומטית ב-site.spec) |
 
 ### /app/account
 מצב המסך: HTTP 200 · 12 פקדים
@@ -2332,13 +2332,13 @@
 | 11 | לא ענו 0 | radio | ✅ מגיב (בבדיקה חוזרת: שולח לשרת) |
 | 12 | מגיעים 0 | radio | ✅ מגיב |
 | 13 | לא מגיעים 0 | radio | ✅ מגיב |
-| 14 | on | input:checkbox | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 14 | on | input:checkbox | ℹ️ מושבת במצב הזה (אין מה לסמן עדיין), כמתוכנן |
 | 15 | on | input:checkbox | ✅ מגיב |
 | 16 | on | input:checkbox | ✅ מגיב |
 | 17 | on | input:checkbox | ✅ מגיב |
 | 18 | on | input:checkbox | ✅ מגיב |
-| 19 | on | input:checkbox | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
-| 20 | on | input:checkbox | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 19 | on | input:checkbox | ℹ️ מושבת במצב הזה (אין מה לסמן עדיין), כמתוכנן |
+| 20 | on | input:checkbox | ℹ️ מושבת במצב הזה (אין מה לסמן עדיין), כמתוכנן |
 | 21 | שליחה | button | ⚪ מושבת במצב הזה (כמתוכנן) |
 | 22 | עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 23 | English | radio | ✅ מגיב |
@@ -3758,10 +3758,10 @@
 | 25.2 | ↳ סגירה | button | ✅ מגיב |
 | 25.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 25.4 | ↳ English | radio | ✅ מגיב |
-| 25.5 | ↳ בורדו | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 25.5 | ↳ בורדו | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 25.6 | ↳ כחול לילה | button | ✅ מגיב |
 | 25.7 | ↳ זית | button | ✅ מגיב |
-| 25.8 | ↳ נועה & איתי Noa & Itay Bellefair Pinyon Script | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 25.8 | ↳ נועה & איתי Noa & Itay Bellefair Pinyon Script | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 25.9 | ↳ נועה & איתי Noa & Itay Noto Serif Hebrew Bodoni Moda | button | ✅ מגיב |
 | 25.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 25.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3777,10 +3777,10 @@
 | 26.2 | ↳ סגירה | button | ✅ מגיב |
 | 26.3 | ↳ עברית | radio | ✅ מגיב |
 | 26.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 26.5 | ↳ זהב עתיק | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 26.5 | ↳ זהב עתיק | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 26.6 | ↳ רימון | button | ✅ מגיב |
 | 26.7 | ↳ זית | button | ✅ מגיב |
-| 26.8 | ↳ נועה & איתי Noa & Itay Bellefair Cinzel Decorative | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 26.8 | ↳ נועה & איתי Noa & Itay Bellefair Cinzel Decorative | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 26.9 | ↳ נועה & איתי Noa & Itay David Libre Great Vibes | button | ✅ מגיב |
 | 26.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 26.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3796,10 +3796,10 @@
 | 27.2 | ↳ סגירה | button | ✅ מגיב |
 | 27.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 27.4 | ↳ English | radio | ✅ מגיב |
-| 27.5 | ↳ טורקיז | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 27.5 | ↳ טורקיז | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 27.6 | ↳ חמר ואלמוג | button | ✅ מגיב |
 | 27.7 | ↳ ים עמוק | button | ✅ מגיב |
-| 27.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Italianno | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 27.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Italianno | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 27.9 | ↳ נועה & איתי Noa & Itay Bona Nova Cormorant Garamond | button | ✅ מגיב |
 | 27.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 27.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3815,10 +3815,10 @@
 | 28.2 | ↳ סגירה | button | ✅ מגיב |
 | 28.3 | ↳ עברית | radio | ✅ מגיב |
 | 28.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 28.5 | ↳ טרקוטה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 28.5 | ↳ טרקוטה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 28.6 | ↳ מרווה | button | ✅ מגיב |
 | 28.7 | ↳ לילה במדבר | button | ✅ מגיב |
-| 28.8 | ↳ נועה & איתי Noa & Itay Amatic SC Allura | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 28.8 | ↳ נועה & איתי Noa & Itay Amatic SC Allura | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 28.9 | ↳ נועה & איתי Noa & Itay Suez One Fraunces | button | ✅ מגיב |
 | 28.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 28.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3834,9 +3834,9 @@
 | 29.2 | ↳ סגירה | button | ✅ מגיב |
 | 29.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 29.4 | ↳ English | radio | ✅ מגיב |
-| 29.5 | ↳ בר מצווה — כחול וכסף | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 29.5 | ↳ בר מצווה — כחול וכסף | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 29.6 | ↳ בת מצווה — סגול ורד | button | ✅ מגיב |
-| 29.7 | ↳ נועה & איתי Noa & Itay Suez One Cinzel | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 29.7 | ↳ נועה & איתי Noa & Itay Suez One Cinzel | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 29.8 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב |
 | 29.9 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 29.10 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3853,10 +3853,10 @@
 | 30.2 | ↳ סגירה | button | ✅ מגיב |
 | 30.3 | ↳ עברית | radio | ✅ מגיב |
 | 30.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 30.5 | ↳ מרווה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 30.5 | ↳ מרווה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 30.6 | ↳ תכלת | button | ✅ מגיב |
 | 30.7 | ↳ ורוד פודרה | button | ✅ מגיב |
-| 30.8 | ↳ נועה & איתי Noa & Itay Varela Round Fraunces | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 30.8 | ↳ נועה & איתי Noa & Itay Varela Round Fraunces | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 30.9 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Atma | button | ✅ מגיב |
 | 30.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 30.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3872,10 +3872,10 @@
 | 31.2 | ↳ סגירה | button | ✅ מגיב |
 | 31.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 31.4 | ↳ English | radio | ✅ מגיב |
-| 31.5 | ↳ קורל | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 31.5 | ↳ קורל | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 31.6 | ↳ טורקיז ניאון | button | ✅ מגיב |
 | 31.7 | ↳ זהב | button | ✅ מגיב |
-| 31.8 | ↳ נועה & איתי Noa & Itay Karantina Unbounded | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 31.8 | ↳ נועה & איתי Noa & Itay Karantina Unbounded | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 31.9 | ↳ נועה & איתי Noa & Itay Secular One Syne | button | ✅ מגיב |
 | 31.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 31.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3891,10 +3891,10 @@
 | 32.2 | ↳ סגירה | button | ✅ מגיב |
 | 32.3 | ↳ עברית | radio | ✅ מגיב |
 | 32.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 32.5 | ↳ דבש | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 32.5 | ↳ דבש | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 32.6 | ↳ מנטה | button | ✅ מגיב |
 | 32.7 | ↳ אפרסק | button | ✅ מגיב |
-| 32.8 | ↳ נועה & איתי Noa & Itay Amatic SC Atma | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 32.8 | ↳ נועה & איתי Noa & Itay Amatic SC Atma | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 32.9 | ↳ נועה & איתי Noa & Itay Varela Round Fraunces | button | ✅ מגיב |
 | 32.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 32.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3910,11 +3910,11 @@
 | 33.2 | ↳ סגירה | button | ✅ מגיב |
 | 33.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 33.4 | ↳ English | radio | ✅ מגיב |
-| 33.5 | ↳ תכלת | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 33.5 | ↳ תכלת | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 33.6 | ↳ שמנת | button | ✅ מגיב |
 | 33.7 | ↳ שחר | button | ✅ מגיב |
 | 33.8 | ↳ כסף | button | ✅ מגיב |
-| 33.9 | ↳ נועה & איתי Noa & Itay Bellefair Cinzel | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 33.9 | ↳ נועה & איתי Noa & Itay Bellefair Cinzel | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 33.10 | ↳ נועה & איתי Noa & Itay Bellefair Pinyon Script | button | ✅ מגיב |
 | 33.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 33.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3929,11 +3929,11 @@
 | 34.2 | ↳ סגירה | button | ✅ מגיב |
 | 34.3 | ↳ עברית | radio | ✅ מגיב |
 | 34.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 34.5 | ↳ זהב ירושלמי | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 34.5 | ↳ זהב ירושלמי | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 34.6 | ↳ אבן | button | ✅ מגיב |
 | 34.7 | ↳ תכלת | button | ✅ מגיב |
 | 34.8 | ↳ לילה | button | ✅ מגיב |
-| 34.9 | ↳ נועה & איתי Noa & Itay David Libre Cinzel | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 34.9 | ↳ נועה & איתי Noa & Itay David Libre Cinzel | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 34.10 | ↳ נועה & איתי Noa & Itay Bellefair Marcellus | button | ✅ מגיב |
 | 34.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 34.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3948,11 +3948,11 @@
 | 35.2 | ↳ סגירה | button | ✅ מגיב |
 | 35.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 35.4 | ↳ English | radio | ✅ מגיב |
-| 35.5 | ↳ לילך | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 35.5 | ↳ לילך | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 35.6 | ↳ ורוד עדין | button | ✅ מגיב |
 | 35.7 | ↳ מרווה | button | ✅ מגיב |
 | 35.8 | ↳ דמדומים | button | ✅ מגיב |
-| 35.9 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 35.9 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 35.10 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Fraunces | button | ✅ מגיב |
 | 35.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 35.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3967,10 +3967,10 @@
 | 36.2 | ↳ סגירה | button | ✅ מגיב |
 | 36.3 | ↳ עברית | radio | ✅ מגיב |
 | 36.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 36.5 | ↳ שמפניה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 36.5 | ↳ שמפניה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 36.6 | ↳ ורד מאובק | button | ✅ מגיב |
 | 36.7 | ↳ כחול לילה | button | ✅ מגיב |
-| 36.8 | ↳ נועה & איתי Noa & Itay Bellefair Pinyon Script | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 36.8 | ↳ נועה & איתי Noa & Itay Bellefair Pinyon Script | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 36.9 | ↳ נועה & איתי Noa & Itay Bellefair Italiana | button | ✅ מגיב |
 | 36.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 36.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -3986,11 +3986,11 @@
 | 37.2 | ↳ סגירה | button | ✅ מגיב |
 | 37.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 37.4 | ↳ English | radio | ✅ מגיב |
-| 37.5 | ↳ זהב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 37.5 | ↳ זהב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 37.6 | ↳ זעפרן | button | ✅ מגיב |
 | 37.7 | ↳ אודם | button | ✅ מגיב |
 | 37.8 | ↳ טורקיז | button | ✅ מגיב |
-| 37.9 | ↳ נועה & איתי Noa & Itay Suez One Cinzel Decorative | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 37.9 | ↳ נועה & איתי Noa & Itay Suez One Cinzel Decorative | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 37.10 | ↳ נועה & איתי Noa & Itay Bellefair Marcellus | button | ✅ מגיב |
 | 37.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 37.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4005,11 +4005,11 @@
 | 38.2 | ↳ סגירה | button | ✅ מגיב |
 | 38.3 | ↳ עברית | radio | ✅ מגיב |
 | 38.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 38.5 | ↳ אור זהב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 38.5 | ↳ אור זהב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 38.6 | ↳ טחב | button | ✅ מגיב |
 | 38.7 | ↳ שמנת | button | ✅ מגיב |
 | 38.8 | ↳ ערב ביער | button | ✅ מגיב |
-| 38.9 | ↳ נועה & איתי Noa & Itay Bellefair Cormorant Garamond | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 38.9 | ↳ נועה & איתי Noa & Itay Bellefair Cormorant Garamond | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 38.10 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב |
 | 38.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 38.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4024,11 +4024,11 @@
 | 39.2 | ↳ סגירה | button | ✅ מגיב |
 | 39.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 39.4 | ↳ English | radio | ✅ מגיב |
-| 39.5 | ↳ כתום כדורסל | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 39.5 | ↳ כתום כדורסל | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 39.6 | ↳ זהב אליפות | button | ✅ מגיב |
 | 39.7 | ↳ תכלת | button | ✅ מגיב |
 | 39.8 | ↳ פרקט | button | ✅ מגיב |
-| 39.9 | ↳ נועה & איתי Noa & Itay Karantina Big Shoulders Display | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 39.9 | ↳ נועה & איתי Noa & Itay Karantina Big Shoulders Display | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 39.10 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ✅ מגיב |
 | 39.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 39.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4043,11 +4043,11 @@
 | 40.2 | ↳ סגירה | button | ✅ מגיב |
 | 40.3 | ↳ עברית | radio | ✅ מגיב |
 | 40.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 40.5 | ↳ ליים | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 40.5 | ↳ ליים | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 40.6 | ↳ גביע זהב | button | ✅ מגיב |
 | 40.7 | ↳ דשא | button | ✅ מגיב |
 | 40.8 | ↳ משחק יום | button | ✅ מגיב |
-| 40.9 | ↳ נועה & איתי Noa & Itay Karantina Oswald | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 40.9 | ↳ נועה & איתי Noa & Itay Karantina Oswald | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 40.10 | ↳ נועה & איתי Noa & Itay Secular One Bebas Neue | button | ✅ מגיב |
 | 40.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 40.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4062,11 +4062,11 @@
 | 41.2 | ↳ סגירה | button | ✅ מגיב |
 | 41.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 41.4 | ↳ English | radio | ✅ מגיב |
-| 41.5 | ↳ תכלת חלל | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 41.5 | ↳ תכלת חלל | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 41.6 | ↳ להבה | button | ✅ מגיב |
 | 41.7 | ↳ כסף ירח | button | ✅ מגיב |
 | 41.8 | ↳ ערפילית | button | ✅ מגיב |
-| 41.9 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 41.9 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 41.10 | ↳ נועה & איתי Noa & Itay Suez One Righteous | button | ✅ מגיב |
 | 41.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 41.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4081,11 +4081,11 @@
 | 42.2 | ↳ סגירה | button | ✅ מגיב |
 | 42.3 | ↳ עברית | radio | ✅ מגיב |
 | 42.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 42.5 | ↳ תכלת | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 42.5 | ↳ תכלת | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 42.6 | ↳ ורוד | button | ✅ מגיב |
 | 42.7 | ↳ שמנת | button | ✅ מגיב |
 | 42.8 | ↳ לילך | button | ✅ מגיב |
-| 42.9 | ↳ נועה & איתי Noa & Itay Fredoka Fredoka | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 42.9 | ↳ נועה & איתי Noa & Itay Fredoka Fredoka | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 42.10 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Fraunces | button | ✅ מגיב |
 | 42.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 42.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4100,11 +4100,11 @@
 | 43.2 | ↳ סגירה | button | ✅ מגיב |
 | 43.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 43.4 | ↳ English | radio | ✅ מגיב |
-| 43.5 | ↳ אלמוג | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 43.5 | ↳ אלמוג | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 43.6 | ↳ טורקיז | button | ✅ מגיב |
 | 43.7 | ↳ חול | button | ✅ מגיב |
 | 43.8 | ↳ אור ירח | button | ✅ מגיב |
-| 43.9 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 43.9 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 43.10 | ↳ נועה & איתי Noa & Itay Bellefair Italiana | button | ✅ מגיב |
 | 43.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 43.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4119,11 +4119,11 @@
 | 44.2 | ↳ סגירה | button | ✅ מגיב |
 | 44.3 | ↳ עברית | radio | ✅ מגיב |
 | 44.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 44.5 | ↳ זהב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 44.5 | ↳ זהב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 44.6 | ↳ שמפניה | button | ✅ מגיב |
 | 44.7 | ↳ בורדו | button | ✅ מגיב |
 | 44.8 | ↳ שנהב | button | ✅ מגיב |
-| 44.9 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Bodoni Moda | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 44.9 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Bodoni Moda | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 44.10 | ↳ נועה & איתי Noa & Itay Bellefair Cinzel | button | ✅ מגיב |
 | 44.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 44.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4138,7 +4138,7 @@
 | 45.2 | ↳ סגירה | button | ✅ מגיב |
 | 45.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 45.4 | ↳ English | radio | ✅ מגיב |
-| 45.5 | ↳ זהב במה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 45.5 | ↳ זהב במה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 45.6 | ↳ ורוד | button | ✅ מגיב |
 | 45.7 | ↳ אדום קטיפה | button | ✅ מגיב |
 | 45.8 | ↳ בהיר | button | ✅ מגיב |
@@ -4157,11 +4157,11 @@
 | 46.2 | ↳ סגירה | button | ✅ מגיב |
 | 46.3 | ↳ עברית | radio | ✅ מגיב |
 | 46.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 46.5 | ↳ זהב וכחול | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 46.5 | ↳ זהב וכחול | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 46.6 | ↳ בורדו | button | ✅ מגיב |
 | 46.7 | ↳ תכלת | button | ✅ מגיב |
 | 46.8 | ↳ לילה | button | ✅ מגיב |
-| 46.9 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Cinzel | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 46.9 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Cinzel | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 46.10 | ↳ נועה & איתי Noa & Itay Bellefair Marcellus | button | ✅ מגיב |
 | 46.11 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 46.12 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4179,7 +4179,7 @@
 | 47.5 | ↳ ענבר | button | ✅ מגיב |
 | 47.6 | ↳ ורד | button | ✅ מגיב |
 | 47.7 | ↳ פנינה | button | ✅ מגיב |
-| 47.8 | ↳ נועה & איתי Noa & Itay Noto Serif Hebrew Gloock | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 47.8 | ↳ נועה & איתי Noa & Itay Noto Serif Hebrew Gloock | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 47.9 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב |
 | 47.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 47.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4195,10 +4195,10 @@
 | 48.2 | ↳ סגירה | button | ✅ מגיב |
 | 48.3 | ↳ עברית | radio | ✅ מגיב |
 | 48.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 48.5 | ↳ כחול טלית | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 48.5 | ↳ כחול טלית | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 48.6 | ↳ דיו סופר | button | ✅ מגיב |
 | 48.7 | ↳ ורד | button | ✅ מגיב |
-| 48.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre IM Fell English | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 48.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre IM Fell English | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 48.9 | ↳ נועה & איתי Noa & Itay David Libre Cinzel | button | ✅ מגיב |
 | 48.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 48.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4214,10 +4214,10 @@
 | 49.2 | ↳ סגירה | button | ✅ מגיב |
 | 49.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 49.4 | ↳ English | radio | ✅ מגיב |
-| 49.5 | ↳ תכלת | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 49.5 | ↳ תכלת | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 49.6 | ↳ ורוד | button | ✅ מגיב |
 | 49.7 | ↳ מרווה | button | ✅ מגיב |
-| 49.8 | ↳ נועה & איתי Noa & Itay Varela Round Quicksand | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 49.8 | ↳ נועה & איתי Noa & Itay Varela Round Quicksand | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 49.9 | ↳ נועה & איתי Noa & Itay Fredoka Fredoka | button | ✅ מגיב |
 | 49.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 49.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4233,10 +4233,10 @@
 | 50.2 | ↳ סגירה | button | ✅ מגיב |
 | 50.3 | ↳ עברית | radio | ✅ מגיב |
 | 50.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 50.5 | ↳ מג׳נטה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 50.5 | ↳ מג׳נטה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 50.6 | ↳ טורקיז | button | ✅ מגיב |
 | 50.7 | ↳ ליים | button | ✅ מגיב |
-| 50.8 | ↳ נועה & איתי Noa & Itay Rubik Monoton | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 50.8 | ↳ נועה & איתי Noa & Itay Rubik Monoton | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 50.9 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב |
 | 50.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 50.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4252,10 +4252,10 @@
 | 51.2 | ↳ סגירה | button | ✅ מגיב |
 | 51.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 51.4 | ↳ English | radio | ✅ מגיב |
-| 51.5 | ↳ ברונזה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 51.5 | ↳ ברונזה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 51.6 | ↳ מרווה | button | ✅ מגיב |
 | 51.7 | ↳ חמר | button | ✅ מגיב |
-| 51.8 | ↳ נועה & איתי Noa & Itay Miriam Libre Cormorant Garamond | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 51.8 | ↳ נועה & איתי Noa & Itay Miriam Libre Cormorant Garamond | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 51.9 | ↳ נועה & איתי Noa & Itay Bellefair Pinyon Script | button | ✅ מגיב |
 | 51.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 51.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4271,10 +4271,10 @@
 | 52.2 | ↳ סגירה | button | ✅ מגיב |
 | 52.3 | ↳ עברית | radio | ✅ מגיב |
 | 52.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 52.5 | ↳ זהב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 52.5 | ↳ זהב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 52.6 | ↳ זעפרן | button | ✅ מגיב |
 | 52.7 | ↳ אודם | button | ✅ מגיב |
-| 52.8 | ↳ נועה & איתי Noa & Itay Bellefair Marcellus | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 52.8 | ↳ נועה & איתי Noa & Itay Bellefair Marcellus | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 52.9 | ↳ נועה & איתי Noa & Itay Suez One Cinzel Decorative | button | ✅ מגיב |
 | 52.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 52.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4290,10 +4290,10 @@
 | 53.2 | ↳ סגירה | button | ✅ מגיב |
 | 53.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 53.4 | ↳ English | radio | ✅ מגיב |
-| 53.5 | ↳ לבה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 53.5 | ↳ לבה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 53.6 | ↳ ג׳ונגל | button | ✅ מגיב |
 | 53.7 | ↳ שמש | button | ✅ מגיב |
-| 53.8 | ↳ נועה & איתי Noa & Itay Fredoka Titan One | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 53.8 | ↳ נועה & איתי Noa & Itay Fredoka Titan One | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 53.9 | ↳ נועה & איתי Noa & Itay Secular One Righteous | button | ✅ מגיב |
 | 53.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 53.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4309,10 +4309,10 @@
 | 54.2 | ↳ סגירה | button | ✅ מגיב |
 | 54.3 | ↳ עברית | radio | ✅ מגיב |
 | 54.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 54.5 | ↳ כחול ג׳ספר | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 54.5 | ↳ כחול ג׳ספר | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 54.6 | ↳ ירוק מרווה | button | ✅ מגיב |
 | 54.7 | ↳ לילך | button | ✅ מגיב |
-| 54.8 | ↳ נועה & איתי Noa & Itay Bellefair Bodoni Moda | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 54.8 | ↳ נועה & איתי Noa & Itay Bellefair Bodoni Moda | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 54.9 | ↳ נועה & איתי Noa & Itay Bellefair Pinyon Script | button | ✅ מגיב |
 | 54.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 54.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4328,10 +4328,10 @@
 | 55.2 | ↳ סגירה | button | ✅ מגיב |
 | 55.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 55.4 | ↳ English | radio | ✅ מגיב |
-| 55.5 | ↳ צהוב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 55.5 | ↳ צהוב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 55.6 | ↳ אדום | button | ✅ מגיב |
 | 55.7 | ↳ תכלת | button | ✅ מגיב |
-| 55.8 | ↳ נועה & איתי Noa & Itay Secular One Big Shoulders Display | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 55.8 | ↳ נועה & איתי Noa & Itay Secular One Big Shoulders Display | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 55.9 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב |
 | 55.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 55.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4347,10 +4347,10 @@
 | 56.2 | ↳ סגירה | button | ✅ מגיב |
 | 56.3 | ↳ עברית | radio | ✅ מגיב |
 | 56.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 56.5 | ↳ ורוד פריחה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 56.5 | ↳ ורוד פריחה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 56.6 | ↳ קליפת עץ | button | ✅ מגיב |
 | 56.7 | ↳ שמי חורף | button | ✅ מגיב |
-| 56.8 | ↳ נועה & איתי Noa & Itay Bellefair Petit Formal Script | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 56.8 | ↳ נועה & איתי Noa & Itay Bellefair Petit Formal Script | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 56.9 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Cormorant Garamond | button | ✅ מגיב |
 | 56.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 56.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4366,10 +4366,10 @@
 | 57.2 | ↳ סגירה | button | ✅ מגיב |
 | 57.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 57.4 | ↳ English | radio | ✅ מגיב |
-| 57.5 | ↳ זהב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 57.5 | ↳ זהב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 57.6 | ↳ כסף | button | ✅ מגיב |
 | 57.7 | ↳ אמרלד | button | ✅ מגיב |
-| 57.8 | ↳ נועה & איתי Noa & Itay Karantina Limelight | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 57.8 | ↳ נועה & איתי Noa & Itay Karantina Limelight | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 57.9 | ↳ נועה & איתי Noa & Itay Bellefair Cinzel Decorative | button | ✅ מגיב |
 | 57.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 57.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4385,10 +4385,10 @@
 | 58.2 | ↳ סגירה | button | ✅ מגיב |
 | 58.3 | ↳ עברית | radio | ✅ מגיב |
 | 58.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 58.5 | ↳ ורד | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 58.5 | ↳ ורד | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 58.6 | ↳ דובדבן | button | ✅ מגיב |
 | 58.7 | ↳ לילך | button | ✅ מגיב |
-| 58.8 | ↳ נועה & איתי Noa & Itay Bellefair Ballet | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 58.8 | ↳ נועה & איתי Noa & Itay Bellefair Ballet | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 58.9 | ↳ נועה & איתי Noa & Itay Miriam Libre Italiana | button | ✅ מגיב |
 | 58.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 58.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4404,10 +4404,10 @@
 | 59.2 | ↳ סגירה | button | ✅ מגיב |
 | 59.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 59.4 | ↳ English | radio | ✅ מגיב |
-| 59.5 | ↳ אדום כלנית | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 59.5 | ↳ אדום כלנית | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 59.6 | ↳ כלנית סגולה | button | ✅ מגיב |
 | 59.7 | ↳ אלמוג | button | ✅ מגיב |
-| 59.8 | ↳ נועה & איתי Noa & Itay David Libre Fraunces | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 59.8 | ↳ נועה & איתי Noa & Itay David Libre Fraunces | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 59.9 | ↳ נועה & איתי Noa & Itay Amatic SC Amatic SC | button | ✅ מגיב |
 | 59.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 59.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4423,10 +4423,10 @@
 | 60.2 | ↳ סגירה | button | ✅ מגיב |
 | 60.3 | ↳ עברית | radio | ✅ מגיב |
 | 60.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 60.5 | ↳ כתום מסלול | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 60.5 | ↳ כתום מסלול | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 60.6 | ↳ אדום דואר | button | ✅ מגיב |
 | 60.7 | ↳ כחול טייס | button | ✅ מגיב |
-| 60.8 | ↳ נועה & איתי Noa & Itay Rubik Space Mono | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 60.8 | ↳ נועה & איתי Noa & Itay Rubik Space Mono | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 60.9 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב |
 | 60.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 60.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4442,10 +4442,10 @@
 | 61.2 | ↳ סגירה | button | ✅ מגיב |
 | 61.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 61.4 | ↳ English | radio | ✅ מגיב |
-| 61.5 | ↳ עט כחול | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 61.5 | ↳ עט כחול | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 61.6 | ↳ טוש קורל | button | ✅ מגיב |
 | 61.7 | ↳ דיו ירוקה | button | ✅ מגיב |
-| 61.8 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Shantell Sans | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 61.8 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Shantell Sans | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 61.9 | ↳ נועה & איתי Noa & Itay Amatic SC Caveat | button | ✅ מגיב |
 | 61.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 61.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4461,10 +4461,10 @@
 | 62.2 | ↳ סגירה | button | ✅ מגיב |
 | 62.3 | ↳ עברית | radio | ✅ מגיב |
 | 62.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 62.5 | ↳ זית | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 62.5 | ↳ זית | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 62.6 | ↳ תכלת | button | ✅ מגיב |
 | 62.7 | ↳ נחושת | button | ✅ מגיב |
-| 62.8 | ↳ נועה & איתי Noa & Itay Bona Nova Cinzel | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 62.8 | ↳ נועה & איתי Noa & Itay Bona Nova Cinzel | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 62.9 | ↳ נועה & איתי Noa & Itay David Libre Marcellus | button | ✅ מגיב |
 | 62.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 62.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4480,10 +4480,10 @@
 | 63.2 | ↳ סגירה | button | ✅ מגיב |
 | 63.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 63.4 | ↳ English | radio | ✅ מגיב |
-| 63.5 | ↳ מג׳נטה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 63.5 | ↳ מג׳נטה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 63.6 | ↳ אינדיגו | button | ✅ מגיב |
 | 63.7 | ↳ רימון | button | ✅ מגיב |
-| 63.8 | ↳ נועה & איתי Noa & Itay Secular One Yeseva One | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 63.8 | ↳ נועה & איתי Noa & Itay Secular One Yeseva One | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 63.9 | ↳ נועה & איתי Noa & Itay Suez One Cinzel Decorative | button | ✅ מגיב |
 | 63.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 63.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4499,10 +4499,10 @@
 | 64.2 | ↳ סגירה | button | ✅ מגיב |
 | 64.3 | ↳ עברית | radio | ✅ מגיב |
 | 64.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 64.5 | ↳ עגבנייה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 64.5 | ↳ עגבנייה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 64.6 | ↳ זית | button | ✅ מגיב |
 | 64.7 | ↳ שחור | button | ✅ מגיב |
-| 64.8 | ↳ נועה & איתי Noa & Itay Suez One DM Serif Display | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 64.8 | ↳ נועה & איתי Noa & Itay Suez One DM Serif Display | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 64.9 | ↳ נועה & איתי Noa & Itay Secular One Abril Fatface | button | ✅ מגיב |
 | 64.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 64.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4518,10 +4518,10 @@
 | 65.2 | ↳ סגירה | button | ✅ מגיב |
 | 65.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 65.4 | ↳ English | radio | ✅ מגיב |
-| 65.5 | ↳ קובלט | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 65.5 | ↳ קובלט | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 65.6 | ↳ טרקוטה | button | ✅ מגיב |
 | 65.7 | ↳ מטע זיתים | button | ✅ מגיב |
-| 65.8 | ↳ נועה & איתי Noa & Itay Suez One Young Serif | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 65.8 | ↳ נועה & איתי Noa & Itay Suez One Young Serif | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 65.9 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Playfair Display | button | ✅ מגיב |
 | 65.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 65.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4537,10 +4537,10 @@
 | 66.2 | ↳ סגירה | button | ✅ מגיב |
 | 66.3 | ↳ עברית | radio | ✅ מגיב |
 | 66.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 66.5 | ↳ אדום | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 66.5 | ↳ אדום | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 66.6 | ↳ כחול | button | ✅ מגיב |
 | 66.7 | ↳ שחור | button | ✅ מגיב |
-| 66.8 | ↳ נועה & איתי Noa & Itay Alef Jost | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 66.8 | ↳ נועה & איתי Noa & Itay Alef Jost | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 66.9 | ↳ נועה & איתי Noa & Itay Secular One Syne | button | ✅ מגיב |
 | 66.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 66.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4556,10 +4556,10 @@
 | 67.2 | ↳ סגירה | button | ✅ מגיב |
 | 67.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 67.4 | ↳ English | radio | ✅ מגיב |
-| 67.5 | ↳ שקיעה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 67.5 | ↳ שקיעה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 67.6 | ↳ שיטה | button | ✅ מגיב |
 | 67.7 | ↳ נווה מדבר | button | ✅ מגיב |
-| 67.8 | ↳ נועה & איתי Noa & Itay Suez One Fraunces | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 67.8 | ↳ נועה & איתי Noa & Itay Suez One Fraunces | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 67.9 | ↳ נועה & איתי Noa & Itay Fredoka Fredoka | button | ✅ מגיב |
 | 67.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 67.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4575,10 +4575,10 @@
 | 68.2 | ↳ סגירה | button | ✅ מגיב |
 | 68.3 | ↳ עברית | radio | ✅ מגיב |
 | 68.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 68.5 | ↳ צהוב מחפר | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 68.5 | ↳ צהוב מחפר | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 68.6 | ↳ אדום | button | ✅ מגיב |
 | 68.7 | ↳ כחול | button | ✅ מגיב |
-| 68.8 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 68.8 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 68.9 | ↳ נועה & איתי Noa & Itay Karantina Big Shoulders Display | button | ✅ מגיב |
 | 68.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 68.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4594,10 +4594,10 @@
 | 69.2 | ↳ סגירה | button | ✅ מגיב |
 | 69.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 69.4 | ↳ English | radio | ✅ מגיב |
-| 69.5 | ↳ אלמוג | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 69.5 | ↳ אלמוג | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 69.6 | ↳ דג זהב | button | ✅ מגיב |
 | 69.7 | ↳ סגול | button | ✅ מגיב |
-| 69.8 | ↳ נועה & איתי Noa & Itay Fredoka Fredoka | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 69.8 | ↳ נועה & איתי Noa & Itay Fredoka Fredoka | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 69.9 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Shantell Sans | button | ✅ מגיב |
 | 69.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 69.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4613,10 +4613,10 @@
 | 70.2 | ↳ סגירה | button | ✅ מגיב |
 | 70.3 | ↳ עברית | radio | ✅ מגיב |
 | 70.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 70.5 | ↳ להבה | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 70.5 | ↳ להבה | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 70.6 | ↳ ערפילית | button | ✅ מגיב |
 | 70.7 | ↳ שביט | button | ✅ מגיב |
-| 70.8 | ↳ נועה & איתי Noa & Itay Secular One Righteous | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 70.8 | ↳ נועה & איתי Noa & Itay Secular One Righteous | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 70.9 | ↳ נועה & איתי Noa & Itay Cousine Space Mono | button | ✅ מגיב |
 | 70.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 70.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4632,10 +4632,10 @@
 | 71.2 | ↳ סגירה | button | ✅ מגיב |
 | 71.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 71.4 | ↳ English | radio | ✅ מגיב |
-| 71.5 | ↳ מסטיק | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 71.5 | ↳ מסטיק | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 71.6 | ↳ לילך | button | ✅ מגיב |
 | 71.7 | ↳ מנטה | button | ✅ מגיב |
-| 71.8 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Atma | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 71.8 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Atma | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 71.9 | ↳ נועה & איתי Noa & Itay Suez One Yeseva One | button | ✅ מגיב |
 | 71.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 71.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4651,10 +4651,10 @@
 | 72.2 | ↳ סגירה | button | ✅ מגיב |
 | 72.3 | ↳ עברית | radio | ✅ מגיב |
 | 72.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 72.5 | ↳ היביסקוס | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 72.5 | ↳ היביסקוס | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 72.6 | ↳ אלמוג | button | ✅ מגיב |
 | 72.7 | ↳ סחלב | button | ✅ מגיב |
-| 72.8 | ↳ נועה & איתי Noa & Itay Secular One Righteous | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 72.8 | ↳ נועה & איתי Noa & Itay Secular One Righteous | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 72.9 | ↳ נועה & איתי Noa & Itay Suez One Yeseva One | button | ✅ מגיב |
 | 72.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 72.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4670,10 +4670,10 @@
 | 73.2 | ↳ סגירה | button | ✅ מגיב |
 | 73.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 73.4 | ↳ English | radio | ✅ מגיב |
-| 73.5 | ↳ מרלו | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 73.5 | ↳ מרלו | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 73.6 | ↳ קברנה | button | ✅ מגיב |
 | 73.7 | ↳ שרדונה | button | ✅ מגיב |
-| 73.8 | ↳ נועה & איתי Noa & Itay Bona Nova Playfair Display | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 73.8 | ↳ נועה & איתי Noa & Itay Bona Nova Playfair Display | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 73.9 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב |
 | 73.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 73.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4689,10 +4689,10 @@
 | 74.2 | ↳ סגירה | button | ✅ מגיב |
 | 74.3 | ↳ עברית | radio | ✅ מגיב |
 | 74.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 74.5 | ↳ גחלים | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 74.5 | ↳ גחלים | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 74.6 | ↳ גחלילית | button | ✅ מגיב |
 | 74.7 | ↳ אור ירח | button | ✅ מגיב |
-| 74.8 | ↳ נועה & איתי Noa & Itay Secular One Titan One | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 74.8 | ↳ נועה & איתי Noa & Itay Secular One Titan One | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 74.9 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב |
 | 74.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 74.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4708,10 +4708,10 @@
 | 75.2 | ↳ סגירה | button | ✅ מגיב |
 | 75.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 75.4 | ↳ English | radio | ✅ מגיב |
-| 75.5 | ↳ זהב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 75.5 | ↳ זהב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 75.6 | ↳ בורדו | button | ✅ מגיב |
 | 75.7 | ↳ כחול לילה | button | ✅ מגיב |
-| 75.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre DM Serif Display | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 75.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre DM Serif Display | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 75.9 | ↳ נועה & איתי Noa & Itay Suez One Cinzel Decorative | button | ✅ מגיב |
 | 75.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 75.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4727,10 +4727,10 @@
 | 76.2 | ↳ סגירה | button | ✅ מגיב |
 | 76.3 | ↳ עברית | radio | ✅ מגיב |
 | 76.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 76.5 | ↳ ורד | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 76.5 | ↳ ורד | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 76.6 | ↳ לבנדר | button | ✅ מגיב |
 | 76.7 | ↳ מרווה | button | ✅ מגיב |
-| 76.8 | ↳ נועה & איתי Noa & Itay David Libre Young Serif | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 76.8 | ↳ נועה & איתי Noa & Itay David Libre Young Serif | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 76.9 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב |
 | 76.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 76.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4746,10 +4746,10 @@
 | 77.2 | ↳ סגירה | button | ✅ מגיב |
 | 77.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 77.4 | ↳ English | radio | ✅ מגיב |
-| 77.5 | ↳ כתום כדורסל | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 77.5 | ↳ כתום כדורסל | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 77.6 | ↳ זהב אליפות | button | ✅ מגיב |
 | 77.7 | ↳ תכלת | button | ✅ מגיב |
-| 77.8 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 77.8 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 77.9 | ↳ נועה & איתי Noa & Itay Karantina Big Shoulders Display | button | ✅ מגיב |
 | 77.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 77.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4765,10 +4765,10 @@
 | 78.2 | ↳ סגירה | button | ✅ מגיב |
 | 78.3 | ↳ עברית | radio | ✅ מגיב |
 | 78.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 78.5 | ↳ אדום גיבורים | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 78.5 | ↳ אדום גיבורים | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 78.6 | ↳ כחול על | button | ✅ מגיב |
 | 78.7 | ↳ סגול מסתורי | button | ✅ מגיב |
-| 78.8 | ↳ נועה & איתי Noa & Itay Suez One Titan One | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 78.8 | ↳ נועה & איתי Noa & Itay Suez One Titan One | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 78.9 | ↳ נועה & איתי Noa & Itay Secular One Righteous | button | ✅ מגיב |
 | 78.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 78.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4784,10 +4784,10 @@
 | 79.2 | ↳ סגירה | button | ✅ מגיב |
 | 79.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 79.4 | ↳ English | radio | ✅ מגיב |
-| 79.5 | ↳ אדום קרקס | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 79.5 | ↳ אדום קרקס | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 79.6 | ↳ טורקיז | button | ✅ מגיב |
 | 79.7 | ↳ ורוד סוכריה | button | ✅ מגיב |
-| 79.8 | ↳ נועה & איתי Noa & Itay Suez One Abril Fatface | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 79.8 | ↳ נועה & איתי Noa & Itay Suez One Abril Fatface | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 79.9 | ↳ נועה & איתי Noa & Itay Fredoka Fredoka | button | ✅ מגיב |
 | 79.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 79.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4803,10 +4803,10 @@
 | 80.2 | ↳ סגירה | button | ✅ מגיב |
 | 80.3 | ↳ עברית | radio | ✅ מגיב |
 | 80.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 80.5 | ↳ אדום מרוץ | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 80.5 | ↳ אדום מרוץ | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 80.6 | ↳ כתום פפאיה | button | ✅ מגיב |
 | 80.7 | ↳ ירוק מרוצים | button | ✅ מגיב |
-| 80.8 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 80.8 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 80.9 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ✅ מגיב |
 | 80.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 80.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4822,10 +4822,10 @@
 | 81.2 | ↳ סגירה | button | ✅ מגיב |
 | 81.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 81.4 | ↳ English | radio | ✅ מגיב |
-| 81.5 | ↳ ליים חשמלי | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 81.5 | ↳ ליים חשמלי | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 81.6 | ↳ ורוד ספריי | button | ✅ מגיב |
 | 81.7 | ↳ טורקיז ניאון | button | ✅ מגיב |
-| 81.8 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Righteous | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 81.8 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Righteous | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 81.9 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב |
 | 81.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 81.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4841,10 +4841,10 @@
 | 82.2 | ↳ סגירה | button | ✅ מגיב |
 | 82.3 | ↳ עברית | radio | ✅ מגיב |
 | 82.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 82.5 | ↳ מטבע זהב | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 82.5 | ↳ מטבע זהב | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 82.6 | ↳ חיים נוספים | button | ✅ מגיב |
 | 82.7 | ↳ פאוור־אפ | button | ✅ מגיב |
-| 82.8 | ↳ נועה & איתי Noa & Itay Secular One Titan One | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 82.8 | ↳ נועה & איתי Noa & Itay Secular One Titan One | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 82.9 | ↳ נועה & איתי Noa & Itay Fredoka Unbounded | button | ✅ מגיב |
 | 82.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 82.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4863,7 +4863,7 @@
 | 83.5 | ↳ ורוד דיסקו | button | ✅ מגיב |
 | 83.6 | ↳ זהב | button | ✅ מגיב |
 | 83.7 | ↳ כסף | button | ✅ מגיב |
-| 83.8 | ↳ נועה & איתי Noa & Itay Suez One Righteous | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 83.8 | ↳ נועה & איתי Noa & Itay Suez One Righteous | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 83.9 | ↳ נועה & איתי Noa & Itay Karantina Abril Fatface | button | ✅ מגיב |
 | 83.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 83.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4879,10 +4879,10 @@
 | 84.2 | ↳ סגירה | button | ✅ מגיב |
 | 84.3 | ↳ עברית | radio | ✅ מגיב |
 | 84.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 84.5 | ↳ ורד | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 84.5 | ↳ ורד | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 84.6 | ↳ זהב עתיק | button | ✅ מגיב |
 | 84.7 | ↳ לילך | button | ✅ מגיב |
-| 84.8 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 84.8 | ↳ נועה & איתי Noa & Itay Bellefair Great Vibes | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 84.9 | ↳ נועה & איתי Noa & Itay Playpen Sans Hebrew Ballet | button | ✅ מגיב |
 | 84.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 84.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4898,10 +4898,10 @@
 | 85.2 | ↳ סגירה | button | ✅ מגיב |
 | 85.3 | ↳ עברית | radio | ✅ כבר נבחר (מצב נוכחי) |
 | 85.4 | ↳ English | radio | ✅ מגיב |
-| 85.5 | ↳ ענבר | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 85.5 | ↳ ענבר | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 85.6 | ↳ טורקיז | button | ✅ מגיב |
 | 85.7 | ↳ חלודה | button | ✅ מגיב |
-| 85.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Fraunces | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 85.8 | ↳ נועה & איתי Noa & Itay Frank Ruhl Libre Fraunces | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 85.9 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב |
 | 85.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 85.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -4917,10 +4917,10 @@
 | 86.2 | ↳ סגירה | button | ✅ מגיב |
 | 86.3 | ↳ עברית | radio | ✅ מגיב |
 | 86.4 | ↳ English | radio | ✅ כבר נבחר (מצב נוכחי) |
-| 86.5 | ↳ ורוד לוהט | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 86.5 | ↳ ורוד לוהט | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 86.6 | ↳ שקיעה | button | ✅ מגיב |
 | 86.7 | ↳ מיאמי | button | ✅ מגיב |
-| 86.8 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ✅ מגיב (בבדיקה חוזרת: משנה את המסך) |
+| 86.8 | ↳ נועה & איתי Noa & Itay Secular One Unbounded | button | ℹ️ הצבע/הגופן שכבר נבחרו (aria-pressed=true): לחיצה על הנבחר לא משנה כלום. האחרים מגיבים |
 | 86.9 | ↳ נועה & איתי Noa & Itay Karantina Bebas Neue | button | ✅ מגיב |
 | 86.10 | ↳ קלאסי Classic | button | ✅ מגיב |
 | 86.11 | ↳ מורשת Heritage | button | ✅ מגיב |
@@ -5243,7 +5243,7 @@
 | 9.7 | ↳ ריווח שורות | switch | ✅ מגיב |
 | 9.8 | ↳ עצירת אנימציות | switch | ✅ מגיב |
 | 9.9 | ↳ סמן גדול | switch | ✅ מגיב |
-| 9.10 | ↳ איפוס | button | ℹ️ כשאין הגדרת נגישות פעילה אין מה לאפס, ולכן אין שינוי. עם הגדרה פעילה הכפתור מאפס אותה |
+| 9.10 | ↳ איפוס | button | 🔧 כשאין הגדרת נגישות פעילה לא היה מה לאפס. תוקן: הכפתור מושבת עד שמשנים הגדרה (נבדק אוטומטית ב-site.spec) |
 
 ### /cookies
 מצב המסך: HTTP 200 · 4 פקדים
@@ -5263,7 +5263,7 @@
 | 4.7 | ↳ ריווח שורות | switch | ✅ מגיב |
 | 4.8 | ↳ עצירת אנימציות | switch | ✅ מגיב |
 | 4.9 | ↳ סמן גדול | switch | ✅ מגיב |
-| 4.10 | ↳ איפוס | button | ℹ️ כשאין הגדרת נגישות פעילה אין מה לאפס, ולכן אין שינוי. עם הגדרה פעילה הכפתור מאפס אותה |
+| 4.10 | ↳ איפוס | button | 🔧 כשאין הגדרת נגישות פעילה לא היה מה לאפס. תוקן: הכפתור מושבת עד שמשנים הגדרה (נבדק אוטומטית ב-site.spec) |
 
 ### /e/noa-and-itay-5/album
 מצב המסך: HTTP 200 · 0 פקדים
@@ -5609,7 +5609,7 @@
 | 7.7 | ↳ ריווח שורות | switch | ✅ מגיב |
 | 7.8 | ↳ עצירת אנימציות | switch | ✅ מגיב |
 | 7.9 | ↳ סמן גדול | switch | ✅ מגיב |
-| 7.10 | ↳ איפוס | button | ℹ️ כשאין הגדרת נגישות פעילה אין מה לאפס, ולכן אין שינוי. עם הגדרה פעילה הכפתור מאפס אותה |
+| 7.10 | ↳ איפוס | button | 🔧 כשאין הגדרת נגישות פעילה לא היה מה לאפס. תוקן: הכפתור מושבת עד שמשנים הגדרה (נבדק אוטומטית ב-site.spec) |
 
 ### /privacy-request
 מצב המסך: HTTP 404 · שגיאות בטעינה: console: Failed to load resource: the server responded with a status of 404 (Not Found) · 1 פקדים
@@ -5791,4 +5791,4 @@
 | 4.7 | ↳ ריווח שורות | switch | ✅ מגיב |
 | 4.8 | ↳ עצירת אנימציות | switch | ✅ מגיב |
 | 4.9 | ↳ סמן גדול | switch | ✅ מגיב |
-| 4.10 | ↳ איפוס | button | ℹ️ כשאין הגדרת נגישות פעילה אין מה לאפס, ולכן אין שינוי. עם הגדרה פעילה הכפתור מאפס אותה |
+| 4.10 | ↳ איפוס | button | 🔧 כשאין הגדרת נגישות פעילה לא היה מה לאפס. תוקן: הכפתור מושבת עד שמשנים הגדרה (נבדק אוטומטית ב-site.spec) |
