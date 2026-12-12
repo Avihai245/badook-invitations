@@ -512,7 +512,7 @@ test.describe('seating', () => {
     await expect(toast(page, /שינויים בוצעו/)).toBeVisible();
     await saved(page);
     const tables = await sql<{ number: number; name: string | null; seats: number }>(
-      `select number, name, seats from seating_tables where invitation_id = $1 and deleted_at is null order by number`,
+      `select number, label as name, capacity as seats from seating_tables where invitation_id = $1 and deleted_at is null order by number`,
       [id],
     );
     expect(tables).toEqual([
