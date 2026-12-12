@@ -169,8 +169,8 @@ function fakeDeps(over: Partial<AgentDeps> = {}, { model }: { model?: unknown } 
     paid: vi.fn(async () => false),
     actingStaff: vi.fn(async (): Promise<string | null> => null),
     rateHit: vi.fn(async (_key: string, _limit: number, _windowSeconds: number) => true),
-    rateKey: vi.fn((scope: 'minute' | 'day' | 'site', value: string) => `agent|${scope}|${value}`),
-    limits: { perMinute: 8, perDay: 300, perDayFree: 30, site: 5000 },
+    rateKey: vi.fn((scope: 'minute' | 'day', value: string) => `agent|${scope}|${value}`),
+    limits: { perMinute: 8, perDay: 300, perDayFree: 30 },
     now: () => NOW,
   } satisfies AgentDeps;
   // typed as the fakes, so a test reads their calls; a test that swaps one in reads its own
@@ -354,20 +354,14 @@ describe('agentTurn: what stops a turn, in order', () => {
     expect(deps.start).not.toHaveBeenCalled();
   });
 
-  it('429 rate_limited when the whole site’s day is full: checked last, on one key for everyone', async () => {
-    const deps = fakeDeps({ rateHit: vi.fn(async (key: string) => !key.includes('|site|')) });
-    expect(await agentTurn(USER, eventRequest(), deps)).toEqual({
-      status: 429,
-      body: { ok: false, code: 'rate_limited' },
-    });
+  it('every limit is the host’s own: nothing is counted for the whole site', async () => {
+    const deps = fakeDeps();
+    expect((await agentTurn(USER, eventRequest(), deps)).status).toBe(200);
     expect(deps.rateHit.mock.calls.map((c) => c[0])).toEqual([
       `agent|minute|${USER.id}`,
       `agent|day|${USER.id}`,
-      'agent|site|all',
     ]);
-    expect(deps.rateHit.mock.calls[2]).toEqual(['agent|site|all', 5000, 86_400]);
-    expect(deps.ai).not.toHaveBeenCalled();
-    expect(deps.snapshot).not.toHaveBeenCalled();
+    expect(deps.rateHit.mock.calls.flat().join(' ')).not.toContain('site');
   });
 
   it('a member of the team in a host’s account is counted on the member, with the long day', async () => {
@@ -376,7 +370,6 @@ describe('agentTurn: what stops a turn, in order', () => {
     expect(deps.rateHit.mock.calls).toEqual([
       ['agent|minute|staff:staff-7', 8, 60],
       ['agent|day|staff:staff-7', 300, 86_400],
-      ['agent|site|all', 5000, 86_400],
     ]);
     // the host's plan is not even looked at
     expect(deps.paid).not.toHaveBeenCalled();

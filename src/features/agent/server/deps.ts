@@ -12,11 +12,15 @@ import { askAgent } from './ai';
 import { loadSnapshot } from './snapshot';
 import type { AgentDeps } from './turn';
 
-/** The model the agent runs on here (null: none is set up, or the agent is switched off). */
+/** The model the agent runs on where none is set (INVITES_AGENT_AI_MODEL, INVITES_AI_MODEL). */
+export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5';
+
+/** The model the agent runs on here (null: there is no key, or the agent is switched off). */
 export function agentAi() {
   const env = serverEnv();
-  const model = env.INVITES_AGENT_AI_MODEL || env.INVITES_AI_MODEL;
-  if (!env.INVITES_AGENT || !env.ANTHROPIC_API_KEY || !model) return null;
+  // on wherever the key is: a deployment that set no model gets the default one
+  const model = env.INVITES_AGENT_AI_MODEL || env.INVITES_AI_MODEL || DEFAULT_AGENT_MODEL;
+  if (!env.INVITES_AGENT || !env.ANTHROPIC_API_KEY) return null;
   return { apiKey: env.ANTHROPIC_API_KEY, model, apiBase: env.INVITES_AI_API_BASE };
 }
 
@@ -103,7 +107,6 @@ export function agentDeps(ui: 'he' | 'en' = 'he'): AgentDeps {
       perMinute: 12,
       perDay: env.INVITES_AGENT_DAILY_LIMIT,
       perDayFree: env.INVITES_AGENT_FREE_DAILY_LIMIT,
-      site: env.INVITES_AGENT_SITE_DAILY_LIMIT,
     },
   };
 }

@@ -499,6 +499,18 @@ describe('tidyEvent: changes to guests on the list', () => {
     expect(fits.scripted).toBeUndefined();
   });
 
+  it('"-" takes a guest out of their group; for a guest with none it changes nothing', () => {
+    const a = tidy({ updateGuests: [{ guest: ref(DANA), group: '-' }] });
+    expect(card(a, 'update_guests')!.changes).toEqual([{ id: DANA.id, name: DANA.name, set: { group: '' } }]);
+    const none = guest(uuid('abab0001'), 'נועה בלי קבוצה');
+    const refs = guestRefs([...LIST, none]);
+    const b = tidy(
+      { updateGuests: [{ guest: refs.get(none.id), group: ' - ' }] },
+      { guests: [...LIST, none], refs },
+    );
+    expect(card(b, 'update_guests')).toBeUndefined();
+  });
+
   // a second entry for the same guest (the name in one, the group in another) is laid over the first
   it('two entries for one guest are joined into one change, not silently lost', () => {
     const a = tidy(

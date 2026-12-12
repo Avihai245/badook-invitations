@@ -19,8 +19,9 @@ import type { AskAgentInput, AskAgentResult } from './ai';
  * back as cards, and the host's own browser carries out the ones they approve, through the product's
  * ordinary endpoints.
  *
- * In this order: the request's shape → the event is the host's → a model is set up → the limits (a
- * burst first, then the host's day, then the site's: a refused call touches as few counters as it can)
+ * In this order: the request's shape → the event is the host's → a model is set up → the limits, each
+ * host's own (a burst first, then the day: a refused call touches as few counters as it can; there is no
+ * ceiling shared by the whole site, so one busy host never stops another)
  * → the event's state → the model, inside what is left of the request's time → the answer held to the
  * contract (model/tidy.ts).
  *
@@ -59,8 +60,9 @@ export interface AgentDeps {
   /** a member of the team working in the host's account: their own id (their use isn't the host's) */
   actingStaff(): Promise<string | null>;
   rateHit(key: string, limit: number, windowSeconds: number): Promise<boolean>;
-  rateKey(scope: 'minute' | 'day' | 'site', value: string): string;
-  limits: { perMinute: number; perDay: number; perDayFree: number; site: number };
+  rateKey(scope: 'minute' | 'day', value: string): string;
+  /** every limit is a host's own (or a team member's, in a host's account) */
+  limits: { perMinute: number; perDay: number; perDayFree: number };
   now?: () => Date;
 }
 
@@ -118,8 +120,6 @@ export async function agentTurn(
   if (!(await deps.rateHit(deps.rateKey('minute', who), deps.limits.perMinute, 60))) return fail(429, 'busy');
   const perDay = staff || (await deps.paid(user)) ? deps.limits.perDay : deps.limits.perDayFree;
   if (!(await deps.rateHit(deps.rateKey('day', who), perDay, DAY))) return fail(429, 'rate_limited');
-  if (!(await deps.rateHit(deps.rateKey('site', 'all'), deps.limits.site, DAY)))
-    return fail(429, 'rate_limited');
 
   const hostTexts = req.turns.filter((t) => t.role === 'user').map((t) => t.text);
   const ask = async (input: Omit<AskAgentInput, 'budgetMs'>): Promise<AskAgentResult | ApiResult> => {
