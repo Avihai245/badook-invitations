@@ -392,7 +392,8 @@ function SortableRow({
         {...listeners}
         aria-label={fmt(r.drag, { name })}
         className={cn(
-          '-ms-1 grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded-[6px] text-faint hover:text-muted active:cursor-grabbing',
+          // a 24px handle, touched over the row's whole height out to its edge (about 40×44)
+          "relative -ms-1 grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded-[6px] text-faint after:absolute after:-inset-y-2.5 after:-start-1.5 after:-end-2.5 after:content-[''] hover:text-muted active:cursor-grabbing",
           COMPACT_HIDE,
         )}
       >
