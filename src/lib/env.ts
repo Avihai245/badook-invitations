@@ -114,15 +114,15 @@ const ServerEnvSchema = z.object({
   // instructions in words read by the AI a day per account (the editor's "change it in words"); the
   // site's ceiling for them is INVITES_AI_DAILY_LIMIT
   INVITES_EDIT_AI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(30),
-  // the smart agent (the chat that runs an event; features/agent) uses the same key: on wherever a model
-  // is set up, unless switched off here
+  // the smart agent (the chat that runs an event; features/agent) uses the same key: on wherever the key
+  // is set, unless switched off here
   INVITES_AGENT: flag(true),
-  // its own model (a faster one is enough for it); empty: INVITES_AI_MODEL
+  // its own model; empty: INVITES_AI_MODEL, and without that the default (features/agent/server/deps.ts)
   INVITES_AGENT_AI_MODEL: z.string().trim().default(''),
-  // the host's messages to it a day per account: on a paid plan, on the free plan; and for the whole site
+  // the host's messages to it a day, per account (never a ceiling for the whole site): on a paid plan,
+  // and on the free plan
   INVITES_AGENT_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(60),
   INVITES_AGENT_FREE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(25),
-  INVITES_AGENT_SITE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(3000),
 
   // ── the invitation read aloud (feature `voice`): Azure AI Speech, text to speech (REST) ──
   // without the key and region the guest's "listen" uses the device's own voice (when it has one)
@@ -138,6 +138,10 @@ const ServerEnvSchema = z.object({
   // the key its links are derived from (random, ≥32 chars); empty: the Supabase secret key. Changing
   // it keeps the links already out working; the hosts' screens then offer new ones.
   INVITES_GALLERY_SECRET: z.string().default(''),
+  // the key the admin console's "act as a customer" cookie is signed with (random, ≥32 chars); empty:
+  // the Supabase secret key. Set on its own, so rotating the Supabase key doesn't end those sessions
+  // and the Supabase key isn't also a signing key. Changing it ends the open "act as" sessions (≤ 1 hour).
+  INVITES_ACT_AS_SECRET: z.string().default(''),
   // the model for the automatic check of guests' uploads (gallery_ai); empty: INVITES_AI_MODEL
   INVITES_GALLERY_AI_MODEL: z.string().trim().default(''),
 
@@ -233,6 +237,17 @@ const ServerEnvSchema = z.object({
   INVITES_ACCESSIBILITY_COORDINATOR: z.string().default(''),
   INVITES_ACCESSIBILITY_PHONE: z.string().default(''),
   INVITES_ACCESSIBILITY_EMAIL: z.union([z.email(), z.literal('')]).default(''),
+  // legal documents, version 2 (docs/legal/README.md): off until the owner approves the texts. It turns
+  // on only when the operator's details above and the effective date below are all set — a blank
+  // identity is never published. INVITES_LEGAL_V2_EFFECTIVE is the ISO date the version takes effect.
+  INVITES_LEGAL_V2: flag(false),
+  INVITES_LEGAL_V2_EFFECTIVE: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal('')]).default(''),
+  // the date of the last manual accessibility review (ISO); the statement mentions one only if set
+  INVITES_ACCESSIBILITY_REVIEW_DATE: z
+    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal('')])
+    .default(''),
+  // where privacy and media requests are received, when it is not the support address (optional)
+  INVITES_PRIVACY_EMAIL: z.union([z.email(), z.literal('')]).default(''),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;

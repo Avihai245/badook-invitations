@@ -1129,8 +1129,8 @@ describe('keeping and privileges', () => {
   it('the partner API’s calls and the log of emails are kept 90 days', async () => {
     await q(
       `insert into public.partner_api_calls (source, method, endpoint, status, duration_ms, created_at) values
-         ($1, 'GET', '/users', 200, 1, now() - interval '91 days'),
-         ($1, 'GET', '/users', 200, 1, now() - interval '89 days')`,
+         ($1, 'GET', '/retention', 200, 1, now() - interval '91 days'),
+         ($1, 'GET', '/retention', 200, 1, now() - interval '89 days')`,
       [P],
     );
     await q(
@@ -1150,8 +1150,9 @@ describe('keeping and privileges', () => {
       emails: before.emails,
     });
     expect(await old()).toEqual({ calls: 0, emails: 0 });
+    // only this test's rows: the calls other tests log carry fixed dates that move into any window
     const kept = await q(
-      `select count(*)::int as n from public.partner_api_calls where created_at > now() - interval '90 days' and created_at < now() - interval '88 days'`,
+      `select count(*)::int as n from public.partner_api_calls where endpoint = '/retention' and created_at > now() - interval '90 days'`,
     );
     expect(kept.rows[0].n).toBe(1);
   });

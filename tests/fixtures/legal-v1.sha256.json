@@ -1,0 +1,7 @@
+{
+  "_": "SHA-256 of the frozen version-1 legal texts (src/features/legal/v1). A change to a text that was in force is a new version, never an edit: add src/features/legal/v2+ and a registry entry instead of changing these hashes.",
+  "accessibility.ts": "0323d6e85adc97ff2c24088be0d2a803358541b6e0636c35d085dcf63c87142d",
+  "cookies.ts": "2f5a5753aefd09349550cc97af6053715ed3f7f949a81f8b7a73725637fb29d2",
+  "privacy.ts": "057238e99d6414e85989ad6d511852f577a786c5913f5fb61d785e9256923fd2",
+  "terms.ts": "7e3a31dd8003328ac7167a2da168506822f5d81ed791ac35e39569fae105a4de"
+}

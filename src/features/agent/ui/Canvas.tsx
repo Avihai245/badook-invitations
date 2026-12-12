@@ -77,6 +77,8 @@ function Invitation({ ev, shown }: { ev: EventData; shown: boolean }) {
         title={C.phone}
         iframeRef={frame}
         scale={scale}
+        // a mirror of the invitation: changes are made in the chat, so Tab goes from the chat to the tabs
+        tabIndex={-1}
       />
     </div>
   );

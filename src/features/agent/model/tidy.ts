@@ -519,8 +519,13 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     else if (phone) drop('update_guests', 'bad_phone', { name: guest.name });
     const party = int(g.partySize);
     if (party >= 1 && party <= 50) set.partySize = party;
-    const group = label(g.group, AGENT.groupMax, ctx.hostText);
-    if (group && group !== (guest.group ?? '')) set.group = group;
+    // "-": out of the group they are in (the card says "no group"; the saving writes none)
+    if (typeof g.group === 'string' && g.group.trim() === '-') {
+      if (guest.group) set.group = '';
+    } else {
+      const group = label(g.group, AGENT.groupMax, ctx.hostText);
+      if (group && group !== (guest.group ?? '')) set.group = group;
+    }
     if (!Object.keys(set).length) continue;
     // two entries for one guest are one change
     const same = changes.find((c) => c.id === guest.id);
