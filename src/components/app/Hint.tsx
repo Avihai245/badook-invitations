@@ -123,22 +123,22 @@ export function InfoTip({
   testId,
 }: {
   text: ReactNode;
-  /** the button's accessible name (defaults to the text itself when it is a string) */
-  label?: string;
+  /** the button's accessible name, short ("explanation"): the text itself is what opens */
+  label: string;
   className?: string;
   testId?: string;
 }) {
   const dir = useDir();
-  const name = label ?? (typeof text === 'string' ? text : undefined);
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={name}
+          aria-label={label}
           data-testid={testId}
           className={cn(
-            'inline-grid size-6 shrink-0 place-items-center rounded-full text-faint transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=open]:text-brand-deep',
+            // 24px to the eye, 44px to the finger
+            "relative inline-grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 after:content-[''] text-faint transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=open]:text-brand-deep",
             className,
           )}
         >

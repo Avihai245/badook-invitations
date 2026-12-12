@@ -216,7 +216,9 @@ export function AccessibilityPanel({
             <button
               type="button"
               onClick={() => update(EMPTY)}
-              className="inline-flex items-center gap-1.5 rounded-btn px-2 py-1.5 text-[13px] font-semibold text-muted hover:bg-subtle hover:text-ink"
+              // nothing set → nothing to reset
+              disabled={(Object.keys(EMPTY) as (keyof Prefs)[]).every((k) => prefs[k] === EMPTY[k])}
+              className="inline-flex items-center gap-1.5 rounded-btn px-2 py-1.5 text-[13px] font-semibold text-muted hover:bg-subtle hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
             >
               <RotateCcw aria-hidden className="size-3.5" />
               {a.reset}

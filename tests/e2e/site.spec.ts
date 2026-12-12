@@ -80,6 +80,10 @@ test('the accessibility menu: settings apply at once and stay after a reload', a
   await page.getByRole('dialog', { name: 'נגישות' }).getByRole('button', { name: 'איפוס' }).click();
   await expect(html).not.toHaveAttribute('data-a11y-contrast', '');
   await expect(html).not.toHaveAttribute('data-a11y-text', /.+/);
+  // nothing set any more → nothing to reset
+  await expect(
+    page.getByRole('dialog', { name: 'נגישות' }).getByRole('button', { name: 'איפוס' }),
+  ).toBeDisabled();
 });
 
 test('the policy pages: privacy, terms, cookies and the accessibility statement', async ({ page }) => {

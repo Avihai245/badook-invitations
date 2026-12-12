@@ -573,8 +573,8 @@ export const enMore: Pick<AppDict, MoreKey> = {
     unarchived: 'Invitation restored',
     confirmArchive: {
       title: 'Archive "{name}"?',
-      live: "The invitation is live: once archived, guests can't open it or RSVP. You can restore it any time.",
-      draft: 'The event moves to the archive and out of the list. You can restore it any time.',
+      live: "The invitation is published: once archived, guests can't open it or RSVP. You can restore it any time.",
+      draft: 'The invitation moves to the archive and out of the list. You can restore it any time.',
       confirm: 'Archive',
     },
     showArchived: { one: 'Archive (1)', other: 'Archive ({n})' },

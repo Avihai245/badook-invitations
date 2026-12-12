@@ -601,7 +601,12 @@ export function GuestsScreen({
                   <span className="text-[15px] font-semibold text-muted">
                     {fmt(g.summary.invited, { n: number(people.invited) })}
                   </span>
-                  <InfoTip text={g.summary.hint} className="self-center" testId="guests-count-info" />
+                  <InfoTip
+                    text={g.summary.hint}
+                    label={t.common.explain}
+                    className="self-center"
+                    testId="guests-count-info"
+                  />
                 </p>
                 <p className="mt-1 text-[13.5px] text-muted">
                   {[

@@ -9,6 +9,7 @@ export const enCore: SiteDict = {
   accountPage: accountEn,
   common: {
     close: 'Close',
+    explain: 'Explanation',
     cancel: 'Cancel',
     save: 'Save',
     delete: 'Delete',

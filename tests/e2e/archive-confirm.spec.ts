@@ -114,6 +114,7 @@ test.describe('the guests count explanation', () => {
     }, id);
     expect(added).toBe(200);
     await open(page, `/app/invitations/${id}/guests`);
+    await expect(page.getByTestId('guests-count-info')).toHaveAccessibleName('הסבר');
     await page.getByTestId('guests-count-info').tap();
     await expect(page.getByText('הספירה כאן היא של אנשים')).toBeVisible();
   });
