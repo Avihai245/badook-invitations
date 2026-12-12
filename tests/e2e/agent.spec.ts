@@ -295,7 +295,8 @@ test.describe('the smart agent', () => {
     await expect(add).toContainText('הוספת 4 מוזמנים');
     await expect(add).toContainText('משפחת כהן');
     await expect(add).toContainText('0501234567');
-    expect((await sentToModel()).length).toBe(asked);
+    // (the mock is shared by the workers: other tests' calls may come in meanwhile, but none holds this list)
+    expect(JSON.stringify((await sentToModel()).slice(asked))).not.toContain('חברים מהצבא');
     expect(await guestsOf(id)).toHaveLength(0);
     await approve(page, 'add_guests');
     await done(page, 'add_guests');
