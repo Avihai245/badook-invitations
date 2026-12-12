@@ -112,12 +112,20 @@ export const agentEn: AgentDict = {
     unknown_guest: 'I couldn’t find “{name}” on the list. Check the name as it appears in the guest list.',
     ambiguous_guest: 'Several guests match “{name}”: {candidates}. Which one did you mean?',
     ambiguous_guest_plain: 'Several guests match “{name}”. Write the full name.',
+    near_guest:
+      'I couldn’t find “{name}” on the list. Did you mean “{candidate}”? Write the full name so I know for sure.',
     nobody: 'I couldn’t find guests who match the request.',
     too_many: 'That’s too much for one go. Split the request into a few smaller ones.',
     invalid: 'I couldn’t prepare this part. Try putting it another way.',
     bad_phone: 'A phone number has to appear in your message exactly as it is. Write it again.',
     unavailable: 'That can’t be done from the chat right now.',
     later: 'We’ll do the rest right after this, one step at a time.',
+    unchanged:
+      '(Nothing was actually changed by this message. To change something, write what to do and I’ll prepare it for your approval.)',
+    publishBlocked:
+      'It can’t be published yet: a few details are missing from the invitation. They’re listed below.',
+    publishUpToDate:
+      'The invitation is already published and has no new changes, so there’s nothing to publish right now.',
     pasted: {
       one: 'I read one row from the list you pasted. Check it and approve.',
       other: 'I read {n} rows from the list you pasted. Check them and approve.',
@@ -229,6 +237,9 @@ export const agentEn: AgentDict = {
       note: 'A guest who’s already on the list isn’t added twice.',
       nothing:
         'Every row is already on the list, or its number belongs to another guest. There’s nothing to add.',
+      loading: 'Loading the guest list to check for duplicates…',
+      unloaded: 'The guest list couldn’t be loaded, so duplicates can’t be checked. Try again.',
+      changed: 'The guest list changed in the meantime. Check the rows again and approve.',
       left: {
         one: 'One row won’t be added (marked above).',
         other: '{n} rows won’t be added (marked above).',
@@ -238,6 +249,7 @@ export const agentEn: AgentDict = {
         bad_phone: 'The number isn’t valid: added without a phone',
         update: 'Already on the list: the details will be updated',
         exists: 'Already on the list: not added again',
+        twice: 'This number appears twice in the message: the row won’t be added',
       },
       skipped: {
         one: 'One row couldn’t be read and was left out.',
@@ -453,6 +465,9 @@ export const agentEn: AgentDict = {
     restored:
       'An earlier chat from this browser. Proposals that weren’t approved need to be asked for again.',
   },
+  thread: {
+    latest: 'Jump to the latest message',
+  },
   /** what to do next, after a card was approved (sent as the host's own words) */
   next: {
     create: ['Paste a guest list', 'Make the opening text warmer', 'What’s missing before publishing?'],
@@ -462,10 +477,11 @@ export const agentEn: AgentDict = {
     update_guests: ['Who hasn’t replied yet?'],
     remove_guests: ['How many guests are there now?'],
     set_answers: ['How many are coming in total?', 'Who hasn’t replied yet?'],
-    add_tables: ['Automatically seat everyone who confirmed'],
+    add_tables: ['Automatically seat everyone who confirmed', 'Who hasn’t answered yet?'],
     arrange: ['Another change to the seating'],
     auto_seat: ['Another change to the seating'],
     goOn: 'Go on to the next step',
     needsSeating: ['Add 10 tables of 10'],
+    needsSeatingAuto: ['Automatically seat everyone who confirmed'],
   },
 };

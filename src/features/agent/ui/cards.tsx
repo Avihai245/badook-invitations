@@ -1,11 +1,12 @@
 'use client';
 
 import {
-  ArrowUpLeft,
+  ArrowUpRight,
   CalendarPlus,
   Check,
   CircleAlert,
   CircleCheck,
+  CircleDashed,
   Crown,
   Eye,
   ExternalLink,
@@ -48,7 +49,9 @@ import { useUi } from '@/lib/i18n/client';
 import {
   addGuests,
   changeSeating,
+  comingCount,
   fetchDraft,
+  fetchGuests,
   createEvent,
   publishNow,
   removeGuests,
@@ -127,7 +130,6 @@ function Shell({
       className={cn(
         'agent-card overflow-hidden rounded-card border bg-surface shadow-sm transition-colors',
         phase === 'done' ? 'border-success-line' : 'border-line',
-        closed && 'opacity-70',
       )}
     >
       <header className="flex items-center gap-2.5 border-b border-line/70 px-4 py-3">
@@ -201,7 +203,7 @@ function Shell({
                 <Button
                   variant="ghost"
                   size="sm"
-                  icon={<Undo2 />}
+                  icon={<Undo2 className="icon-dir" />}
                   disabled={locked}
                   onClick={() => void agent.undo(entry.id, onUndo)}
                   data-testid="agent-undo"
@@ -255,7 +257,7 @@ function Rows<T>({
   const shown = all ? items : items.slice(0, limit);
   return (
     <>
-      <ul className={cn('flex flex-col divide-y divide-line/60', all && 'max-h-72 overflow-y-auto pe-1')}>
+      <ul className="flex flex-col divide-y divide-line/60">
         {shown.map((item, i) => (
           <li key={i} className="py-1.5 text-[13.5px] leading-snug">
             {render(item, i)}
@@ -266,7 +268,7 @@ function Rows<T>({
         <button
           type="button"
           onClick={() => setAll((v) => !v)}
-          className="mt-1.5 min-h-9 rounded-btn px-1 text-[13px] font-semibold text-brand-strong hover:underline"
+          className="mt-1.5 min-h-9 rounded-btn px-1 text-[13px] font-semibold text-brand-strong hover:underline pointer-coarse:min-h-11"
         >
           {all ? C.showLess : `${plural(C.more, items.length - limit)} · ${C.showAll}`}
         </button>
@@ -298,7 +300,7 @@ const LinkButton = ({
   <Button
     variant="secondary"
     size="sm"
-    icon={external ? <ExternalLink className="icon-dir" /> : <ArrowUpLeft className="icon-dir" />}
+    icon={external ? <ExternalLink className="icon-dir" /> : <ArrowUpRight className="icon-dir" />}
     asChild
   >
     {external ? (
@@ -545,6 +547,7 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
     live ? ev.doc : null,
     ev.edit,
     answer,
+    { waiting: true },
   );
   const proposed = live && preview?.done ? preview.doc : null;
   useEffect(() => {
@@ -687,7 +690,9 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
     // what is published is the draft as it is stored: when it is not the one this card checked (it was
     // changed in the editor meanwhile), the card reads it again first
     const now = await fetchDraft(ev.id);
-    if (now.ok && Date.parse(now.result.updatedAt) !== Date.parse(ev.updatedAt)) {
+    // unread: nothing says the draft is still the one this card checked, so nothing is published
+    if (!now.ok) return common(now) ?? { ok: false, error: A.card.failed, code: now.code };
+    if (Date.parse(now.result.updatedAt) !== Date.parse(ev.updatedAt)) {
       ev.setDraft(now.result.draft, now.result.updatedAt);
       return { ok: false, error: P.changed, code: 'changed' };
     }
@@ -781,7 +786,46 @@ const Phone = ({ value }: { value: string }) =>
   ) : null;
 
 /** A row of an "add guests" card, read against the list as it is: what approving it would do. */
-type AddMark = 'bad_phone' | 'taken' | 'exists' | null;
+type AddMark = 'bad_phone' | 'taken' | 'exists' | 'twice' | null;
+
+/** The card's rows against a guest list: who would be added, updated, or left out — and why. */
+function readAddRows(
+  cardRows: Kind<'add_guests'>['rows'],
+  list: readonly GuestRecord[],
+  phones: Parameters<typeof showPhones>[1],
+) {
+  const byPhone = new Map(list.filter((g) => g.phone).map((g) => [g.phone!, g]));
+  const byName = new Map(list.map((g) => [nameKey(g.name), g]));
+  const seen = new Set<string>();
+  const seenPhone = new Set<string>();
+  return cardRows.map((r) => {
+    const typed = showPhones(r.phone, phones);
+    const e164 = typed ? normalizeGuestPhone(typed) : null;
+    const owner = e164 ? byPhone.get(e164) : undefined;
+    const key = nameKey(r.name);
+    // the import updates whoever has this phone — under another name that would rename a guest; and a
+    // number written for two rows of one message would make the second row overwrite the first
+    const mark: AddMark =
+      owner && nameKey(owner.name) !== key
+        ? 'taken'
+        : e164 && seenPhone.has(e164)
+          ? 'twice'
+          : owner || (!e164 && (byName.has(key) || seen.has(key)))
+            ? 'exists'
+            : typed && !e164
+              ? 'bad_phone'
+              : null;
+    seen.add(key);
+    if (e164) seenPhone.add(e164);
+    return { ...r, phone: e164 ? typed : '', typed, mark, owner: owner?.name ?? '' };
+  });
+}
+type AddRow = ReturnType<typeof readAddRows>[number];
+/** left out: a phone that is another guest's or another row's, and a name already on the list that brings no phone */
+const leftOut = (r: AddRow) => r.mark === 'taken' || r.mark === 'twice' || (r.mark === 'exists' && !r.phone);
+const sentOf = (rows: readonly AddRow[]) => rows.filter((r) => !leftOut(r));
+const sameRows = (a: readonly AddRow[], b: readonly AddRow[]) =>
+  a.length === b.length && a.every((r, i) => r.mark === b[i]!.mark && r.owner === b[i]!.owner);
 
 function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_guests'>; ev: EventData }) {
   const agent = useAgent();
@@ -789,35 +833,22 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
   const G = t.agent.guests;
   const common = useCommonFailure();
   const live = entry.phase === 'ready';
-  const rows = useMemo(() => {
-    const list = Array.isArray(ev.guests) ? ev.guests : [];
-    const byPhone = new Map(list.filter((g) => g.phone).map((g) => [g.phone!, g]));
-    const byName = new Map(list.map((g) => [nameKey(g.name), g]));
-    const seen = new Set<string>();
-    return card.rows.map((r) => {
-      const typed = showPhones(r.phone, agent.phones);
-      const e164 = typed ? normalizeGuestPhone(typed) : null;
-      const owner = e164 ? byPhone.get(e164) : undefined;
-      const key = nameKey(r.name);
-      // the import updates whoever has this phone — under another name that would rename a guest
-      const mark: AddMark =
-        owner && nameKey(owner.name) !== key
-          ? 'taken'
-          : owner || (!e164 && (byName.has(key) || seen.has(key)))
-            ? 'exists'
-            : typed && !e164
-              ? 'bad_phone'
-              : null;
-      seen.add(key);
-      return { ...r, phone: e164 ? typed : '', typed, mark, owner: owner?.name ?? '' };
-    });
-  }, [card.rows, agent.phones, ev.guests]);
-  // left out: a phone that is another guest's, and a name already on the list that brings no phone
-  const sending = useMemo(
-    () => rows.filter((r) => r.mark !== 'taken' && !(r.mark === 'exists' && !r.phone)),
-    [rows],
+  // the rows are read against the list: until it is here nothing can be told apart, so nothing is approved
+  const loaded = Array.isArray(ev.guests);
+  const rows = useMemo(
+    () => readAddRows(card.rows, Array.isArray(ev.guests) ? ev.guests : [], agent.phones),
+    [card.rows, agent.phones, ev.guests],
   );
+  const sending = useMemo(() => sentOf(rows), [rows]);
   const approve = async (): Promise<RunOutcome> => {
+    // the list as it is this moment (another tab, a guest who just answered): what the host saw on the
+    // card is what gets sent, or the card shows the new picture and waits for another approval
+    const fresh = await fetchGuests(ev.id);
+    if (!fresh.ok) return common(fresh) ?? { ok: false, error: G.add.unloaded, code: fresh.code };
+    if (!sameRows(readAddRows(card.rows, fresh.result, agent.phones), rows)) {
+      await ev.reloadGuests();
+      return { ok: false, error: G.add.changed, code: 'changed' };
+    }
     if (!sending.length) return { ok: false, error: G.add.nothing, code: 'empty', final: true };
     const res = await addGuests(ev.id, sending);
     if (!res.ok) {
@@ -851,7 +882,7 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
       title={plural(G.add.title, live ? sending.length || rows.length : rows.length)}
       approve={approve}
       approveLabel={G.add.approve}
-      canApprove={sending.length > 0}
+      canApprove={loaded && sending.length > 0}
       doneLine={fmt(G.add.done, {
         added: Number(entry.result?.added ?? 0),
         updated: Number(entry.result?.updated ?? 0),
@@ -872,7 +903,7 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
             <span
               className={cn(
                 'flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5',
-                live && (r.mark === 'taken' || (r.mark === 'exists' && !r.phone)) && 'opacity-60',
+                live && loaded && leftOut(r) && 'opacity-60',
               )}
             >
               <bdi className="font-semibold">{r.name}</bdi>
@@ -884,7 +915,7 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
                 </span>
               ) : null}
             </span>
-            {live && r.mark ? (
+            {live && loaded && r.mark ? (
               <span
                 data-testid="agent-add-mark"
                 data-mark={r.mark}
@@ -892,19 +923,25 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
               >
                 {r.mark === 'taken'
                   ? fmt(G.add.marks.taken, { name: r.owner })
-                  : r.mark === 'bad_phone'
-                    ? G.add.marks.bad_phone
-                    : r.phone
-                      ? G.add.marks.update
-                      : G.add.marks.exists}
+                  : r.mark === 'twice'
+                    ? G.add.marks.twice
+                    : r.mark === 'bad_phone'
+                      ? G.add.marks.bad_phone
+                      : r.phone
+                        ? G.add.marks.update
+                        : G.add.marks.exists}
               </span>
             ) : null}
           </span>
         )}
       />
       {entry.skipped ? <Note warn>{plural(G.add.skipped, entry.skipped)}</Note> : null}
-      {live && left ? <Note warn>{plural(G.add.left, left)}</Note> : null}
-      <Note>{G.add.note}</Note>
+      {live && loaded && left ? <Note warn>{plural(G.add.left, left)}</Note> : null}
+      {live && !loaded ? (
+        <Note warn={ev.guests === 'failed'}>{ev.guests === 'failed' ? G.add.unloaded : G.add.loading}</Note>
+      ) : live ? (
+        <Note>{G.add.note}</Note>
+      ) : null}
     </Shell>
   );
 }
@@ -1082,15 +1119,18 @@ function SetAnswersCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'set
             <span
               className={cn(
                 'shrink-0 rounded-full px-2 py-px text-[12.5px] font-semibold',
-                a.attending === true
-                  ? 'bg-success-bg text-success'
-                  : a.attending === false
-                    ? 'bg-danger-bg text-danger'
-                    : 'bg-subtle text-muted',
+                // an offer is not an answer yet: the colours of a saved answer come with the saving
+                entry.phase !== 'done'
+                  ? 'border border-line bg-surface text-ink'
+                  : a.attending === true
+                    ? 'bg-success-bg text-success'
+                    : a.attending === false
+                      ? 'bg-danger-bg text-danger'
+                      : 'bg-subtle text-muted',
               )}
             >
               {a.attending === true
-                ? fmt(G.answers.coming, { n: a.count ?? byId.get(a.id)?.partySize ?? 1 })
+                ? fmt(G.answers.coming, { n: comingCount(a.count, byId.get(a.id)) })
                 : a.attending === false
                   ? G.answers.declined
                   : G.answers.none}
@@ -1402,13 +1442,13 @@ function ArrangeCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'arrang
                     key={i}
                     className={cn(
                       'flex items-start gap-2 rounded-btn px-2.5 py-1.5 text-[13.5px]',
-                      takesAway(line) ? 'bg-subtle' : 'bg-success-bg/60',
+                      takesAway(line) ? 'bg-subtle' : 'bg-brand-soft/50',
                     )}
                   >
                     {takesAway(line) ? (
                       <Trash2 aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
                     ) : (
-                      <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+                      <CircleDashed aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-strong" />
                     )}
                     <span>{say(line)}</span>
                   </li>
@@ -1547,7 +1587,7 @@ function LinkCard({ card, eventId }: { card: Kind<'link'>; eventId: string | nul
       </span>
       <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-brand-strong">
         {S.go}
-        <ArrowUpLeft
+        <ArrowUpRight
           aria-hidden
           className="icon-dir size-4 transition-transform group-hover:-translate-y-0.5"
         />

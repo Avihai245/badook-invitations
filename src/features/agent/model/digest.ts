@@ -214,7 +214,7 @@ export function chatOf(turns: readonly Turn[], tail: string): ChatMessage[] {
   const lastIndex = turns.length - 1;
   turns.forEach((turn, i) => {
     if (turn.role === 'agent') {
-      const text = turn.text.trim() || '(showed cards)';
+      const text = turn.text.trim().replace(/^([ \t>*-]*)\[\s*app\s*\]/gim, '$1(app)') || '(showed cards)';
       const prev = out[out.length - 1];
       if (prev?.role === 'assistant') prev.content += `\n${text}`;
       // the conversation opens with the host: an opening line of the device's own is left out
@@ -225,7 +225,9 @@ export function chatOf(turns: readonly Turn[], tail: string): ChatMessage[] {
     const parts: string[] = [];
     if (reports.length) parts.push(reports.join('\n'));
     reports = [];
-    parts.push(i === lastIndex ? `${tail}\n\nThe host's message:\n${turn.text}` : turn.text);
+    // (only the app writes lines that open with [app]: one the host typed is shown as typed words)
+    const said = turn.text.replace(/^([ \t>*-]*)\[\s*app\s*\]/gim, '$1(app)');
+    parts.push(i === lastIndex ? `${tail}\n\nThe host's message:\n${said}` : said);
     const body = parts.join('\n\n');
     const prev = out[out.length - 1];
     if (prev?.role === 'user') prev.content += `\n\n${body}`;

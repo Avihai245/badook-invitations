@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, CircleCheck, Trash2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleDashed, Trash2 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useUi } from '@/lib/i18n/client';
 import {
@@ -55,6 +55,8 @@ export function useEditPreview(
   doc: InvitationDocument | null,
   ctx: EditContext | null,
   answer: { answer: EditAnswer; locale: Locale } | null,
+  /** `waiting`: the rows are an offer that is still to be approved, so none of them reads as made */
+  { waiting = false }: { waiting?: boolean } = {},
 ): EditPreview {
   const { t, fmt, plural, locale: ui } = useUi();
   const e = t.editor;
@@ -191,13 +193,17 @@ export function useEditPreview(
             ? 'flex items-start gap-2 rounded-btn bg-warning-bg/60 px-2.5 py-1.5 text-[13.5px]'
             : gone
               ? 'flex items-start gap-2 rounded-btn bg-subtle px-2.5 py-1.5 text-[13.5px]'
-              : 'flex items-start gap-2 rounded-btn bg-success-bg/60 px-2.5 py-1.5 text-[13.5px]'
+              : waiting
+                ? 'flex items-start gap-2 rounded-btn bg-brand-soft/50 px-2.5 py-1.5 text-[13.5px]'
+                : 'flex items-start gap-2 rounded-btn bg-success-bg/60 px-2.5 py-1.5 text-[13.5px]'
         }
       >
         {!line.ok ? (
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
         ) : gone ? (
           <Trash2 aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
+        ) : waiting ? (
+          <CircleDashed aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-strong" />
         ) : (
           <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
         )}

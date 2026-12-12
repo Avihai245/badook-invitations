@@ -165,7 +165,9 @@ describe('nameKey and nameTokens', () => {
   it('drops niqqud, punctuation, case and extra spaces', () => {
     expect(nameKey('  דָּנָה   כֹּהֵן! ')).toBe('דנה כהן');
     expect(nameKey('Noa  SHAPIRO-Levi')).toBe('noa shapiro levi');
-    expect(nameKey('ד"ר כהן')).toBe('ד ר כהן');
+    // (a geresh, gershayim or an apostrophe is a part of its word)
+    expect(nameKey('ד"ר כהן')).toBe('דר כהן');
+    expect(nameKey("ז'אן O'Neil ג׳ו")).toBe('זאן oneil גו');
     expect(nameKey('...')).toBe('');
   });
 
@@ -173,7 +175,9 @@ describe('nameKey and nameTokens', () => {
     expect(nameTokens('משפחת כהן')).toEqual(['כהן']);
     expect(nameTokens('את דנה ואת יוסי של הכהנים')).toEqual(['דנה', 'ואת', 'יוסי', 'הכהנים']);
     expect(nameTokens('The Cohen Family')).toEqual(['cohen']);
-    expect(nameTokens('א. כהן')).toEqual(['כהן']);
+    // (an initial and a number are words of the name: "ד. כהן" is not any Cohen, "אורח 3" is not "אורח 7")
+    expect(nameTokens('א. כהן')).toEqual(['א', 'כהן']);
+    expect(nameTokens('אורח 3')).toEqual(['אורח', '3']);
   });
 
   // the maqaf (U+05BE) sits inside the niqqud's range, and is still a hyphen: it becomes a space
@@ -467,6 +471,47 @@ describe('resolveWho', () => {
       ok: false,
       reason: 'nobody',
     });
+  });
+
+  it('a change is never made to a guest whose name only begins like the one asked for', () => {
+    const list = [
+      guest('a1111111-0000-4000-8000-000000000001', 'אביטל מזרחי'),
+      guest('a2222222-0000-4000-8000-000000000002', 'דנה לוין'),
+      guest('a3333333-0000-4000-8000-000000000003', 'דנה כהן'),
+      guest('a4444444-0000-4000-8000-000000000004', 'אורח 7'),
+      guest('a5555555-0000-4000-8000-000000000005', "ז'אן לוי"),
+      guest('a6666666-0000-4000-8000-000000000006', 'משפחת פרץ'),
+    ];
+    const refs = guestRefs(list);
+    const ask = (name: string) => resolveWho(who({ names: [name] }), list, refs, { strict: true });
+    expect(ask('אבי מזרחי')).toEqual({
+      ok: false,
+      reason: 'ambiguous_guest',
+      name: 'אבי מזרחי',
+      candidates: ['אביטל מזרחי'],
+    });
+    expect(ask('לוי')).toMatchObject({ ok: true, guests: [list[4]] });
+    expect(ask('משפחת כהן')).toMatchObject({ ok: false, reason: 'ambiguous_guest', candidates: ['דנה כהן'] });
+    expect(ask('משפחת פרץ')).toMatchObject({ ok: true, guests: [list[5]] });
+    expect(ask('פרץ')).toMatchObject({ ok: true, guests: [list[5]] });
+    expect(ask('אורח 3')).toEqual({ ok: false, reason: 'unknown_guest', name: 'אורח 3' });
+    expect(ask('אן לוי')).toEqual({ ok: false, reason: 'unknown_guest', name: 'אן לוי' });
+    expect(ask("ז'אן")).toMatchObject({ ok: true, guests: [list[4]] });
+    expect(ask('ד. כהן')).toEqual({ ok: false, reason: 'unknown_guest', name: 'ד. כהן' });
+    // a list to look at is not a change: the near ones are shown
+    expect(resolveWho(who({ names: ['אבי מזרחי'] }), list, refs, { strict: false })).toMatchObject({
+      ok: true,
+      guests: [list[0]],
+    });
+  });
+
+  it('a group asked for with its particle is the group called exactly that', () => {
+    const list = [
+      guest('b1111111-0000-4000-8000-000000000001', 'דנה', { group: 'חברים' }),
+      guest('b2222222-0000-4000-8000-000000000002', 'יוסי', { group: 'חברים מהצבא' }),
+    ];
+    for (const asked of ['חברים', 'החברים', 'מהחברים'])
+      expect(list.filter(groupMatcher(list, asked)).map((g) => g.name)).toEqual(['דנה']);
   });
 
   it('named guests are narrowed by the group and the answer, never widened', () => {

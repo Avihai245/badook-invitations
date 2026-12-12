@@ -389,6 +389,8 @@ export interface AgentAnswer {
   details?: StartDetails;
   /** the reply is the device's own words for what was left out (it has none from the model) */
   scripted?: boolean;
+  /** the reply reads as if something happened, and nothing in this answer changes the event */
+  unchanged?: boolean;
 }
 
 export type AgentFailure =

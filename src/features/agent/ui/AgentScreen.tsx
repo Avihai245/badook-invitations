@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, CircleHelp, Eye, MessageSquarePlus, X } from 'lucide-react';
+import { ArrowLeft, CircleHelp, Eye, MessageSquarePlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, IconButton, cn, useMedia } from '@/components/app';
@@ -66,7 +66,8 @@ function Screen({ persist }: { persist: boolean }) {
   const A = t.agent;
   const root = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
-  const wide = useMedia('(min-width: 1024px)', true);
+  // (the split itself is CSS: a phone never draws the wide layout, not even before this is known)
+  const wide = useMedia('(min-width: 1024px)', false);
   const [hint, setHint] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const ev = agent.event;
@@ -120,9 +121,9 @@ function Screen({ persist }: { persist: boolean }) {
           href={ev ? `/app/invitations/${ev.id}` : '/app/invitations'}
           aria-label={ev ? A.top.back : A.top.backToEvents}
           data-testid="agent-back"
-          className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+          className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <ArrowRight aria-hidden className="icon-dir size-5" />
+          <ArrowLeft aria-hidden className="icon-dir size-5" />
         </Link>
         <AgentMark size={30} live={agent.busy} />
         <div className="min-w-0 flex-1">
@@ -146,15 +147,17 @@ function Screen({ persist }: { persist: boolean }) {
             </p>
           ) : null}
         </div>
-        {ev && !wide ? (
+        {ev ? (
           <Button
             variant="secondary"
             size="sm"
             icon={<Eye />}
+            className="pointer-coarse:min-h-11 lg:hidden"
+            aria-label={A.top.canvas}
             onClick={() => agent.showCanvas(agent.tab)}
             data-testid="agent-open-canvas"
           >
-            {A.top.canvas}
+            <span className="max-[420px]:sr-only">{A.top.canvas}</span>
           </Button>
         ) : null}
         {!empty ? (
@@ -211,29 +214,24 @@ function Screen({ persist }: { persist: boolean }) {
         {ev ? (
           <div
             className={cn(
-              'min-h-0 flex-col border-line bg-canvas',
-              wide
-                ? 'flex w-[clamp(400px,42%,600px)] shrink-0 border-s'
-                : agent.canvasOpen
-                  ? 'fixed inset-0 z-40 flex'
-                  : 'hidden',
+              'min-h-0 flex-col border-line bg-canvas lg:static lg:z-auto lg:flex lg:w-[clamp(400px,42%,600px)] lg:shrink-0 lg:border-s',
+              agent.canvasOpen ? 'fixed inset-0 z-40 flex' : 'hidden',
             )}
             data-testid="agent-canvas"
           >
-            {!wide ? (
-              <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3">
-                <span className="text-[15px] font-bold">{A.canvas.label}</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<X />}
-                  onClick={agent.closeCanvas}
-                  data-testid="agent-close-canvas"
-                >
-                  {A.top.closeCanvas}
-                </Button>
-              </div>
-            ) : null}
+            <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3 lg:hidden">
+              <span className="text-[15px] font-bold">{A.canvas.label}</span>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<X />}
+                className="pointer-coarse:min-h-11"
+                onClick={agent.closeCanvas}
+                data-testid="agent-close-canvas"
+              >
+                {A.top.closeCanvas}
+              </Button>
+            </div>
             <Canvas ev={ev} visible={showCanvas} className="min-h-0 flex-1" />
           </div>
         ) : null}

@@ -21,7 +21,7 @@ import {
 } from './protocol';
 import { findPhones } from './paste';
 import { START_SCREENS } from './schema';
-import { resolveOne, resolveWho, type WhoGuest, type WhoSelector } from './who';
+import { groupMatcher, resolveOne, resolveWho, type WhoGuest, type WhoSelector } from './who';
 
 /**
  * The model's answer held to what the product takes. Nothing here trusts the model: every guest is
@@ -67,17 +67,32 @@ const digitsOf = (text: string) =>
 
 /** Any spelling of a phone's placeholder ("[[tel1]]", "[tel]", "[[ TEL 12 ]]"). */
 const ANY_PLACEHOLDER = /\[\[?\s*tel\s*\d*\s*\]?\]/gi;
-const FILE_NAME = /\.(?:xlsx?|csv|pdf|docx?|txt|vcf|jpe?g|png|gif|webp|heic|mp[34]|mov)$/i;
+/** A file's name as the host would mention it ("guests.xlsx", "רשימה.pdf"): one word, no address around it. */
+const FILE_NAME = /^[^\s/:@]+\.(?:xlsx?|csv|pdf|docx?|txt|vcf|jpe?g|png|gif|webp|heic)$/i;
 /** The endings an address written without "http" or "www" most often has. */
 const COMMON_ENDING =
-  /\.(?:com|net|org|io|co|il|me|ly|app|info|biz|link|site|xyz|online|shop|dev|ai|tv|gg|to|cc|us|uk|de|fr|ru|cn|in|es|it|nl|eu|ca|au|br|club|top|page|click|live|store|tech|pro|vip|icu|tk|ml|ga|cf|gq|pw|ws|mobi|cloud|digital|email|world|today|life|fun|blog|news|media|events|wedding|party|photos?|pics|gallery|video|zip)(?:\/|$)/i;
+  /\.(?:com|net|org|io|co|il|me|ly|app|info|biz|link|site|xyz|online|shop|dev|ai|tv|gg|to|cc|us|uk|de|fr|ru|cn|in|es|it|nl|eu|ca|au|br|club|top|page|click|live|store|tech|pro|vip|icu|tk|ml|ga|cf|gq|pw|ws|mobi|cloud|digital|email|world|today|life|fun|blog|news|media|events|wedding|party|photos?|pics|gallery|video|zip|mov|be|gd|gy|pl|ch|za|support|finance)(?:\/|$)/i;
+/** An address written so that it is not read as one: digits, "[.]", "dot". */
+const HIDDEN_ADDRESS =
+  /\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[a-z0-9-]{2,}\s*(?:\[\.\]|\(\.\)|\s+dot\s+)\s*(?:com|net|org|co|io|il|me|ly)\b/i;
+/** The text as an address is looked for in it: full-width forms plain, nothing unseen inside a word. */
+const flat = (text: string) => text.normalize('NFKC').replace(/[­​-‏‪-‮⁠-⁩﻿]/g, '');
+const bareHost = (url: string) => url.replace(/[.,;:!?)]+$/, '').replace(/\/.*$/, '');
 /**
- * Whether a match of URL_SOURCE inside a NAME is an address: with its scheme or "www." always; a bare
- * one only with a common ending ("J.Smith", "Dr.Cohen" and "work.friends" are names).
+ * Whether a match of URL_SOURCE inside a NAME is an address: with its scheme, "www." or a path always;
+ * a bare one unless it ends in a capitalised word that is no address's ending ("J.Smith", "Dr.Cohen").
  */
 const addressInName = (url: string) =>
   /^(?:https?:\/\/|www\.)/i.test(url) ||
-  COMMON_ENDING.test(url.replace(/[.,;:!?)]+$/, '').replace(/\/.*$/, ''));
+  url.includes('/') ||
+  COMMON_ENDING.test(bareHost(url)) ||
+  /\.[a-z]{2,}$/.test(bareHost(url));
+/** The phones the host wrote (their digits): the only ones an answer may carry. */
+const phonesOf = (hostText: string) => new Set(findPhones(hostText).map((p) => p.text.replace(/\D+/g, '')));
+const foreignPhone = (text: string, hostText: string) => {
+  const known = phonesOf(hostText);
+  return findPhones(text).some((p) => !known.has(p.text.replace(/\D+/g, '')));
+};
 
 /**
  * A name or a group as a card may show it: one line, no handle of the model's and no markup; empty
@@ -91,15 +106,17 @@ function label(v: unknown, max: number, hostText: string): string {
     max,
   );
   if (!text) return '';
-  const host = hostText.toLowerCase();
+  const host = flat(hostText).toLowerCase();
+  const read = flat(text);
   if (
-    urlsOf(text).some(
+    urlsOf(read).some(
       (url) => addressInName(url) && !FILE_NAME.test(url) && !host.includes(url.toLowerCase()),
     )
   )
     return '';
-  const joined = hostText.replace(/\D+/g, '');
-  if (findPhones(text).some((p) => !joined.includes(p.text.replace(/\D+/g, '')))) return '';
+  const hidden = HIDDEN_ADDRESS.exec(read);
+  if (hidden && !host.includes(hidden[0].toLowerCase())) return '';
+  if (foreignPhone(read, hostText)) return '';
   return text;
 }
 
@@ -115,7 +132,14 @@ function chips(v: unknown, max: number): string[] {
       .replace(/[*_`#<>[\]]/g, '')
       .replace(/ {2,}/g, ' ')
       .trim();
-    if (!text || URL_RE.test(text) || /\d{5,}/.test(text)) continue;
+    if (
+      !text ||
+      URL_RE.test(flat(text)) ||
+      HIDDEN_ADDRESS.test(flat(text)) ||
+      /\d{5,}/.test(text) ||
+      findPhones(text).length
+    )
+      continue;
     if (!out.includes(text)) out.push(text);
     if (out.length >= max) break;
   }
@@ -132,6 +156,7 @@ const HE_DID = new Set(
   (
     'שלחתי פרסמתי הוספתי מחקתי הסרתי עדכנתי שמרתי שיניתי יצרתי סידרתי הושבתי סימנתי ביטלתי העברתי ביצעתי הכנסתי החלפתי תיקנתי ' +
     'צירפתי העליתי טיפלתי עשיתי פתחתי הקמתי מילאתי קבעתי הגדרתי הזמנתי שיבצתי הורדתי הזזתי כתבתי הפכתי סגרתי אישרתי ' +
+    'הוצאתי הזנתי שיגרתי סיימתי הפעלתי השלמתי אישרנו סיימנו השלמנו הזנו ' +
     'שלחנו פרסמנו הוספנו מחקנו הסרנו שמרנו שינינו יצרנו סידרנו הושבנו ביטלנו העברנו ביצענו הכנסנו החלפנו תיקנו ' +
     'צירפנו העלינו טיפלנו עשינו פתחנו הקמנו מילאנו קבענו הגדרנו'
   ).split(' '),
@@ -144,7 +169,8 @@ const HE_HARMLESS = new Set(
   (
     'הכנתי בדקתי מצאתי ראיתי הבנתי חשבתי רציתי התכוונתי ניסיתי הצלחתי קיבלתי רשמתי זיהיתי ספרתי חישבתי השוויתי עברתי קראתי ' +
     'ידעתי יכולתי הצעתי המלצתי סיכמתי ריכזתי אספתי טעיתי שאלתי עניתי ציינתי אמרתי ניסחתי תכננתי חיפשתי בחרתי התחלתי הייתי ' +
-    'התבלבלתי פספסתי שכחתי הנחתי התלבטתי שמעתי נתקלתי הסתכלתי הצגתי פירטתי תיארתי ' +
+    'התבלבלתי פספסתי שכחתי הנחתי התלבטתי שמעתי נתקלתי הסתכלתי הצגתי פירטתי תיארתי השארתי התאמתי השתמשתי ' +
+    'להערכתי לשמחתי אסתי אתי צרפתי ' +
     'אותי איתי מתי אמיתי שתי בלתי לדעתי דעתי מבחינתי בעזרתי משפחתי אשתי ביתי בתי חברתי מסורתי קבוצתי דתי שנתי בעייתי ' +
     'חווייתי תכליתי אופנתי כיתתי סבתי דודתי כלתי זוגתי בקשתי תשובתי עבודתי כוונתי מטרתי עונתי אמנותי'
   ).split(' '),
@@ -159,6 +185,27 @@ const HE_WAS = new Set(
   ).split(' '),
 );
 const HE_NOT = new Set(['לא', 'טרם', 'בלי']);
+/** What follows such a verb when it is no claim: "שמרתי על הנוסח", "כתבתי למטה שתי אפשרויות". */
+const HE_DID_BUT: Record<string, readonly string[]> = {
+  שמרתי: ['על'],
+  כתבתי: ['למטה', 'כאן', 'לכם', 'בהצעה'],
+  שיניתי: ['בהצעה'],
+};
+/** What will be, said as if it were arranged ("אשלח לכולם מחר", "ההזמנות יישלחו"): only a card does it. */
+const HE_WILL = new Set(
+  (
+    'אשלח אוסיף אעדכן אמחק אסיר אשמור אפרסם אושיב אסמן אשנה נשלח נוסיף נעדכן ' +
+    'יישלח יישלחו תישלח יתווסף יתווספו תתווסף יתעדכן תתעדכן יתעדכנו יישמר יישמרו תישמר יפורסם תפורסם יימחק יימחקו יוסר יוסרו'
+  ).split(' '),
+);
+/** In the middle of doing it ("מוסיף את דנה עכשיו"), or a state that says it is done ("מעודכן", "מסודר"). */
+const HE_NOW = new Set(
+  'מוסיף מוסיפה מוחק מוחקת מסיר מסירה מעדכן מעדכנת שולח שולחת מפרסם מפרסמת שומר שומרת מושיב מושיבה מסמן מסמנת משנה מעודכן מעודכנת מסודר מסודרת הושלם הושלמה'.split(
+    ' ',
+  ),
+);
+/** Words that make what follows a condition, not a claim ("אחרי האישור ההזמנה תפורסם"). */
+const HE_IF = /איש(?:ור|רו)|תאשר|לאשר|אחרי|לאחר|כש|אם |ברגע|רק אז/;
 /** A word as it may be read: as written, and without "ו", "ש", "כש" in front ("ושמרתי" is "שמרתי"). */
 const heForms = (word: string): string[] => {
   const out = [word];
@@ -166,6 +213,9 @@ const heForms = (word: string): string[] => {
     if (word.startsWith(p) && word.length - p.length >= 3) out.push(word.slice(p.length));
   return out;
 };
+/** The reply as a claim is looked for in it: no niqqud, nothing unseen inside a word. */
+const bare = (reply: string) => reply.replace(/־/g, ' ').replace(/[֑-ׇ­​-‏‪-‮⁠-⁩﻿]/g, '');
+const HE_OBJECT = new Set(['את', 'אותו', 'אותה', 'אותם', 'אותן']);
 
 /** How a Hebrew reply claims something was done: 'said' (first person), 'was' (no person), or not. */
 function hebrewClaim(reply: string): 'said' | 'was' | null {
@@ -173,20 +223,34 @@ function hebrewClaim(reply: string): 'said' | 'was' | null {
   // a "no" belongs to its own part of the sentence: "לא, הוספתי את דנה" and "אין בעיה. שמרתי" are claims
   for (const part of reply.split(/[,.;:!?\n]+/)) {
     const words = part.split(/[^א-ת]+/).filter(Boolean);
+    const conditional = HE_IF.test(part);
     for (let i = 0; i < words.length; i++) {
       const raw = words[i]!;
+      const next = words[i + 1] ?? '';
       const forms = heForms(raw);
       // "לא הוספתי", "עוד לא פורסמה": not a claim
       if (HE_NOT.has(words[i - 1] ?? '') || HE_NOT.has(words[i - 2] ?? '')) continue;
-      if (forms.some((w) => HE_DID.has(w))) return 'said';
+      const did = forms.find((w) => HE_DID.has(w));
+      if (did) {
+        if (HE_DID_BUT[did]?.includes(next)) continue;
+        return 'said';
+      }
       // "שמתי את משפחת כהן בשולחן 3" (placing) — "שמתי לב" is noticing
       if (raw === 'שמתי' || raw === 'ושמתי') {
-        if (words[i + 1] !== 'לב') return 'said';
+        if (next !== 'לב') return 'said';
         continue;
       }
-      if (forms.some((w) => HE_WAS.has(w))) was = true;
-      // any other first-person past verb ("…תי") that is not one of the harmless ones
-      else if (forms.every((w) => !HE_HARMLESS.has(w)) && /^[א-ת]{2,}תי$/.test(raw) && !raw.endsWith('ותי'))
+      // "רשמתי את דנה ברשימה" — "רשמתי, מה עוד חסר?" only took a note
+      if (forms.includes('רשמתי') && HE_OBJECT.has(next)) return 'said';
+      if (forms.some((w) => HE_WAS.has(w) || HE_NOW.has(w))) was = true;
+      else if (forms.some((w) => HE_WILL.has(w))) was ||= !conditional;
+      // any other first-person past verb with its object ("…תי את…") that is not one of the harmless ones
+      else if (
+        forms.every((w) => !HE_HARMLESS.has(w)) &&
+        /^[א-ת]{2,}תי$/.test(raw) &&
+        !raw.endsWith('ותי') &&
+        HE_OBJECT.has(next)
+      )
         was = true;
     }
   }
@@ -195,71 +259,104 @@ function hebrewClaim(reply: string): 'said' | 'was' | null {
 
 const EN_DID =
   'sent|published|added|removed|deleted|updated|saved|changed|created|seated|marked|moved|set|done|replaced|fixed|cancell?ed|renamed|invited|assigned|placed';
+const EN_DO = 'send|publish|add|remove|delete|update|save|change|create|seat|mark|move|rename|invite|assign';
+/** "I've added", "we just saved" (not "Should I set…?", "Once we added…"). */
+const EN_I = new RegExp(
+  String.raw`\b(?:I|we)(?:['’]ve| have| just|['’]ve just| have just)? (?:now |already |just |successfully |went ahead and |did )*(?:${EN_DID}|${EN_DO})\b`,
+  'gi',
+);
+const EN_ASKING =
+  /\b(?:should|shall|can|could|may|do|did|will|would|if|once|when|before|after|until|let|to)\s+$/i;
 const EN_SAID = new RegExp(
-  // "I've added", "we just saved"
-  String.raw`\b(?:I|we)(?:['’]ve| have| just|['’]ve just| have just)? (?:now |already |just )?(?:${EN_DID})\b` +
-    // "Done!", "All set.", "Saved."
-    String.raw`|(?:^|[.!?]\s+)(?:all )?(?:done|set|saved|added|updated|removed|deleted|published|sent|changed|created)\s*[.!,]` +
-    // "Added Dana to the list.", "Invitations sent!"
-    String.raw`|(?:^|[.!?]\s+)(?:added|removed|deleted|updated|saved|published|sent|created|changed|seated|marked|moved|renamed)\s+\S` +
-    String.raw`|\b(?:sent|created|added|published|saved|updated|removed|deleted)\s*!`,
+  // "Done!", "Sure, done", "All set.", "Saved."
+  String.raw`(?:^|[.!?,]\s*)(?:all )?(?:done|set|saved|added|updated|removed|deleted|published|sent|changed|created)\s*(?:[.!,✅✔]|$)` +
+    String.raw`|\b(?:sent|created|added|published|saved|updated|removed|deleted)\s*[!✅✔]` +
+    // "It's done.", "Dana's been added.", "You're all set.", "Consider it done.", "I took care of it."
+    String.raw`|\bit['’]s (?:all |now |already )*(?:done|set|live|been \w+)\b|\b\w+['’]s been (?:${EN_DID})\b` +
+    String.raw`|\byou['’]re all set\b|\bconsider it done\b|\btook care of\b|\btaken care of\b` +
+    // "3 guests added.", "Invitation published"
+    String.raw`|\b\d+ \w+ (?:added|removed|deleted|updated|saved|sent|seated|marked)\b` +
+    String.raw`|\b(?:invitations?|guests?|changes?|tables?) (?:added|removed|published|saved|sent|updated)\b`,
   'i',
 );
+/** "Added Dana to the list.", "Removed 3 guests" — not "Removed guests cannot be brought back". */
+const EN_OPENS =
+  /(?:^|[.!?,]\s+)(?:[Aa]dded|[Rr]emoved|[Dd]eleted|[Uu]pdated|[Ss]aved|[Pp]ublished|[Ss]ent|[Cc]reated|[Cc]hanged|[Ss]eated|[Mm]arked|[Mm]oved|[Rr]enamed)\s+(?:the |it\b|them\b|all\b|both\b|everyone\b|\d|[A-Z֐-׿])/;
 const EN_WAS = new RegExp(
-  String.raw`\b(?:has|have|was|were|is|are|got) (?:now |been |already |all )*(?:${EN_DID}|live)\b`,
+  String.raw`\b(?:has|have|was|were|is|are|got) (?:now |been |already |all )*(?:${EN_DID}|live)\b` +
+    // what will be, or is being, done ("I'll send the reminders", "adding Dana now", "is on the list now")
+    String.raw`|\b(?:I|we)(?:['’]ll| will|['’]m going to| am going to| are going to) (?:now |also )?(?:${EN_DO})\b` +
+    String.raw`|\b(?:adding|removing|sending|publishing|saving|updating|seating)\b[^.!?]{0,30}\bnow\b` +
+    String.raw`|\bis (?:now |already )?on the list\b`,
   'i',
 );
 const EN_NOT =
   /\b(?:not|never|nothing|no|yet|once|after|until|before|unless|when|if|will|would|can|could|should|to)\b[^.!?]{0,24}$|n['’]t\b[^.!?]{0,24}$/i;
 
 function englishClaim(reply: string): 'said' | 'was' | null {
-  const said = EN_SAID.exec(reply);
-  if (said) return 'said';
+  if (EN_SAID.test(reply) || EN_OPENS.test(reply)) return 'said';
+  for (const m of reply.matchAll(EN_I)) if (!EN_ASKING.test(reply.slice(0, m.index))) return 'said';
   const was = EN_WAS.exec(reply);
   // "has not been saved", "once it is published": not a claim
   if (
     was &&
     !EN_NOT.test(
-      reply.slice(0, was.index + was[0].length).replace(new RegExp(`(?:${EN_DID}|live)$`, 'i'), ''),
+      reply.slice(0, was.index + was[0].length).replace(new RegExp(`(?:${EN_DID}|${EN_DO}|live)$`, 'i'), ''),
     )
   )
     return 'was';
   return null;
 }
 
-/** "בוצע.", "השינוי בוצע בהצלחה", "נעשה!": a whole sentence that only says "done". */
+/** "בוצע.", "השינוי בוצע בהצלחה", "זה כבר נעשה", "מעודכן!": a whole sentence that only says "done". */
 const HE_BARE =
-  /(?:^|[.!?\n]\s*)(?:(?:זה|הכול|הכל|ה[א-ת]+)\s+)?(?:בוצעה?|בוצעו|נעשה|טופל|סודר|נשמרה?|עודכנה?|נוספה?|נוספו)(?:\s+בהצלחה)?\s*(?:[.!]|$)/;
+  /(?:^|[.!?\n]\s*)(?:(?:זה|הכול|הכל|ה[א-ת]+)\s+)?(?:כבר\s+)?(?:בוצעה?|בוצעו|נעשה|טופל|סודר|נשמרה?|עודכנה?|נוספה?|נוספו|מעודכן|מסודר|הושלם|סגור)(?:\s+בהצלחה)?\s*(?:[.!✅✔]|$)/;
+/** A tick is a claim's mark. */
+const TICK = /[✅✔☑]/;
 
 /**
- * Whether the reply says something was already done. `beside`: the answer carries a change waiting for
- * approval, or the chat is one where nothing is ever a plain fact about the past (the start chat) —
- * there "נוספו 3 אורחים" can only be read as "it is done"; elsewhere it may be what the host asked
- * about ("ההזמנה פורסמה אתמול").
+ * How the reply says something was already done: 'said' — in so many words, whatever stands beside it;
+ * 'was' — without a person, or as what will be ("נוספו 3 אורחים", "אשלח מחר"): beside a change waiting
+ * for approval that can only be read as "it is done", and so in the start chat; with no change beside it,
+ * it may be what the host asked about ("ההזמנה פורסמה אתמול") — the device then adds that nothing was
+ * changed.
  */
-function claimsDone(reply: string, beside: boolean): boolean {
+function claimOf(text: string): 'said' | 'was' | null {
+  const reply = bare(text);
   const he = hebrewClaim(reply);
   const en = englishClaim(reply);
-  if (he === 'said' || en === 'said' || HE_BARE.test(reply)) return true;
-  return beside && (he === 'was' || en === 'was');
+  if (he === 'said' || en === 'said' || HE_BARE.test(reply)) return 'said';
+  return he === 'was' || en === 'was' || TICK.test(reply) ? 'was' : null;
 }
+function claimsDone(reply: string, beside: boolean): boolean {
+  const claim = claimOf(reply);
+  return claim === 'said' || (beside && claim === 'was');
+}
+/** A reply that points at a change to approve ("מחכה לאישור שלכם למטה"). */
+const POINTS_AT_CARD =
+  /מחכ\S*\s+לאישור|לאישור(?:כם|\s+שלכם)|אשרו\s+(?:את\s+ה(?:כרטיס|הצעה|שינוי)|למטה|בכרטיס)|בכרטיס\s+(?:ש?למטה)|כפתור\s+האישור|\bfor your approval\b|\bapprove (?:it|the card|below)\b/i;
+/** …or at anything under it ("הפרטים למטה"). */
+const POINTS_BELOW = /למטה|מתחת|\bbelow\b/i;
 
 /**
  * An address or a phone in the reply that the host never wrote: the model has none to give (it is
  * never shown one), so it is made up or carried in from somewhere it should not be read from.
  */
 function foreignContact(reply: string, hostText: string): boolean {
-  const host = hostText.toLowerCase();
-  for (const m of reply.matchAll(new RegExp(URL_SOURCE, 'gi'))) {
+  const host = flat(hostText).toLowerCase();
+  const read = flat(reply);
+  for (const m of read.matchAll(new RegExp(URL_SOURCE, 'gi'))) {
     const url = m[0].replace(/[.,;:!?)]+$/, '');
-    // "…רשימה.Next" is a missing space, not an address
-    if (!/^(?:https?:\/\/|www\.)/i.test(url) && !url.includes('/') && /\.[A-Z][^.]*$/.test(url)) continue;
+    const plain = !/^(?:https?:\/\/|www\.)/i.test(url) && !url.includes('/');
+    // "…רשימה.Next" is a missing space, not an address ("evil.Com" is one)
+    if (plain && /\.[A-Z][^.]*$/.test(url) && !COMMON_ENDING.test(url)) continue;
     // "guests.xlsx" is a file's name
     if (FILE_NAME.test(url)) continue;
     if (!host.includes(url.toLowerCase())) return true;
   }
-  const joined = hostText.replace(/\D+/g, '');
-  return findPhones(reply).some((p) => !joined.includes(p.text.replace(/\D+/g, '')));
+  const hidden = HIDDEN_ADDRESS.exec(read);
+  if (hidden && !host.includes(hidden[0].toLowerCase())) return true;
+  return foreignPhone(read, hostText);
 }
 
 function tidyReply(v: unknown, refNames: ReadonlyMap<string, string>): string {
@@ -324,16 +421,17 @@ function instruction(v: unknown, max: number, hostText: string): { text: string;
   if (!text) return { text: '', bad: false };
   if (text.length < 3) return { text: '', bad: true };
   // every address must be one the host wrote
-  const host = hostText.toLowerCase();
-  if (urlsOf(text).some((url) => !host.includes(url.toLowerCase().replace(/[.,;:!?)]+$/, ''))))
+  const host = flat(hostText).toLowerCase();
+  const read = flat(text);
+  if (urlsOf(read).some((url) => !host.includes(url.toLowerCase().replace(/[.,;:!?)]+$/, ''))))
     return { text: '', bad: true };
+  const hidden = HIDDEN_ADDRESS.exec(read);
+  if (hidden && !host.includes(hidden[0].toLowerCase())) return { text: '', bad: true };
   // and every long number; a phone the host typed reaches here as a placeholder, so one written out
   // in any spelling ("050-123-4567") is the model's own
   const known = hostText.replace(/\D+/g, ' ');
   if (digitsOf(text).some((d) => !known.includes(d))) return { text: '', bad: true };
-  const joined = hostText.replace(/\D+/g, '');
-  if (findPhones(text).some((p) => !joined.includes(p.text.replace(/\D+/g, ''))))
-    return { text: '', bad: true };
+  if (foreignPhone(read, hostText)) return { text: '', bad: true };
   return { text, bad: false };
 }
 
@@ -341,6 +439,11 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   const r = rec(raw);
   const cards: AgentCard[] = [];
   const dropped: Dropped[] = [];
+  // (a name the model sent that was not found: shown back only when it is a name — no address, no number)
+  const said = (name: string | undefined): Partial<Dropped> => {
+    const shown = name ? label(name, 60, ctx.hostText) : '';
+    return shown ? { name: shown } : {};
+  };
   const drop = (kind: CardKind, reason: Dropped['reason'], more: Partial<Dropped> = {}) =>
     dropped.push({ kind, reason, ...more });
   /** cards whose guests were chosen by a group or an answer, not one by one */
@@ -372,11 +475,12 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
       continue;
     }
     const phone = oneLine(g.phone, 40);
-    if (phone && !isPlaceholder(phone)) badPhone = true;
+    const typed = isPlaceholder(phone) && ctx.hostText.includes(phone);
+    if (phone && !typed) badPhone = true;
     const party = int(g.partySize);
     rows.push({
       name,
-      phone: isPlaceholder(phone) ? phone : '',
+      phone: typed ? phone : '',
       partySize: party >= 1 && party <= 50 ? party : null,
       group: label(g.group, AGENT.groupMax, ctx.hostText) || null,
     });
@@ -400,7 +504,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     const found = resolveOne(oneLine(g.guest, AGENT.nameMax), ctx.guests, ctx.refs);
     if (!found.ok) {
       drop('update_guests', found.reason === 'empty' ? 'invalid' : found.reason, {
-        name: found.name,
+        ...said(found.name),
         ...(found.candidates ? { candidates: found.candidates } : {}),
       });
       continue;
@@ -411,7 +515,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     if (name && name !== guest.name) set.name = name;
     else if (!name && oneLine(g.name, AGENT.nameMax)) drop('update_guests', 'invalid', { name: guest.name });
     const phone = oneLine(g.phone, 40);
-    if (isPlaceholder(phone)) set.phone = phone;
+    if (isPlaceholder(phone) && ctx.hostText.includes(phone)) set.phone = phone;
     else if (phone) drop('update_guests', 'bad_phone', { name: guest.name });
     const party = int(g.partySize);
     if (party >= 1 && party <= 50) set.partySize = party;
@@ -431,7 +535,8 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   // answers the host sets for guests
   const answers: GuestAnswer[] = [];
   const rawAnswers = arr(r.setAnswers);
-  for (const item of rawAnswers) {
+  if (rawAnswers.length > AGENT.setAnswers) drop('set_answers', 'too_many');
+  for (const item of rawAnswers.slice(0, AGENT.setAnswers)) {
     const a = rec(item);
     const who = selector(a.who);
     if (emptySelector(who)) continue;
@@ -439,7 +544,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     const found = resolveWho(who, ctx.guests, ctx.refs, { strict: true });
     if (!found.ok) {
       drop('set_answers', found.reason === 'empty' ? 'invalid' : found.reason, {
-        name: found.name,
+        ...said(found.name),
         ...(found.candidates ? { candidates: found.candidates } : {}),
       });
       continue;
@@ -472,7 +577,7 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     const found = resolveWho(removing, ctx.guests, ctx.refs, { strict: true });
     if (!found.ok)
       drop('remove_guests', found.reason === 'empty' ? 'invalid' : found.reason, {
-        name: found.name,
+        ...said(found.name),
         ...(found.candidates ? { candidates: found.candidates } : {}),
       });
     else if (found.guests.length > AGENT.removeGuests) drop('remove_guests', 'too_many');
@@ -515,25 +620,29 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     cards.push({ kind: 'publish' });
   }
 
-  // a list to look at
+  // a list to look at (its title names a group only when the list has such a group)
+  const shownGroup = (group: string): string | null =>
+    group && ctx.guests.some(groupMatcher(ctx.guests, group))
+      ? label(group, AGENT.groupMax, ctx.hostText) || null
+      : null;
   const show = rec(r.show);
   if (show.list === 'guests') {
     const who = selector(show.who);
     if (!who.refs.length && !who.names.length)
-      cards.push({ kind: 'show_guests', ids: null, status: who.status, group: who.group || null });
+      cards.push({ kind: 'show_guests', ids: null, status: who.status, group: shownGroup(who.group) });
     else {
       const found = resolveWho({ ...who, group: '', status: 'any' }, ctx.guests, ctx.refs, {
         strict: false,
         allowAll: true,
       });
       if (!found.ok)
-        drop('show_guests', found.reason === 'empty' ? 'invalid' : found.reason, { name: found.name });
+        drop('show_guests', found.reason === 'empty' ? 'invalid' : found.reason, said(found.name));
       else
         cards.push({
           kind: 'show_guests',
           ids: found.guests.slice(0, 500).map((g) => g.id),
           status: who.status,
-          group: who.group || null,
+          group: shownGroup(who.group),
         });
     }
   }
@@ -568,18 +677,21 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
   // (its own count is the one to read)
   const sweeping = kept.some(
     (c) =>
-      (c.kind === 'remove_guests' && (c.guests.length > BULK || byFilter.has('remove_guests'))) ||
-      (c.kind === 'set_answers' && (c.answers.length > BULK || byFilter.has('set_answers'))),
+      (c.kind === 'remove_guests' && (c.guests.length >= BULK || byFilter.has('remove_guests'))) ||
+      (c.kind === 'set_answers' && (c.answers.length >= BULK || byFilter.has('set_answers'))),
   );
+  const writing = kept.some((c) => WRITE_KINDS.includes(c.kind));
+  const claim = claimOf(reply);
   const scripted =
     dropped.some((d) => d.reason !== 'later' || WRITE_KINDS.includes(d.kind)) ||
     sweeping ||
-    // the seating is not there at all: the reply spoke of tables that no card will add
-    kept.some((c) => c.kind === 'upgrade' && c.reason !== 'seating_auto') ||
-    claimsDone(
-      reply,
-      kept.some((c) => WRITE_KINDS.includes(c.kind)),
-    ) ||
+    // a notice came in place of the change: the reply spoke of what no card will do
+    kept.some((c) => c.kind === 'upgrade') ||
+    claim === 'said' ||
+    (claim === 'was' && writing) ||
+    // the reply points at a change to approve, and there is none (or at something below, and nothing is)
+    (!writing && POINTS_AT_CARD.test(reply)) ||
+    (!kept.length && POINTS_BELOW.test(reply)) ||
     foreignContact(reply, ctx.hostText) ||
     !reply;
   if (scripted) reply = '';
@@ -590,6 +702,8 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     suggestions: chips(r.suggestions, AGENT.suggestions),
     dropped,
     ...(scripted ? { scripted: true } : {}),
+    // it reads as if something happened, and nothing in this answer changes the event: said beside it
+    ...(!scripted && claim === 'was' ? { unchanged: true } : {}),
   };
 }
 
@@ -656,6 +770,12 @@ export function pickTemplates(
 
 const TEXT_DETAILS = new Set(['primary', 'secondary', 'parents', 'venueName', 'venueAddress']);
 
+/**
+ * In the start chat a detail the host gave is kept by the device as it is said, so "רשמתי את התאריך" is
+ * true there (and only there: on an event, "רשמתי את דנה" would be a change nobody approved).
+ */
+const NOTED = /רשמתי\s+(?:לפניי?\s+)?את\s+(?:ה(?:תאריך|שעה|שמות|שם|מקום|כתובת|פרטים|גיל|אולם)|זה)(?![א-ת])/g;
+
 export function tidyStart(raw: unknown, ctx: StartContext): AgentAnswer {
   const r = rec(raw);
   const hostText = ctx.hostText ?? '';
@@ -709,10 +829,16 @@ export function tidyStart(raw: unknown, ctx: StartContext): AgentAnswer {
   )
     cards.push({ kind: 'link', screen: r.screen as Screen });
   let reply = tidyReply(r.reply, new Map());
+  const creating = cards.some((c) => c.kind === 'create');
   const scripted =
     refused ||
+    // a notice came in place of the event
+    cards.some((c) => c.kind === 'upgrade') ||
     // (nothing here is a plain fact about the past: "האירוע הוקם" can only be a claim)
-    claimsDone(reply, true) ||
+    claimsDone(reply.replace(NOTED, 'רשמתי'), true) ||
+    // the reply points at a card to approve, and there is none
+    (!creating && POINTS_AT_CARD.test(reply)) ||
+    (!cards.length && POINTS_BELOW.test(reply)) ||
     foreignContact(reply, hostText) ||
     !reply;
   if (scripted) reply = '';

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpLeft, LoaderCircle, Search, Sparkles } from 'lucide-react';
+import { ArrowUpRight, LoaderCircle, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PhoneFrame, cn } from '@/components/app';
@@ -288,7 +288,7 @@ const FullScreenLink = ({ href, children }: { href: string; children: string }) 
     className="flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-btn text-[13px] font-semibold text-brand-strong hover:bg-brand-soft/60 focus-visible:outline-2 focus-visible:outline-focus"
   >
     {children}
-    <ArrowUpLeft aria-hidden className="icon-dir size-4" />
+    <ArrowUpRight aria-hidden className="icon-dir size-4" />
   </Link>
 );
 

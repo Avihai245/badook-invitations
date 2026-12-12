@@ -227,6 +227,15 @@ export async function removeGuests(
   return refusal(res);
 }
 
+/**
+ * How many are written down for a guest who is coming, where the host gave no number: as many as the
+ * guest said themselves, or as they were invited with. The card shows this number and the saving sends it.
+ */
+export function comingCount(count: number | null | undefined, g: GuestRecord | undefined): number {
+  const own = g?.response?.attending ? g.response.adults + g.response.children : 0;
+  return Math.min(99, Math.max(1, count ?? (own || g?.partySize || 1)));
+}
+
 export async function setAnswers(id: string, answers: readonly GuestAnswer[]): Promise<Outcome<Each[]>> {
   const list = await fetchGuests(id);
   if (!list.ok) return list;
@@ -244,16 +253,7 @@ export async function setAnswers(id: string, answers: readonly GuestAnswer[]): P
         kind: 'answer',
         attending: a.attending,
         // coming without a number: as many as they said themselves, or as they were invited with
-        count: a.attending
-          ? Math.min(
-              99,
-              Math.max(
-                1,
-                a.count ??
-                  ((g.response?.attending ? g.response.adults + g.response.children : 0) || g.partySize || 1),
-              ),
-            )
-          : null,
+        count: a.attending ? comingCount(a.count, g) : null,
       },
     });
     const code = res.ok ? null : refusal(res).code;

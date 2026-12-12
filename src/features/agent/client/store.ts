@@ -1,5 +1,6 @@
 import {
   AGENT,
+  SCREENS,
   WRITE_KINDS,
   type AgentCard,
   type CardEvent,
@@ -138,6 +139,19 @@ interface StoredItem {
   role: 'user' | 'agent';
   text: string;
   events?: CardEvent[];
+  /** the cards that hold nothing of the event's: a way to a screen, a notice */
+  cards?: AgentCard[];
+}
+const UPGRADE_REASONS = ['seating_auto', 'seating_off', 'seating_switched_off', 'events_limit'];
+/** A card that may be kept between visits, read back from the browser (null: not one). */
+function plainCard(v: unknown): AgentCard | null {
+  const c = v as { kind?: unknown; screen?: unknown; reason?: unknown } | null;
+  if (!c || typeof c !== 'object') return null;
+  if (c.kind === 'link' && (SCREENS as readonly unknown[]).includes(c.screen))
+    return { kind: 'link', screen: c.screen } as AgentCard;
+  if (c.kind === 'upgrade' && UPGRADE_REASONS.includes(c.reason as string))
+    return { kind: 'upgrade', reason: c.reason } as AgentCard;
+  return null;
 }
 interface Stored {
   at: number;
@@ -206,7 +220,11 @@ export function loadThread(key: string): LoadedThread | null {
           id: newItemId(),
           role: 'agent',
           text: it.text,
-          cards: [],
+          cards: (Array.isArray(it.cards) ? it.cards : [])
+            .map(plainCard)
+            .filter((c): c is AgentCard => !!c)
+            .slice(0, 3)
+            .map((card) => ({ id: newItemId(), card, phase: 'ready' as const })),
           past: Array.isArray(it.events) ? it.events.slice(0, AGENT.eventsPerTurn) : [],
           options: [],
           suggestions: [],
@@ -250,11 +268,16 @@ export function saveThread(
                 ...(i.past ?? []),
                 ...i.cards
                   .filter((c) => writes(c.card.kind))
-                  .map(cardEvent)
-                  // a card still waiting is not on the screen of the next visit: the model must not
-                  // send the host to a button that is gone
-                  .map((e) => (e.state === 'proposed' ? { ...e, state: 'expired' as const } : e)),
+                  .map((c): CardEvent => {
+                    const e = cardEvent(c);
+                    // a change that was running when the page went: nobody saw how it ended
+                    if (c.phase === 'working') return { ...e, state: 'failed', code: 'interrupted' };
+                    // a card still waiting is not on the screen of the next visit: the model must not
+                    // send the host to a button that is gone
+                    return e.state === 'proposed' ? { ...e, state: 'expired' } : e;
+                  }),
               ].slice(-AGENT.eventsPerTurn),
+              cards: i.cards.map((c) => plainCard(c.card)).filter((c): c is AgentCard => !!c),
             },
       ),
       chips: [...chips],

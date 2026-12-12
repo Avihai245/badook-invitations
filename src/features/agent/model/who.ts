@@ -64,6 +64,8 @@ export const nameKey = (name: string) =>
     // the Hebrew hyphen sits inside the niqqud's range: it separates words like any hyphen
     .replace(/\u05BE/g, ' ')
     .replace(/[\u0591-\u05C7]/g, '')
+    // a geresh or an apostrophe is a part of its word ("ז'אן", "O'Neil", "ג׳ו"), not a break in it
+    .replace(/['’‘`׳״"]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
@@ -74,13 +76,14 @@ const variants = (token: string): string[] => {
   return bare === token ? [token] : [token, bare];
 };
 
-const WORDS_TO_SKIP = new Set(['משפחת', 'משפחה', 'את', 'של', 'the', 'family', 'mr', 'mrs', 'גב', 'מר']);
+const FAMILY_WORDS = new Set(['משפחת', 'משפחה', 'family']);
+const WORDS_TO_SKIP = new Set([...FAMILY_WORDS, 'את', 'של', 'the', 'mr', 'mrs', 'גב', 'מר']);
 
-/** The words of a name worth matching on. */
+/** The words of a name worth matching on (a digit and an initial are words too: "אורח 3", "ד. כהן"). */
 export const nameTokens = (name: string): string[] =>
   nameKey(name)
     .split(' ')
-    .filter((t) => t.length > 1 && !WORDS_TO_SKIP.has(t));
+    .filter((t) => t && !WORDS_TO_SKIP.has(t));
 
 /**
  * The guests a name means, best first: the same name; then every word of it found whole in the guest's
@@ -90,15 +93,29 @@ export const nameTokens = (name: string): string[] =>
  * Empty when nothing fits.
  */
 export function matchName<G extends { name: string }>(name: string, guests: readonly G[]): G[] {
+  const sure = matchSure(name, guests);
+  return sure.length ? sure : matchNear(name, guests);
+}
+
+/** The first two ways of matchName: the same name, or every word of it whole in the guest's name. */
+function matchSure<G extends { name: string }>(name: string, guests: readonly G[]): G[] {
   const key = nameKey(name);
   if (!key) return [];
   const exact = guests.filter((g) => nameKey(g.name) === key);
   if (exact.length) return exact;
   const tokens = nameTokens(name);
   if (!tokens.length) return [];
+  return guests.filter((g) => {
+    const words = nameKey(g.name).split(' ');
+    return tokens.every((t) => words.includes(t));
+  });
+}
+
+/** The third way: words that only open a word of the guest's name ("אבי" for "אביטל"). */
+function matchNear<G extends { name: string }>(name: string, guests: readonly G[]): G[] {
+  const tokens = nameTokens(name);
+  if (!tokens.length) return [];
   const listed = guests.map((g) => ({ g, words: nameKey(g.name).split(' ') }));
-  const whole = listed.filter(({ words }) => tokens.every((t) => words.includes(t)));
-  if (whole.length) return whole.map(({ g }) => g);
   return listed
     .filter(({ words }) =>
       tokens.every((t) => words.includes(t) || (t.length >= 3 && words.some((w) => w.startsWith(t)))),
@@ -137,8 +154,11 @@ export function groupMatcher(
 ): (g: { group: string | null }) => boolean {
   const key = nameKey(wanted);
   if (!key) return () => false;
-  const exact = guests.some((g) => nameKey(g.group ?? '') === key);
-  return (g) => (exact ? nameKey(g.group ?? '') === key : groupFits(g.group, wanted));
+  // as asked for, and without the particle it may carry ("החברים", "מהחברים" are "חברים")
+  const one = key.replace(PREFIX, '');
+  const keys = new Set([key, one, one.replace(PREFIX, '')]);
+  const exact = guests.some((g) => keys.has(nameKey(g.group ?? '')));
+  return (g) => (exact ? keys.has(nameKey(g.group ?? '')) : groupFits(g.group, wanted));
 }
 
 const statusFits = (g: WhoGuest, status: GuestStatusFilter) => {
@@ -192,8 +212,31 @@ export function resolveWho<G extends WhoGuest>(
     }
     // a reference that is no guest's: not a name to search for
     if (isRef(item)) return { ok: false, reason: 'unknown_guest' };
-    const found = matchName(item, guests);
-    if (!found.length) return { ok: false, reason: 'unknown_guest', name: item.slice(0, 60) };
+    // a change is made to the guest named, never to one whose name only begins like it ("אבי" is not
+    // "אביטל") or who shares a family's name ("משפחת כהן" is not "דנה כהן"): those are asked about
+    const sure = strict ? matchSure(item, guests) : matchName(item, guests);
+    const family = nameKey(item)
+      .split(' ')
+      .some((w) => FAMILY_WORDS.has(w));
+    const found =
+      strict && family && !sure.some((g) => nameKey(g.name) === nameKey(item))
+        ? sure.filter((g) =>
+            nameKey(g.name)
+              .split(' ')
+              .some((w) => FAMILY_WORDS.has(w)),
+          )
+        : sure;
+    if (!found.length) {
+      const near = strict ? [...sure, ...matchNear(item, guests).filter((g) => !sure.includes(g))] : [];
+      return near.length
+        ? {
+            ok: false,
+            reason: 'ambiguous_guest',
+            name: item.slice(0, 60),
+            candidates: near.slice(0, 5).map((g) => g.name),
+          }
+        : { ok: false, reason: 'unknown_guest', name: item.slice(0, 60) };
+    }
     if (strict && found.length > 1) {
       // the group or the answer given with the name may tell which of them is meant
       const one = narrowing ? found.filter(fits) : [];

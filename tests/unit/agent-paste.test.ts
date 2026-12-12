@@ -510,8 +510,15 @@ describe('readPastedGuests', () => {
     expect(read(text)).toBeNull();
   });
 
-  it('names with a full stop are talk, unless the list has phones', () => {
-    expect(read("Dana Cohen\nMr. Smith\nJohn O'Neil\nJane Doe")).toBeNull();
+  it('a full stop after a title or an initial is a name’s; after a word it ends a sentence', () => {
+    expect(read("Dana Cohen\nMr. Smith\nJohn O'Neil\nJane Doe")?.rows.map((r) => r.name)).toEqual([
+      'Dana Cohen',
+      'Mr. Smith',
+      "John O'Neil",
+      'Jane Doe',
+    ]);
+    expect(read('א. כהן\nדנה לוי\nיוסי פרץ\nרון טל')?.rows[0]?.name).toBe('א. כהן');
+    expect(read('דנה כהן\nיוסי לוי\nרון אברהם\nנתראה בחתונה.')).toBeNull();
     expect(read("Dana Cohen 050-1234567 2\nMr. Smith 052-1234567\nJohn O'Neil, 0531234567, 4")?.rows).toEqual(
       [
         row('Dana Cohen', '050-1234567', 2),
@@ -617,6 +624,86 @@ describe('readPastedGuests', () => {
     ]);
   });
 
+  it('a heading that asks for something other than adding makes it a message for the agent', () => {
+    expect(read('למחוק מהרשימה:\nדנה לוי\nיוסי כהן\nרון טל\nמיכל אברהם')).toBeNull();
+    expect(read('אלה לא מגיעים:\nדנה לוי\nיוסי כהן\nרון טל\nמיכל אברהם')).toBeNull();
+    expect(read('Remove these:\nDana Levi\nYossi Cohen\nRon Tal\nMichal Avraham')).toBeNull();
+    expect(read('להוסיף:\nדנה לוי\nיוסי כהן\nרון טל\nמיכל אברהם')?.rows).toHaveLength(4);
+  });
+
+  it.each([
+    ['an address', 'אולמי הדר\nרחוב הרצל 12\nתל אביב\nקומה 2'],
+    ['the invitation’s wording', 'בשמחה רבה\nמתכבדים להזמינכם\nלחגוג עמנו\nאת יום נישואינו'],
+    ['things to do', 'Add Dana\nRemove Yossi\nChange the time\nPublish it'],
+    ['who sits where', 'דנה לוי שולחן 3\nיוסי כהן שולחן 4\nרון טל שולחן 5\nמיכל אברהם שולחן 5'],
+    ['who is coming', 'דנה לוי מגיעה\nיוסי כהן לא מגיע\nרון טל מגיע\nמיכל אברהם מגיעה'],
+    ['sentences with phones', 'תתקשרו אל דנה 0501234567\nזה המספר של יוסי 0521234567\nרון 0531234567'],
+  ])('%s is not a list of guests', (_what, text) => {
+    expect(read(text)).toBeNull();
+  });
+
+  it('a name that is also a word of talk is a name; a long list forgives one odd line', () => {
+    expect(read('שלום כהן\nמתי לוי\nדנה פרץ\nרון טל')?.rows.map((r) => r.name)).toEqual([
+      'שלום כהן',
+      'מתי לוי',
+      'דנה פרץ',
+      'רון טל',
+    ]);
+    const many = Array.from({ length: 30 }, (_, i) => `אורח${'אבגדהוזחטיכלמנסעפצקרשת'[i % 22]} משפחה`);
+    expect(read([...many, 'זה הכול בינתיים'].join('\n'))?.rows).toHaveLength(31);
+    // a line of thanks is neither a guest nor a reason to doubt the list
+    const thanked = read('דנה כהן\nיוסי לוי\nרון אברהם\nנועה שפירא\nתודה רבה!');
+    expect(thanked?.rows).toHaveLength(4);
+    expect(thanked?.skipped).toBe(1);
+  });
+
+  it('a copied table: its title row, a column for each name, row numbers, an e-mail, a label', () => {
+    expect(
+      read('שם האורח\tטלפון נייד\nדנה כהן\t0501234567\nיוסי לוי\t0521234567\nרון טל\t0531234567')?.rows.map(
+        (r) => r.name,
+      ),
+    ).toEqual(['דנה כהן', 'יוסי לוי', 'רון טל']);
+    expect(
+      read('שם פרטי\tשם משפחה\tטלפון\nדנה\tכהן\t0501234567\nיוסי\tלוי\t0521234567\nרון\tטל\t0531234567')
+        ?.rows,
+    ).toEqual([row('דנה כהן', '0501234567'), row('יוסי לוי', '0521234567'), row('רון טל', '0531234567')]);
+    expect(read('1\tדנה כהן\t0501234567\n2\tיוסי לוי\t0521234567\n3\tרון טל\t0531234567')?.rows).toEqual([
+      row('דנה כהן', '0501234567'),
+      row('יוסי לוי', '0521234567'),
+      row('רון טל', '0531234567'),
+    ]);
+    const mailed = read('דנה כהן, dana@example.com, 0501234567\nיוסי לוי, 0521234567\nרון טל, 0531234567');
+    expect(mailed?.rows[0]).toEqual(row('דנה כהן', '0501234567'));
+    expect(
+      read('דנה לוי - 052-1234567\nיוסי כהן נייד: 0521234568\nרון טל (053-1234567)\nמיכל 2 אנשים 0541234567')
+        ?.rows,
+    ).toEqual([
+      row('דנה לוי', '052-1234567'),
+      row('יוסי כהן', '0521234568'),
+      row('רון טל', '053-1234567'),
+      row('מיכל', '0541234567', 2),
+    ]);
+  });
+
+  it('phones as they are also written', () => {
+    const hidden = (text: string) =>
+      !/\d{7}/.test(hidePhones(text, newPhoneBook()).replace(/\D+/g, (m) => (m.length ? ' ' : '')));
+    for (const text of [
+      '+9720521234567',
+      '9720501234567',
+      '(052)-123-4567',
+      '00972-52-123-4567',
+      '052  123  4567',
+      '052\u2009123\u20094567',
+      '٠٥٢١٢٣٤٥٦٧',
+      '０５２１２３４５６７',
+      '052\u00ad1234567',
+      '1-599-123-456',
+    ])
+      expect([text, hidePhones(text, newPhoneBook()).includes('[[tel1]]')]).toEqual([text, true]);
+    expect(hidden('תתקשרו 052-1234567')).toBe(true);
+  });
+
   it('names only, with an hour among the lines: a schedule, not a list of guests', () => {
     expect(read('קבלת פנים 19:00\nחופה 20:00\nארוחה 21:00\nריקודים 22:30')).toBeNull();
     expect(read('דנה כהן\nיוסי לוי\nרון אברהם\nנועה שפירא 19:00')).toBeNull();
@@ -637,10 +724,10 @@ describe('readPastedGuests', () => {
     expect(read(['תוסיף 0500000000', 'תמחק 0500000001', ...guests(10)].join('\n'))?.rows).toHaveLength(12);
     expect(read(['תוסיף 0500000000', 'תמחק 0500000001', ...guests(13)].join('\n'))?.rows).toHaveLength(15);
     expect(
-      read(['תוסיף 0500000000', 'תמחק 0500000001', 'שלום 0500000002', ...guests(12)].join('\n')),
+      read(['תוסיף 0500000000', 'תמחק 0500000001', 'היי 0500000002', ...guests(12)].join('\n')),
     ).toBeNull();
     expect(
-      read(['תוסיף 0500000000', 'תמחק 0500000001', 'שלום 0500000002', ...guests(13)].join('\n'))?.rows,
+      read(['תוסיף 0500000000', 'תמחק 0500000001', 'היי 0500000002', ...guests(13)].join('\n'))?.rows,
     ).toHaveLength(16);
     // a line that runs long (more than seven words) counts like one that opens like talk
     const long = 'דנה כהן שהיא החברה הכי טובה שלי מהצבא';

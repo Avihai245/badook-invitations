@@ -55,7 +55,8 @@ const ctx = (over: Partial<EventContext> = {}): EventContext => ({
   ...over,
 });
 
-const REPLY = 'הכנתי את זה, מחכה לאישור שלכם למטה';
+/** A reply that claims nothing and points at nothing: it stands with a card and without one. */
+const REPLY = 'בשמחה, זה מה שיש כרגע';
 const who = (over: Record<string, unknown> = {}) => ({
   refs: [],
   names: [],
@@ -202,13 +203,16 @@ describe('tidyEvent: the invitation in words (edit)', () => {
 
 describe('tidyEvent: new guests', () => {
   it('rows become an add card: name, number invited, group, a phone’s placeholder', () => {
-    const a = tidy({
-      addGuests: [
-        { name: '  משפחת   כהן ', phone: '[[tel1]]', partySize: 4, group: 'משפחה' },
-        { name: 'דנה לוי', phone: '', partySize: 0, group: '' },
-        { name: 'רון', phone: ' [[tel12]] ', partySize: 50, group: ' חברים ' },
-      ],
-    });
+    const a = tidy(
+      {
+        addGuests: [
+          { name: '  משפחת   כהן ', phone: '[[tel1]]', partySize: 4, group: 'משפחה' },
+          { name: 'דנה לוי', phone: '', partySize: 0, group: '' },
+          { name: 'רון', phone: ' [[tel12]] ', partySize: 50, group: ' חברים ' },
+        ],
+      },
+      { hostText: 'תוסיפו את משפחת כהן [[tel1]], דנה לוי ורון [[tel12]]' },
+    );
     expect(a.cards).toEqual([
       {
         kind: 'add_guests',
@@ -382,12 +386,15 @@ describe('tidyEvent: new guests', () => {
 
 describe('tidyEvent: changes to guests on the list', () => {
   it('by reference or by name; only what changes is set, and the card names the guest as the list does', () => {
-    const a = tidy({
-      updateGuests: [
-        { guest: ref(DANA), name: 'דנה לוי', phone: '[[tel2]]', partySize: 3, group: 'משפחה' },
-        { guest: 'רון אברהם', name: '', phone: '', partySize: 2, group: '' },
-      ],
-    });
+    const a = tidy(
+      {
+        updateGuests: [
+          { guest: ref(DANA), name: 'דנה לוי', phone: '[[tel2]]', partySize: 3, group: 'משפחה' },
+          { guest: 'רון אברהם', name: '', phone: '', partySize: 2, group: '' },
+        ],
+      },
+      { hostText: 'הטלפון של דנה [[tel2]]' },
+    );
     expect(a.cards).toEqual([
       {
         kind: 'update_guests',
@@ -494,14 +501,17 @@ describe('tidyEvent: changes to guests on the list', () => {
 
   // a second entry for the same guest (the name in one, the group in another) is laid over the first
   it('two entries for one guest are joined into one change, not silently lost', () => {
-    const a = tidy({
-      updateGuests: [
-        { guest: ref(DANA), name: 'דנה לוי' },
-        { guest: ref(RON), partySize: 2 },
-        { guest: 'דנה כהן', group: 'משפחה' },
-        { guest: ref(DANA), phone: '[[tel3]]', partySize: 4 },
-      ],
-    });
+    const a = tidy(
+      {
+        updateGuests: [
+          { guest: ref(DANA), name: 'דנה לוי' },
+          { guest: ref(RON), partySize: 2 },
+          { guest: 'דנה כהן', group: 'משפחה' },
+          { guest: ref(DANA), phone: '[[tel3]]', partySize: 4 },
+        ],
+      },
+      { hostText: 'הטלפון של דנה [[tel3]]' },
+    );
     expect(card(a, 'update_guests')!.changes).toEqual([
       {
         id: DANA.id,
@@ -634,7 +644,7 @@ describe('tidyEvent: answers the host sets', () => {
     }
   });
 
-  it('more than ten guests in the card: the reply is the device’s, however they were chosen', () => {
+  it('ten guests or more in the card: the reply is the device’s, however they were chosen', () => {
     const many = Array.from({ length: 12 }, (_, i) => guest(uuid('e1e1e1', i), `אורח ${i}`));
     const refs = guestRefs(many);
     const set = (n: number) =>
@@ -646,13 +656,13 @@ describe('tidyEvent: answers the host sets', () => {
         },
         { guests: many, refs },
       );
+    expect(card(set(9), 'set_answers')!.answers).toHaveLength(9);
+    expect(set(9).scripted).toBeUndefined();
+    expect(set(9).reply).toBe(REPLY);
     expect(card(set(10), 'set_answers')!.answers).toHaveLength(10);
-    expect(set(10).scripted).toBeUndefined();
-    expect(set(10).reply).toBe(REPLY);
-    expect(card(set(11), 'set_answers')!.answers).toHaveLength(11);
-    expect(set(11).scripted).toBe(true);
-    expect(set(11).reply).toBe('');
-    expect(set(11).dropped).toEqual([]);
+    expect(set(10).scripted).toBe(true);
+    expect(set(10).reply).toBe('');
+    expect(set(10).dropped).toEqual([]);
   });
 
   it(`more than ${AGENT.setAnswers} guests in one card is too many: no card`, () => {
@@ -723,7 +733,7 @@ describe('tidyEvent: guests to remove', () => {
     expect(named.reply).toBe(REPLY);
   });
 
-  it('more than ten guests in the card: the reply is the device’s, however they were chosen', () => {
+  it('ten guests or more in the card: the reply is the device’s, however they were chosen', () => {
     const many = Array.from({ length: 12 }, (_, i) => guest(uuid('f1f1f1', i), `אורח ${i}`));
     const refs = guestRefs(many);
     const remove = (n: number) =>
@@ -731,13 +741,13 @@ describe('tidyEvent: guests to remove', () => {
         { removeGuests: who({ refs: many.slice(0, n).map((g) => refs.get(g.id)) }) },
         { guests: many, refs },
       );
+    expect(card(remove(9), 'remove_guests')!.guests).toHaveLength(9);
+    expect(remove(9).scripted).toBeUndefined();
+    expect(remove(9).reply).toBe(REPLY);
     expect(card(remove(10), 'remove_guests')!.guests).toHaveLength(10);
-    expect(remove(10).scripted).toBeUndefined();
-    expect(remove(10).reply).toBe(REPLY);
-    expect(card(remove(11), 'remove_guests')!.guests).toHaveLength(11);
-    expect(remove(11).scripted).toBe(true);
-    expect(remove(11).reply).toBe('');
-    expect(remove(11).dropped).toEqual([]);
+    expect(remove(10).scripted).toBe(true);
+    expect(remove(10).reply).toBe('');
+    expect(remove(10).dropped).toEqual([]);
   });
 
   it('an empty selector removes nobody and is no mistake', () => {
@@ -973,12 +983,13 @@ describe('tidyEvent: the tables', () => {
       ['words', seating({ instruction: 'להושיב את משפחת כהן בשולחן 3' })],
       ['automatic, the confirmed', seating({ auto: 'confirmed' })],
       ['automatic, everyone', seating({ auto: 'everyone' })],
-    ])('%s: an upgrade notice in place of the card, under the model’s own reply', (_what, s) => {
+    ])('%s: an upgrade notice in place of the card, and the device’s own words above it', (_what, s) => {
+      // the reply was written for a change no card will make: it cannot stand over the notice
       const a = tidy({ seating: s, options: ['כן'] }, plan);
       expect(a.cards).toEqual([{ kind: 'upgrade', reason: 'seating_auto' }]);
-      expect(a.scripted).toBeUndefined();
-      expect(a.reply).toBe(REPLY);
-      expect(a.options).toEqual(['כן']);
+      expect(a.scripted).toBe(true);
+      expect(a.reply).toBe('');
+      expect(a.options).toEqual([]);
     });
 
     it('adding tables stays free', () => {
@@ -1162,9 +1173,18 @@ describe('tidyEvent: one change at a time', () => {
     expect(kinds(a)).toEqual(['edit', 'upgrade', 'show_guests']);
     // three cards under one reply at the most
     expect(a.dropped).toEqual([{ kind: 'link', reason: 'later' }]);
+    // a notice stands in for a change the reply spoke of: the device speaks
+    expect(a.scripted).toBe(true);
+    expect(a.reply).toBe('');
     // a card that writes nothing (a link, a list) held back alone leaves the model's reply as it is
-    expect(a.scripted).toBeUndefined();
-    expect(a.reply).toBe(REPLY);
+    const plain = tidy({
+      ...PROPOSALS[0]![1],
+      show: { list: 'guests', who: who() },
+      screen: 'billing',
+    });
+    expect(kinds(plain)).toEqual(['edit', 'show_guests', 'link']);
+    expect(plain.scripted).toBeUndefined();
+    expect(plain.reply).toBe(REPLY);
   });
 
   it('…but a change held back beside them does script the reply', () => {
@@ -1207,7 +1227,7 @@ describe('tidyEvent: the reply', () => {
   const reply = (text: unknown, c: Partial<EventContext> = {}) => tidyEvent(answer({ reply: text }), ctx(c));
 
   it('an em dash is never written between words', () => {
-    expect(reply('הכנתי את הרשימה — היא מחכה לאישור').reply).toBe('הכנתי את הרשימה, היא מחכה לאישור');
+    expect(reply('בדקתי את הרשימה — היא נראית טוב').reply).toBe('בדקתי את הרשימה, היא נראית טוב');
     expect(reply('רשימה—מוכנה').reply).toBe('רשימה, מוכנה');
     expect(reply('רשימה – מוכנה').reply).toBe('רשימה, מוכנה');
     expect(reply('שולחן 12 — ליד הבמה').reply).toBe('שולחן 12, ליד הבמה');
@@ -1227,8 +1247,8 @@ describe('tidyEvent: the reply', () => {
     expect(reply('— שלום, במה אפשר לעזור').reply).toBe('שלום, במה אפשר לעזור');
     expect(reply(', שלום').reply).toBe('שלום');
     expect(reply('הנה הרשימה:\n— דנה\n— יוסי').reply).toBe('הנה הרשימה:\nדנה\nיוסי');
-    expect(reply('מחכה לאישור —\nלמטה').reply).toBe('מחכה לאישור\nלמטה');
-    expect(reply('מחכה לאישור —').reply).toBe('מחכה לאישור');
+    expect(reply('שלום וברכה —\nבמה לעזור').reply).toBe('שלום וברכה\nבמה לעזור');
+    expect(reply('שלום וברכה —').reply).toBe('שלום וברכה');
   });
 
   it('a guest’s reference is the model’s handle: the host reads the name', () => {
@@ -1268,9 +1288,7 @@ describe('tidyEvent: the reply', () => {
     expect(reply('שלום\u0085עולם').reply).toBe('שלום עולם');
     expect(reply('\u202e\u200b\u200f').scripted).toBe(true);
     // the joiners stay: an emoji of a family is made with them
-    expect(reply('משפחת לוי 👨\u200d👩\u200d👧 מחכה לאישור').reply).toBe(
-      'משפחת לוי 👨\u200d👩\u200d👧 מחכה לאישור',
-    );
+    expect(reply('משפחת לוי 👨\u200d👩\u200d👧 ברשימה').reply).toBe('משפחת לוי 👨\u200d👩\u200d👧 ברשימה');
   });
 
   it(`is at most ${AGENT.replyMax} characters, without control characters or a pile of empty lines`, () => {
@@ -1368,14 +1386,10 @@ describe('tidyEvent: the reply', () => {
   });
 
   it.each([
-    'הכנתי את הרשימה, היא מחכה לאישור שלכם למטה',
-    'אפשר להוסיף את דנה, מחכה לאישור',
-    'הוספת האורחים מחכה לאישור שלכם',
     'העדכון מוכן, נשאר רק לאשר',
     'רוצים שאכין את רשימת ההושבה?',
     'אחרי האישור האורחים יתווספו לרשימה',
     'מה שלחתם לאורחים עד עכשיו?',
-    'The list is ready below, waiting for your approval.',
     'Once you approve, the guests will be added.',
     'Shall I prepare the seating?',
     'Is the saved date correct?',
@@ -1383,7 +1397,6 @@ describe('tidyEvent: the reply', () => {
     'עוד לא הוספתי כלום',
     'לא שלחתי שום דבר',
     'טרם פרסמתי את ההזמנה',
-    'עדיין לא שמרתי, מחכה לאישור שלכם',
     'ההזמנה עוד לא פורסמה',
     'בלי שתאשרו לא נשלח דבר',
     'I have not sent anything.',
@@ -1392,8 +1405,6 @@ describe('tidyEvent: the reply', () => {
     'Once it is published, guests can answer.',
     // what the agent may truly say it did, and words that only end like such a verb
     'בדקתי את הרשימה, מצאתי שלושה בלי טלפון',
-    'הבנתי, ריכזתי את הכול למטה',
-    'סיכמתי את השינויים, מחכים לאישור',
     'שמתי לב שחסרה שעה בהזמנה',
     'מתי האירוע? אפשר לכתוב לי את התאריך',
     'לדעתי עדיף עיצוב אחר, אבל בחרו אתם',
@@ -1409,6 +1420,33 @@ describe('tidyEvent: the reply', () => {
     const beside = tidyEvent(answer({ reply: text, publish: true }), ctx());
     expect(beside.scripted).toBeUndefined();
     expect(beside.reply).toBe(text);
+  });
+
+  // "it waits for your approval", "it is below": true beside the card, and a promise of nothing without one
+  it.each([
+    'הכנתי את הרשימה, היא מחכה לאישור שלכם למטה',
+    'אפשר להוסיף את דנה, מחכה לאישור',
+    'הוספת האורחים מחכה לאישור שלכם',
+    'The list is ready below, waiting for your approval.',
+    'עדיין לא שמרתי, מחכה לאישור שלכם',
+    'הבנתי, ריכזתי את הכול למטה',
+    'סיכמתי את השינויים, מחכים לאישור',
+  ])('"%s" points at a card: it stays beside one, and without one the device speaks', (text) => {
+    const beside = tidyEvent(answer({ reply: text, publish: true }), ctx());
+    expect(beside.scripted).toBeUndefined();
+    expect(beside.reply).toBe(text);
+    const alone = tidyEvent(answer({ reply: text, options: ['כן'] }), ctx());
+    expect(alone.scripted).toBe(true);
+    expect(alone.reply).toBe('');
+    expect(alone.options).toEqual([]);
+  });
+  it('"למטה" beside a list or a link (nothing to approve) stays; "מחכה לאישור" does not', () => {
+    const shown = { show: { list: 'guests', who: who() } };
+    const below = tidyEvent(answer({ ...shown, reply: 'הרשימה המלאה למטה' }), ctx());
+    expect(kinds(below)).toEqual(['show_guests']);
+    expect(below.scripted).toBeUndefined();
+    const waits = tidyEvent(answer({ ...shown, reply: 'הרשימה מחכה לאישור שלכם' }), ctx());
+    expect(waits.scripted).toBe(true);
   });
 
   it('"הכנתי שולחן נוסף של 12 מקומות" beside the card that adds the tables stays', () => {
@@ -1492,12 +1530,13 @@ describe('tidyEvent: the reply', () => {
       ctx(),
     );
     expect(named.cards[0]).toMatchObject({ kind: 'add_guests' });
+    // an initial or a title before a capital is a name; a lower-case last part reads as an address
     expect((named.cards[0] as { rows: { name: string }[] }).rows.map((r) => r.name)).toEqual([
       'J.Smith',
       'Dr.Cohen',
-      'Noa (work.friends)',
     ]);
-    expect(named.scripted).toBeUndefined();
+    expect(named.dropped).toContainEqual(expect.objectContaining({ kind: 'add_guests', reason: 'invalid' }));
+    expect(named.scripted).toBe(true);
     const mixed = tidyEvent(
       answer({
         addGuests: ['דנה לוי', 'evil.com', 'www.evil.example'].map((name) => ({
@@ -1514,24 +1553,37 @@ describe('tidyEvent: the reply', () => {
     expect(mixed.scripted).toBe(true);
     expect(mixed.dropped).toContainEqual(expect.objectContaining({ kind: 'add_guests', reason: 'invalid' }));
   });
-  it.each(PASSIVE)('"%s" with no change in the answer may be a plain fact: it stays', (text) => {
-    const a = tidyEvent(answer({ reply: text, options: ['כן'] }), ctx());
-    expect(a.scripted).toBeUndefined();
-    expect(a.reply).toBe(text);
-    expect(a.options).toEqual(['כן']);
-    // a list to look at, a link or a plan's notice is no change
-    const shown = tidyEvent(
-      answer({
-        reply: text,
-        show: { list: 'guests', who: who() },
-        screen: 'guests',
-        seating: seating({ auto: 'confirmed' }),
-      }),
-      ctx({ seatingAuto: false }),
-    );
-    expect(kinds(shown)).toEqual(['upgrade', 'show_guests', 'link']);
-    expect(shown.scripted).toBeUndefined();
-    expect(shown.reply).toBe(text);
+  it.each(PASSIVE)(
+    '"%s" with no change in the answer may be a plain fact: it stays, marked as changing nothing',
+    (text) => {
+      const a = tidyEvent(answer({ reply: text, options: ['כן'] }), ctx());
+      expect(a.scripted).toBeUndefined();
+      expect(a.reply).toBe(text);
+      expect(a.options).toEqual(['כן']);
+      // the device adds "nothing was changed" under it
+      expect(a.unchanged).toBe(true);
+      // a list to look at or a link is no change
+      const shown = tidyEvent(
+        answer({ reply: text, show: { list: 'guests', who: who() }, screen: 'guests' }),
+        ctx(),
+      );
+      expect(kinds(shown)).toEqual(['show_guests', 'link']);
+      expect(shown.scripted).toBeUndefined();
+      expect(shown.reply).toBe(text);
+      expect(shown.unchanged).toBe(true);
+      // a plan's notice in place of a change: the device speaks
+      const noticed = tidyEvent(
+        answer({ reply: text, seating: seating({ auto: 'confirmed' }) }),
+        ctx({ seatingAuto: false }),
+      );
+      expect(kinds(noticed)).toEqual(['upgrade']);
+      expect(noticed.scripted).toBe(true);
+      expect(noticed.unchanged).toBeUndefined();
+    },
+  );
+  it('a reply that claims nothing is not marked', () => {
+    expect(tidy().unchanged).toBeUndefined();
+    expect(tidy({ publish: true }).unchanged).toBeUndefined();
   });
 
   it.each([
@@ -1558,8 +1610,8 @@ describe('tidyEvent: the reply', () => {
     'אפשר להעלות את guests.xlsx במסך הייבוא',
     'קובץ list.csv או תמונה photo.JPG מתאימים',
     'האירוע ב-17.06.2027 בשעה 19:30, 250 מוזמנים',
-    'מחכה לאישור.אחרי זה אפשר לפרסם',
-    'The list is ready.Next, approve it below',
+    'אפשר לפרסם.אחרי זה שולחים לאורחים',
+    'The list is short.Next, add more guests',
   ])(
     '…but the host’s own address or number, a file’s name, a date and a missing space are fine ("%s")',
     (text) => {
@@ -1971,6 +2023,8 @@ const startCtx = (over: Partial<StartContext> = {}): StartContext => ({
   ...over,
 });
 const START_REPLY = 'הפרטים והעיצובים מוכנים למטה, בחרו עיצוב ואשרו';
+/** A start reply that points at no card (one is not always there). */
+const START_ASK = 'ספרו לי עוד קצת על האירוע';
 const startAnswer = (over: Record<string, unknown> = {}) => ({
   details: {
     eventType: '',
@@ -2270,11 +2324,18 @@ describe('tidyStart', () => {
     ['the time', { startTime: null }],
   ])('without %s there is no card', (_what, missing) => {
     const a = tidyStart(
-      startAnswer({ templates: ['sky'] }),
+      startAnswer({ templates: ['sky'], reply: START_ASK }),
       startCtx({ known: { ...WEDDING, ...missing } as StartDetails }),
     );
     expect(a.cards).toEqual([]);
     expect(a.scripted).toBeUndefined();
+    // …and words that point at the card that is not there are the device's to replace
+    const pointing = tidyStart(
+      startAnswer({ templates: ['sky'] }),
+      startCtx({ known: { ...WEDDING, ...missing } as StartDetails }),
+    );
+    expect(pointing.cards).toEqual([]);
+    expect(pointing.scripted).toBe(true);
   });
 
   it('a birthday needs one name; its age and the place are welcome but never required', () => {
@@ -2443,16 +2504,29 @@ describe('tidyStart', () => {
     expect(kinds(a)).toEqual(['create']);
     expect(a.scripted).toBeUndefined();
   });
+  it('a detail that was noted is truly noted here: "רשמתי את התאריך" stays, a made event does not', () => {
+    const said = (reply: string) => tidyStart(startAnswer({ reply }), startCtx()).scripted;
+    expect(said('רשמתי את התאריך. באיזו שעה מתחילים?')).toBeUndefined();
+    expect(said('מעולה, רשמתי. מה עוד חסר?')).toBeUndefined();
+    expect(said('רשמתי את השמות ואת המקום, מה השעה?')).toBeUndefined();
+    expect(said('רשמתי את האירוע במערכת')).toBe(true);
+    expect(said('יצרתי את האירוע')).toBe(true);
+    // on an event the same words are a change nobody approved
+    expect(tidy({ reply: 'רשמתי את התאריך החדש' }).scripted).toBe(true);
+  });
   it('an age given while the type is left empty is kept (the type is known)', () => {
     const known: StartDetails = { ...EMPTY_DETAILS, eventType: 'birthday', primary: 'נועה' };
-    const a = tidyStart(startAnswer({ details: { ...startAnswer().details, age: 40 } }), startCtx({ known }));
+    const a = tidyStart(
+      startAnswer({ details: { ...startAnswer().details, age: 40 }, reply: START_ASK }),
+      startCtx({ known }),
+    );
     expect(a.details!.age).toBe(40);
     expect(a.scripted).toBeUndefined();
   });
   it('the parents given while the type is left empty are kept (the type is known)', () => {
     const known: StartDetails = { ...EMPTY_DETAILS, eventType: 'bat_mitzvah', primary: 'נועה' };
     const a = tidyStart(
-      startAnswer({ details: { ...startAnswer().details, parents: 'רונית ואבי' } }),
+      startAnswer({ details: { ...startAnswer().details, parents: 'רונית ואבי' }, reply: START_ASK }),
       startCtx({ known }),
     );
     expect(a.details!.parents).toBe('רונית ואבי');
@@ -2470,7 +2544,10 @@ describe('tidyStart', () => {
   // a day that has passed is asked for again wherever it came from: the model's, or one already known
   // (sent back by the device, perhaps from a chat left open)
   it('a known date that has passed is not offered in a create card', () => {
-    const a = tidyStart(startAnswer(), startCtx({ known: { ...WEDDING, date: '2026-12-01' } }));
+    const a = tidyStart(
+      startAnswer({ reply: START_ASK }),
+      startCtx({ known: { ...WEDDING, date: '2026-12-01' } }),
+    );
     expect(card(a, 'create')).toBeUndefined();
     expect(a.cards).toEqual([]);
     expect(a.details).toEqual({ ...WEDDING, date: null });
@@ -2561,6 +2638,7 @@ describe('tidyStart', () => {
           venueName: 'גני\u202e הדר\u200b [tel]',
           venueAddress: 'הרצל 15,\nתל אביב [[TEL2]]',
         },
+        reply: START_ASK,
       }),
       startCtx(),
     );

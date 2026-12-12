@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { hostApi, loginUrl } from '@/features/invitations/app/api';
 import type { EditContext } from '@/features/invitations/assist/edits';
+import { validateDocument } from '@/features/invitations/contracts/validate';
 import type { InvitationDocument } from '@/features/invitations/contracts/types';
 import { browserTimezone, DEFAULT_TIMEZONE } from '@/features/invitations/lib/timezones';
 import type { GuestRecord } from '@/features/invitations/server/guests';
@@ -104,6 +105,8 @@ export interface AgentError {
   message: string;
   /** the message can be sent again as it is */
   retry: boolean;
+  /** not a failure: the host stopped the answer */
+  quiet?: boolean;
 }
 
 interface AgentApi {
@@ -112,6 +115,8 @@ interface AgentApi {
   items: ThreadItem[];
   /** a thread from an earlier visit is on the screen */
   restored: boolean;
+  /** how many of the lines on the screen came from an earlier visit */
+  restoredCount: number;
   busy: boolean;
   /** a card is writing: nothing else starts meanwhile */
   working: boolean;
@@ -168,9 +173,11 @@ export function scriptedReply(
       d.reason === 'unknown_guest' && d.name
         ? fill(S.unknown_guest, { name: d.name })
         : d.reason === 'ambiguous_guest' && d.name
-          ? d.candidates?.length
-            ? fill(S.ambiguous_guest, { name: d.name, candidates: d.candidates.slice(0, 5).join(', ') })
-            : fill(S.ambiguous_guest_plain, { name: d.name })
+          ? d.candidates?.length === 1
+            ? fill(S.near_guest, { name: d.name, candidate: d.candidates[0]! })
+            : d.candidates?.length
+              ? fill(S.ambiguous_guest, { name: d.name, candidates: d.candidates.slice(0, 5).join(', ') })
+              : fill(S.ambiguous_guest_plain, { name: d.name })
           : d.reason === 'nobody' || d.reason === 'unknown_guest' || d.reason === 'ambiguous_guest'
             ? S.nobody
             : d.reason === 'too_many'
@@ -223,6 +230,7 @@ export function AgentProvider({
 
   const [items, setItems] = useState<ThreadItem[]>([]);
   const [restored, setRestored] = useState(false);
+  const [restoredCount, setRestoredCount] = useState(0);
   const [chips, setChips] = useState<string[]>([]);
   const [details, setDetails] = useState<StartDetails>(EMPTY_DETAILS);
   const [busy, setBusy] = useState(false);
@@ -245,6 +253,7 @@ export function AgentProvider({
   const detailsRef = useRef(details);
   detailsRef.current = details;
   const seatingOffRef = useRef(false);
+  const eventRef = useRef<EventData | null>(null);
   const moved = useRef(false);
 
   // ── the browser's copy ──
@@ -256,7 +265,9 @@ export function AgentProvider({
       setChips(stored.chips.filter((c) => c !== A.scripted.notList));
       if (stored.details) setDetails(stored.details);
       // the thread that came along from the start chat a moment ago is not "an earlier conversation"
-      setRestored(!takeHandoff(eventId));
+      const earlier = !takeHandoff(eventId);
+      setRestored(earlier);
+      setRestoredCount(earlier ? stored.items.length : 0);
     }
     setLoaded(true);
     // once per screen: the key is this screen's
@@ -368,6 +379,7 @@ export function AgentProvider({
         : null,
     [initial, doc, slug, status, updatedAt, unpublished, guests, seating, edit, reloadGuests, reloadSeating],
   );
+  eventRef.current = event;
 
   // ── cards ──
   const patchEntry = useCallback((entryId: string, patch: Partial<CardEntry>) => {
@@ -460,7 +472,11 @@ export function AgentProvider({
           setChips([
             // the answer held a second change back: one tap goes on to it
             ...(held ? [A.next.goOn] : []),
-            ...(next ?? []).filter((c) => !seatingOff || !A.next.needsSeating.includes(c)),
+            ...(next ?? []).filter(
+              (c) =>
+                (!seatingOff || !A.next.needsSeating.includes(c)) &&
+                (eventRef.current?.features.seatingAuto || !A.next.needsSeatingAuto.includes(c)),
+            ),
           ]);
       } else {
         patchEntry(entryId, {
@@ -559,12 +575,30 @@ export function AgentProvider({
           return;
         }
         // the model's words, and under them what it could not know: a second change was held back
-        const text =
+        let text =
           answer.scripted || !answer.reply.trim()
             ? scriptedReply(answer, A, fmt)
             : answer.dropped.some((d) => d.reason === 'later')
               ? `${answer.reply.trim()}\n\n${A.scripted.later}`
-              : answer.reply.trim();
+              : answer.unchanged
+                ? // it reads as if something happened: nothing did, and the device says so
+                  `${answer.reply.trim()}\n\n${A.scripted.unchanged}`
+                : answer.reply.trim();
+        // a publish card that cannot be approved (something is missing, or nothing new to publish): the
+        // words above it are the card's own state, not a "yes" the card then takes back
+        const now = eventRef.current;
+        if (
+          now &&
+          answer.cards.some((c) => c.kind === 'publish') &&
+          !answer.dropped.some((d) => d.reason !== 'later')
+        ) {
+          if (now.status === 'published' && !now.unpublished) text = A.scripted.publishUpToDate;
+          else if (
+            now.edit &&
+            validateDocument(now.doc, now.edit.template, { mode: 'publish' }).errors.length
+          )
+            text = A.scripted.publishBlocked;
+        }
         const cards: CardEntry[] = answer.cards.map((card: AgentCard) => ({
           id: newItemId(),
           card,
@@ -711,7 +745,7 @@ export function AgentProvider({
     setBusy(false);
     const last = [...itemsRef.current].reverse().find((i) => i.role === 'user');
     if (last) failLast(last.id);
-    setError({ message: A.thinking.stopped, retry: true });
+    setError({ message: A.thinking.stopped, retry: true, quiet: true });
   }, [A]);
 
   const retry = useCallback(() => {
@@ -783,6 +817,7 @@ export function AgentProvider({
     event,
     items,
     restored,
+    restoredCount,
     busy,
     working,
     error,

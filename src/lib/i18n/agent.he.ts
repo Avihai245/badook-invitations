@@ -112,12 +112,21 @@ export const agentHe = {
     unknown_guest: 'לא מצאתי ברשימה את "{name}". בדקו את השם כמו שהוא מופיע ברשימת המוזמנים.',
     ambiguous_guest: 'יש כמה מוזמנים שמתאימים ל"{name}": {candidates}. למי הכוונה?',
     ambiguous_guest_plain: 'יש כמה מוזמנים שמתאימים ל"{name}". כתבו את השם המלא.',
+    /** one name on the list is close, and none is exact: asked, never chosen */
+    near_guest:
+      'לא מצאתי ברשימה את "{name}". אולי הכוונה אל "{candidate}"? כתבו את השם המלא כדי שאדע בוודאות.',
     nobody: 'לא מצאתי מוזמנים שמתאימים לבקשה.',
     too_many: 'זה יותר מדי לפעם אחת. חלקו את הבקשה לכמה בקשות קטנות.',
     invalid: 'את החלק הזה לא הצלחתי להכין. נסו לנסח אותו אחרת.',
     bad_phone: 'מספר טלפון צריך להופיע בהודעה שלכם כמו שהוא. כתבו אותו שוב.',
     unavailable: 'את זה אי אפשר לעשות מהצ׳אט כרגע.',
     later: 'את השאר נעשה מיד אחרי זה, צעד אחד בכל פעם.',
+    /** added under a reply that reads as if something happened, where nothing was offered or saved */
+    unchanged:
+      '(בפועל שום דבר לא השתנה בעקבות ההודעה הזאת. כדי לשנות משהו, כתבו מה לעשות ואכין את זה לאישור.)',
+    /** a publish card that cannot be approved yet */
+    publishBlocked: 'עוד אי אפשר לפרסם: חסרים כמה פרטים בהזמנה. הם מפורטים למטה.',
+    publishUpToDate: 'ההזמנה כבר מפורסמת ואין בה שינויים חדשים, אז אין מה לפרסם כרגע.',
     pasted: {
       one: 'קראתי שורה אחת מהרשימה שהדבקתם. בדקו ואשרו.',
       other: 'קראתי {n} שורות מהרשימה שהדבקתם. בדקו ואשרו.',
@@ -225,12 +234,16 @@ export const agentHe = {
       title: { one: 'הוספת מוזמן אחד', other: 'הוספת {n} מוזמנים' },
       note: 'מי שכבר ברשימה לא נוסף פעמיים.',
       nothing: 'כל השורות כבר ברשימה, או שהמספר שלהן שייך למוזמן אחר. אין מה להוסיף.',
+      loading: 'טוען את רשימת המוזמנים כדי לבדוק כפילויות…',
+      unloaded: 'לא הצלחתי לטעון את רשימת המוזמנים, ולכן אי אפשר לבדוק כפילויות. נסו שוב.',
+      changed: 'רשימת המוזמנים השתנתה בינתיים. בדקו שוב את השורות ואשרו.',
       left: { one: 'שורה אחת לא תתווסף (מסומנת למעלה).', other: '{n} שורות לא יתווספו (מסומנות למעלה).' },
       marks: {
         taken: 'המספר כבר שייך למוזמן "{name}": השורה לא תתווסף',
         bad_phone: 'המספר לא תקין: יתווסף בלי טלפון',
         update: 'כבר ברשימה: הפרטים יתעדכנו',
         exists: 'כבר ברשימה: לא יתווסף שוב',
+        twice: 'המספר מופיע פעמיים בהודעה: השורה לא תתווסף',
       },
       skipped: { one: 'שורה אחת לא נקראה והושמטה.', other: '{n} שורות לא נקראו והושמטו.' },
       approve: 'הוספה לרשימה',
@@ -429,6 +442,10 @@ export const agentHe = {
     line: '{kind} · {state}',
     restored: 'שיחה קודמת מהדפדפן הזה. הצעות שלא אושרו צריך לבקש שוב.',
   },
+  thread: {
+    /** the button that brings the list back to its end */
+    latest: 'להודעה האחרונה',
+  },
   /** what to do next, after a card was approved (sent as the host's own words) */
   next: {
     create: ['להדביק רשימת מוזמנים', 'לנסח את טקסט הפתיחה חם יותר', 'מה חסר לפני פרסום?'],
@@ -438,13 +455,15 @@ export const agentHe = {
     update_guests: ['מי עוד לא ענה?'],
     remove_guests: ['כמה מוזמנים יש עכשיו?'],
     set_answers: ['כמה מגיעים בסך הכול?', 'מי עוד לא ענה?'],
-    add_tables: ['להושיב אוטומטית את מי שאישר הגעה'],
+    add_tables: ['להושיב אוטומטית את מי שאישר הגעה', 'מי עוד לא ענה?'],
     arrange: ['עוד שינוי בסידור השולחנות'],
     auto_seat: ['עוד שינוי בסידור השולחנות'],
     /** the answer held a second change back: one tap goes on to it */
     goOn: 'להמשיך לצעד הבא',
     /** chips that need the seating (left out where it is off) */
     needsSeating: ['להוסיף 10 שולחנות של 10'],
+    /** chips that need the automatic seating (left out where the package does not include it) */
+    needsSeatingAuto: ['להושיב אוטומטית את מי שאישר הגעה'],
   },
 };
 

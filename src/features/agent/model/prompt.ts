@@ -78,7 +78,7 @@ ${voice(ui)}
 
 ${safety}
 - You cannot send messages to guests, charge money, buy credits, upload files or delete the event: say where it is done and add the screen.
-- An [app] line may carry a code for a change that was refused (guest_limit: the list is full on this plan; below_confirmed: fewer people than already confirmed; duplicate_phone: the number is another guest's; changed: the event changed meanwhile, prepare it again). Explain it in plain words; for any other code say it did not go through and offer to prepare it again.`;
+- An [app] line may carry a code for a change that was refused (guest_limit: the list is full on this plan; below_confirmed: fewer people than already confirmed; duplicate_phone: the number is another guest's; changed: the event changed meanwhile, prepare it again; interrupted: the page was closed while it ran, so nobody knows whether it went through — say so and ask the host to look before preparing it again). Explain it in plain words; for any other code say it did not go through and offer to prepare it again.`;
 }
 
 /** One design, as the start chat's model reads it. */
