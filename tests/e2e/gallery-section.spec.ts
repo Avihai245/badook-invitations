@@ -112,6 +112,8 @@ test('the gallery section: added once from the catalog, then before, during and 
   await expect(before.card.locator('h2')).toHaveText('צלמו ושתפו');
   const cta = before.card.locator('a.lg-cta');
   await expect(cta).toHaveText('לגלריה של האירוע');
+  // the personal token is added once the page has hydrated
+  await expect(cta).toHaveAttribute('href', new RegExp(`[?&]g=${token}`));
   const href = new URL((await cta.getAttribute('href'))!, 'http://x');
   expect(href.pathname + '?t=' + href.searchParams.get('t')).toBe(uploadPath);
   expect(href.searchParams.get('g')).toBe(token);
