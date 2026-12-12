@@ -82,6 +82,8 @@ function world(
         kind === 'upload' && hash === gallery.uploadTokenHash ? lookup : null,
       ),
       rateHit,
+      // the access code's non-counting peek at the failed tries (none here)
+      ratePeek: vi.fn(async () => 0),
     },
     features: vi.fn(async () => new Set<Feature>(FEATURES)),
     now: () => NOW,
