@@ -26,6 +26,7 @@ import { isThemePref } from '@/features/site/theme';
 import { openHelp, openSupport } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import { setUiLocale } from '../../ui-locale';
+import { purgeThreads } from '@/features/agent/client/store';
 import { signOut } from '../../(auth)/actions';
 import { UiLanguageToggle } from '../../UiLanguageToggle';
 
@@ -354,7 +355,15 @@ export function UserMenu({
           },
           { type: 'separator' },
         ] satisfies MenuItem[])),
-    { label: t.shell.signOut, icon: <LogOut className="icon-dir" />, onSelect: () => void signOut() },
+    {
+      label: t.shell.signOut,
+      icon: <LogOut className="icon-dir" />,
+      onSelect: () => {
+        // the agent's conversations stay in this browser: gone with the session
+        purgeThreads(null);
+        void signOut();
+      },
+    },
   ];
   return (
     <Menu

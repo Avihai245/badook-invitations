@@ -21,6 +21,7 @@ export function InvitationWorkspace({
   caps,
   plan = null,
   seating = null,
+  agent = false,
   account,
   thumb,
   children,
@@ -31,6 +32,8 @@ export function InvitationWorkspace({
   plan?: { open: number; week: number; totalBudget?: number | null } | null;
   /** the seating's tables and confirmed guests not seated yet (null: not known) */
   seating?: { tables: number; unseated: number } | null;
+  /** the smart agent is offered (feature agent): its link in the sidebar, the strip and the home */
+  agent?: boolean;
   /** the account menu at the sidebar's foot */
   account: ReactNode;
   /** the invitation's poster, drawn on the server (app/ItemPoster) */
@@ -40,7 +43,10 @@ export function InvitationWorkspace({
   const data = { item, caps, plan, seating, thumb };
   const [toolsOpen, setToolsOpen] = useState(false);
   const openTools = useCallback(() => setToolsOpen(true), []);
-  const info = useMemo(() => ({ id: item.id, caps }), [item.id, caps]);
+  const info = useMemo(
+    () => ({ id: item.id, caps, agent: agent && item.status !== 'archived' }),
+    [item.id, item.status, caps, agent],
+  );
   return (
     <InWorkspace.Provider value>
       <EventInfo.Provider value={info}>

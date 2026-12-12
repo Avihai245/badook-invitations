@@ -24,7 +24,12 @@ export const useOpenTools = () => useContext(OpenTools);
  * tools only when they are in use (the guest list to the seating, the replies to the seating).
  * Null outside an event's workspace.
  */
-export const EventInfo = createContext<{ id: string; caps: WorkspaceCaps } | null>(null);
+export const EventInfo = createContext<{
+  id: string;
+  caps: WorkspaceCaps;
+  /** the smart agent is offered here (feature agent): its entries show only then */
+  agent?: boolean;
+} | null>(null);
 
 export const useEventInfo = () => useContext(EventInfo);
 

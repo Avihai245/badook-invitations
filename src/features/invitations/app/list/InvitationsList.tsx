@@ -37,6 +37,7 @@ import type { InvitationSummary } from '../../server/host-db';
 import { hostApi, loginUrl } from '../api';
 import { CountdownChip, daysUntilEvent, useToday } from '../countdown';
 import { HelpFor } from '../HelpFor';
+import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { track } from '@/features/analytics/track';
 import { TOOLS, type ToolKey } from '../../lib/tools';
 import { journey, type HomeFacts, type JourneyStep } from '../home/journey';
@@ -72,6 +73,7 @@ export function InvitationsList({
   planning = {},
   days = {},
   posters = {},
+  agent = false,
 }: {
   items: InvitationSummary[];
   name: string | null;
@@ -83,6 +85,8 @@ export function InvitationsList({
   days?: Record<string, number>;
   /** each invitation's poster, drawn on the server (app/ItemPoster) */
   posters?: Record<string, ReactNode>;
+  /** the smart agent is offered (feature agent): "a new event with the agent" */
+  agent?: boolean;
 }) {
   const { t, fmt, plural, number } = useUi();
   const router = useRouter();
@@ -174,19 +178,28 @@ export function InvitationsList({
               <p className="mt-2 text-[14px] text-muted">{t.list.summaryEmpty}</p>
             )}
           </div>
-          {showArchived ? (
-            <Hint text={t.list.hideArchivedHint}>
-              <Button variant="secondary" onClick={() => setShowArchived(false)}>
-                {t.list.hideArchived}
+          <div className="flex flex-wrap items-center gap-2">
+            {agent && !showArchived && active.length ? (
+              <Button variant="secondary" icon={<AgentMark size={20} />} asChild>
+                <Link href="/app/agent" data-testid="list-agent">
+                  {t.agent.entry.listButton}
+                </Link>
               </Button>
-            </Hint>
-          ) : archived.length ? (
-            <Hint text={t.list.archiveHint}>
-              <Button variant="ghost" icon={<Archive />} onClick={() => setShowArchived(true)}>
-                {plural(t.list.showArchived, archived.length, { n: archived.length })}
-              </Button>
-            </Hint>
-          ) : null}
+            ) : null}
+            {showArchived ? (
+              <Hint text={t.list.hideArchivedHint}>
+                <Button variant="secondary" onClick={() => setShowArchived(false)}>
+                  {t.list.hideArchived}
+                </Button>
+              </Hint>
+            ) : archived.length ? (
+              <Hint text={t.list.archiveHint}>
+                <Button variant="ghost" icon={<Archive />} onClick={() => setShowArchived(true)}>
+                  {plural(t.list.showArchived, archived.length, { n: archived.length })}
+                </Button>
+              </Hint>
+            ) : null}
+          </div>
         </div>
       </section>
 
@@ -221,7 +234,7 @@ export function InvitationsList({
       ) : showArchived ? (
         <p className="mt-10 text-center text-muted">{t.list.archivedEmpty}</p>
       ) : (
-        <EmptyList />
+        <EmptyList agent={agent} />
       )}
       {followUp ? (
         <FollowUpDialog
@@ -242,7 +255,7 @@ export function InvitationsList({
  * No events yet: what Badook is (the demo video), one inviting first step, then the event's four stages —
  * planning, inviting, arranging, celebrating — so the whole product is in view before the first click.
  */
-function EmptyList() {
+function EmptyList({ agent }: { agent: boolean }) {
   const { t } = useUi();
   const T = t.eventHome.tools;
   return (
@@ -268,6 +281,16 @@ function EmptyList() {
               <Palette aria-hidden className="size-4" />
               {t.list.emptyCta}
             </Link>
+            {agent ? (
+              <Link
+                href="/app/agent"
+                data-testid="list-agent"
+                className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-brand-deep underline-offset-4 hover:underline"
+              >
+                <AgentMark size={18} />
+                {t.agent.entry.listButton}
+              </Link>
+            ) : null}
           </div>
         </div>
         <DemoVideo />

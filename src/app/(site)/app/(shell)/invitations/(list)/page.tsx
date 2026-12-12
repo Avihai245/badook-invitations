@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { loadAccount } from '@/features/billing/server/account';
 import { redirect } from 'next/navigation';
+import { agentAvailable } from '@/features/agent/server/deps';
 import {
   InvitationsList,
   type CardBudget,
@@ -131,6 +132,7 @@ export default async function InvitationsPage({
       {/* the cards' posters write the names in their designs' fonts */}
       <style dangerouslySetInnerHTML={{ __html: POSTER_FONT_CSS }} />
       <InvitationsList
+        agent={agentAvailable()}
         items={items}
         name={name}
         budgets={budgets}

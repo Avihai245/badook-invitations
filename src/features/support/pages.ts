@@ -38,6 +38,17 @@ export const SUPPORT_PAGES: SupportPage[] = [
     label: 'Edit the invitation design: design, text, RSVP questions',
   },
   {
+    path: '/app/invitations/:id/agent',
+    he: 'הסוכן החכם של האירוע',
+    label:
+      'The smart agent for this event: a chat that changes the invitation, adds guests and arranges tables, each change approved first',
+  },
+  {
+    path: '/app/agent',
+    he: 'הסוכן החכם',
+    label: 'The smart agent: start a new event by describing it in a chat',
+  },
+  {
     path: '/app/invitations/:id/plan',
     he: 'תכנון האירוע',
     label: 'Planning: its first-run setup (once planned, it opens the event home)',
