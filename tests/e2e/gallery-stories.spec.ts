@@ -375,7 +375,9 @@ test('the feed: photos shared together are one post to swipe; a heart (or a doub
   expect(await guest.evaluate(() => localStorage.getItem('badook-gallery:instagram'))).toBeNull();
   // the hosts: who asked to be tagged, as a list to download (Dana, with her two photos)
   await page.goto(`/app/invitations/${host.id}/gallery`);
-  const tags = page.getByTestId('gallery-tags');
+  // (inside the page's own <main>: while the page streams in, the same markup also sits for a moment in
+  // a hidden holder at the end of the body)
+  const tags = page.locator('#main').getByTestId('gallery-tags');
   await expect(tags).toHaveText('בקשות תיוג (1)');
   await expect(tags).toHaveAttribute('href', `/api/invitations/${host.id}/gallery/tags`);
   const csv = await page.evaluate(async (href) => {
