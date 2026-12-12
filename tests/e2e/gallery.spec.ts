@@ -360,7 +360,11 @@ test('the host’s review: the automatic check holds a suspicious photo, approva
   );
   await expect(guest.getByText('המארחים יאשרו אותם לפני שיופיעו בגלריה.')).toBeVisible({ timeout: 20_000 });
   await choose(guest, [plain!]);
-  await expect(progressTitle(guest)).toHaveText('2 מתוך 2 הועלו', { timeout: 30_000 });
+  // both on the server, and the pill says all of its batch went up (it counts on from the first
+  // batch, or from 1 if it had already closed by itself after the first: that depends on how fast the
+  // host was above)
+  await expect.poll(async () => (await itemsOf(id)).length, { timeout: 30_000 }).toBe(2);
+  await expect(progressTitle(guest)).toHaveText(/^(2 מתוך 2|1 מתוך 1) הועלו$/, { timeout: 30_000 });
   // back to the photos with what the server holds now (a section opened again starts from the page's data)
   await page.goto(`/app/invitations/${id}/gallery?view=photos`);
   await hydrated(page);
