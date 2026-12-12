@@ -324,6 +324,10 @@ test.describe('responses dashboard', () => {
     const planning = { sent: expect.any(Number), failed: expect.any(Number), skipped: expect.any(Number) };
     // …and the AI photos': the people's photos and the guests' pictures 30 days after the event
     const aiPhotos = { people: expect.any(Number), photos: expect.any(Number) };
+    // …and the legal ones (reports and privacy requests past their keeping), only once version 2 is on
+    const legal = process.env.PW_LEGAL_V2
+      ? { reports: expect.any(Number), requests: expect.any(Number), hashes: expect.any(Number) }
+      : null;
     expect(await first.json()).toEqual({
       sent: digestDue ? 1 : 0,
       failed: 0,
@@ -341,6 +345,7 @@ test.describe('responses dashboard', () => {
       support,
       planning,
       aiPhotos,
+      legal,
       hostEvents: expect.any(Number),
     });
     // nothing new since → nothing sent
@@ -361,6 +366,7 @@ test.describe('responses dashboard', () => {
       support,
       planning,
       aiPhotos,
+      legal,
       hostEvents: expect.any(Number),
     });
   });

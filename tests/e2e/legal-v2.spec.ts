@@ -50,6 +50,11 @@ async function axe(page: Page, selector?: string) {
   return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
 }
 
+// as in a11y.spec: colours are measured at rest, not halfway through a button's 150 ms colour change
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
 test.describe('the six documents', () => {
   for (const l of ['he', 'en'] as const) {
     for (const doc of DOCS) {
