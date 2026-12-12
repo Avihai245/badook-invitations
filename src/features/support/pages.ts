@@ -56,7 +56,7 @@ export const SUPPORT_PAGES: SupportPage[] = [
   { path: '/app/invitations/:id/plan/ideas', he: 'פתקים ורעיונות', label: 'Plan: notes and ideas board' },
   {
     path: '/app/invitations/:id/guests',
-    he: 'מוזמנים',
+    he: 'מוזמנים ושליחה',
     label: 'Invite: guest list, WhatsApp sending, RSVP status',
   },
   {
@@ -68,8 +68,8 @@ export const SUPPORT_PAGES: SupportPage[] = [
   { path: '/app/invitations/:id/responses', he: 'אישורי הגעה', label: 'Invite: RSVP responses' },
   {
     path: '/app/invitations/:id/share',
-    he: 'שליחה ושיתוף',
-    label: 'Invite: send & share, links and QR code',
+    he: 'קישור כללי ו־QR',
+    label: 'Invite: the general link, a ready message and the QR code',
   },
   { path: '/app/invitations/:id/seating', he: 'סידור שולחנות', label: 'Arrange: seating plan' },
   {

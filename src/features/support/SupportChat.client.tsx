@@ -609,6 +609,7 @@ export function SupportChat() {
                     setTab('assistant');
                     void ask(q);
                   }}
+                  onNavigate={onNavigate}
                 />
               </div>
             ) : tab === 'contact' ? (

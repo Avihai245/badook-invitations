@@ -152,7 +152,7 @@ describe('the support assistant', () => {
     expect(escaped).toBe('נכנסים לרשימת המוזמנים (/app/invitations/:id/guests/) ולוחצים');
     expect(linkifyLabeledPaths(escaped, null)).toContain('לרשימת המוזמנים](/app/invitations/:id/guests/)');
     expect(normalizeAnswer('ב-`/app/billing`')).toBe('ב-/app/billing');
-    expect(supportPageName('/app/invitations/:id/guests', 'he')).toBe('מוזמנים');
+    expect(supportPageName('/app/invitations/:id/guests', 'he')).toBe('מוזמנים ושליחה');
     expect(supportPageName('/app/guide/budget-gauge', 'he')).toBe('המדריך');
     expect(supportPageName('/app/guide/no-such-article', 'he')).toBeNull();
     expect(supportPageName('/app/billing', 'en')).toBe('Plans');

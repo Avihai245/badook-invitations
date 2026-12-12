@@ -169,7 +169,7 @@ test('an event: its home and navigation, the RSVPs and sharing; the app’s own 
     'סינונים פעילים',
   ]);
 
-  await go('ההזמנה והמוזמנים', 'שליחה ושיתוף');
+  await go('ההזמנה והמוזמנים', 'קישור כללי ו־QR');
   await page.waitForURL(/\/share$/);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await explains(page, main.getByTestId('area-help'), 'שיתוף: מה כל כפתור עושה', ['העתקת ההודעה', 'קוד QR']);

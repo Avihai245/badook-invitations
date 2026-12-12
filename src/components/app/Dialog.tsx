@@ -20,6 +20,12 @@ export type DialogProps = {
   footer?: ReactNode;
   /** When set, shows a close (X) button with this aria-label. Esc and overlay click always close. */
   closeLabel?: string;
+  /**
+   * A form the person types into: a tap on the dimmed margin doesn't close it. On a phone that tap
+   * is how the keyboard is put away, and closing would throw away what was typed. Esc, the X and the
+   * footer's buttons still close.
+   */
+  keepOnOutside?: boolean;
   /** Next to the close button: the dialog's "?" (what each of its controls does). */
   help?: ReactNode;
   /** Direction of the portalled dialog. Defaults to the nearest `DirProvider`, then `<html dir>`. */
@@ -42,6 +48,7 @@ export function Dialog({
   children,
   footer,
   closeLabel,
+  keepOnOutside,
   help,
   dir: dirProp,
   className,
@@ -60,6 +67,7 @@ export function Dialog({
           )}
         >
           <RadixDialog.Content
+            onPointerDownOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
             className={cn(
               // min-w-0: a grid item may not grow past the screen because of a wide child
               'relative w-full max-w-[560px] min-w-0 rounded-dialog bg-surface p-5 shadow-lg outline-none sm:p-6',

@@ -221,9 +221,21 @@ export async function ask(
   schema: object,
   maxTokens: number,
   fetchImpl: typeof fetch,
+  /**
+   * `budgetMs`: all the attempts together take no longer than this, and a request that ran out of time
+   * is not sent again — for answers a person is waiting for behind a host that cuts long requests
+   * (Amplify: ~30 s). The answer is then `{ status: 'error', error: 'timeout' }`.
+   */
+  opts: { budgetMs?: number } = {},
 ): Promise<Called> {
   let lastError = 'no answer';
+  const deadline = opts.budgetMs ? Date.now() + opts.budgetMs : null;
   for (let attempt = 0; attempt < 3; attempt++) {
+    const left = deadline === null ? TIMEOUT_MS : deadline - Date.now();
+    if (left < 2_000) {
+      lastError = 'timeout';
+      break;
+    }
     const structured = !structuredUnsupported;
     let res: Response;
     try {
@@ -241,10 +253,14 @@ export async function ask(
           messages: [{ role: 'user', content: user }],
           ...(structured ? { output_config: { format: { type: 'json_schema', schema } } } : {}),
         }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)),
       });
     } catch (err) {
       lastError = err instanceof Error ? err.name || err.message : 'request failed';
+      if (deadline !== null && /Timeout|Abort/i.test(lastError)) {
+        lastError = 'timeout';
+        break;
+      }
       continue;
     }
     const body = (await res.json().catch(() => null)) as MessagesResponse | null;

@@ -19,6 +19,23 @@ export interface Conflict {
   updatedAt: string;
 }
 
+/** The same JSON value: key order aside (the database returns its own), `undefined` the same as absent. */
+export function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((v, i) => sameJson(v, b[i]));
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+  for (const k of keys) {
+    if (x[k] === undefined && y[k] === undefined) continue;
+    if (!sameJson(x[k], y[k])) return false;
+  }
+  return true;
+}
+
 /**
  * Autosave of the draft (§7.6): debounced, one request at a time, optimistic (the editor never waits),
  * conflict-safe — every save sends the `updated_at` it started from and the server refuses to
@@ -54,7 +71,9 @@ export function useAutosave({
 
   const save = useCallback(async (): Promise<boolean> => {
     window.clearTimeout(timer.current);
-    if (running.current) await running.current;
+    // `while`: two callers may wait on the same save (the debounce and a hidden page) — the second
+    // must wait for the first one's request too, or both would send the same `updatedAt` (a false 409)
+    while (running.current) await running.current;
     const snapshot = latest.current;
     if (snapshot === saved.current) {
       setStatus('saved');
@@ -67,10 +86,18 @@ export function useAutosave({
     }
     setStatus('saving');
     const run = (async () => {
-      const res = await hostApi<SaveResponse>(`/api/invitations/${id}`, {
-        method: 'PATCH',
-        body: { draft: snapshot, updatedAt: updatedAt.current },
-      });
+      const send = () =>
+        hostApi<SaveResponse>(`/api/invitations/${id}`, {
+          method: 'PATCH',
+          body: { draft: snapshot, updatedAt: updatedAt.current },
+        });
+      let res = await send();
+      // The row was touched (published, its address changed, …) but the draft there is still the one
+      // this editor started from: nobody else wrote anything, so there is nothing to choose between.
+      if (res.status === 409 && res.body && 'draft' in res.body && sameJson(res.body.draft, saved.current)) {
+        updatedAt.current = res.body.updatedAt;
+        res = await send();
+      }
       const body = res.body;
       if (res.ok && body?.ok) {
         setRefused(null);
@@ -155,6 +182,9 @@ export function useAutosave({
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', hidden);
       window.clearTimeout(timer.current);
+      // Leaving by a link inside the app (the back arrow) fires none of the events above: the edit of
+      // the last 800ms goes out now, not never.
+      leave();
     };
   }, [save]);
 
@@ -186,6 +216,35 @@ export function useAutosave({
     updatedAt.current = nextUpdatedAt;
   }, []);
 
+  /** The server changed the row without changing the draft (a publish): the next save starts from it. */
+  const touched = useCallback((nextUpdatedAt: string) => {
+    updatedAt.current = nextUpdatedAt;
+  }, []);
+
+  /**
+   * Ask the server what it has now. Resolves with its draft when it is newer than this editor's and
+   * nothing here is unsaved — the caller puts it into the editor — and null otherwise. The browser's
+   * Back restores the editor with the draft the page was first opened with, and a tab left open
+   * overnight doesn't know about the edits made on the phone since.
+   */
+  const sync = useCallback(async (): Promise<InvitationDocument | null> => {
+    const idle = () => !running.current && !blocked.current && latest.current === saved.current;
+    if (!idle() || !navigator.onLine) return null;
+    const before = updatedAt.current;
+    const res = await hostApi<{ ok: true; draft: InvitationDocument; updatedAt: string } | { ok: false }>(
+      `/api/invitations/${id}`,
+    );
+    const body = res.body;
+    if (!res.ok || !body?.ok || body.updatedAt === before) return null;
+    // typed or saved while the answer was on its way: the save's own conflict check decides
+    if (!idle() || updatedAt.current !== before) return null;
+    updatedAt.current = body.updatedAt;
+    if (sameJson(body.draft, saved.current)) return null;
+    saved.current = body.draft;
+    latest.current = body.draft;
+    return body.draft;
+  }, [id]);
+
   return {
     status,
     conflict,
@@ -195,6 +254,8 @@ export function useAutosave({
     acceptTheirs,
     keepMine,
     rebase,
+    touched,
+    sync,
     isSaved: () => latest.current === saved.current,
   };
 }

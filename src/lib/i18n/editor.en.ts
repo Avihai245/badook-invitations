@@ -3,6 +3,7 @@ import type { EditorDict } from './editor.he';
 /** Editor strings, English. Same shape as editor.he.ts (checked by the type). */
 export const editorEn: EditorDict = {
   back: 'Back to the event',
+  toGuests: 'To guests and sending',
   titleSeparator: ' · ',
   save: {
     saving: 'Saving…',
@@ -453,6 +454,85 @@ export const editorEn: EditorDict = {
       'The saved draft full screen in a new tab — to check it as a guest would, without the editor around it.',
     frameTitle: 'Invitation preview',
   },
+  assist: {
+    bar: 'Write what to change on the invitation…',
+    title: 'What should change on the invitation?',
+    subtitle:
+      'Write it in your own words. You see what will change first, and nothing changes until you approve.',
+    fieldLabel: 'What to change',
+    placeholder: 'For example: make the "Our story" text shorter and more festive',
+    examplesLabel: 'Ideas to start with',
+    examples: [
+      'Make the opening text warmer and more personal',
+      'Change the time of the event to 19:30',
+      'Add to the questions and answers: parking at the venue is free',
+      'Warmer colours, in a gold tone',
+    ],
+    privacy:
+      "The invitation's texts and settings are sent to an AI service only to prepare the change. Photos, videos, music and the link don't change here.",
+    ask: 'Show me what will change',
+    asking: 'Preparing the changes…',
+    waiting: 'This usually takes under half a minute.',
+    asked: 'You asked:',
+    willTitle: 'This is what will change:',
+    wontTitle: "This won't change:",
+    nothing:
+      'There is no change to make here. Try other words, or say which part of the invitation you mean.',
+    unclearWhy: "We didn't understand this, or it can't be changed from here",
+    undoNote: 'After you approve, one click still takes it all back.',
+    back: 'Rephrase',
+    apply: { one: 'Approve', other: 'Approve {n} changes' },
+    done: { one: 'The change was made', other: '{n} changes were made' },
+    doneIn: 'Changed: {list}.',
+    undo: 'Undo',
+    undoLater: 'More changes were made since. Use the "Undo" button at the top to go back.',
+    where: { event: 'Event details', hosts: 'The names', design: 'The design' },
+    values: {
+      shown: 'will show on the invitation',
+      hidden: 'will be hidden from the invitation',
+      on: 'on',
+      off: 'off',
+      empty: 'left empty',
+      more: 'and {n} more',
+      replaces: { one: 'in place of the row there now', other: 'in place of the {n} rows there now' },
+      dropped: {
+        one: "one row didn't fit: the list is full",
+        other: "{n} rows didn't fit: the list is full",
+      },
+    },
+    ops: {
+      set: 'A text or a setting changed',
+      add_section: 'A new part of the invitation',
+      remove_section: 'A part of the invitation deleted',
+      move_section: 'The order of the parts changed',
+      add_items: 'New rows in a list',
+      remove_item: 'A row deleted from a list',
+      colours: 'New colours',
+      font: 'Another font',
+    },
+    reasons: {
+      unknown: "we couldn't find that place on the invitation",
+      invalid: "that doesn't fit this place on the invitation",
+      too_long: 'the text is too long for that place',
+      fixed: 'the main screen and the closing always stay where they are',
+      not_available: "that part is already on the invitation, or can't be added here",
+      unreadable: 'in those colours the text would be hard to read',
+      placeholder: 'the new text is missing a part that fills in by itself, like the date or the names',
+      full: 'the list is already full',
+      same: 'it is already so',
+    },
+    errors: {
+      not_understood:
+        "We couldn't understand what to change. Try other words, or say which part of the invitation you mean.",
+      rate_limited:
+        "You've reached today's number of requests. You can keep editing as usual, and try again tomorrow.",
+      unavailable: "This option isn't available right now. You can keep editing as usual.",
+      slow: 'That took too long. Try asking for a smaller change.',
+      tooLarge: 'The invitation is too long to change from here in one go. You can keep editing as usual.',
+      unsaved: "We couldn't save your latest changes. Check the connection and try again.",
+      failed: 'Something went wrong. Try again in a moment.',
+    },
+  },
   tip: 'Tip: click any text in the preview to jump to its field.',
   reviewTexts:
     'This design has no ready texts for this event type, so we started from a similar event’s — worth a quick read.',
@@ -492,6 +572,7 @@ export const editorEn: EditorDict = {
     showDate: 'Show the date',
     showDateHelp: 'Gregorian + Hebrew',
     locationLine: 'Location line',
+    locationLineHelp: 'Press Enter for a new line: the place on one line, its address below.',
     overlay: 'Background dimming',
     captions: 'Show subtitles',
     greeting: "A personal greeting with the guest's name",
@@ -608,7 +689,7 @@ export const editorEn: EditorDict = {
       askMessage: 'Message field',
       askMessageHelp: 'A place for guests to write a wish or a note',
       perAttendee: 'Name and preferences for each guest',
-      perAttendeeHelp: 'Off — just the counts and a contact',
+      perAttendeeHelp: 'Off — a guest fills in only their own name and phone, and how many are coming',
       dietaryEnabled: 'Ask about dietary preferences',
       dietaryOptions: 'Options in the form',
       dietaryNote: 'Note under the options',
@@ -658,6 +739,8 @@ export const editorEn: EditorDict = {
       deadlineHelp: 'Event date: {date} · empty = no deadline',
       deadlineAfterEvent:
         'Later than the event date ({date}). If the event moved, change its date in “Event details”.',
+      deadlinePassed:
+        'This date has passed — guests see the closed message instead of the RSVP form. To reopen, pick a later date or clear it.',
     },
     cover: {
       enabled: 'Opening envelope',
@@ -958,6 +1041,10 @@ export const editorEn: EditorDict = {
     open: 'Open the invitation',
     toShare: 'Share on WhatsApp',
     moreSharing: 'QR and a ready message',
+    nextTitle: 'Next: your guests',
+    nextBody:
+      'Add your guest list, and each guest gets a personal invitation on WhatsApp and replies in their own name.',
+    toGuests: 'Continue to the guests',
     published: 'Invitation published',
     translations: {
       one: '1 machine translation in {language} waits for your review',

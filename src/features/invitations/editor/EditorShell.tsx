@@ -11,8 +11,11 @@ import { useUi } from '@/lib/i18n/client';
 import type { InvitationDocument } from '../contracts/types';
 import { loginUrl } from '../app/api';
 import { fontFaceCss, templateFontFamilies } from '../fonts';
+import type { EditResult } from '../assist/edits';
+import { AssistBar } from './AssistBar';
+import { AssistDialog } from './AssistDialog';
 import { Canvas, type Device } from './Canvas';
-import { OPEN_PUBLISH_EVENT } from './events';
+import { OPEN_ASSIST_EVENT, OPEN_PUBLISH_EVENT } from './events';
 import { PreviewControlsProvider } from './fields/fields';
 import { FormPanel } from './FormPanel';
 import { usePreviewChannel } from './preview/usePreviewChannel';
@@ -41,7 +44,7 @@ export function EditorShell({
 }) {
   const editor = useEditor();
   const { doc, locale, meta, setMeta, select, undo, redo, replace, apply, setRailTab } = editor;
-  const { t } = useUi();
+  const { t, fmt, plural, locale: ui } = useUi();
   const e = t.editor;
   const router = useRouter();
   const { toast, dismiss } = useToast();
@@ -58,6 +61,40 @@ export function EditorShell({
   });
   useTranslationsFlush(autosave.flush);
 
+  // The editor fills the screen and scrolls inside its panels: a drag past the top of one must not
+  // become the browser's pull-to-refresh, which reloads the page under the host's hands.
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = 'none';
+    return () => {
+      root.style.overscrollBehaviorY = before;
+    };
+  }, []);
+
+  // The draft this screen was opened with may be behind the server's: the browser's Back brings the
+  // editor back with the props of its first load, and a tab left open doesn't know what another
+  // device saved. Catch up on arrival and whenever the page comes back into view.
+  const { sync } = autosave;
+  const replaceRef = useRef(replace);
+  replaceRef.current = replace;
+  useEffect(() => {
+    let last = 0;
+    const catchUp = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 15_000) return;
+      last = Date.now();
+      const newer = await sync();
+      if (newer) replaceRef.current(newer, true);
+    };
+    void catchUp();
+    document.addEventListener('visibilitychange', catchUp);
+    window.addEventListener('pageshow', catchUp);
+    return () => {
+      document.removeEventListener('visibilitychange', catchUp);
+      window.removeEventListener('pageshow', catchUp);
+    };
+  }, [sync]);
+
   const review = useReview();
   const frame = useRef<HTMLIFrameElement>(null);
   // Below 1024px the form and the preview take turns (and the rail lives in the bottom sheet).
@@ -71,14 +108,17 @@ export function EditorShell({
     pins: review?.previewPins ?? null,
     onPin: (id) => review?.openDrawer(id),
     paused: !desktop && mobileView !== 'preview',
-    onSelect: (path) => {
+    onSelect: (path, trying) => {
       const m = /^sections\.(\d+)/.exec(path);
       const section = m ? doc.sections[Number(m[1])] : undefined;
       if (section) {
         fromFrame.current = true;
-        select({ kind: 'section', id: section.id }, path);
+        // trying the page (a reply-form choice, a field): its section is the one in hand, and no
+        // field of the editor's form takes the keyboard from the one being typed in
+        select({ kind: 'section', id: section.id }, trying ? undefined : path);
       }
-      setMobileView('edit');
+      // a phone shows one of the two: it stays on the page while the host is trying it
+      if (!trying) setMobileView('edit');
     },
   });
   const { highlight, replay, play: playSection } = channel;
@@ -114,6 +154,55 @@ export function EditorShell({
   const [sheet, setSheet] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [versions, setVersions] = useState(false);
+  const [assisting, setAssisting] = useState(false);
+  // what the host wrote there: closing the dialog doesn't lose it, approving clears it
+  const [asked, setAsked] = useState('');
+  const canAssist = !!editor.features.assist;
+
+  // "write what to change": the one line that opens it (AssistBar)
+  useEffect(() => {
+    if (!canAssist) return;
+    const open = () => setAssisting(true);
+    window.addEventListener(OPEN_ASSIST_EVENT, open);
+    return () => window.removeEventListener(OPEN_ASSIST_EVENT, open);
+  }, [canAssist]);
+
+  // the document as it is now, for the "undo" of a toast that outlives the render it was made in
+  const docNow = useRef(doc);
+  docNow.current = doc;
+  const assisted = useRef<InvitationDocument | null>(null);
+  useEffect(() => {
+    // the first document after the approved changes is theirs
+    if (assisted.current === PENDING) assisted.current = doc;
+  }, [doc]);
+  const onAssisted = (result: EditResult, where: string[]) => {
+    setAssisting(false);
+    setAsked('');
+    assisted.current = PENDING;
+    // the first part that changed, in the form and on the page (a phone: the page)
+    if (result.focus) select({ kind: 'section', id: result.focus });
+    setMobileView('preview');
+    toast({
+      id: 'assist',
+      title: plural(e.assist.done, result.done),
+      description: where.length
+        ? fmt(e.assist.doneIn, {
+            list: new Intl.ListFormat(ui === 'he' ? 'he' : 'en', { type: 'conjunction' }).format(where),
+          })
+        : undefined,
+      variant: 'success',
+      duration: 8_000,
+      action: {
+        label: e.assist.undo,
+        altText: e.undo,
+        onClick: () => {
+          // only while these changes are the last thing that happened to the document
+          if (assisted.current === docNow.current) undo();
+          else toast({ title: e.assist.undoLater });
+        },
+      },
+    });
+  };
 
   // e.g. the share panel's "publish" button
   useEffect(() => {
@@ -201,6 +290,12 @@ export function EditorShell({
             onPreview={openPreview}
             onComments={review?.access ? () => review.openDrawer() : undefined}
           />
+          {canAssist && !desktop ? (
+            // a phone: over the form and the page alike (a wide screen has it at the top of the form)
+            <div className="border-b border-line bg-surface px-3 py-2">
+              <AssistBar />
+            </div>
+          ) : null}
           {autosave.status === 'offline' ? (
             <div
               role="status"
@@ -218,7 +313,8 @@ export function EditorShell({
             </div>
             <FormPanel
               className={cn(
-                'min-h-0 overflow-auto border-line bg-canvas p-5 lg:border-e',
+                // max-lg:pb-20: the last row scrolls clear of the assistant's button above the tab bar
+                'min-h-0 overflow-auto overscroll-contain border-line bg-canvas p-5 max-lg:pb-20 lg:border-e',
                 mobileView !== 'edit' && 'max-lg:hidden',
               )}
             />
@@ -254,7 +350,21 @@ export function EditorShell({
             }}
           />
 
-          {publishing ? <PublishDialog onClose={() => setPublishing(false)} flush={autosave.flush} /> : null}
+          {publishing ? (
+            <PublishDialog
+              onClose={() => setPublishing(false)}
+              flush={autosave.flush}
+              onPublished={autosave.touched}
+            />
+          ) : null}
+          {assisting ? (
+            <AssistDialog
+              text={asked}
+              onText={setAsked}
+              onApplied={onAssisted}
+              onClose={() => setAssisting(false)}
+            />
+          ) : null}
           {versions ? (
             <VersionsDrawer
               onClose={() => setVersions(false)}
@@ -304,6 +414,9 @@ export function EditorShell({
     </FlushContext.Provider>
   );
 }
+
+/** Marks "the next document is the one the approved changes made" (EditorShell's `assisted`). */
+const PENDING = {} as InvitationDocument;
 
 /** Below 1024px: [עריכה | תצוגה | עיצוב | פרסום] (§9B.3-D). */
 function MobileTabs({
@@ -363,24 +476,30 @@ function SectionsSheet({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden" />
-        <RadixDialog.Content
-          dir={dir}
-          className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none lg:hidden"
-        >
-          <div className="flex items-center justify-between border-b border-line px-4 py-2">
-            <RadixDialog.Title className="text-[15px] font-bold">{t.editor.sectionsSheet}</RadixDialog.Title>
-            <RadixDialog.Close asChild>
-              <IconButton label={t.common.close}>
-                <X />
-              </IconButton>
-            </RadixDialog.Close>
-          </div>
-          <RadixDialog.Description className="sr-only">{t.editor.rail.label}</RadixDialog.Description>
-          <div className="flex min-h-0 flex-1 flex-col [&_aside]:min-h-0 [&_aside]:flex-1">
-            <Rail onNavigate={onNavigate} />
-          </div>
-        </RadixDialog.Content>
+        {/* The sheet is inside the overlay, as in components/app/Dialog: the overlay is what locks the
+            page's scroll, and only what is under it in the React tree — the "add section" list and the
+            help bubbles, which open in portals — may still be scrolled by touch. */}
+        <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden">
+          <RadixDialog.Content
+            dir={dir}
+            className="fixed inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none"
+          >
+            <div className="flex items-center justify-between border-b border-line px-4 py-2">
+              <RadixDialog.Title className="text-[15px] font-bold">
+                {t.editor.sectionsSheet}
+              </RadixDialog.Title>
+              <RadixDialog.Close asChild>
+                <IconButton label={t.common.close}>
+                  <X />
+                </IconButton>
+              </RadixDialog.Close>
+            </div>
+            <RadixDialog.Description className="sr-only">{t.editor.rail.label}</RadixDialog.Description>
+            <div className="flex min-h-0 flex-1 flex-col [&_aside]:min-h-0 [&_aside]:flex-1">
+              <Rail onNavigate={onNavigate} />
+            </div>
+          </RadixDialog.Content>
+        </RadixDialog.Overlay>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );

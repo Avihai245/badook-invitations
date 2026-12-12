@@ -300,7 +300,7 @@ function ColorRow({
           if (HEX_COLOR_RE.test(v)) onChange(v);
         }}
         onBlur={() => setDraft(value)}
-        className="h-8! w-[92px]! shrink-0 font-mono text-[12px]!"
+        className="h-8! w-[92px]! shrink-0 font-mono pointer-coarse:w-[104px]! pointer-fine:text-[12px]!"
       />
     </div>
   );

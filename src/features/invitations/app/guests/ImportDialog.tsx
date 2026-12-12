@@ -156,6 +156,7 @@ export function ImportDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && state !== 'importing' && onClose()}
+      keepOnOutside
       title={im.title}
       description={im.formats}
       closeLabel={t.common.close}

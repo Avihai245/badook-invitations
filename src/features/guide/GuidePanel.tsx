@@ -14,15 +14,24 @@ export default function GuidePanel({
   screen,
   onOpen,
   onAsk,
+  onNavigate,
 }: {
   article: string | null;
   screen: NavKey | null;
   onOpen: (slug: string | null) => void;
   onAsk: (question: string) => void;
+  /** a link out of an article was followed ("take me there") */
+  onNavigate?: () => void;
 }) {
   const shown = articleBySlug(article);
   return shown ? (
-    <GuideArticleView article={shown} onOpen={onOpen} onBack={() => onOpen(null)} full />
+    <GuideArticleView
+      article={shown}
+      onOpen={onOpen}
+      onBack={() => onOpen(null)}
+      onNavigate={onNavigate}
+      full
+    />
   ) : (
     <>
       {/* the full narrated tour, above the articles */}

@@ -50,6 +50,9 @@ export const seatingEn: SeatingDict = {
     auto: 'Auto-seat',
     autoHint: 'Seats everyone who is coming by your rules and wishes. Undo takes it back.',
     autoLockedHint: 'Included in the {package} package. Click to see the packages.',
+    arrange: 'Write what to change',
+    arrangeHint:
+      'Write what to change: add tables, name them, seat a family or clear a table. You see what will change before anything happens.',
     print: 'Print',
     printHint: 'A map and an A–Z list with each guest’s table number. You can save it as a PDF too.',
     excel: 'Excel',
@@ -58,6 +61,91 @@ export const seatingEn: SeatingDict = {
     fullScreenHint: 'The map and the guests on the whole screen — handy on a phone.',
     exitFullScreen: 'Exit full screen',
   },
+  arrange: {
+    title: 'What should change in the seating plan?',
+    subtitle:
+      'Write it in your own words. You see what will change first, and nothing changes until you approve.',
+    placeholder: 'For example: add 3 round tables of 10 near the stage, and seat the army friends at table 5',
+    examplesLabel: 'Ideas to start with',
+    examples: [
+      'Add 2 round tables of 12',
+      'Call table 1 "Close family"',
+      'Seat the friends from work at table 5',
+      'Clear table 3',
+    ],
+    privacy: 'Your guest list and tables are sent to an AI service only to understand what you meant.',
+    ask: 'Show me what will change',
+    asking: 'Preparing the changes…',
+    waiting: 'This usually takes under half a minute.',
+    willTitle: 'This is what will change:',
+    wontTitle: "This won't change:",
+    unclearRow: "We didn't understand this, or it can't be changed from here",
+    nothing:
+      'There is nothing to change here. Try other words, or write the names as they are in the guest list.',
+    autoOffer: 'To seat everyone at once, use auto-seating.',
+    autoGo: 'Open auto-seating',
+    undoNote: 'After you approve, one click still takes it all back.',
+    back: 'Rephrase',
+    apply: { one: 'Approve', other: 'Approve {n} changes' },
+    done: { one: 'The change was made', other: '{n} changes were made' },
+    upgradeBody:
+      'Writing what to change is included in the {package} package ({plan} plan) and up, together with auto-seating. Every package can arrange by dragging and clicking, print and export.',
+    errors: {
+      not_understood:
+        'We could not understand what to change. Try other words, with table numbers and names as they are in the list.',
+      rate_limited:
+        'You have reached today’s number of requests. You can keep editing by hand and try again tomorrow.',
+      failed: 'Something went wrong. Try again in a moment.',
+      slow: 'That took too long. Try asking for a smaller change.',
+      unsaved: "Your latest changes aren't saved yet. Once saving works again, ask once more.",
+      unavailable: "This option isn't available right now. You can keep arranging as usual.",
+    },
+    lines: {
+      added: {
+        one: 'A new table, number {numbers}: {shape}, {seats} seats',
+        other: '{n} new tables (numbers {numbers}): {shape}, {seats} seats each',
+      },
+      numbersRange: '{from} to {to}',
+      named: ', named "{name}"',
+      addedLimit: 'No more tables can be added (up to {max} in a plan).',
+      addedBatch: 'One request adds up to {max} tables. After you approve, you can ask for more.',
+      edited: 'Table {table}: {changes}',
+      name: 'New name: "{name}"',
+      nameRemoved: 'no name',
+      seats: '{seats} seats',
+      shape: 'shape: {shape}',
+      number: 'new number: {number}',
+      accessible: 'wheelchair accessible',
+      notAccessible: 'not marked accessible',
+      noTable: 'There is no table {table}.',
+      emptyTable: 'Table {table} is already empty.',
+      numberTaken: 'Table {table}: the number {number} is taken.',
+      belowSeated: 'Table {table}: {seated} already sit there, so it cannot have fewer seats.',
+      cleared: {
+        one: 'Table {table} is cleared: one family is left without a table',
+        other: 'Table {table} is cleared: {n} families are left without a table',
+      },
+      unseated: 'Left without a table: {names}',
+      seated: 'To table {table}: {names}',
+      andMore: '{names} and {n} more',
+      seatNoTable: '{name}: there is no table {table}.',
+      seatFull: '{name} ({needed} seats) do not fit at table {table}: {free} left.',
+      seatDeclined: '{name} are not coming, so they are not seated.',
+      removed: 'Table {table} is deleted',
+      removedSeated: {
+        one: 'Table {table} is deleted, and one family is left without a table',
+        other: 'Table {table} is deleted, and {n} families are left without a table',
+      },
+      rules: {
+        one: 'One new seating rule — it applies at the next auto-seating',
+        other: '{n} new seating rules — they apply at the next auto-seating',
+      },
+      wishes: {
+        one: 'One new placement wish — it applies at the next auto-seating',
+        other: '{n} new placement wishes — they apply at the next auto-seating',
+      },
+    },
+  },
   summary: {
     label: 'Where the seating stands',
     seated: '{seated} of {confirmed} guests coming have a seat',
@@ -65,6 +153,16 @@ export const seatingEn: SeatingDict = {
     unseated: { one: '1 family without a table yet', other: '{n} families without a table yet' },
     allSeated: 'Everyone coming has a seat',
     none: 'Nobody has confirmed yet',
+  },
+  notice: {
+    empty: 'No guests on the list yet. Add them in the guest list, and they show up here to be seated.',
+    toList: 'To the guest list',
+    pending: {
+      one: 'No one has confirmed yet, but there is 1 guest on your list. You can already seat by the list, and update when the replies come in.',
+      other:
+        'No one has confirmed yet, but there are {n} guests on your list. You can already seat by the list, and update when the replies come in.',
+    },
+    seatByList: 'Seat by the list',
   },
   save: {
     saving: 'Saving…',

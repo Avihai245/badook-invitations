@@ -62,6 +62,10 @@ export const seatingDeps: SeatingDeps = {
     const env = serverEnv();
     return { perAccount: env.INVITES_PLANNING_AI_DAILY_LIMIT, site: env.INVITES_AI_DAILY_LIMIT };
   },
+  // "change it in words" counts on its own, like the invitation editor's
+  get arrangeLimit() {
+    return serverEnv().INVITES_EDIT_AI_DAILY_LIMIT;
+  },
 };
 
 /** Where the browser reads floor plans from (public URLs). */

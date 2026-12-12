@@ -8,7 +8,9 @@ import {
   PlayCircle,
   Printer,
   Sparkles,
+  WandSparkles,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Hint, PageHeader, Segmented, cn, useToast } from '@/components/app';
 import type { SeatingDayInfo } from '@/features/event-day/server/pages';
@@ -52,6 +54,8 @@ import {
 import type { SolverProgress, SolverResult } from '../solver';
 import { applyTemplate, type HallTemplate } from '../templates';
 import { applyWords } from '../words';
+import { applyArrange, type ArrangeAnswer } from '../arrange';
+import { ArrangeDialog } from './ArrangeDialog';
 import { AutoDialog, AutoResult, AutoUpgrade, runSolver, WordsPanel } from './auto';
 import { CanvasToolbar, SeatingHelp } from './CanvasToolbar';
 import { AddGuestsPicker, RulesDialog, SeatPicker, UnitDialog } from './dialogs';
@@ -74,7 +78,9 @@ type DialogState =
   | { kind: 'plan' }
   | { kind: 'line'; a: Point; b: Point }
   | { kind: 'auto' }
-  | { kind: 'upgrade' }
+  | { kind: 'arrange' }
+  /** `tool`: the one that was asked for (the dialog is named after it) */
+  | { kind: 'upgrade'; tool: 'auto' | 'arrange' }
   | null;
 
 type Drag = { unitId: string; x: number; y: number; over: { tableId: string; ok: boolean } | null };
@@ -97,12 +103,15 @@ export function SeatingScreen({
   planBase,
   day = null,
   wordsAi = false,
+  arrangeAi = 'off',
 }: {
   id: string;
   initial: SeatingState;
   auto: AutoAccess;
   /** the AI that reads rules in words is there (with the automatic seating) */
   wordsAi?: boolean;
+  /** "change it in words" (arrange.ts): there, in a bigger package, or not offered */
+  arrangeAi?: AutoAccess;
   /** the package (and its plan) that has the automatic seating, for the upgrade prompt */
   autoPackage: { name: string; plan: string };
   planBase: string;
@@ -157,6 +166,8 @@ export function SeatingScreen({
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<SolverProgress | null>(null);
   const [autoError, setAutoError] = useState<string | null>(null);
+  // what the host wrote in "write what to change": kept while the dialog is closed, until it is done
+  const [arrangeText, setArrangeText] = useState('');
   const [result, setResult] = useState<SolverResult | null>(null);
   const [runs, setRuns] = useState(0);
   const cancelRun = useRef<(() => void) | null>(null);
@@ -172,6 +183,11 @@ export function SeatingScreen({
     const expected = units.filter((u) => u.status !== 'declined').reduce((n, u) => n + u.seats, 0);
     return expected || 100;
   }, [stats.confirmed, units]);
+  // the guest list's people who didn't answer yet (the notice under the summary counts them)
+  const pendingPeople = useMemo(() => {
+    const pending = units.filter((u) => u.status === 'pending');
+    return pending.reduce((n, u) => n + u.seats, 0) || pending.length;
+  }, [units]);
   const [learnOpen, setLearnOpen] = useState(false);
   // "start from the empty hall": the ready-made halls step aside until the next visit
   const [blank, setBlank] = useState(false);
@@ -471,6 +487,17 @@ export function SeatingScreen({
     toast({ variant: 'success', title: s.plan.calibratedToast });
   };
 
+  /** the map, where a change just landed: on a phone it is the other view, below the buttons */
+  const showMap = () => {
+    setTab('map');
+    requestAnimationFrame(() => {
+      const el = editor.current;
+      if (!el || full || el.getBoundingClientRect().top < window.innerHeight / 2) return;
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    });
+  };
+
   // ── the automatic seating ──
   const run = (seed = Math.floor(Math.random() * 2 ** 31)) => {
     if (!plan.tables.length) {
@@ -499,14 +526,7 @@ export function SeatingScreen({
           setRuns((n) => n + 1);
         });
         setDialog(null);
-        setTab('map');
-        // on a phone the map is below the buttons: bring it (with the result) into view
-        requestAnimationFrame(() => {
-          const el = editor.current;
-          if (!el || full || el.getBoundingClientRect().top < window.innerHeight / 2) return;
-          const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-        });
+        showMap();
       },
       error: () => {
         setRunning(false);
@@ -516,7 +536,7 @@ export function SeatingScreen({
     });
   };
   const openAuto = () => {
-    if (auto === 'plan') setDialog({ kind: 'upgrade' });
+    if (auto === 'plan') setDialog({ kind: 'upgrade', tool: 'auto' });
     else {
       setAutoError(null);
       setDialog({ kind: 'auto' });
@@ -531,11 +551,13 @@ export function SeatingScreen({
   // print and Excel read what is saved: wait for the last change to be stored first
   const statusRef = useRef<SaveStatus>(save.status);
   statusRef.current = save.status;
-  const whenSaved = async () => {
+  /** resolves once the last change is stored — false when it isn't (saving failed, or is taking long) */
+  const whenSaved = async (): Promise<boolean> => {
     for (let i = 0; i < 40 && statusRef.current !== 'saved'; i++) {
       if (statusRef.current === 'failed' || statusRef.current === 'over') break;
       await new Promise((r) => setTimeout(r, 150));
     }
+    return statusRef.current === 'saved';
   };
 
   const selectedTable = selection.length === 1 ? tablesById.get(selection[0]!) : undefined;
@@ -620,6 +642,51 @@ export function SeatingScreen({
       </Hint>
     );
 
+  const arrangeButton =
+    arrangeAi === 'off' ? null : (
+      <Hint
+        text={
+          arrangeAi === 'plan'
+            ? fmt(s.actions.autoLockedHint, { package: autoPackage.name })
+            : s.actions.arrangeHint
+        }
+      >
+        <Button
+          variant="secondary"
+          icon={<WandSparkles className="text-brand-deep" />}
+          onClick={() =>
+            setDialog(arrangeAi === 'plan' ? { kind: 'upgrade', tool: 'arrange' } : { kind: 'arrange' })
+          }
+          data-testid="arrange-open"
+        >
+          {s.actions.arrange}
+        </Button>
+      </Hint>
+    );
+  /**
+   * the host approved an instruction in words: one step, asked first when it moves told families. The
+   * dialog (with the answer) stays until the change is really made — "no" to that question is not the
+   * end of what was prepared.
+   */
+  const applyArranged = (answer: ArrangeAnswer, done: number) =>
+    edit(
+      (p) => applyArrange(p, units, answer, newId).plan,
+      null,
+      () => {
+        setDialog(null);
+        setSelection([]);
+        setArrangeText('');
+        showMap();
+        toast({
+          variant: 'success',
+          title: plural(s.arrange.done, done),
+          // long enough to read what was done and still reach "undo"
+          duration: 8000,
+          action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
+        });
+      },
+    );
+
   const editorHeight = full ? 'min-h-0 flex-1' : 'h-[72dvh] min-h-[460px] lg:h-[min(76dvh,860px)]';
 
   return (
@@ -632,6 +699,7 @@ export function SeatingScreen({
         actions={
           <>
             {autoButton}
+            {arrangeButton}
             {dayTools.actions}
             <Hint text={s.actions.printHint}>
               <Button
@@ -715,6 +783,39 @@ export function SeatingScreen({
           ) : null}
         </span>
       </div>
+
+      {/* one guest list for the invitation and the seating: where it is, and seating before the replies */}
+      {!units.length ? (
+        <div
+          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-subtle px-3.5 py-3 text-[13.5px]"
+          data-testid="seating-guests-notice"
+        >
+          <p className="min-w-0 flex-1 basis-64">{s.notice.empty}</p>
+          <Button asChild size="sm" variant="secondary">
+            <Link href={`/app/invitations/${id}/guests`}>{s.notice.toList}</Link>
+          </Button>
+        </div>
+      ) : !stats.confirmed && pendingPeople > 0 && !showPending ? (
+        <div
+          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 rounded-card border border-line bg-subtle px-3.5 py-3 text-[13.5px]"
+          data-testid="seating-guests-notice"
+        >
+          <p className="min-w-0 flex-1 basis-64">{plural(s.notice.pending, pendingPeople)}</p>
+          <Button
+            size="sm"
+            onClick={() => {
+              setShowPending(true);
+              setTab('guests');
+            }}
+            data-testid="seating-seat-by-list"
+          >
+            {s.notice.seatByList}
+          </Button>
+          <Button asChild size="sm" variant="ghost">
+            <Link href={`/app/invitations/${id}/guests`}>{s.notice.toList}</Link>
+          </Button>
+        </div>
+      ) : null}
 
       {/* what needs attention */}
       <div className="mt-2 flex flex-col gap-2">
@@ -820,6 +921,7 @@ export function SeatingScreen({
               />
             </div>
             {autoButton ? <div className="max-sm:hidden">{autoButton}</div> : null}
+            {arrangeButton ? <div className="max-sm:hidden">{arrangeButton}</div> : null}
             <Button size="sm" variant="secondary" onClick={() => setFull(false)}>
               {s.actions.exitFullScreen}
             </Button>
@@ -1102,10 +1204,25 @@ export function SeatingScreen({
           }
         />
       ) : null}
+      {dialog?.kind === 'arrange' ? (
+        <ArrangeDialog
+          id={id}
+          plan={plan}
+          units={units}
+          names={names}
+          text={arrangeText}
+          onText={setArrangeText}
+          whenSaved={whenSaved}
+          onApply={applyArranged}
+          onAuto={openAuto}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       {dialog?.kind === 'upgrade' ? (
         <AutoUpgrade
           packageName={autoPackage.name}
           planName={autoPackage.plan}
+          {...(dialog.tool === 'arrange' ? { title: s.actions.arrange, body: s.arrange.upgradeBody } : {})}
           onClose={() => setDialog(null)}
         />
       ) : null}

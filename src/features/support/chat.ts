@@ -10,6 +10,7 @@ import { serverEnv, type ServerEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { knowledgeBase, type KnowledgeContext } from './knowledge';
 import { supportPagesList } from './pages';
+import { STOP, stem } from './words';
 
 /**
  * The support assistant: questions about the product only, answered from its manual (knowledge.ts) by
@@ -150,18 +151,6 @@ async function rateHit(key: string, limit: number, windowSeconds: number): Promi
 
 export type ChatResult =
   { status: number; json: { ok: false; code: string } } | { status: 200; stream: ReadableStream<Uint8Array> };
-
-/** Words that say nothing about the subject (how, what, can I…) — never a reason to pick a line. */
-const STOP = new Set(
-  (
-    'מה איך את של על עם אני זה זו זאת אפשר יש אין לא כן מי או גם רק כל אם הוא היא אנחנו אתם שלי שלנו לי לנו ' +
-    'אותו אותה למה מתי איפה כמה האם בבקשה תודה רוצה רוצים צריך צריכה צריכים עושים לעשות אצלי שם פה ' +
-    'how what the a an to do does did i is are be can could my in on of for with it you me and or where when why ' +
-    'please want need there this that'
-  ).split(' '),
-);
-/** Hebrew prefixes (ו/ה/ב/ל/מ/ש/כ) off a longer word, so "ההזמנה" meets "הזמנה". */
-const stem = (w: string) => w.replace(/^[והבלמשכ](?=\p{L}{3,})/u, '');
 
 /** The meaningful words of a text (Hebrew/English), for the manual search without the API. */
 const words = (text: string) =>

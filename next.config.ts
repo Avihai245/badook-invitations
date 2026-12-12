@@ -137,7 +137,8 @@ const nextConfig: NextConfig = {
           const file = module.resource ?? '';
           return (
             new RegExp(`[\\\\/]src[\\\\/]lib[\\\\/]i18n[\\\\/][^\\\\/]+\\.${lang}\\.ts$`).test(file) &&
-            !/(event-day-guest|event-day-guide|gallery-guest|review-guest)/.test(file) &&
+            // the guests' own dictionaries (…-guest, …-guide) stay out: a guest's page must not download the app's
+            !/-(guest|guide)\.(he|en)\.ts$/.test(file) &&
             SITE.test(file) === (part === 'site')
           );
         },

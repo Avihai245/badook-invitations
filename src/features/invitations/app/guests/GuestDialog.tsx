@@ -102,6 +102,7 @@ export function GuestDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      keepOnOutside
       title={guest ? f.editTitle : f.addTitle}
       closeLabel={t.common.close}
       footer={

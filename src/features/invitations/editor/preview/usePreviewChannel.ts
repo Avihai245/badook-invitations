@@ -26,7 +26,8 @@ export function usePreviewChannel(
     locale: Locale;
     /** the event has the `cinematic` feature: the preview shows what its guests will see */
     cinematic?: boolean;
-    onSelect?: (path: string) => void;
+    /** `trying`: the click was on a control of the page itself (protocol TRYING) */
+    onSelect?: (path: string, trying: boolean) => void;
     /** the review's comment pins to draw (null: none) and the layer's name */
     pins?: { pins: LabeledPin[]; label: string } | null;
     onPin?: (id: string) => void;
@@ -74,7 +75,7 @@ export function usePreviewChannel(
         sendDoc();
         sendPins();
       } else if (e.data.type === 'select') {
-        onSelectRef.current?.(e.data.path);
+        onSelectRef.current?.(e.data.path, e.data.trying === true);
       } else if (e.data.type === 'pin') {
         onPinRef.current?.(e.data.id);
       }

@@ -36,6 +36,14 @@ export const heMore = {
         arrange: 'סידור שולחנות',
         celebrate: 'ביום האירוע',
       },
+      /** the phone's bottom bar: one short word each (the full names are read to screen readers) */
+      homeShort: 'בית',
+      stagesShort: {
+        plan: 'תכנון',
+        invite: 'הזמנה',
+        arrange: 'שולחנות',
+        celebrate: 'יום האירוע',
+      },
       stageHint: {
         plan: 'משימות, תקציב וספקים',
         invite: 'עיצוב, מוזמנים, שליחה ואישורי הגעה',
@@ -49,8 +57,8 @@ export const heMore = {
         vendors: 'ספקים',
         ideas: 'פתקים ורעיונות',
         design: 'עיצוב ההזמנה',
-        guests: 'מוזמנים',
-        share: 'שליחה ושיתוף',
+        guests: 'מוזמנים ושליחה',
+        share: 'קישור כללי ו־QR',
         responses: 'אישורי הגעה',
         seating: 'סידור שולחנות',
         live: 'יום האירוע',
@@ -109,6 +117,8 @@ export const heMore = {
     tips: 'כדאי לדעת',
     next: 'המשך לקרוא',
     openFull: 'פתיחה בעמוד מלא',
+    /** in an article, inside an event: a link to the screen the article explains */
+    takeMeThere: 'קחו אותי לשם',
     back: 'לכל המדריך',
     readGuide: 'במדריך',
     pageTitle: 'המדריך',
@@ -189,7 +199,7 @@ export const heMore = {
       notLive: 'ההזמנה עוד לא פורסמה',
       live: 'ההזמנה פורסמה',
       daysLeft: { one: 'מחר!', other: 'בעוד {n} ימים' },
-      share: 'שליחה ושיתוף',
+      share: 'קישור כללי ו־QR',
     },
     /** over the widgets — only the ones with something to show */
     progressTitle: 'איך זה מתקדם',
@@ -255,7 +265,7 @@ export const heMore = {
             body: 'מעתיקים את הקישור ושולחים בוואטסאפ, בקבוצה או בכל מקום אחר.',
             cta: 'לשיתוף הקישור',
           },
-          done: { title: 'ההזמנה נשלחה', body: 'עכשיו רק מחכים לתשובות.', cta: 'לשליחה ושיתוף' },
+          done: { title: 'ההזמנה נשלחה', body: 'עכשיו רק מחכים לתשובות.', cta: 'לשליחה למוזמנים' },
         },
         rsvp: {
           waiting: {
@@ -794,6 +804,9 @@ export const heMore = {
     emptyDraftTitle: 'ההזמנה עוד לא פורסמה',
     emptyDraftBody: 'אחרי הפרסום האורחים יוכלו לאשר הגעה, והתשובות יופיעו כאן מיד.',
     toPublish: 'לפרסום ההזמנה',
+    /** the empty state with a guest list that wasn't sent yet, and the way from the replies to the seating */
+    toSend: 'לשליחה בוואטסאפ',
+    toSeating: 'להושיב אותם',
     emptyArchivedTitle: 'ההזמנה בארכיון',
     emptyArchivedBody: 'הקישור שלה לא פעיל כרגע. אפשר להחזיר אותה מהארכיון ברשימת ההזמנות.',
     toList: 'לרשימת ההזמנות',

@@ -464,6 +464,87 @@ test.describe('seating', () => {
     expect(errors).toEqual([]);
   });
 
+  test('change it in words: with the package that has it — what will happen, approve, undo', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    const email = await signUp(page, 'seat-words');
+    const { id } = await createInvitation(page);
+    await seedGuests(id, [
+      { name: 'משפחת כהן', party: 4, coming: 4, group: 'צד הכלה' },
+      { name: 'חברים מהצבא', party: 4, coming: 4, group: 'צבא' },
+      { name: 'משפחת פרץ', party: 2, coming: 2, group: 'צד החתן' },
+    ]);
+
+    // the free package: the automatic seating's upgrade prompt, under this tool's own name
+    await open(page, `/app/invitations/${id}/seating`);
+    await page.getByTestId('arrange-open').first().click();
+    const upgrade = page.getByRole('dialog', { name: 'כתבו מה לשנות' });
+    await expect(upgrade).toContainText('חבילת Premium (תוכנית Pro)');
+    await expect(upgrade).toContainText('יחד עם הסידור האוטומטי');
+    await upgrade.getByRole('button', { name: 'לא עכשיו' }).click();
+
+    await setPlan(email, 'pro');
+    await open(page, `/app/invitations/${id}/seating`);
+    await page.getByTestId('arrange-open').first().click();
+    const dialog = page.getByRole('dialog', { name: 'מה לשנות בסידור השולחנות?' });
+    await expect(dialog.getByTestId('arrange-ask')).toBeDisabled();
+    await dialog
+      .getByTestId('arrange-text')
+      .fill('להוסיף 2 שולחנות של 10, לקרוא לשולחן 1 "משפחה", להושיב את כהן בשולחן 1, לפנות את שולחן 7');
+    await dialog.getByTestId('arrange-ask').click();
+
+    // the list of what would happen, on the plan as it is — nothing has changed yet
+    const preview = dialog.getByTestId('arrange-preview');
+    await expect(preview).toBeVisible({ timeout: 20_000 });
+    await expect(preview).toContainText('זה מה שישתנה:');
+    await expect(preview).toContainText('2 שולחנות חדשים');
+    await expect(preview).toContainText('משפחת כהן');
+    await expect(preview).toContainText('זה לא ישתנה:');
+    await expect(preview).toContainText('אין שולחן 7');
+    expect(
+      await sql(`select 1 from seating_tables where invitation_id = $1 and deleted_at is null`, [id]),
+    ).toHaveLength(0);
+
+    await dialog.getByTestId('arrange-apply').click();
+    await expect(dialog).toBeHidden();
+    await expect(toast(page, /שינויים בוצעו/)).toBeVisible();
+    await saved(page);
+    const tables = await sql<{ number: number; name: string | null; seats: number }>(
+      `select number, label as name, capacity as seats from seating_tables where invitation_id = $1 and deleted_at is null order by number`,
+      [id],
+    );
+    expect(tables).toEqual([
+      { number: 1, name: 'משפחה', seats: 10 },
+      { number: 2, name: null, seats: 10 },
+    ]);
+    const seated = await sql<{ number: number }>(
+      `select t.number from seat_assignments a join seating_tables t on t.id = a.table_id
+       where t.invitation_id = $1 and t.deleted_at is null`,
+      [id],
+    );
+    expect(seated).toEqual([{ number: 1 }]);
+
+    // one "undo" takes all of it back
+    await toast(page, /שינויים בוצעו/)
+      .getByRole('button', { name: 'ביטול' })
+      .click();
+    await saved(page);
+    expect(
+      await sql(`select 1 from seating_tables where invitation_id = $1 and deleted_at is null`, [id]),
+    ).toHaveLength(0);
+
+    const sent = (await (
+      await fetch('http://127.0.0.1:' + (process.env.MOCK_WHATSAPP_PORT || 54340) + '/__ai/arrange')
+    ).json()) as { structured: boolean; task: { units: { name: string; status: string }[] } }[];
+    expect(sent.at(-1)!.structured).toBe(true);
+    expect(sent.at(-1)!.task.units.map((u) => u.name)).toContain('משפחת כהן');
+    // every unit goes with its reply
+    expect(sent.at(-1)!.task.units.find((u) => u.name === 'משפחת כהן')!.status).toBe('confirmed');
+    expect(errors).toEqual([]);
+  });
+
   test('end to end: a ready-made hall, a square table, a family dragged, rules in words, auto, print, live', async ({
     page,
   }, testInfo) => {

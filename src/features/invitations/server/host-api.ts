@@ -16,7 +16,7 @@ import {
   TimezoneSchema,
 } from '../contracts/schemas';
 import { LOCALES, type InvitationDocument, type L10n, type Locale, type Venue } from '../contracts/types';
-import { CAPS, validateDocument } from '../contracts/validate';
+import { CAPS, todayIn, validateDocument } from '../contracts/validate';
 import type { Feature } from '@/features/flags/features';
 import { findFontPair } from '../fonts/library';
 import { paidLocales } from '../lib/locales';
@@ -249,6 +249,7 @@ export async function createInvitation(userId: string, raw: unknown, deps: HostD
     startTime: input.startTime,
     endTime: input.endTime ?? null,
     timezone: input.timezone,
+    today: todayIn(input.timezone, deps.now()),
   });
   if (preset) {
     const editable = new Set<string>(manifest.tokens.editablePaletteKeys);

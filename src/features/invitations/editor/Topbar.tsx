@@ -18,8 +18,10 @@ import {
   Send,
   Smartphone,
   Undo2,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import * as Popover from '@radix-ui/react-popover';
 import { Badge, Button, Hint, IconButton, Menu, Segmented, cn, useDir } from '@/components/app';
 import { HelpFor } from '@/features/invitations/app/HelpFor';
@@ -55,6 +57,7 @@ export function Topbar({
 }) {
   const { doc, meta, locale, setLocale, undo, redo, canUndo, canRedo } = useEditor();
   const { t, locale: ui, plural } = useUi();
+  const router = useRouter();
   const openComments = useReview()?.openCount ?? 0;
   const commentsLabel = openComments
     ? `${t.studio.review.button}, ${plural(t.studio.review.railBadge, openComments)}`
@@ -197,6 +200,13 @@ export function Topbar({
                 ? [{ label: commentsLabel, icon: <MessageSquareText />, onSelect: onComments }]
                 : []),
               { label: t.support.open, icon: <MessageCircleQuestion />, onSelect: () => openSupport() },
+              { type: 'separator' as const },
+              // the way on from the invitation (changes are saved as they are made)
+              {
+                label: e.toGuests,
+                icon: <Users />,
+                onSelect: () => router.push(`/app/invitations/${meta.id}/guests`),
+              },
             ]}
           />
         </div>

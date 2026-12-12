@@ -1,5 +1,6 @@
 import type { UiLocale } from '@/lib/i18n/app';
 import type { NavKey } from '@/features/invitations/app/workspace/stages';
+import { STOP, stem } from '@/features/support/words';
 import type { GuideArticle, GuideFaq } from './types';
 
 /** Comparable text: lower case, no Hebrew points, no punctuation, single spaces. */
@@ -18,12 +19,66 @@ export interface GuideHit {
 }
 
 /**
- * The guide's search: every word of the query has to appear somewhere in the article (either language —
- * hosts type in both); the title counts most, then the keywords, then what it is and its steps. Best first.
+ * The words hosts use for one thing, and the words the guide writes it with: "להושיב", "מסדר", "שולחן"
+ * are all the seating — an article that says "סידור שולחנות" or "הושבה" answers them. A small list, for
+ * the places hosts lose their way: the seating, sending, and the replies.
+ */
+const SYNONYMS: { words: string; anchors: string[] }[] = [
+  {
+    words:
+      'להושיב הושיב הושבה מושיב מושיבים מושיבה מסדר מסדרת מסדרים לסדר סידור סידורי שולחן שולחנות ישיבה ' +
+      'seating seat seats table tables arrange',
+    anchors: ['סידור שולחנות', 'הושבה', 'seating'],
+  },
+  {
+    words:
+      'לשלוח שלח שולח שולחת שולחים שליחה שליחת נשלח נשלחה וואטסאפ ווטסאפ ואטסאפ ווצאפ whatsapp send sending sent',
+    anchors: ['וואטסאפ', 'שליחה', 'whatsapp'],
+  },
+  {
+    words:
+      'אישור אישורי אישורים אישר אישרו מאשרים הגעה תשובה תשובות ענו rsvp rsvps reply replies confirm confirmed',
+    anchors: ['אישורי הגעה', 'אישור הגעה', 'rsvp'],
+  },
+];
+const SYNONYM_OF = new Map<string, string[]>(
+  SYNONYMS.flatMap((g) => g.words.split(' ').map((w) => [w, g.anchors.map(normalize)] as const)),
+);
+
+/** One word of a query: what to look for in a text — its stem, or any of its subject's own words. */
+interface Term {
+  stem: string;
+  anchors: readonly string[];
+}
+
+/**
+ * A query as hosts type it ("איך אני מסדר שולחנות") → what it is about: without the words that say
+ * nothing ("how", "I" — support/words.ts; kept when the query has nothing else), each word without its
+ * Hebrew prefix ("בשולחנות" finds "שולחנות"), with its subject's words when it has one (SYNONYMS).
+ */
+function termsOf(query: string): Term[] {
+  const all = normalize(query).split(' ').filter(Boolean);
+  const meaningful = all.filter((w) => !STOP.has(w) && !STOP.has(stem(w)));
+  return (meaningful.length ? meaningful : all).map((w) => ({
+    stem: stem(w),
+    anchors: SYNONYM_OF.get(w) ?? SYNONYM_OF.get(stem(w)) ?? [],
+  }));
+}
+
+/** How a term is found in a text: 1 as written, a little less through its subject's words, 0 not at all. */
+function found(text: string, term: Term): number {
+  if (text.includes(term.stem)) return 1;
+  return term.anchors.some((a) => text.includes(a)) ? 0.9 : 0;
+}
+
+/**
+ * The guide's search: every meaningful word of the query has to be found in the article (either
+ * language — hosts type in both; termsOf), as written or through its subject's words; the title counts
+ * most, then the keywords, then what it is and its steps. Best first.
  */
 export function searchGuide(articles: readonly GuideArticle[], query: string, locale: UiLocale): GuideHit[] {
-  const words = normalize(query).split(' ').filter(Boolean);
-  if (!words.length) return [];
+  const terms = termsOf(query);
+  if (!terms.length) return [];
   const hits: GuideHit[] = [];
   for (const a of articles) {
     const fields: [string, number][] = [
@@ -34,9 +89,9 @@ export function searchGuide(articles: readonly GuideArticle[], query: string, lo
     ];
     let score = 0;
     let all = true;
-    for (const w of words) {
+    for (const term of terms) {
       let best = 0;
-      for (const [text, weight] of fields) if (text.includes(w)) best = Math.max(best, weight);
+      for (const [text, weight] of fields) best = Math.max(best, weight * found(text, term));
       if (!best) {
         all = false;
         break;
@@ -49,11 +104,11 @@ export function searchGuide(articles: readonly GuideArticle[], query: string, lo
 }
 
 export function searchFaq(faq: readonly GuideFaq[], query: string): GuideFaq[] {
-  const words = normalize(query).split(' ').filter(Boolean);
-  if (!words.length) return [];
+  const terms = termsOf(query);
+  if (!terms.length) return [];
   return faq.filter((f) => {
     const text = normalize(`${f.q.he} ${f.q.en} ${f.a.he} ${f.a.en}`);
-    return words.every((w) => text.includes(w));
+    return terms.every((term) => found(text, term) > 0);
   });
 }
 

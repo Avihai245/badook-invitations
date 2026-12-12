@@ -110,6 +110,8 @@ export interface EditorFeatures {
   liveGallery?: boolean;
   /** the event's live gallery is on (the gallery section's form says when it isn't) */
   galleryOn?: boolean;
+  /** "change it in words" (features/invitations/assist): this deployment has the model */
+  assist?: boolean;
 }
 
 /**

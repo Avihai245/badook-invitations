@@ -35,9 +35,11 @@ export async function aiOperation(
   const input = parsed.data;
   if (!deps.ai) return fail(503, 'ai_unavailable');
   if (deps.rateHit && deps.rateKey && deps.aiLimits) {
-    const account = await deps.rateHit(deps.rateKey('account', userId), deps.aiLimits.perAccount, DAY);
-    const site = await deps.rateHit(deps.rateKey('site', 'all'), deps.aiLimits.site, DAY);
-    if (!account || !site) return fail(429, 'rate_limited');
+    // the host's own number first: a host past it never touches the number every host shares
+    if (!(await deps.rateHit(deps.rateKey('account', userId), deps.aiLimits.perAccount, DAY)))
+      return fail(429, 'rate_limited');
+    if (!(await deps.rateHit(deps.rateKey('site', 'all'), deps.aiLimits.site, DAY)))
+      return fail(429, 'rate_limited');
   }
   const raw = await rawState(deps, id, userId);
   if (!raw) return notFound;

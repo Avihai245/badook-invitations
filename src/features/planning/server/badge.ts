@@ -38,6 +38,8 @@ export interface PlanningBadge {
   open: number;
   /** due this week or overdue (none once the event is over) */
   week: number;
+  /** the plan's whole budget (null: not set yet, or no plan) */
+  totalBudget: number | null;
   /** the seating's numbers, as the plan's facts know them */
   seating: { tables: number; unseated: number } | null;
 }
@@ -55,7 +57,7 @@ export async function planningTab(
 ): Promise<PlanningBadge | null> {
   if (!input || item.eventType === 'save_the_date') return null;
   if (whyOff('planning', input) !== null) return null;
-  const empty: PlanningBadge = { planned: false, open: 0, week: 0, seating: null };
+  const empty: PlanningBadge = { planned: false, open: 0, week: 0, totalBudget: null, seating: null };
   try {
     const o = await planningOverview(ownerId, item.id, summary);
     if (!o) return null;
@@ -68,7 +70,7 @@ export async function planningTab(
     // an event that has happened has no week to plan: the plan is a summary
     const date = o.raw.invitation.date;
     const week = date && daysBetween(o.today, date) < 0 ? 0 : dueWithin(o.tasks, o.today, 7).length;
-    return { planned: true, open, week, seating };
+    return { planned: true, open, week, totalBudget: o.raw.totals?.totalBudget ?? null, seating };
   } catch (err) {
     // the navigation's numbers are a convenience: never take the event's pages down with them
     console.error('[planning tab]', err);

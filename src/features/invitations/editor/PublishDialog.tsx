@@ -9,6 +9,7 @@ import {
   MessageCircle,
   QrCode,
   TriangleAlert,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -40,7 +41,16 @@ type PublishResponse =
 /** A language at the end of an issue's path ('…label.ru'): the field itself is what to focus. */
 const LOCALE_SUFFIX = new RegExp(`\\.(${LOCALES.join('|')})$`);
 
-export function PublishDialog({ onClose, flush }: { onClose: () => void; flush: () => Promise<boolean> }) {
+export function PublishDialog({
+  onClose,
+  flush,
+  onPublished,
+}: {
+  onClose: () => void;
+  flush: () => Promise<boolean>;
+  /** publishing moves the row's `updatedAt`: the autosave's next save has to start from the new one */
+  onPublished?: (updatedAt: string) => void;
+}) {
   const { doc, template, meta, setMeta, publicBaseUrl, select, setShowIssues } = useEditor();
   const shareAuto = useShareAuto();
   const { t, locale: ui, plural, date } = useUi();
@@ -111,6 +121,7 @@ export function PublishDialog({ onClose, flush }: { onClose: () => void; flush: 
     });
     const body = res.body;
     if (res.ok && body?.ok) {
+      onPublished?.(body.updatedAt);
       setMeta({
         slug: body.slug,
         status: 'published',
@@ -208,6 +219,19 @@ export function PublishDialog({ onClose, flush }: { onClose: () => void; flush: 
             }
           >
             {p.copy}
+          </Button>
+        </div>
+        {/* the way on from the invitation to the people it is for */}
+        <div
+          className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-brand-line bg-brand-soft/40 px-3.5 py-3"
+          data-testid="publish-next"
+        >
+          <div className="min-w-0 flex-1 basis-56">
+            <p className="text-[14px] font-bold">{p.nextTitle}</p>
+            <p className="mt-0.5 text-[13px] text-muted">{p.nextBody}</p>
+          </div>
+          <Button icon={<Users />} asChild>
+            <Link href={`/app/invitations/${meta.id}/guests`}>{p.toGuests}</Link>
           </Button>
         </div>
       </Dialog>

@@ -30,7 +30,7 @@ import { useUi } from '@/lib/i18n/client';
 import { HHMM_RE } from '../../contracts/schemas';
 import type { InvitationDocument, L10n, Locale, Section } from '../../contracts/types';
 import { LOCALES, dirOf } from '../../contracts/types';
-import type { Issue } from '../../contracts/validate';
+import { todayIn, type Issue } from '../../contracts/validate';
 import { cappedLength } from '../../lib/l10n';
 import { getAt } from '../paths';
 import { useEditor } from '../state/EditorProvider';
@@ -470,14 +470,20 @@ export function DateField({
 
 /**
  * The RSVP deadline with the event's date beside it: the two are set in different panels, and a
- * deadline later than the event is almost always an event date that wasn't moved along.
+ * deadline later than the event is almost always an event date that wasn't moved along. A deadline
+ * that has already passed is said here too — it is what replaces the guests' form with "closed".
  */
 export function RsvpDeadlineField() {
   const { doc } = useEditor();
   const { t, date } = useUi();
   const ev = t.editor.f.event;
   const eventDate = date(doc.event.date);
-  const after = doc.event.rsvpDeadline !== null && doc.event.rsvpDeadline > doc.event.date;
+  const deadline = doc.event.rsvpDeadline;
+  // Read after mount: the server's "today" may be a day off the host's around midnight.
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => setToday(todayIn(doc.timezone, Date.now())), [doc.timezone]);
+  const after = deadline !== null && deadline > doc.event.date;
+  const passed = deadline !== null && today !== null && deadline < today;
   return (
     <DateField
       path="event.rsvpDeadline"
@@ -485,6 +491,8 @@ export function RsvpDeadlineField() {
       help={
         after ? (
           <span className="text-warning">{fmt(ev.deadlineAfterEvent, { date: eventDate })}</span>
+        ) : passed ? (
+          <span className="text-warning">{ev.deadlinePassed}</span>
         ) : (
           fmt(ev.deadlineHelp, { date: eventDate })
         )
