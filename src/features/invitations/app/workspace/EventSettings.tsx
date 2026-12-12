@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Button, Card, PageHeader, useToast } from '@/components/app';
+import { ArchiveConfirm } from '../ArchiveConfirm';
 import { PlanSettings } from '@/features/planning/ui/PlanSettings';
 import { useUi } from '@/lib/i18n/client';
 import { hostApi, loginUrl } from '../api';
@@ -46,6 +47,7 @@ export function EventSettingsScreen({
   const openTools = useOpenTools();
   const T = t.eventHome.tools;
   const [busy, setBusy] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const loc = item.locales.includes(locale) ? locale : item.defaultLocale;
   const name = hostsLine(item.hosts, loc) || t.eventTypes[item.eventType];
   const archived = item.status === 'archived';
@@ -61,6 +63,12 @@ export function EventSettingsScreen({
     if (!res.ok) return toast({ title: t.common.error, variant: 'danger' });
     done(res.body ?? {});
   };
+
+  const setArchived = (on: boolean) =>
+    void act('archive', { archived: on }, () => {
+      toast({ title: on ? t.list.archived : t.list.unarchived, variant: 'success' });
+      router.refresh();
+    });
 
   return (
     <div className="mx-auto max-w-[960px] px-4 pt-6 pb-16 sm:px-6">
@@ -139,18 +147,20 @@ export function EventSettingsScreen({
             <Button
               variant={archived ? 'secondary' : 'danger'}
               disabled={busy}
-              onClick={() =>
-                void act('archive', { archived: !archived }, () => {
-                  toast({ title: archived ? t.list.unarchived : t.list.archived, variant: 'success' });
-                  router.refresh();
-                })
-              }
+              onClick={() => (archived ? setArchived(false) : setConfirmArchive(true))}
             >
               {archived ? S.archive.restore : S.archive.cta}
             </Button>
           }
         />
       </div>
+      {confirmArchive ? (
+        <ArchiveConfirm
+          item={item}
+          onClose={() => setConfirmArchive(false)}
+          onConfirm={() => setArchived(true)}
+        />
+      ) : null}
       {planning ? <PlanSettings open={planOpen} onOpenChange={setPlanOpen} /> : null}
     </div>
   );

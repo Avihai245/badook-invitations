@@ -45,6 +45,7 @@ import { summaryFacts } from '../home/now';
 import { TOOL_ICONS } from '../tools/ToolsPicker';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { FollowUpDialog, followUpTypes } from './FollowUpDialog';
+import { ArchiveConfirm } from '../ArchiveConfirm';
 
 const BADGE: Record<InvitationSummary['status'], BadgeVariant> = {
   draft: 'draft',
@@ -94,6 +95,7 @@ export function InvitationsList({
   const [showArchived, setShowArchived] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<InvitationSummary | null>(null);
+  const [toArchive, setToArchive] = useState<InvitationSummary | null>(null);
   const [upgrade, setUpgrade] = useState<UpgradeReason | null>(null);
   const [, startTransition] = useTransition();
   const today = useToday();
@@ -220,7 +222,7 @@ export function InvitationsList({
                 planning={planning[item.id] ?? null}
                 daysLeft={today ? daysUntilEvent(item.date, today) : (days[item.id] ?? 30)}
                 onDuplicate={() => void duplicate(item.id)}
-                onArchive={(on) => void archive(item.id, on)}
+                onArchive={(on) => (on ? setToArchive(item) : void archive(item.id, false))}
                 onFollowUp={() => setFollowUp(item)}
               />
             </li>
@@ -244,6 +246,13 @@ export function InvitationsList({
             setFollowUp(null);
             setUpgrade(reason);
           }}
+        />
+      ) : null}
+      {toArchive ? (
+        <ArchiveConfirm
+          item={toArchive}
+          onClose={() => setToArchive(null)}
+          onConfirm={() => void archive(toArchive.id, true)}
         />
       ) : null}
       {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}
