@@ -9,7 +9,7 @@ import { legalStatus } from '@/features/legal/context';
 import type { AppDict } from '@/lib/i18n/app';
 import { requestBaseUrl } from '@/lib/request-url';
 import { ACT_AS_COOKIE } from '@/lib/supabase/act-as-token';
-import { loginPath, RESET_PATH } from '@/lib/supabase/auth-paths';
+import { loginPath, RESET_PATH, signedInTarget } from '@/lib/supabase/auth-paths';
 import { googleSignInEnabled } from '@/lib/supabase/providers';
 import { getActingAs, safeNext, sessionDb } from '@/lib/supabase/session';
 
@@ -66,7 +66,7 @@ export async function signIn(_prev: AuthState, form: FormData): Promise<AuthStat
   const db = await sessionDb();
   const { error } = await db.auth.signInWithPassword({ email, password: field(form, 'password') });
   if (error) return { error: errorKey(error), email };
-  redirect(safeNext(form.get('next')));
+  redirect(signedInTarget(safeNext(form.get('next'))));
 }
 
 /**
@@ -77,7 +77,8 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   const email = field(form, 'email').trim();
   const password = field(form, 'password');
   const name = field(form, 'name').trim().slice(0, 80);
-  const next = safeNext(form.get('next'));
+  // a hand-made ?next=/login would land on the events under the sign-in page's address
+  const next = signedInTarget(safeNext(form.get('next')));
   if (!EMAIL_RE.test(email)) return { error: 'invalid_email', email, name };
   if (password.length < MIN_PASSWORD) return { error: 'weak_password', email, name };
   // version 2 of the legal documents: no account without the box ticked (the form checks it too)
@@ -164,7 +165,7 @@ const TOKEN_HASH_RE = /^[A-Za-z0-9_-]{16,256}$/;
  */
 export async function continueWithLink(form: FormData): Promise<void> {
   const tokenHash = field(form, 'token_hash');
-  const next = safeNext(form.get('next'));
+  const next = signedInTarget(safeNext(form.get('next')));
   let target = loginPath({ error: 'link_expired', next });
   if (TOKEN_HASH_RE.test(tokenHash)) {
     try {

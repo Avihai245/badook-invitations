@@ -56,9 +56,13 @@ export function usePreviewChannel(
     [iframe],
   );
 
+  // what the frame was last sent (a reveal sends the document first when it is newer)
+  const sent = useRef<unknown[]>([]);
   const sendDoc = useCallback(() => {
     const { doc: d, locale: l, cinematic: c } = latest.current;
-    if (d) send({ type: 'doc', doc: d, locale: l, cinematic: c });
+    if (!d) return;
+    sent.current = [d, l, c];
+    send({ type: 'doc', doc: d, locale: l, cinematic: c });
   }, [send]);
 
   const sendPins = useCallback(() => {
@@ -118,7 +122,17 @@ export function usePreviewChannel(
       [send],
     ),
     replay: useCallback(() => send({ type: 'replay' }), [send]),
-    reveal: useCallback((path: string) => send({ type: 'reveal', path }), [send]),
+    // a section just shown (an edit in words, a switch) is in the frame only once the document is:
+    // the document goes first when its debounced send is still waiting
+    reveal: useCallback(
+      (path: string) => {
+        const { doc: d, locale: l, cinematic: c } = latest.current;
+        const [sd, sl, sc] = sent.current;
+        if (d !== sd || l !== sl || c !== sc) sendDoc();
+        send({ type: 'reveal', path });
+      },
+      [send, sendDoc],
+    ),
     // the document as it is now first (its debounced send may still be waiting): the section plays
     // the motion just chosen
     play: useCallback(
