@@ -58,7 +58,7 @@ export function AskAgent({ eventId }: { eventId: string }) {
           aria-label={E.askButton}
           title={E.askButton}
           disabled={going}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-60 motion-reduce:transition-none"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-60 motion-reduce:transition-none pointer-coarse:size-11"
         >
           <ArrowUp aria-hidden className="size-5" strokeWidth={2.4} />
         </button>

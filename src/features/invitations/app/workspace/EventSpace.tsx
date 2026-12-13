@@ -605,7 +605,7 @@ export function EventBar({ data }: { data: EventSpaceData }) {
               data-testid="event-bar-agent"
               aria-label={t.agent.entry.nav}
               title={t.agent.entry.nav}
-              className="grid size-10 shrink-0 place-items-center rounded-full lg:hidden"
+              className="grid size-10 shrink-0 place-items-center rounded-full pointer-coarse:size-11 lg:hidden"
             >
               <AgentMark size={30} />
             </Link>

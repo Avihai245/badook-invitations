@@ -117,6 +117,11 @@ export const agentHe = {
       'לא מצאתי ברשימה את "{name}". אולי הכוונה אל "{candidate}"? כתבו את השם המלא כדי שאדע בוודאות.',
     nobody: 'לא מצאתי מוזמנים שמתאימים לבקשה.',
     too_many: 'זה יותר מדי לפעם אחת. חלקו את הבקשה לכמה בקשות קטנות.',
+    /** more tables than one card adds: the card has the most there may be */
+    tablesMany:
+      'אפשר להוסיף עד {max} שולחנות בבקשה אחת, ולכן בכרטיס יש {max}. אחרי האישור אפשר לבקש את השאר.',
+    /** a table larger than a table may be: the card's tables are the largest there may be */
+    tableSeats: 'שולחן יכול להיות עד {max} מקומות, ולכן בכרטיס כל שולחן הוא של {max} מקומות.',
     invalid: 'את החלק הזה לא הצלחתי להכין. נסו לנסח אותו אחרת.',
     bad_phone: 'מספר טלפון צריך להופיע בהודעה שלכם כמו שהוא. כתבו אותו שוב.',
     unavailable: 'את זה אי אפשר לעשות מהצ׳אט כרגע.',
@@ -232,6 +237,10 @@ export const agentHe = {
     noGroup: 'בלי קבוצה',
     add: {
       title: { one: 'הוספת מוזמן אחד', other: 'הוספת {n} מוזמנים' },
+      /** after the title, for rows already on the list whose details are updated ("הוספת 2 מוזמנים ועדכון 3") */
+      also: { one: 'ועדכון מוזמן אחד', other: 'ועדכון {n}' },
+      /** the title where no row would be added or updated */
+      none: 'אין מוזמנים חדשים להוספה',
       note: 'מי שכבר ברשימה לא נוסף פעמיים.',
       nothing: 'כל השורות כבר ברשימה, או שהמספר שלהן שייך למוזמן אחר. אין מה להוסיף.',
       loading: 'טוען את רשימת המוזמנים כדי לבדוק כפילויות…',
@@ -320,13 +329,17 @@ export const agentHe = {
     },
     auto: {
       title: 'הושבה אוטומטית',
-      body: 'המערכת תושיב {units} משפחות ({seats} אנשים) ב־{tables} שולחנות, לפי הכללים והבקשות שלכם.',
+      /** {units}, {people} and {tables} are the three entries below, each by its own number */
+      body: 'המערכת תושיב {units} ({people}) {tables}, לפי הכללים והבקשות שלכם.',
+      units: { one: 'משפחה אחת', other: '{n} משפחות' },
+      people: { one: 'אדם אחד', other: '{n} אנשים' },
+      tables: { one: 'בשולחן אחד', other: 'ב־{n} שולחנות' },
       confirmed: 'רק מי שאישר הגעה.',
       everyone: 'כולל מי שעוד לא ענה.',
       warn: 'מי שכבר יושב בשולחן שאינו נעול עשוי לעבור מקום.',
       approve: 'להושיב',
       working: 'מחשבים את הסידור…',
-      done: 'הושבו {seated} אנשים.',
+      done: { one: 'הושב אדם אחד.', other: 'הושבו {n} אנשים.' },
       unseated: { one: 'אדם אחד נשאר בלי מקום.', other: '{n} אנשים נשארו בלי מקום.' },
       noTables: 'עוד אין שולחנות. הוסיפו שולחנות ואז אפשר להושיב.',
       noUnits: 'עוד אין את מי להושיב: אף אחד לא אישר הגעה.',

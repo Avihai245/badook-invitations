@@ -23,13 +23,18 @@ export interface ComposerHandle {
 
 /**
  * Where the host writes: one box that grows with the words (a pasted list of two hundred guests is
- * welcome), Enter to send where there is a keyboard and a new line where there is not, and "stop" while
- * the agent is answering. The words stay in the box when they could not be taken.
+ * welcome), Enter to send (a phone's keyboard shows it as "send"; Shift+Enter is a new line), and "stop"
+ * while the agent is answering. The words stay in the box when they could not be taken.
  */
-export const Composer = forwardRef<ComposerHandle, { hint?: string | null }>(function Composer(
-  { hint },
-  ref,
-) {
+export const Composer = forwardRef<
+  ComposerHandle,
+  {
+    /** a line above the box (how to paste a list): it has done its work once something is sent */
+    hint?: string | null;
+    /** the host's words were taken */
+    onSent?: () => void;
+  }
+>(function Composer({ hint, onSent }, ref) {
   const agent = useAgent();
   const { t } = useUi();
   const C = t.agent.composer;
@@ -84,12 +89,13 @@ export const Composer = forwardRef<ComposerHandle, { hint?: string | null }>(fun
     if (agent.send(text, { pasted: pasted.current })) {
       pasted.current = false;
       setText('');
+      onSent?.();
     }
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // Enter sends — also a phone's, whose key says "send" (enterKeyHint); Shift+Enter is a new line, and
+    // an Enter that ends a word being composed (a phone's suggestions, Japanese, Chinese) only ends it
     if (e.key !== 'Enter' || e.shiftKey || composing.current || e.nativeEvent.isComposing) return;
-    // a phone's Enter is a new line (there is a button to send); a keyboard's sends
-    if (window.matchMedia('(pointer: coarse)').matches) return;
     e.preventDefault();
     submit();
   };

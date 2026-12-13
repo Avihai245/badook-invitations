@@ -732,6 +732,9 @@ describe('the prompts', () => {
     expect(text).toContain(`At most ${AGENT.addGuests} rows`);
     expect(text).toContain(`At most ${AGENT.editMax} characters`);
     expect(text).toContain(`at most ${AGENT.arrangeMax} characters`);
+    expect(text).toContain(
+      `at most ${AGENT.newTables} tables in one answer, of at most ${AGENT.tableSeats} seats each`,
+    );
     expect(text).toContain('[[tel1]]');
   });
 

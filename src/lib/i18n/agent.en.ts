@@ -116,6 +116,11 @@ export const agentEn: AgentDict = {
       'I couldn’t find “{name}” on the list. Did you mean “{candidate}”? Write the full name so I know for sure.',
     nobody: 'I couldn’t find guests who match the request.',
     too_many: 'That’s too much for one go. Split the request into a few smaller ones.',
+    /** more tables than one card adds: the card has the most there may be */
+    tablesMany:
+      'Up to {max} tables can be added in one request, so the card has {max}. After you approve, you can ask for the rest.',
+    /** a table larger than a table may be: the card's tables are the largest there may be */
+    tableSeats: 'A table can have up to {max} seats, so each table on the card has {max}.',
     invalid: 'I couldn’t prepare this part. Try putting it another way.',
     bad_phone: 'A phone number has to appear in your message exactly as it is. Write it again.',
     unavailable: 'That can’t be done from the chat right now.',
@@ -234,6 +239,10 @@ export const agentEn: AgentDict = {
     noGroup: 'No group',
     add: {
       title: { one: 'Add 1 guest', other: 'Add {n} guests' },
+      /** after the title, for rows already on the list whose details are updated ("Add 2 guests and update 3") */
+      also: { one: 'and update 1', other: 'and update {n}' },
+      /** the title where no row would be added or updated */
+      none: 'No new guests to add',
       note: 'A guest who’s already on the list isn’t added twice.',
       nothing:
         'Every row is already on the list, or its number belongs to another guest. There’s nothing to add.',
@@ -332,13 +341,17 @@ export const agentEn: AgentDict = {
     },
     auto: {
       title: 'Auto-seat',
-      body: 'The system will seat {units} families ({seats} people) at {tables} tables, by your rules and wishes.',
+      /** {units}, {people} and {tables} are the three entries below, each by its own number */
+      body: 'The system will seat {units} ({people}) at {tables}, by your rules and wishes.',
+      units: { one: 'one family', other: '{n} families' },
+      people: { one: 'one person', other: '{n} people' },
+      tables: { one: 'one table', other: '{n} tables' },
       confirmed: 'Only those who confirmed.',
       everyone: 'Including those who haven’t replied yet.',
       warn: 'Anyone already sitting at a table that isn’t locked may be moved.',
       approve: 'Seat them',
       working: 'Working out the seating…',
-      done: '{seated} people were seated.',
+      done: { one: 'One person was seated.', other: '{n} people were seated.' },
       unseated: { one: 'One person is left without a seat.', other: '{n} people are left without a seat.' },
       noTables: 'No tables yet. Add tables, and then you can seat.',
       noUnits: 'There’s nobody to seat yet: no one has confirmed.',

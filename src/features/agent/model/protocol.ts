@@ -202,7 +202,10 @@ export type DropReason =
   | 'unknown_guest'
   | 'ambiguous_guest'
   | 'nobody'
+  /** more than one card may carry: the card carries the most it may (for tables: AGENT.newTables) */
   | 'too_many'
+  /** a size past what the product takes (a table of more than AGENT.tableSeats seats): the card has the largest */
+  | 'too_large'
   | 'empty'
   | 'invalid'
   | 'bad_phone'

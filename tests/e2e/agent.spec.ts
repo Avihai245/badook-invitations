@@ -308,13 +308,18 @@ test.describe('the smart agent', () => {
     await expect(page.getByRole('heading', { name: 'במה נתחיל?' })).toBeVisible();
     const asked = (await sentToModel()).length;
 
+    // "paste a list" says how, above the box — until the list is sent
+    await page.getByTestId('agent-starters').getByRole('button', { name: 'להדביק רשימת מוזמנים' }).click();
+    const pasteHint = page.getByText('אפשר להדביק כאן רשימה שלמה');
+    await expect(pasteHint).toBeVisible();
+
     // a pasted list: read here, shown to approve — the model is not asked
     const replies = page.getByTestId('agent-reply');
-    await page
-      .getByTestId('agent-input')
-      .fill('משפחת כהן 0501234567 4\nדנה לוי 052-7654321 2\nיוסי פרץ\nחברים מהצבא 0541112233 3');
+    const pasted = 'משפחת כהן 0501234567 4\nדנה לוי 052-7654321 2\nיוסי פרץ\nחברים מהצבא 0541112233 3';
+    await page.getByTestId('agent-input').fill(pasted);
     await page.getByTestId('agent-send').click();
     await expect(replies).toHaveCount(1);
+    await expect(pasteHint).toHaveCount(0);
     const add = card(page, 'add_guests');
     await expect(add).toContainText('הוספת 4 מוזמנים');
     await expect(add).toContainText('משפחת כהן');
@@ -333,6 +338,15 @@ test.describe('the smart agent', () => {
       ['דנה לוי', 'חברים מהצבא', 'יוסי פרץ', 'משפחת כהן'].sort(),
     );
     expect(list.find((g) => g.name === 'משפחת כהן')).toMatchObject({ phone: '+972501234567', party_size: 4 });
+
+    // the same list again: nobody is new — the rows with a phone are updated, and the card says so
+    await page.getByTestId('agent-input').fill(pasted);
+    await page.getByTestId('agent-send').click();
+    await expect(replies).toHaveCount(2);
+    const again = card(page, 'add_guests');
+    await expect(again).toContainText('עדכון 3 מוזמנים');
+    await expect(again).not.toContainText('הוספת 3 מוזמנים');
+    await expect(again.getByTestId('agent-approve')).toContainText('עדכון');
 
     // who hasn't answered: a list, nothing to approve
     await say(page, 'מי לא ענה?');
@@ -431,6 +445,12 @@ test.describe('the smart agent', () => {
     await card(page, 'add_tables').getByTestId('agent-undo').click();
     await expect(card(page, 'add_tables')).toHaveAttribute('data-phase', 'undone', { timeout: 20_000 });
     expect(await tables()).toHaveLength(0);
+    // a table larger than a table may be: offered at the largest, and said — never another size in silence
+    const large = await say(page, 'להוסיף 2 שולחנות של 60');
+    await expect(large.getByTestId('agent-card-add_tables')).toContainText(
+      '2 שולחנות עגולים, 40 מקומות בכל אחד',
+    );
+    await expect(large).toContainText('שולחן יכול להיות עד 40 מקומות');
     await say(page, 'להוסיף 2 שולחנות של 10');
     await approve(page, 'add_tables');
     await done(page, 'add_tables');
@@ -447,6 +467,8 @@ test.describe('the smart agent', () => {
     await open(page, `/app/invitations/${id}/agent`);
     await say(page, 'הושיבו את כולם');
     await expect(card(page, 'auto_seat')).toContainText('הושבה אוטומטית');
+    // one family is "משפחה אחת", not "1 משפחות"
+    await expect(card(page, 'auto_seat')).toContainText('המערכת תושיב משפחה אחת (');
     await approve(page, 'auto_seat');
     await done(page, 'auto_seat');
     const seated = await sql<{ name: string; number: number }>(
@@ -520,12 +542,33 @@ test.describe('the smart agent', () => {
     await expect(page.getByTestId('agent-reply')).toHaveCount(0);
 
     // an ordinary question: an answer, a way to the screen where it is done, and what to ask next
-    const how = await say(page, 'איך שולחים את ההזמנה?');
+    // (sent with the keyboard's Enter, which a phone's keyboard shows as "send")
+    const before = await page.getByTestId('agent-reply').count();
+    await page.getByTestId('agent-input').fill('איך שולחים את ההזמנה?');
+    await page.getByTestId('agent-input').press('Enter');
+    await expect(page.getByTestId('agent-reply')).toHaveCount(before + 1, { timeout: 30_000 });
+    await expect(page.getByTestId('agent-input')).toHaveValue('');
+    const how = page.getByTestId('agent-reply').nth(before);
     await expect(how.getByTestId('agent-card-link')).toContainText('שליחת ההזמנה');
     await expect(how.getByTestId('agent-card-link')).toHaveAttribute(
       'href',
       new RegExp(`/app/invitations/${id}/`),
     );
+
+    // on a phone the event opens over the chat, and the phone's Back closes it (the agent stays)
+    if (mobile) {
+      await page.getByTestId('agent-open-canvas').click();
+      await expect(page.getByTestId('agent-canvas')).toBeVisible();
+      await page.goBack();
+      await expect(page.getByTestId('agent-canvas')).toBeHidden();
+      await expect(page).toHaveURL(new RegExp(`/app/invitations/${id}/agent$`));
+      await expect(page.getByTestId('agent-screen')).toBeVisible();
+      // closed by its own button, as before
+      await page.getByTestId('agent-open-canvas').click();
+      await page.getByTestId('agent-close-canvas').click();
+      await expect(page.getByTestId('agent-canvas')).toBeHidden();
+      await expect(page).toHaveURL(new RegExp(`/app/invitations/${id}/agent$`));
+    }
 
     // back to the event
     await page.getByTestId('agent-back').click();

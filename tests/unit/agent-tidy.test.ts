@@ -19,6 +19,10 @@ import {
   type StartContext,
 } from '@/features/agent/model/tidy';
 import { guestRefs, type WhoGuest } from '@/features/agent/model/who';
+import { scriptedReply } from '@/features/agent/client/AgentProvider';
+import { agentEn } from '@/lib/i18n/agent.en';
+import { agentHe } from '@/lib/i18n/agent.he';
+import { fmt } from '@/lib/i18n/app';
 
 /**
  * The model's answer held to what the product takes (features/agent/model/tidy.ts). Nothing of the
@@ -826,7 +830,7 @@ describe('tidyEvent: the tables', () => {
     ]);
   });
 
-  it('seats are 1 to 40, else ten', () => {
+  it(`seats are 1 to ${AGENT.tableSeats}; past that the largest, and no number is ten`, () => {
     const seats = (n: unknown) =>
       card(tidy({ seating: seating({ tables: 2, seats: n }) }), 'add_tables')!.seats;
     expect([
@@ -834,10 +838,39 @@ describe('tidyEvent: the tables', () => {
       seats(AGENT.tableSeats),
       seats(0),
       seats(AGENT.tableSeats + 1),
+      seats(60),
       seats(-4),
       seats(7.5),
       seats('8'),
-    ]).toEqual([1, 40, 10, 10, 10, 10, 10]);
+    ]).toEqual([1, 40, 10, 40, 40, 10, 10, 10]);
+    // a number that is no size at all (none given) is the default the card shows: nothing to say
+    for (const n of [0, -4, 7.5, '8'])
+      expect(tidy({ seating: seating({ tables: 2, seats: n }) }).dropped).toEqual([]);
+  });
+
+  // "2 שולחנות של 60": never silently made another size — the card has the largest there may be, and
+  // the reply (which spoke of 60) is the device's, which says so
+  it(`a table larger than ${AGENT.tableSeats} seats is offered at ${AGENT.tableSeats}, and said`, () => {
+    const a = tidy({ seating: seating({ tables: 2, seats: 60 }), reply: 'הכנתי 2 שולחנות של 60 לאישור.' });
+    expect(a.cards).toEqual([{ kind: 'add_tables', count: 2, seats: AGENT.tableSeats }]);
+    expect(a.dropped).toEqual([{ kind: 'add_tables', reason: 'too_large' }]);
+    expect(a.scripted).toBe(true);
+    expect(a.reply).toBe('');
+    // exactly the largest fits, and nothing is said
+    const fits = tidy({ seating: seating({ tables: 2, seats: AGENT.tableSeats }) });
+    expect(fits.dropped).toEqual([]);
+    expect(fits.scripted).toBeUndefined();
+    expect(fits.reply).toBe(REPLY);
+  });
+
+  it('too many tables and too large ones: both capped, both said', () => {
+    const a = tidy({ seating: seating({ tables: 50, seats: 60 }) });
+    expect(a.cards).toEqual([{ kind: 'add_tables', count: AGENT.newTables, seats: AGENT.tableSeats }]);
+    expect(a.dropped).toEqual([
+      { kind: 'add_tables', reason: 'too_many' },
+      { kind: 'add_tables', reason: 'too_large' },
+    ]);
+    expect(a.scripted).toBe(true);
   });
 
   it(`never more than ${AGENT.newTables} tables in a card: past that the card is capped and says so`, () => {
@@ -2716,5 +2749,39 @@ describe('tidyStart', () => {
       tidyStart(startAnswer({ reply: 'האתר our-venue.example מתאים?' }), startCtx({ known: WEDDING }))
         .scripted,
     ).toBe(true);
+  });
+});
+
+describe('the device’s words for what was capped (client/AgentProvider.tsx scriptedReply)', () => {
+  const words = (a: AgentAnswer, dict = agentHe) => scriptedReply(a, dict, fmt);
+
+  it(`more than ${AGENT.newTables} tables: the card’s number is said, and that the rest comes after`, () => {
+    const a = tidy({ seating: seating({ tables: 50, seats: 10 }) });
+    expect(words(a)).toBe(
+      `אפשר להוסיף עד ${AGENT.newTables} שולחנות בבקשה אחת, ולכן בכרטיס יש ${AGENT.newTables}. אחרי האישור אפשר לבקש את השאר. ${agentHe.scripted.withCards}`,
+    );
+    expect(words(a, agentEn)).toContain(`Up to ${AGENT.newTables} tables can be added in one request`);
+    // (not the plain "too much for one go", which leaves the host to guess what the card holds)
+    expect(words(a)).not.toContain(agentHe.scripted.too_many);
+  });
+
+  it(`a table of more than ${AGENT.tableSeats} seats: the size on the card is said`, () => {
+    const a = tidy({ seating: seating({ tables: 2, seats: 60 }) });
+    expect(words(a)).toBe(
+      `שולחן יכול להיות עד ${AGENT.tableSeats} מקומות, ולכן בכרטיס כל שולחן הוא של ${AGENT.tableSeats} מקומות. ${agentHe.scripted.withCards}`,
+    );
+    expect(words(a, agentEn)).toBe(
+      `A table can have up to ${AGENT.tableSeats} seats, so each table on the card has ${AGENT.tableSeats}. ${agentEn.scripted.withCards}`,
+    );
+  });
+
+  it('too many of anything else is still the plain words', () => {
+    const many = Array.from({ length: AGENT.addGuests + 1 }, (_, i) => ({
+      name: `אורח ${i + 1}`,
+      phone: '',
+      partySize: 0,
+      group: '',
+    }));
+    expect(words(tidy({ addGuests: many }))).toContain(agentHe.scripted.too_many);
   });
 });

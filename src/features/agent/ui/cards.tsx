@@ -895,13 +895,31 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
     return { ok: true, result: res.result, count: res.result.added + res.result.updated };
   };
   const left = rows.length - sending.length;
+  // the title is what approving does (or did): rows already on the list that bring a phone are updated,
+  // not added — and where every row is left out, nothing is
+  const reading = live || entry.phase === 'working';
+  const done = entry.phase === 'done';
+  const updates = reading
+    ? sending.filter((r) => r.mark === 'exists').length
+    : done
+      ? Number(entry.result?.updated ?? 0)
+      : 0;
+  const adds = reading ? sending.length - updates : done ? Number(entry.result?.added ?? 0) : rows.length;
+  const title =
+    reading && loaded && !sending.length
+      ? G.add.none
+      : !adds && updates
+        ? plural(G.update.title, updates)
+        : updates
+          ? `${plural(G.add.title, adds)} ${plural(G.add.also, updates)}`
+          : plural(G.add.title, adds || rows.length);
   return (
     <Shell
       entry={entry}
       icon={<UserPlus />}
-      title={plural(G.add.title, live ? sending.length || rows.length : rows.length)}
+      title={title}
       approve={approve}
-      approveLabel={G.add.approve}
+      approveLabel={!adds && updates ? G.update.approve : G.add.approve}
       canApprove={loaded && sending.length > 0}
       doneLine={fmt(G.add.done, {
         added: Number(entry.result?.added ?? 0),
@@ -1590,7 +1608,7 @@ function AutoSeatCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'auto_
       workingLabel={T.working}
       doneLine={
         <>
-          {fmt(T.done, { seated: Number(entry.result?.seated ?? 0) })}
+          {plural(T.done, Number(entry.result?.seated ?? 0))}
           {unseated ? <span className="block text-warning">{plural(T.unseated, unseated)}</span> : null}
         </>
       }
@@ -1601,7 +1619,13 @@ function AutoSeatCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'auto_
         <p className="text-[13.5px]">{blocked}</p>
       ) : who ? (
         <>
-          <p className="text-[13.5px]">{fmt(T.body, who)}</p>
+          <p className="text-[13.5px]">
+            {fmt(T.body, {
+              units: plural(T.units, who.units),
+              people: plural(T.people, who.seats),
+              tables: plural(T.tables, who.tables),
+            })}
+          </p>
           <p className="mt-1 text-[13px] text-muted">{card.includePending ? T.everyone : T.confirmed}</p>
           <Note warn>{T.warn}</Note>
         </>
