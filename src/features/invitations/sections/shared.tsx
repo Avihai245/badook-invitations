@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { DecorationSlot, Section } from '../contracts/types';
+import type { DecorationSlot, HHmm, Section } from '../contracts/types';
 import type { RenderContext } from '../renderer/context';
 import type { PanoramaKind } from '../renderer/placeholders';
 import { ScenePanorama } from './panoramas';
@@ -17,6 +17,20 @@ export interface SectionViewProps<S extends Section = Section> {
 /** A node's document path — in the editor (select, outline) and on the review link (comment pins). */
 export const editPath = (ctx: RenderContext, section: Section, sub?: string) =>
   ctx.mode === 'editor' || ctx.review ? `sections.${ctx.indexOf(section)}${sub ? `.${sub}` : ''}` : undefined;
+
+/**
+ * A place's time: its start, or "start – end" when it has an end (venues, where). Each time is its own
+ * isolate, so the range reads in the page's direction and a 12-hour time keeps its day-period word.
+ */
+export function TimeRange({ start, end, ctx }: { start: HHmm; end: HHmm | null; ctx: RenderContext }) {
+  const from = <span dir="auto">{ctx.time(start)}</span>;
+  if (!end) return from;
+  return (
+    <span>
+      {from} – <span dir="auto">{ctx.time(end)}</span>
+    </span>
+  );
+}
 
 export function SecHead({ title, sub, path }: { title: string; sub?: string | null; path?: string }) {
   return (

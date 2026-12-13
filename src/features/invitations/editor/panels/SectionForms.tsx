@@ -331,6 +331,7 @@ function VenuesForm({ base }: { base: string }) {
               <TimeField path={`${p}.startTime`} label={v.startTime} />
               <TimeField path={`${p}.endTime`} label={v.endTime} nullable />
             </div>
+            <p className="-mt-2 text-[12px] text-muted">{v.timeHelp}</p>
             <BoolField path={`${p}.showMap`} label={v.showMap} />
             <fieldset className="flex flex-col gap-2.5">
               <legend className="mb-1.5 text-[13px] font-semibold">{v.buttons}</legend>
@@ -749,16 +750,15 @@ function RsvpForm({ base, section }: { base: string; section: SectionOf<'rsvp'> 
               {q.type === 'select' ? (
                 <fieldset>
                   <legend className="mb-2 text-[13px] font-semibold">{r.options}</legend>
-                  <ListEditor<Option & { id: string }>
+                  <ListEditor<Option>
                     path={`${p}.options`}
                     idBase="option"
+                    idKey="value"
                     min={1}
                     addLabel={r.addOption}
                     summary={(o, n) => o.label[locale]?.trim() || fmt(r.option, { n: n + 1 })}
-                    create={(ids) => {
-                      const value = uniqueId('option', [...ids, ...(q.options ?? []).map((o) => o.value)]);
-                      return { id: value, value, label: {} } as Option & { id: string };
-                    }}
+                    // an option is named by its value: the schema has no id on it
+                    create={(values) => ({ value: uniqueId('option', values), label: {} })}
                     render={(_o, n, op) => (
                       <L10nField path={`${op}.label`} label={fmt(r.option, { n: n + 1 })} />
                     )}

@@ -51,7 +51,7 @@ export function PublishDialog({
   /** publishing moves the row's `updatedAt`: the autosave's next save has to start from the new one */
   onPublished?: (updatedAt: string) => void;
 }) {
-  const { doc, template, meta, setMeta, publicBaseUrl, select, setShowIssues } = useEditor();
+  const { doc, template, meta, setMeta, publicBaseUrl, select, setLocale, setShowIssues } = useEditor();
   const shareAuto = useShareAuto();
   const { t, locale: ui, plural, date } = useUi();
   const { toast } = useToast();
@@ -105,6 +105,9 @@ export function PublishDialog({
     if (!target) return;
     setShowIssues(true);
     onClose();
+    // a text's issue names its language ("missing in Hebrew"): the field opens on that language
+    const lang = LOCALE_SUFFIX.exec(issue.path)?.[1] as Locale | undefined;
+    if (lang && doc.locales.includes(lang)) setLocale(lang);
     select(target, issue.path.replace(LOCALE_SUFFIX, ''));
   };
 

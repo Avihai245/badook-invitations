@@ -3,7 +3,15 @@
 import { useUi } from '@/lib/i18n/client';
 import type { SectionOf } from '../../contracts/types';
 import { CAPS } from '../../contracts/validate';
-import { BoolField, L10nField, PanelCard, SwitchRow, TextField } from '../fields/fields';
+import {
+  BoolField,
+  DateField,
+  L10nField,
+  PanelCard,
+  SwitchRow,
+  TextField,
+  TimeField,
+} from '../fields/fields';
 import { ListEditor } from '../fields/ListEditor';
 import { uniqueId } from '../paths';
 import { useEditor } from '../state/EditorProvider';
@@ -99,6 +107,13 @@ function WhereForm({ base }: { base: string }) {
         help={v.mapsQueryHelp}
         toValue={(s) => (s.trim() ? s : null)}
       />
+      {/* the day and the times the section shows (and the calendar gets), as in the venues */}
+      <DateField path={`${p}.date`} label={v.date} help={v.dateHelp} nullable />
+      <div className="grid grid-cols-2 gap-3">
+        <TimeField path={`${p}.startTime`} label={v.startTime} />
+        <TimeField path={`${p}.endTime`} label={v.endTime} nullable />
+      </div>
+      <p className="-mt-2 text-[12px] text-muted">{v.timeHelp}</p>
       <BoolField path={`${p}.showMap`} label={v.showMap} />
       <fieldset className="flex flex-col gap-2.5">
         <legend className="mb-1.5 text-[13px] font-semibold">{v.buttons}</legend>

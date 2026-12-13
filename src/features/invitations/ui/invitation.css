@@ -4983,7 +4983,8 @@ footer.sec {
   margin: var(--sec-pad) auto 0;
   border-radius: var(--r-media);
 }
-.cine[data-layout='stack'] > .cine-figure + .sec {
+.cine[data-layout='stack'] > .cine-figure + .sec,
+.cine[data-layout='stack'] > .cine-figure + .vn > .sec:first-child {
   padding-top: calc(var(--sec-pad) * 0.55);
 }
 
@@ -5039,14 +5040,17 @@ footer.sec {
     0 2px 22px color-mix(in srgb, var(--scrim) 55%, transparent);
   color: var(--inv-ink);
 }
-.cine[data-on-media] > .sec {
+/* (the venues are one box of their own: .vn) */
+.cine[data-on-media] > .sec,
+.cine[data-on-media] > .vn > .sec {
   text-shadow: var(--cine-shadow);
 }
 .cine[data-on-media] :is(.btn, .card, .form, .cd-cell, input, textarea, select, .dd-menu) {
   text-shadow: none;
 }
 /* a band of media is its own boundary: no divider line or line-art over the picture */
-.cine[data-on-media] > :is(.divider, .deco) {
+.cine[data-on-media] > :is(.divider, .deco),
+.cine[data-on-media] > .vn > .deco {
   display: none;
 }
 .cine-bg {

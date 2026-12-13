@@ -614,6 +614,7 @@ export const editorEn: EditorDict = {
       dateHelp: 'Empty = the event date',
       startTime: 'Start time',
       endTime: 'End time',
+      timeHelp: 'A time that matches the event’s changes along with it',
       showMap: 'Show a map',
       buttons: 'Buttons',
       maps: 'Google Maps',
@@ -737,6 +738,7 @@ export const editorEn: EditorDict = {
       timeFormats: { auto: 'By language', '24h': '24-hour', '12h': '12-hour (AM/PM)' },
       rsvpDeadline: 'RSVP deadline',
       deadlineHelp: 'Event date: {date} · empty = no deadline',
+      deadlineHelpRequired: 'Event date: {date} · the form closes after this day',
       deadlineAfterEvent:
         'Later than the event date ({date}). If the event moved, change its date in “Event details”.',
       deadlinePassed:
@@ -863,6 +865,15 @@ export const editorEn: EditorDict = {
       pendingChanges: 'There are unpublished changes — the link shows the previous version.',
     },
   },
+  /** the live tokens a text may hold, named under its field */
+  liveTokens: {
+    help: 'Filled in automatically: {list}',
+    primary: 'the first name',
+    secondary: 'the second name',
+    date: 'the event’s date',
+    hebrewDate: 'the Hebrew date',
+    deadline: 'the RSVP deadline',
+  },
   list: {
     add: 'Add',
     empty: 'No items yet',
@@ -877,6 +888,14 @@ export const editorEn: EditorDict = {
     expand: 'Expand',
     collapse: 'Collapse',
     max: 'Up to {max}',
+    dnd: {
+      instructions:
+        'To move an item: press Space or Enter, move it with the arrow keys, then press Space or Enter again to drop it. Esc cancels.',
+      picked: 'Picked up {name}.',
+      over: '{name} is at position {n} of {total}.',
+      dropped: '{name} was dropped at position {n} of {total}.',
+      cancelled: 'Move cancelled. {name} is back in its place.',
+    },
   },
   upload: {
     imageOrVideo: 'Upload a photo or video',

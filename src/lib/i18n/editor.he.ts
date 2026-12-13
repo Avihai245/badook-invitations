@@ -609,6 +609,7 @@ export const editorHe = {
       dateHelp: 'ריק = תאריך האירוע',
       startTime: 'שעת התחלה',
       endTime: 'שעת סיום',
+      timeHelp: 'שעה זהה לשעת האירוע משתנה יחד איתה',
       showMap: 'הצגת מפה',
       buttons: 'כפתורים',
       maps: 'Google Maps',
@@ -732,6 +733,7 @@ export const editorHe = {
       timeFormats: { auto: 'לפי השפה', '24h': '24 שעות', '12h': '12 שעות (AM/PM)' },
       rsvpDeadline: 'תאריך אחרון לאישור הגעה',
       deadlineHelp: 'תאריך האירוע: {date} · ריק = בלי תאריך אחרון',
+      deadlineHelpRequired: 'תאריך האירוע: {date} · אחרי התאריך הזה הטופס נסגר',
       deadlineAfterEvent: 'מאוחר מתאריך האירוע ({date}). אם האירוע זז — משנים את התאריך ב"פרטי האירוע".',
       deadlinePassed:
         'התאריך הזה כבר עבר — האורחים רואים הודעת סגירה במקום טופס אישור ההגעה. כדי לפתוח: בוחרים תאריך עתידי או מוחקים אותו.',
@@ -856,6 +858,15 @@ export const editorHe = {
       pendingChanges: 'יש שינויים שעוד לא פורסמו — הקישור מציג את הגרסה הקודמת.',
     },
   },
+  /** the live tokens a text may hold, named under its field */
+  liveTokens: {
+    help: 'מתחלף אוטומטית: {list}',
+    primary: 'השם הראשון',
+    secondary: 'השם השני',
+    date: 'תאריך האירוע',
+    hebrewDate: 'התאריך העברי',
+    deadline: 'התאריך האחרון לאישור הגעה',
+  },
   list: {
     add: 'הוספה',
     empty: 'עוד אין פריטים',
@@ -870,6 +881,14 @@ export const editorHe = {
     expand: 'פתיחה',
     collapse: 'סגירה',
     max: 'אפשר עד {max}',
+    dnd: {
+      instructions:
+        'כדי להזיז פריט: לחצו רווח או Enter, הזיזו עם החצים, ולחצו שוב רווח או Enter כדי להניח. Esc מבטל.',
+      picked: 'הרמתם את {name}.',
+      over: '{name} במקום {n} מתוך {total}.',
+      dropped: '{name} הונח במקום {n} מתוך {total}.',
+      cancelled: 'ההזזה בוטלה. {name} חזר למקומו.',
+    },
   },
   upload: {
     imageOrVideo: 'העלאת תמונה או וידאו',

@@ -3,11 +3,14 @@
 import {
   DndContext,
   KeyboardSensor,
+  MeasuringStrategy,
   PointerSensor,
   closestCenter,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -106,6 +109,34 @@ export function ListEditor<T extends object>({
     setOpen((s) => new Set(s).add(idOf(copy)));
   };
   const move = (from: number, to: number) => apply((d) => moveAt(d, path, from, to), null);
+  // an open item closes while it moves: the keyboard steps by the items' heights, and an open one is tall
+  const onDragStart = ({ active }: DragStartEvent) =>
+    setOpen((s) => {
+      if (!s.has(String(active.id))) return s;
+      const next = new Set(s);
+      next.delete(String(active.id));
+      return next;
+    });
+  // a screen reader hears the item's name and place, in the page's language (not dnd-kit's ids)
+  const indexOf = (id: string | number) => items.findIndex((i) => idOf(i) === String(id));
+  const nameOf = (id: string | number) => {
+    const index = indexOf(id);
+    if (index < 0) return '';
+    const s = summary(items[index]!, index);
+    return typeof s === 'string' && s.trim() ? s : fmt(l.item, { n: index + 1 });
+  };
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => fmt(l.dnd.picked, { name: nameOf(active.id) }),
+    onDragOver: ({ active, over }) =>
+      over
+        ? fmt(l.dnd.over, { name: nameOf(active.id), n: indexOf(over.id) + 1, total: items.length })
+        : undefined,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? fmt(l.dnd.dropped, { name: nameOf(active.id), n: indexOf(over.id) + 1, total: items.length })
+        : undefined,
+    onDragCancel: ({ active }) => fmt(l.dnd.cancelled, { name: nameOf(active.id) }),
+  };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     const from = items.findIndex((i) => idOf(i) === active.id);
@@ -117,7 +148,20 @@ export function ListEditor<T extends object>({
   return (
     <div className="flex flex-col gap-2">
       {items.length ? (
-        <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: { draggable: l.dnd.instructions },
+            // its live region beside the page, not inside the list (a list holds items only)
+            container: typeof document === 'undefined' ? undefined : document.body,
+          }}
+        >
           <SortableContext items={items.map(idOf)} strategy={verticalListSortingStrategy}>
             <ul className="flex flex-col gap-2">
               {items.map((item, index) => (

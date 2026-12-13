@@ -34,6 +34,7 @@ import { monogramCap, visibleGlyphCount } from '../../lib/text';
 import { timezoneOptions } from '../../lib/timezones';
 import { templateFileUrl, withStartAt } from '../../renderer/assets';
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
+import { setEventTime } from '../event-time';
 import { openPublishDialog } from '../events';
 import {
   BoolField,
@@ -671,9 +672,19 @@ function EventPanel() {
       </PanelCard>
       <PanelCard title={e.cards.when}>
         <DateField path="event.date" label={f.event.date} />
+        {/* the venues and the "where" place at the event's times move along (event-time.ts) */}
         <div className="grid grid-cols-2 gap-3">
-          <TimeField path="event.startTime" label={f.event.startTime} />
-          <TimeField path="event.endTime" label={f.event.endTime} nullable />
+          <TimeField
+            path="event.startTime"
+            label={f.event.startTime}
+            onValueChange={(v) => v && apply((d) => setEventTime(d, 'startTime', v), 'event.startTime')}
+          />
+          <TimeField
+            path="event.endTime"
+            label={f.event.endTime}
+            nullable
+            onValueChange={(v) => apply((d) => setEventTime(d, 'endTime', v), 'event.endTime')}
+          />
         </div>
         <p className="-mt-2 text-[12px] text-muted">{f.event.endTimeHelp}</p>
         <Field label={f.event.timezone}>

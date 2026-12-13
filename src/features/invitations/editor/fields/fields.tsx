@@ -31,7 +31,7 @@ import { HHMM_RE } from '../../contracts/schemas';
 import type { InvitationDocument, L10n, Locale, Section } from '../../contracts/types';
 import { LOCALES, dirOf } from '../../contracts/types';
 import { todayIn, type Issue } from '../../contracts/validate';
-import { cappedLength } from '../../lib/l10n';
+import { TEXT_TOKENS, cappedLength } from '../../lib/l10n';
 import { getAt } from '../paths';
 import { useEditor } from '../state/EditorProvider';
 import { useMachineText } from '../translations';
@@ -270,6 +270,11 @@ export function L10nField({
       maxLength={maxLength ?? (cap ? cap * 2 : 300)}
     />
   );
+  // the live tokens in the text, named ("{date} = the event's date"): a host could break one unawares
+  const tokens = TEXT_TOKENS.filter((k) => text.includes(`{${k}}`));
+  const tokenHelp = tokens.length
+    ? fmt(e.liveTokens.help, { list: tokens.map((k) => `{${k}} = ${e.liveTokens[k]}`).join(' · ') })
+    : null;
   const autoHelp = auto ? (
     isAuto ? (
       <span className="inline-flex items-start gap-1.5" data-auto-text="">
@@ -327,7 +332,7 @@ export function L10nField({
               </button>
             </span>
           ) : (
-            (autoHelp ?? help)
+            (autoHelp ?? help ?? tokenHelp)
           )
         }
         error={error}
@@ -484,6 +489,8 @@ export function RsvpDeadlineField() {
   useEffect(() => setToday(todayIn(doc.timezone, Date.now())), [doc.timezone]);
   const after = deadline !== null && deadline > doc.event.date;
   const passed = deadline !== null && today !== null && deadline < today;
+  // while guests can answer, the form needs a day to close on: the date can be changed, not cleared
+  const required = doc.sections.some((s) => s.type === 'rsvp' && s.enabled);
   return (
     <DateField
       path="event.rsvpDeadline"
@@ -494,32 +501,38 @@ export function RsvpDeadlineField() {
         ) : passed ? (
           <span className="text-warning">{ev.deadlinePassed}</span>
         ) : (
-          fmt(ev.deadlineHelp, { date: eventDate })
+          fmt(required ? ev.deadlineHelpRequired : ev.deadlineHelp, { date: eventDate })
         )
       }
-      nullable
+      nullable={!required}
     />
   );
 }
 
-/** Native time input (HH:mm, 24h value); an empty value is `null` when `nullable`. */
+/**
+ * Native time input (HH:mm, 24h value); an empty value is `null` when `nullable`. `onValueChange`
+ * replaces the plain set, for a time other values follow (the event's: event-time.ts).
+ */
 export function TimeField({
   path,
   label,
   help,
   nullable = false,
   className,
+  onValueChange,
 }: {
   path: string;
   label: string;
   help?: ReactNode;
   nullable?: boolean;
   className?: string;
+  onValueChange?: (value: string | null) => void;
 }) {
   const { doc, update } = useEditor();
   const stored = (getAt(doc, path) as string | null) ?? '';
   const [draft, setDraft] = useState(stored);
   useEffect(() => setDraft(stored), [stored]);
+  const set = onValueChange ?? ((v: string | null) => update(path, v));
   return (
     <FieldFrame path={path} label={label} className={className}>
       <Field label={label} help={help}>
@@ -531,8 +544,8 @@ export function TimeField({
           onChange={(ev) => {
             const v = ev.target.value;
             setDraft(v);
-            if (HHMM_RE.test(v)) update(path, v);
-            else if (!v && nullable) update(path, null);
+            if (HHMM_RE.test(v)) set(v);
+            else if (!v && nullable) set(null);
           }}
           onBlur={() => setDraft(stored)}
         />
@@ -753,9 +766,11 @@ export function useFocusRequest(container: RefObject<HTMLElement | null>) {
         if (!el) continue;
         handled.current = focusRequest.nonce;
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        el.querySelector<HTMLElement>('input, textarea, select, button[role="switch"], button')?.focus({
-          preventScroll: true,
-        });
+        // the field's own box first: a text's language tabs come before it (beside its label)
+        const control =
+          el.querySelector<HTMLElement>('input:not([type="hidden"]):not([hidden]), textarea, select') ??
+          el.querySelector<HTMLElement>('button[role="switch"], button');
+        control?.focus({ preventScroll: true });
         return;
       }
     });

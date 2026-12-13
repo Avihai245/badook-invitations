@@ -3,7 +3,7 @@ import { DAY_MONTH_YEAR, formatDate } from '../../lib/dates';
 import { googleMapsEmbedUrl, googleMapsUrl, hasLocation, wazeUrl } from '../../lib/maps';
 import { calendarLabels, calendarLinks } from '../../renderer/calendar-event';
 import { Icon } from '../../ui/Icon';
-import { editPath, iv, type SectionViewProps } from '../shared';
+import { TimeRange, editPath, iv, type SectionViewProps } from '../shared';
 import { CalendarMenu } from '../venues/CalendarMenu.client';
 import { MapEmbed } from '../venues/MapEmbed.client';
 
@@ -41,7 +41,7 @@ export function WhereView({ section, ctx }: SectionViewProps<SectionOf<'where'>>
           <span className="sep" aria-hidden="true" />
           <span>{formatDate(date, ctx.locale, DAY_MONTH_YEAR)}</span>
           <span className="sep" aria-hidden="true" />
-          <span dir="auto">{ctx.time(v.startTime)}</span>
+          <TimeRange start={v.startTime} end={v.endTime} ctx={ctx} />
         </p>
         {v.showMap && located ? (
           <MapEmbed
