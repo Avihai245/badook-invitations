@@ -12,6 +12,8 @@ import type { ChatMessage } from '../model/digest';
  */
 
 export interface AgentAiConfig {
+  /** whose API answers: Anthropic's Messages API (the default) or OpenAI's Chat Completions */
+  provider?: 'anthropic' | 'openai';
   apiKey: string;
   model: string;
   apiBase: string;
@@ -54,10 +56,22 @@ interface MessagesResponse {
   request_id?: string;
 }
 
-const state = { noFormat: new Set<string>(), noEffort: false };
+const state = {
+  noFormat: new Set<string>(),
+  noEffort: false,
+  // OpenAI's own: what its models refused, apart from Anthropic's (a deployment may hold both keys)
+  openai: {
+    noFormat: new Set<string>(),
+    noEffort: false,
+    tokenParam: null as 'max_tokens' | 'max_completion_tokens' | null,
+  },
+};
 export const resetAgentAiState = () => {
   state.noFormat.clear();
   state.noEffort = false;
+  state.openai.noFormat.clear();
+  state.openai.noEffort = false;
+  state.openai.tokenParam = null;
 };
 
 function parseJson(text: string): unknown {
@@ -80,6 +94,7 @@ export async function askAgent(
   config: AgentAiConfig,
   fetchImpl: typeof fetch = fetch,
 ): Promise<AskAgentResult> {
+  if (config.provider === 'openai') return askOpenAi(input, config, fetchImpl);
   const deadline = Date.now() + input.budgetMs;
   const [first, ...rest] = input.messages;
   if (!first || first.role !== 'user') return { status: 'error', error: 'failed' };
@@ -199,6 +214,163 @@ export async function askAgent(
     }
     last = { status: 'error', error: body?.stop_reason === 'max_tokens' ? 'cut_short' : 'not_json' };
     // an answer that ran out of room would run out again
+    if (last.error === 'cut_short') break;
+  }
+  return last;
+}
+
+interface ChatCompletionResponse {
+  choices?: {
+    message?: { content?: string | null; refusal?: string | null };
+    finish_reason?: string;
+  }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
+  };
+  error?: { type?: string; code?: string; message?: string };
+}
+
+/**
+ * OpenAI's room for an answer: on its reasoning models (gpt-5 and the o-series) the cap counts the
+ * reasoning too, so it is wider than Anthropic's, where thinking is not asked for.
+ */
+const OPENAI_MAX_TOKENS = AGENT.maxTokens * 2;
+
+/** The token cap's name: gpt-4* and gpt-3.5* take max_tokens, the reasoning families the other (as support/chat.ts guesses). */
+const openAiTokenParam = (model: string): 'max_tokens' | 'max_completion_tokens' =>
+  /^(gpt-4|gpt-3\.5)/i.test(model) ? 'max_tokens' : 'max_completion_tokens';
+
+/**
+ * The same call over OpenAI's Chat Completions API: the rules as the system message, the state and the
+ * first message as the first user message (OpenAI caches a long shared prefix on its own), one JSON
+ * answer in the schema (strict structured output; the schema is written for it). Same budget, same two
+ * attempts, same results; what a model refused (the format, the reasoning effort, the token parameter's
+ * name) is remembered per server, apart from Anthropic's.
+ */
+async function askOpenAi(
+  input: AskAgentInput,
+  config: AgentAiConfig,
+  fetchImpl: typeof fetch,
+): Promise<AskAgentResult> {
+  const deadline = Date.now() + input.budgetMs;
+  const [first, ...rest] = input.messages;
+  if (!first || first.role !== 'user') return { status: 'error', error: 'failed' };
+  const known = state.openai;
+  let last: AskAgentResult = { status: 'error', error: 'failed' };
+  let fallbacks = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const left = deadline - Date.now();
+    if (left < AGENT.minAttemptMs) {
+      if (attempt === 0) last = { status: 'error', error: 'timeout' };
+      break;
+    }
+    const structured = !known.noFormat.has(input.profile);
+    // only the reasoning families take the setting; another model is told once and remembered
+    const effort = !known.noEffort && /^(gpt-5|o\d)/i.test(config.model);
+    const tokenParam = known.tokenParam ?? openAiTokenParam(config.model);
+    let res: Response;
+    try {
+      res = await fetchImpl(`${config.apiBase}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
+        body: JSON.stringify({
+          model: config.model,
+          [tokenParam]: OPENAI_MAX_TOKENS,
+          messages: [
+            { role: 'system', content: input.system },
+            // without the structured format the shape has to be spelled out (and json_object mode
+            // wants the word JSON in the conversation)
+            ...(structured
+              ? []
+              : [
+                  {
+                    role: 'system',
+                    content: `Answer with one JSON object only, no other text, exactly in this JSON Schema:\n${JSON.stringify(input.schema)}`,
+                  },
+                ]),
+            { role: 'user', content: `${input.state}\n\n${first.content}` },
+            ...rest.map((m) => ({ role: m.role, content: m.content })),
+          ],
+          response_format: structured
+            ? {
+                type: 'json_schema',
+                json_schema: { name: `agent_${input.profile}`, strict: true, schema: input.schema },
+              }
+            : { type: 'json_object' },
+          ...(effort ? { reasoning_effort: 'low' } : {}),
+        }),
+        signal: AbortSignal.timeout(left),
+      });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      last = {
+        status: 'error',
+        error: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'failed',
+      };
+      if (last.error === 'timeout') break;
+      continue;
+    }
+    const body = (await res.json().catch(() => null)) as ChatCompletionResponse | null;
+    if (!res.ok) {
+      const message = body?.error?.message ?? '';
+      console.error(
+        `[agent] model ${res.status} ${body?.error?.type ?? body?.error?.code ?? ''} (${input.profile}, openai): ${message.slice(0, 240)}`,
+      );
+      last = { status: 'error', error: 'failed' };
+      // a refused setting is asked again without it, a few times at most (never without end)
+      if (res.status === 400 && fallbacks < 3) {
+        const other = tokenParam === 'max_tokens' ? 'max_completion_tokens' : 'max_tokens';
+        if (message.includes(tokenParam) && message.includes(other)) {
+          known.tokenParam = other;
+          fallbacks++;
+          attempt--;
+          continue;
+        }
+        if (effort && /reasoning_effort|reasoning\.effort/i.test(message)) {
+          known.noEffort = true;
+          fallbacks++;
+          attempt--;
+          continue;
+        }
+        if (
+          structured &&
+          !/\bmessages?[.[ :]/i.test(message) &&
+          /response_format|json_schema|structured output|schema/i.test(message)
+        ) {
+          known.noFormat.add(input.profile);
+          fallbacks++;
+          attempt--;
+          continue;
+        }
+      }
+      if (res.status === 429 || res.status >= 500) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      break;
+    }
+    const choice = Array.isArray(body?.choices) ? body.choices[0] : undefined;
+    if (choice?.message?.refusal) return { status: 'refused' };
+    const text = typeof choice?.message?.content === 'string' ? choice.message.content : '';
+    const json = parseJson(text);
+    if (json !== undefined) {
+      const u = body?.usage;
+      return {
+        status: 'ok',
+        json,
+        usage: u
+          ? {
+              input: u.prompt_tokens ?? 0,
+              output: u.completion_tokens ?? 0,
+              cacheRead: u.prompt_tokens_details?.cached_tokens ?? 0,
+              cacheWrite: 0,
+            }
+          : null,
+      };
+    }
+    last = { status: 'error', error: choice?.finish_reason === 'length' ? 'cut_short' : 'not_json' };
     if (last.error === 'cut_short') break;
   }
   return last;

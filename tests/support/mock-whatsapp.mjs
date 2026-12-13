@@ -106,6 +106,77 @@ const ANSWERS = [
   },
 ];
 
+/**
+ * OpenAI's Chat Completions (POST /v1/chat/completions): the smart agent on OpenAI's key — the same
+ * reader as above, answered in OpenAI's shape. Anything else here is not expected: a 404.
+ */
+async function answerChatCompletions(req, res) {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  let body = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    // not JSON
+  }
+  const opening = textOf(body?.messages?.find((m) => m.role === 'system')?.content);
+  if (opening.startsWith('You run an event for its host')) return answerAgent(res, body, 'event', 'openai');
+  if (opening.startsWith('You start a new event for its host'))
+    return answerAgent(res, body, 'start', 'openai');
+  // the tools that read the host's words (the editor's and the seating's): the Messages API's stand-ins
+  // above, asked in their shape and answered back in OpenAI's
+  const system = (body?.messages ?? []).filter((m) => m.role === 'system').map((m) => textOf(m.content));
+  const handler = opening.startsWith('You help a host seat')
+    ? answerSeating
+    : opening.startsWith('You arrange the tables')
+      ? answerArrange
+      : opening.startsWith('You edit a digital invitation')
+        ? answerAssist
+        : null;
+  if (!handler)
+    return json(res, 404, { error: { message: 'Unknown request', type: 'invalid_request_error' } });
+  const asMessages = {
+    model: body.model,
+    system: system[0],
+    messages: body.messages.filter((m) => m.role !== 'system'),
+    ...(body.response_format?.type === 'json_schema'
+      ? {
+          output_config: { format: { type: 'json_schema', schema: body.response_format.json_schema.schema } },
+        }
+      : {}),
+  };
+  let status = 200;
+  const back = {
+    get destroyed() {
+      return res.destroyed;
+    },
+    writeHead(code) {
+      status = code;
+    },
+    end(text) {
+      const out = JSON.parse(String(text ?? '{}'));
+      if (status !== 200)
+        return json(res, status, {
+          error: { message: out.error?.message ?? 'error', type: out.error?.type },
+        });
+      const content = (out.content ?? []).map((b) => (b.type === 'text' ? b.text : '')).join('');
+      return json(res, 200, {
+        id: `chatcmpl_e2e_${Date.now()}`,
+        object: 'chat.completion',
+        model: body.model,
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content, refusal: null },
+            finish_reason: out.stop_reason === 'max_tokens' ? 'length' : 'stop',
+          },
+        ],
+      });
+    },
+  };
+  return handler(back, asMessages);
+}
+
 async function answerAi(req, res) {
   if (req.headers['x-api-key'] !== aiKey)
     return json(res, 401, {
@@ -384,7 +455,7 @@ function agentStartAnswer(host) {
   };
 }
 
-async function answerAgent(res, body, profile) {
+async function answerAgent(res, body, profile, provider = 'anthropic') {
   const last = body.messages?.at(-1);
   const whole = textOf(last?.content);
   const host = whole.includes("The host's message:\n")
@@ -392,10 +463,17 @@ async function answerAgent(res, body, profile) {
     : whole.trim();
   agentAiRequests.push({
     profile,
+    provider,
     model: body.model,
-    structured: !!body.output_config?.format,
-    system: body.system.map((b) => b.text),
-    messages: body.messages.map((m) => ({ role: m.role, content: textOf(m.content) })),
+    structured:
+      provider === 'openai' ? body.response_format?.type === 'json_schema' : !!body.output_config?.format,
+    system:
+      provider === 'openai'
+        ? body.messages.filter((m) => m.role === 'system').map((m) => textOf(m.content))
+        : body.system.map((b) => b.text),
+    messages: body.messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({ role: m.role, content: textOf(m.content) })),
     host,
   });
   if (last?.role !== 'user' || body.stream)
@@ -408,6 +486,20 @@ async function answerAgent(res, body, profile) {
   if (/לאט|slow/i.test(host)) await new Promise((r) => setTimeout(r, 4000));
   if (res.destroyed) return;
   const out = profile === 'event' ? agentEventAnswer(host) : agentStartAnswer(host);
+  if (provider === 'openai')
+    return json(res, 200, {
+      id: `chatcmpl_e2e_agent_${agentAiRequests.length}`,
+      object: 'chat.completion',
+      model: body.model,
+      choices: [
+        {
+          index: 0,
+          message: { role: 'assistant', content: JSON.stringify(out), refusal: null },
+          finish_reason: 'stop',
+        },
+      ],
+      usage: { prompt_tokens: 2400, completion_tokens: 160, prompt_tokens_details: { cached_tokens: 2000 } },
+    });
   return json(res, 200, {
     id: `msg_e2e_agent_${agentAiRequests.length}`,
     type: 'message',
@@ -839,6 +931,8 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/__ai/assist') return json(res, 200, assistAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/art') return json(res, 200, artAiRequests);
   if (req.method === 'POST' && url.pathname === '/v1/messages') return answerAi(req, res);
+  if (req.method === 'POST' && url.pathname === '/v1/chat/completions')
+    return answerChatCompletions(req, res);
   if (req.method === 'GET' && url.pathname === '/__ai/images') return json(res, 200, imageRequests);
   if (url.pathname.startsWith('/v1/responses')) return answerImages(req, res, url);
   const match = url.pathname.match(/^\/v[\d.]+\/(\d+)\/messages$/);
