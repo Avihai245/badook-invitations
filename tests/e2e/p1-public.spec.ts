@@ -282,6 +282,79 @@ test.describe('RSVP', () => {
     ]);
   });
 
+  test('editing a reply after the hosts changed the form: what it no longer asks is left out, the edit goes through', async ({
+    page,
+  }, testInfo) => {
+    await asGuest(page);
+    // a copy of noa-and-itay that now asks no children, takes up to 2 adults and no longer offers "vegan"
+    const slug = `changed-${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    await query(
+      `insert into invitations (owner_id, template_id, slug, status, event_type, draft, published, published_at)
+       select owner_id, template_id, $1, 'published', event_type, draft,
+         jsonb_set(jsonb_set(published, '{share,slug}', to_jsonb($1::text)), '{sections}', (
+           select jsonb_agg(case when s->>'type' = 'rsvp'
+             then jsonb_set(s, '{data}', jsonb_set((s->'data') || '{"askChildren":false,"maxAdults":2}',
+               '{dietary,options}', '["none","vegetarian","nut_allergy","other_allergy"]'))
+             else s end order by i)
+           from jsonb_array_elements(published->'sections') with ordinality as t(s, i))),
+         now()
+       from invitations where slug = 'noa-and-itay'`,
+      [slug],
+    );
+    // what the browser kept of a reply sent while the form still asked for them
+    const last = `E2e${testInfo.project.name}${randomUUID().slice(0, 6)}`;
+    const person = (firstName: string, dietary: string[] = []) => ({ firstName, lastName: last, dietary });
+    const kept = JSON.stringify({
+      responseId: randomUUID(),
+      editToken: `e2e-changed-form-${randomUUID()}`,
+      draft: {
+        attending: true,
+        answers: { shuttle: 'tlv' },
+        message: null,
+        adults: [
+          { ...person('דנה', ['vegetarian', 'vegan']), phone: '050-123-4567' },
+          person('תום', ['vegan']),
+          person('רוני'),
+        ],
+        children: [{ fullName: 'נועם', age: 6, dietary: ['kids_meal'] }],
+      },
+    });
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+      key: `rsvp:${slug}`,
+      value: kept,
+    });
+    await open(page, `/i/${slug}?open=1`);
+    const form = page.locator('.form');
+    await form.locator('.replied button').click();
+    await expect(form.locator('[id$="-a0.lastName"]')).toHaveValue(last);
+    await expect(form.locator('.srow')).toHaveCount(1);
+    await expect(form.locator('.srow output')).toHaveText('2');
+    await expect(form.locator('[id$="-a2.firstName"]')).toHaveCount(0);
+    await expect(form.locator('[id$="-c0.fullName"]')).toHaveCount(0);
+    await expect(form.locator('input[data-diet][value="vegan"]')).toHaveCount(0);
+    await form.locator('button.btn-primary').click();
+    await expect(page.locator('.success[role="status"]')).toBeVisible({ timeout: 10_000 });
+    const rows = await query(
+      `select r.adults_count, r.children_count, r.answers,
+          (select jsonb_agg(jsonb_build_object('name', a.first_name, 'dietary', a.dietary) order by a.position)
+             from rsvp_attendees a where a.response_id = r.id) attendees
+         from rsvp_responses r join invitations i on i.id = r.invitation_id
+        where i.slug = $1`,
+      [slug],
+    );
+    expect(rows).toEqual([
+      {
+        adults_count: 2,
+        children_count: 0,
+        answers: { shuttle: 'tlv' },
+        attendees: [
+          { name: 'דנה', dietary: ['vegetarian'] },
+          { name: 'תום', dietary: [] },
+        ],
+      },
+    ]);
+  });
+
   test('the fresh thank-you: its calendar menu lies over "edit my reply" — Google opens, the form stays closed', async ({
     page,
   }, testInfo) => {

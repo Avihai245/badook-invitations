@@ -5,7 +5,11 @@ import { dictEntries, t } from '@/features/invitations/i18n/dictionary';
 import { setGuest } from '@/features/invitations/renderer/guest.client';
 import { LOCALES } from '@/features/invitations/contracts/types';
 import { RSVP_NOTES, showsAnswersNote } from '@/features/invitations/sections/rsvp/notes';
-import { RsvpForm, type RsvpFormConfig } from '@/features/invitations/sections/rsvp/RsvpForm.client';
+import {
+  RsvpForm,
+  fitStoredReply,
+  type RsvpFormConfig,
+} from '@/features/invitations/sections/rsvp/RsvpForm.client';
 import { RSVP_KEYS } from '@/features/invitations/sections/rsvp/strings';
 
 // The guest's side of the RSVP form: where a reply is remembered, the site's samples, the privacy note.
@@ -133,6 +137,239 @@ describe('RSVP form', () => {
     expect(JSON.parse(window.localStorage.getItem('rsvp:shared-browser')!)).toMatchObject({
       responseId: 'r-general',
     });
+  });
+});
+
+// A guest answered, then the hosts changed the form (no children, fewer adults, a dietary option or a
+// question taken away). Editing the reply refills only what the form still asks; and a refusal on a
+// field the form doesn't show (a page opened before the change) is said by Send, never silent.
+type Draft = Parameters<typeof fitStoredReply>[0];
+type Form = Parameters<typeof fitStoredReply>[1];
+
+const answeredYes: Draft = {
+  attending: true,
+  answers: { shuttle: 'tlv', parking: true, gone: 'x' },
+  message: 'מזל טוב',
+  adults: [
+    { fullName: 'דנה לוי', phone: '0501234567', dietary: ['vegan', 'nut_allergy'], dietaryNotes: 'קשיו' },
+    { fullName: 'תום לוי', dietary: ['vegan', 'other_allergy'], dietaryNotes: 'סומסום' },
+    { fullName: 'רוני לוי', dietary: ['none'] },
+  ],
+  children: [
+    { fullName: 'נועם', age: 6, dietary: ['kids_meal'] },
+    { fullName: 'מאיה', age: 3 },
+  ],
+};
+const asked: Form = {
+  askChildren: true,
+  maxAdults: 4,
+  maxChildren: 4,
+  nameFormat: 'full',
+  dietary: {
+    enabled: true,
+    options: ['none', 'vegan', 'nut_allergy', 'other_allergy', 'kids_meal'],
+    note: null,
+  },
+  customQuestions: [
+    {
+      id: 'shuttle',
+      type: 'select',
+      required: false,
+      label: 'הסעה?',
+      options: [
+        { value: 'jlm', label: 'ירושלים' },
+        { value: 'tlv', label: 'תל אביב' },
+      ],
+    },
+    { id: 'parking', type: 'boolean', required: false, label: 'חניה?' },
+  ],
+};
+const fitted = (over: Partial<Form>, party: number | null = null) => {
+  const d = fitStoredReply(answeredYes, { ...asked, ...over }, party);
+  if (!d.attending) throw new Error('a yes stays a yes');
+  return d;
+};
+
+describe('fitting a stored reply to the form as it is now', () => {
+  it('keeps a reply that still fits as it was (answers to questions that are gone dropped)', () => {
+    const d = fitted({});
+    expect(d.adults).toEqual(answeredYes.attending && answeredYes.adults);
+    expect(d.children).toEqual([
+      { fullName: 'נועם', age: 6, dietary: ['kids_meal'] },
+      { fullName: 'מאיה', age: 3, dietary: [] },
+    ]);
+    expect(d.answers).toEqual({ shuttle: 'tlv', parking: true });
+    expect(d.message).toBe('מזל טוב');
+  });
+
+  it('caps the adults at the new maximum and drops the children once they are not asked', () => {
+    const d = fitted({ maxAdults: 2, askChildren: false, maxChildren: 0 });
+    expect(d.adults.map((p) => p.fullName)).toEqual(['דנה לוי', 'תום לוי']);
+    expect(d.children).toEqual([]);
+  });
+
+  it('caps the children at the new maximum; a personal link at the people the guest was invited with', () => {
+    expect(fitted({ maxChildren: 1 }).children.map((c) => c.fullName)).toEqual(['נועם']);
+    // invited as 4: the 3 adults first, then one child
+    const four = fitted({}, 4);
+    expect([four.adults.length, four.children.length]).toEqual([3, 1]);
+    const two = fitted({}, 2);
+    expect([two.adults.length, two.children.length]).toEqual([2, 0]);
+  });
+
+  it('drops dietary choices no longer offered — all of them once not asked — and allergy notes with their allergy', () => {
+    const d = fitted({ dietary: { enabled: true, options: ['none', 'nut_allergy'], note: null } });
+    expect(d.adults.map((p) => [p.dietary, p.dietaryNotes])).toEqual([
+      [['nut_allergy'], 'קשיו'],
+      [[], undefined],
+      [['none'], undefined],
+    ]);
+    expect(d.children.map((c) => c.dietary)).toEqual([[], []]);
+    const off = fitted({ dietary: { enabled: false, options: asked.dietary.options, note: null } });
+    expect([...off.adults, ...off.children].every((p) => !p.dietary?.length && !p.dietaryNotes)).toBe(true);
+  });
+
+  it('drops answers that no longer fit their question: an option taken away, another kind of question', () => {
+    const d = fitted({
+      customQuestions: [
+        {
+          id: 'shuttle',
+          type: 'select',
+          required: true,
+          label: 'הסעה?',
+          options: [{ value: 'jlm', label: 'ירושלים' }],
+        },
+        { id: 'parking', type: 'text', required: false, label: 'חניה?' },
+      ],
+    });
+    expect(d.answers).toEqual({});
+  });
+
+  it('carries a name across a change of name format', () => {
+    expect(fitted({ nameFormat: 'split' }).adults[0]).toMatchObject({ firstName: 'דנה', lastName: 'לוי' });
+    const split: Draft = { ...answeredYes, adults: [{ firstName: 'דנה', lastName: 'לוי' }] } as Draft;
+    const back = fitStoredReply(split, asked);
+    expect(back.attending && back.adults[0]?.fullName).toBe('דנה לוי');
+  });
+
+  it('a decline keeps its contact', () => {
+    const no: Draft = {
+      attending: false,
+      answers: {},
+      message: null,
+      contact: { fullName: 'דנה', phone: '050' },
+    };
+    expect(fitStoredReply(no, { ...asked, askChildren: false })).toEqual(no);
+  });
+});
+
+describe('RSVP form: editing a reply after the hosts changed the form', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  const remember = (slug: string, draft: Draft) =>
+    window.localStorage.setItem(
+      `rsvp:${slug}`,
+      JSON.stringify({ responseId: 'r-1', editToken: 'edit-token-0123456789', draft }),
+    );
+  const send = async () => {
+    now += 10_000;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: t('he', 'rsvp.submit') }));
+    });
+  };
+
+  it('refills only what the form still asks, and the edit goes through', async () => {
+    remember('changed-form', answeredYes);
+    answer({ ok: true, responseId: 'r-1', editToken: 'edit-token-0123456789' });
+    render(
+      <RsvpForm
+        config={{
+          ...config('changed-form'),
+          perAttendeeDetails: true,
+          maxAdults: 2,
+          askChildren: false,
+          dietary: { enabled: true, options: ['none', 'nut_allergy'], note: null },
+          customQuestions: [{ id: 'parking', type: 'boolean', required: false, label: 'חניה?' }],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: t('he', 'rsvp.alreadyReplied') }));
+    // two adults' cards, no child's card, no chip the form doesn't offer
+    expect(document.querySelectorAll('.person')).toHaveLength(2);
+    expect(screen.queryByText(t('he', 'rsvp.child', { n: 1 }))).toBeNull();
+    expect(document.querySelector('input[value="vegan"]')).toBeNull();
+    expect(screen.getByDisplayValue('קשיו')).toBeTruthy();
+    await send();
+    expect(await screen.findByText('תודה, נתראה!')).toBeTruthy();
+    expect(sent[0]).toMatchObject({
+      editToken: 'edit-token-0123456789',
+      answers: { parking: true },
+      children: [],
+    });
+    const adults = sent[0]!.adults as { fullName: string; dietary: string[] }[];
+    expect(adults.map((p) => [p.fullName, p.dietary])).toEqual([
+      ['דנה לוי', ['nut_allergy']],
+      ['תום לוי', []],
+    ]);
+  });
+
+  it('a refusal on something no field shows (the page opened before the change) is said by Send', async () => {
+    answer({ ok: false, code: 'invalid', fieldErrors: { children: 'שדה חובה', 'a0.dietary': 'שדה חובה' } });
+    render(<RsvpForm config={config('stale-page')} />);
+    await replyYes('דנה לוי');
+    const alert = screen.getByTestId('rsvp-form-error');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toBe(t('he', 'rsvp.error.changed'));
+    expect(screen.queryByText('תודה, נתראה!')).toBeNull();
+    // a refusal the form can show stays at its field, without the message
+    answer({ ok: false, code: 'invalid', fieldErrors: { 'a0.phone': t('he', 'rsvp.error.phone') } });
+    await send();
+    expect(screen.queryByTestId('rsvp-form-error')).toBeNull();
+    const phone = screen.getByLabelText(new RegExp(t('he', 'rsvp.phone')));
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(phone.getAttribute('aria-describedby')!)?.textContent).toBe(
+      t('he', 'rsvp.error.phone'),
+    );
+  });
+});
+
+describe('RSVP form: the custom questions', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('a required question says so like every other field, and answering it clears the error', async () => {
+    answer({ ok: true, responseId: 'r-q', editToken: 'q-token-0123456789' });
+    render(
+      <RsvpForm
+        config={{
+          ...config('questions'),
+          customQuestions: [
+            { id: 'song', type: 'text', required: true, label: 'איזה שיר?' },
+            { id: 'parking', type: 'boolean', required: true, label: 'צריכים חניה?' },
+          ],
+        }}
+      />,
+    );
+    await replyYes('דנה לוי');
+    expect(sent).toHaveLength(0);
+    const song = screen.getByLabelText(/איזה שיר/);
+    const parking = screen.getByLabelText(/צריכים חניה/);
+    for (const el of [song, parking]) {
+      expect(el.getAttribute('aria-invalid')).toBe('true');
+      const msg = document.getElementById(el.getAttribute('aria-describedby')!);
+      expect(msg?.getAttribute('role')).toBe('alert');
+      expect(msg?.textContent).toBe(t('he', 'rsvp.error.required'));
+    }
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    fireEvent.change(song, { target: { value: 'Hallelujah' } });
+    expect(song.getAttribute('aria-invalid')).toBeNull();
+    expect(song.getAttribute('aria-describedby')).toBeNull();
+    fireEvent.click(parking);
+    expect(parking.getAttribute('aria-invalid')).toBeNull();
+    expect(document.querySelector('.field.err')).toBeNull();
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
   });
 });
 
