@@ -1,0 +1,46 @@
+'use client';
+
+import { useEffect } from 'react';
+import { SECTION_JUMP_ATTR } from './home-boot';
+
+/** Takes the attribute off once a frame has been drawn with it, so each section's real size is kept. */
+function release() {
+  const root = document.documentElement;
+  // the size a section keeps (contain-intrinsic-size: auto) is recorded when a frame is drawn
+  requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute(SECTION_JUMP_ATTR)));
+}
+
+/**
+ * Links to the home page's sections (#pricing) land on them. The sections below the first screen are
+ * laid out only near the screen, the others by an estimate (site.css .site-deferred), so a jump landed
+ * where the estimates put the section, and it slid away as the ones above took their real size. While
+ * the browser jumps, every section is laid out (SECTION_JUMP_ATTR), and each keeps its size after.
+ * An address that comes with a #section gets the attribute in <head> (home-boot.ts) until it loads.
+ */
+export function SectionJump() {
+  useEffect(() => {
+    if (document.documentElement.hasAttribute(SECTION_JUMP_ATTR)) {
+      if (document.readyState === 'complete') release();
+      else window.addEventListener('load', release, { once: true });
+    }
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest('a[href*="#"]') : null;
+      if (!(link instanceof HTMLAnchorElement) || link.hash.length < 2) return;
+      // this page only: another page is a new load, which <head> takes care of
+      if (link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search)
+        return;
+      const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      // a section above the deferred ones (the sample) is where the estimates don't reach
+      if (!target?.closest('.site-deferred')) return;
+      document.documentElement.setAttribute(SECTION_JUMP_ATTR, '');
+      release();
+    };
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('load', release);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
+  return null;
+}

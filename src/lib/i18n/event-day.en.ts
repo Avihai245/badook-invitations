@@ -148,6 +148,15 @@ export const eventDayEn: EventDayDict = {
       one: 'Send the family its new table from your WhatsApp',
       other: 'Send the {n} families their new table from your WhatsApp',
     },
+    notSent: {
+      one: 'The new table wasn’t sent to 1 family',
+      other: 'The new table wasn’t sent to {n} families',
+    },
+    onTheWay: {
+      one: 'The new table goes out to 1 family within a few minutes',
+      other: 'The new table goes out to {n} families within a few minutes',
+    },
+    failedHint: 'See why under “{button}”, and send it from your own WhatsApp from there.',
     none: 'No message sent: the family has no mobile number on the list.',
     credits: 'Not enough credits to send. You can send it from your own WhatsApp.',
   },
@@ -248,7 +257,7 @@ export const eventDayEn: EventDayDict = {
     sendAllHint:
       'From {brand}’s official number, 1 credit per family. Families without a mobile, or who asked not to get messages, are left out.',
     sendNone: 'Nobody to send to right now',
-    cost: '{n} credits · balance {credits}',
+    cost: { one: '1 credit · balance {credits}', other: '{n} credits · balance {credits}' },
     unlimited: 'The platform’s admins send without credits',
     notReady:
       'Sending from the official WhatsApp number isn’t approved by WhatsApp yet. Meanwhile, send from your own WhatsApp (the button by each family) and print table cards.',
@@ -267,7 +276,17 @@ export const eventDayEn: EventDayDict = {
       'A card per family with its name and table number, A–Z or by table, for the table at the entrance.',
     sending: 'Sending…',
     sent: { one: 'Sent to 1 family', other: 'Sent to {n} families' },
-    waiting: '{n} more messages go out within a few minutes.',
+    notSent: { one: 'Not sent to 1 family', other: 'Not sent to {n} families' },
+    onTheWay: { one: 'The message goes out within a few minutes', other: '{n} messages go out within a few minutes' },
+    waiting: { one: '1 more message goes out within a few minutes', other: '{n} more messages go out within a few minutes' },
+    refunded: { one: 'The credit was returned', other: 'The credits were returned' },
+    failure: {
+      timeout: 'WhatsApp didn’t confirm it. You can send it again',
+      optedOut: 'Asked not to get WhatsApp messages',
+      notOnWhatsapp: 'The number isn’t on WhatsApp',
+      limited: 'WhatsApp held the message back. Try again tomorrow, or send it from your own WhatsApp',
+      other: 'WhatsApp didn’t deliver the message',
+    },
     marked: { one: '1 family marked', other: '{n} families marked' },
     skipped: 'Not sent: {reasons}',
     reasons: {

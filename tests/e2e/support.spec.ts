@@ -163,6 +163,36 @@ test.describe('the support assistant', () => {
     await input.press('Enter');
     await expect(chat.getByText(/סליחה, לא הצלחתי לענות כרגע/)).toBeVisible();
     await expect(chat.getByRole('button', { name: 'שליחה' })).toBeVisible();
+    // the contact form under its name, never a raw address in the Hebrew text
+    await expect(chat.getByRole('link', { name: 'טופס יצירת הקשר' })).toHaveAttribute('href', '/contact');
+    await expect(chat.getByRole('log')).not.toContainText('http');
+  });
+
+  test('"new conversation" while an answer is written starts clean; a reload mid-answer keeps the question', async ({
+    page,
+  }) => {
+    await signUp(page);
+    await openAssistant(page);
+    const chat = page.getByTestId('support-chat');
+    const input = chat.getByRole('textbox', { name: 'כתבו שאלה…' });
+    await input.fill('תשובה ארוכה בבקשה');
+    await input.press('Enter');
+    await expect(chat.getByText('זו שורה מספר 1 בתשובה ארוכה.')).toBeVisible();
+    await chat.getByRole('button', { name: 'שיחה חדשה' }).click();
+    await expect(chat.getByRole('log')).not.toContainText('זו שורה מספר');
+    await expect(chat.getByText('התשובה נעצרה.')).toHaveCount(0);
+    await expect(chat.getByRole('button', { name: 'איך יוצרים הזמנה ראשונה?' })).toBeVisible();
+    await expect(chat.getByRole('button', { name: 'שיחה חדשה' })).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem('badook:support'))).toBeNull();
+
+    await input.fill('עוד תשובה ארוכה');
+    await input.press('Enter');
+    await expect(chat.getByText('זו שורה מספר 1 בתשובה ארוכה.')).toBeVisible();
+    await page.reload();
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    await openAssistant(page);
+    await expect(chat.getByRole('log').getByText('עוד תשובה ארוכה', { exact: true })).toBeVisible();
+    await expect(chat.getByText('התשובה נעצרה.')).toBeVisible();
   });
 
   test('in the app: from the floating button, the "?" explanations and the editor, with that screen’s suggestions', async ({
@@ -203,7 +233,11 @@ test.describe('the support assistant', () => {
     // the editor: a small round button in the preview's corner (and its bar — phones: the ⋯ menu); a
     // new conversation there suggests editor questions
     await open(page, `/app/invitations/${id}/edit`);
-    await expect(page.getByTestId('support-launcher')).toHaveAttribute('data-compact', '');
+    const round = page.getByTestId('support-launcher');
+    await expect(round).toHaveAttribute('data-compact', '');
+    // named for the help panel it opens; on a phone it stays off the form (the top bar has help)
+    await expect(round).toHaveAttribute('aria-label', 'צריכים עזרה?');
+    if (testInfo.project.name === 'mobile') await expect(round).toBeHidden();
     if (testInfo.project.name === 'mobile') {
       await page.getByRole('button', { name: 'פעולות נוספות' }).click();
       await page.getByRole('menuitem', { name: 'עזרה: שאלו את העוזר' }).click();

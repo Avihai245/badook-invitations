@@ -41,6 +41,7 @@ import { Petals } from '@/features/site/Petals';
 import { PlanCards } from '@/features/site/PlanCards';
 import { Reveal } from '@/features/site/Reveal';
 import { RevealWatcher } from '@/features/site/RevealWatcher.client';
+import { SectionJump } from '@/features/site/home/SectionJump.client';
 import { SampleShowcase } from '@/features/site/SampleShowcase.client';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { SiteFooter } from '@/features/site/SiteFooter';
@@ -173,6 +174,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <RevealWatcher />
+      <SectionJump />
       <SiteHeader overHero />
 
       <main id="main" className="flex-1">

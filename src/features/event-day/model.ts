@@ -140,6 +140,33 @@ export interface NoticeRow {
   told: Told | null;
   /** a message is on its way */
   queued: boolean;
+  /** the last message to it failed (WhatsApp's reason), and nothing was told or sent since */
+  failed?: { error: string | null; at: string } | null;
+}
+
+/** A table message WhatsApp didn't take (its credit went back): the family, the reason, when it was queued. */
+export interface FailedNotice {
+  unitId: string;
+  error: string | null;
+  at: string;
+}
+
+/**
+ * Marks the families whose last message failed. The database's list leaves failed messages out, so
+ * without this such a family just looks never told. A failure counts until something newer is told
+ * or on its way.
+ */
+export function withFailures(rows: NoticeRow[], failures: readonly FailedNotice[]): NoticeRow[] {
+  const last = new Map<string, FailedNotice>();
+  for (const f of failures) {
+    const seen = last.get(f.unitId);
+    if (!seen || Date.parse(f.at) > Date.parse(seen.at)) last.set(f.unitId, f);
+  }
+  return rows.map((r) => {
+    const f = last.get(r.unitId);
+    if (!f || r.queued || (r.told && Date.parse(r.told.at) >= Date.parse(f.at))) return r;
+    return { ...r, failed: { error: f.error, at: f.at } };
+  });
 }
 
 // ─── reading the database's answers ─────────────────────────────────────────────────────────────

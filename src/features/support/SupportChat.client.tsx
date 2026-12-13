@@ -230,7 +230,9 @@ function Inline({
       const to = supportLink(trimmed, invitationId);
       // a page of this site, as a bare path or a full address: linked under the screen's name, never
       // shown as a path or an address
-      const name = to ? supportPageName(internalPath(trimmed) ?? trimmed, locale === 'en' ? 'en' : 'he') : null;
+      const name = to
+        ? supportPageName(internalPath(trimmed) ?? trimmed, locale === 'en' ? 'en' : 'he')
+        : null;
       parts.push(to ? link(to, name ?? <bdi dir="ltr">{trimmed}</bdi>, at) : trimmed);
       if (trimmed.length < raw.length) parts.push(raw.slice(trimmed.length));
     } else parts.push(whole);

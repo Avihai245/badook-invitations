@@ -10,7 +10,7 @@ import { siteHe } from '@/lib/i18n/site.he';
 vi.mock('@/features/site/SiteFooter', () => ({ SiteFooter: () => null }));
 vi.mock('@/features/site/SiteHeader.client', () => ({ SiteHeader: () => null }));
 
-import { LegalContent } from '@/features/legal/LegalPage';
+import { LegalContent, withLinks } from '@/features/legal/LegalPage';
 import { isLegalDocKey, legalHref, legalVersionHref } from '@/features/legal/links';
 import { legalReadiness } from '@/features/legal/readiness';
 import { LEGAL_VERSIONS, versionInForce, visibleVersions } from '@/features/legal/registry';
@@ -335,5 +335,68 @@ describe('documents agree with each other and with the product', () => {
   it('the cookie policy lists the gallery storage the code uses', () => {
     for (const key of ['badook-gallery:uploader', 'badook-gallery:name', 'badook-gallery:asked'])
       expect(en('cookies')).toContain(key);
+  });
+});
+
+describe('the page', () => {
+  const page = (doc: LegalDoc, l: 'he' | 'en', version: string) =>
+    renderToStaticMarkup(
+      <LegalContent
+        t={{ site: l === 'he' ? siteHe : siteEn } as never}
+        doc={doc}
+        context={ctx(l, { version })}
+      />,
+    );
+  const plain = (html: string) =>
+    html
+      .replace(/<[^>]+>/g, '')
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+
+  it('keeps its whole table of contents in reach on a short window: no taller than the window, with its own scroll', () => {
+    const html = page(v2('privacy').build(ctx('he')), 'he', '2');
+    const box = /<nav aria-label="[^"]*" class="max-lg:hidden"><div class="([^"]*)"/.exec(html)?.[1] ?? '';
+    expect(box).toContain('sticky');
+    expect(box).toMatch(/max-h-\[calc\(100dvh-\d+rem\)\]/);
+    expect(box).toContain('overflow-y-auto');
+  });
+
+  it('links the contact form in every contact section, version 1 included, without changing a word', () => {
+    let checked = 0;
+    for (const key of LEGAL_DOC_KEYS)
+      for (const v of LEGAL_VERSIONS[key])
+        for (const l of ['he', 'en'] as const) {
+          const doc = v.build(ctx(l, { version: v.version }));
+          const contact = doc.sections.find((s) => s.id === 'contact');
+          if (!contact) continue;
+          const html = page(doc, l, v.version);
+          const from = html.indexOf('<section id="contact"');
+          const section = html.slice(from, html.indexOf('</section>', from));
+          const words = l === 'he' ? 'טופס יצירת הקשר' : 'contact form';
+          expect(section, `${key} v${v.version} ${l}`).toMatch(
+            new RegExp(`<a [^>]*href="/contact"[^>]*>${words}</a>`),
+          );
+          // one link, in the contact section only (the same words elsewhere stay as they are)
+          expect(html.split('href="/contact"').length - 1, `${key} v${v.version} ${l}`).toBe(1);
+          // the words as they were: the section's text with the link taken away
+          for (const block of contact.body)
+            if (typeof block === 'string') expect(plain(section)).toContain(block);
+          checked++;
+        }
+    // version 1's terms, privacy and accessibility, and version 2's six documents, in both languages
+    expect(checked).toBe(18);
+  });
+
+  it('links only the first words it finds, and leaves a text without them as it is', () => {
+    const links = [{ words: 'contact form', href: '/contact' }];
+    expect(withLinks('Write to us.', links)).toBe('Write to us.');
+    expect(withLinks('Use the contact form.')).toBe('Use the contact form.');
+    const html = renderToStaticMarkup(<p>{withLinks('The contact form, or the contact form.', links)}</p>);
+    expect(html).toBe(
+      '<p>The <a class="font-semibold underline underline-offset-2" href="/contact">contact form</a>, or the contact form.</p>',
+    );
   });
 });
