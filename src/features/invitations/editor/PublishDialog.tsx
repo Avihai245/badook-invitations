@@ -24,7 +24,7 @@ import { HelpFor } from '../app/HelpFor';
 import { posterColors } from '../app/poster';
 import { nativeName } from '../lib/locales';
 import { hostsText, issueText, sectionName } from './fields/fields';
-import { useShareAuto } from './panels/ShareCard';
+import { useShareAuto, useShareImage } from './panels/ShareCard';
 import { issueTarget } from './issues';
 import { useEditor } from './state/EditorProvider';
 import { useTranslations } from './translations';
@@ -53,6 +53,8 @@ export function PublishDialog({
 }) {
   const { doc, template, meta, setMeta, publicBaseUrl, select, setLocale, setShowIssues } = useEditor();
   const shareAuto = useShareAuto();
+  // the image WhatsApp will show with the link (the one the share screen shows)
+  const shareImage = useShareImage(doc.defaultLocale);
   const { t, locale: ui, plural, date } = useUi();
   const { toast } = useToast();
   const e = t.editor;
@@ -367,14 +369,21 @@ export function PublishDialog({
             dir={RTL_LOCALES.includes(doc.defaultLocale) ? 'rtl' : 'ltr'}
           >
             <div className="overflow-hidden rounded-[8px] bg-white/70">
-              <div className="grid h-[120px] place-items-center" style={{ background: colors.background }}>
-                <span
-                  className="grid size-12 place-items-center rounded-full text-[11px] font-bold text-black/35 shadow-md"
-                  style={{ background: colors.seal }}
-                >
-                  <bdi>{doc.cover.monogram?.[doc.defaultLocale] ?? ''}</bdi>
-                </span>
-              </div>
+              {shareImage.image ? (
+                <img
+                  src={shareImage.image}
+                  alt=""
+                  className="block aspect-[1200/630] w-full object-cover"
+                  data-testid="publish-card-image"
+                />
+              ) : (
+                // until the real image is drawn: the invitation's colours, not a picture of their own
+                <div
+                  className="aspect-[1200/630] w-full motion-safe:animate-pulse"
+                  style={{ background: colors.background }}
+                  aria-hidden
+                />
+              )}
               <div className="px-2.5 py-2" lang={doc.defaultLocale}>
                 <div className="truncate text-[13px] font-semibold text-[#111]">{cardTitle}</div>
                 <div className="truncate text-[12px] text-[#555]">{cardDescription}</div>

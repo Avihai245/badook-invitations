@@ -463,6 +463,12 @@ test.describe('from the list to publishing, a premium design, a wrong address', 
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     const dialog = page.getByRole('dialog', { name: 'פרסום ההזמנה' });
     await expect(dialog).toBeVisible();
+    // the link card shows the image WhatsApp will show (the share screen's), not a drawing of its own
+    await expect(dialog.getByTestId('publish-card-image')).toHaveAttribute(
+      'src',
+      /\/api\/invitations\/[^/]+\/share-image\?lang=he/,
+      { timeout: 20_000 },
+    );
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 

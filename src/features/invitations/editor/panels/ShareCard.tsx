@@ -43,9 +43,13 @@ function imageKey(doc: InvitationDocument): string {
   return (h >>> 0).toString(36);
 }
 
-/** The generated link-preview image of the saved draft, refreshed (after a save) when what it shows changes. */
-function useGeneratedImage(enabled: boolean) {
-  const { doc, meta, locale } = useEditor();
+/**
+ * The generated link-preview image of the saved draft, refreshed (after a save) when what it shows changes.
+ * `lang`: the language it is drawn in (the field's editing language unless given).
+ */
+function useGeneratedImage(enabled: boolean, lang?: Locale) {
+  const { doc, meta, locale: editing } = useEditor();
+  const locale = lang ?? editing;
   // the latest save function, without restarting the wait when it changes
   const save = useFlush();
   const flush = useRef(save);
@@ -95,6 +99,19 @@ function useGeneratedImage(enabled: boolean) {
   }, [src, attempt]);
 
   return { ready, state, retry: () => setAttempt((n) => n + 1) };
+}
+
+/**
+ * The image guests get with the link, in `lang`: the host's own picture, else the one made from the
+ * invitation (null until it is drawn). The publish window shows the same card as the share field.
+ */
+export function useShareImage(lang: Locale): { image: string | null; loading: boolean } {
+  const { doc, assetUrl } = useEditor();
+  const own = doc.share.ogImage;
+  const generated = useGeneratedImage(!own, lang);
+  return own
+    ? { image: assetUrl(own) ?? null, loading: false }
+    : { image: generated.ready, loading: generated.state === 'loading' };
 }
 
 /**
