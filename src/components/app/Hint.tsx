@@ -140,7 +140,8 @@ export function Hint({
 
 /**
  * An ⓘ that explains a number or a word on the screen. Opens with a tap, a click or the keyboard — a
- * tooltip (<Hint>) opens on hover and focus only, so on a phone a tap on it showed nothing.
+ * tooltip (<Hint>) opens on hover and focus only, so on a phone a tap on it showed nothing. The bubble
+ * is a dialog named like its button, and its text is the dialog's description.
  */
 export function InfoTip({
   text,
@@ -149,17 +150,22 @@ export function InfoTip({
   testId,
 }: {
   text: ReactNode;
-  /** the button's accessible name, short ("explanation"): the text itself is what opens */
+  /**
+   * the button's accessible name, short, and what it explains ("Explanation: the score"), so that
+   * two ⓘ on one screen don't share a name; the text itself is what opens
+   */
   label: string;
   className?: string;
   testId?: string;
 }) {
   const dir = useDir();
+  const id = useId();
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
         <button
           type="button"
+          id={`${id}-trigger`}
           aria-label={label}
           data-testid={testId}
           className={cn(
