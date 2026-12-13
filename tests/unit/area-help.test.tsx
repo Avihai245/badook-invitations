@@ -235,9 +235,10 @@ describe('Esc on the seating screen', () => {
     expect(screen.queryByRole('dialog', { name: 'מה כל כפתור עושה' })).toBeNull();
     expect(back).not.toHaveBeenCalled();
 
+    // the bubble takes its Esc wherever the focus is (here: none, the key comes from <body>)
     fireEvent.click(screen.getByRole('button', { name: 'הסבר: גם מי שעוד לא ענו' }));
     expect(screen.getByRole('dialog', { name: 'הסבר: גם מי שעוד לא ענו' })).toBeTruthy();
-    esc();
+    esc(document.body);
     expect(screen.queryByRole('dialog', { name: 'הסבר: גם מי שעוד לא ענו' })).toBeNull();
     expect(back).not.toHaveBeenCalled();
 

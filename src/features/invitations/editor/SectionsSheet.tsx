@@ -22,7 +22,7 @@ export function SectionsSheet({
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {/* the rail's "?" cards keep "in the guide" and "ask the assistant": the sheet closes first, so
           the help panel isn't left behind its overlay, where a tap on it would only close the sheet */}
-      <ModalScope>
+      <ModalScope handOff={() => onOpenChange(false)}>
         <RadixDialog.Portal>
           {/* The sheet is inside the overlay, as in components/app/Dialog: the overlay is what locks the
               page's scroll, and only what is under it in the React tree — the "add section" list and the

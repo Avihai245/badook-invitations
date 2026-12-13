@@ -106,7 +106,9 @@ export function EditorShell({
     if (desktop) return;
     const root = document.documentElement;
     root.style.setProperty(TOAST_BOTTOM, TAB_BAR_HEIGHT);
-    return () => root.style.removeProperty(TOAST_BOTTOM);
+    return () => {
+      root.style.removeProperty(TOAST_BOTTOM);
+    };
   }, [desktop]);
   // The drawers (versions, comments) open from the top bar, not from a trigger of their own: closing
   // one gives the focus back to the button it came from (a pin's: the preview it was in).
