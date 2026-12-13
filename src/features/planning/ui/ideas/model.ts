@@ -150,22 +150,52 @@ export function localIdea(
   };
 }
 
-/** The fields to send to put a deleted card back as it was (Undo). */
-export function restorePatch(idea: PlanIdea): IdeaPatchInput {
-  return {
-    id: idea.id,
-    type: idea.type,
-    title: idea.title,
-    body: idea.body,
-    url: idea.url,
-    ogPreview: idea.ogPreview,
-    imagePath: idea.imagePath,
-    color: idea.color,
-    tags: idea.tags,
-    pinned: idea.pinned,
-    items: idea.items,
-    sort: idea.sort,
-  };
+// ─── link previews the board reads by itself ────────────────────────────────────────────────────
+
+/**
+ * For how long after a link card is made the board reads its page by itself: a link added somewhere
+ * else (the quick-add) has no preview yet. After that only a change of its address reads it again.
+ */
+export const AUTO_PREVIEW_MS = 10 * 60 * 1000;
+
+const triedKey = (planId: string) => `planning:ideas-preview-tried:${planId}`;
+
+/**
+ * The link cards of an event whose page this browser read in the last ten minutes (whatever came of it),
+ * by id, with when: across reloads and tabs, so the board does not read a page that could not be read
+ * again on every visit. What is older is forgotten (and dropped from the storage).
+ */
+export function readTried(storage: Storage | null, planId: string, now: number): Map<string, number> {
+  const tried = new Map<string, number>();
+  try {
+    const raw = storage?.getItem(triedKey(planId));
+    if (!raw) return tried;
+    const saved: unknown = JSON.parse(raw);
+    let stale = !saved || typeof saved !== 'object' || Array.isArray(saved);
+    if (!stale)
+      for (const [id, at] of Object.entries(saved as Record<string, unknown>))
+        if (typeof at === 'number' && at <= now && now - at < AUTO_PREVIEW_MS) tried.set(id, at);
+        else stale = true;
+    if (stale) {
+      if (tried.size) storage?.setItem(triedKey(planId), JSON.stringify(Object.fromEntries(tried)));
+      else storage?.removeItem(triedKey(planId));
+    }
+  } catch {
+    // unreadable or refused: nothing is remembered, and the board reads a page at most once a visit
+  }
+  return tried;
+}
+
+/** Remembers that this browser read the page of a link card now (see readTried). */
+export function rememberTried(storage: Storage | null, planId: string, id: string, now: number): void {
+  if (!storage) return;
+  const tried = readTried(storage, planId, now);
+  tried.set(id, now);
+  try {
+    storage.setItem(triedKey(planId), JSON.stringify(Object.fromEntries(tried)));
+  } catch {
+    // full or refused: remembered for this visit only
+  }
 }
 
 // ─── turning a card into something ──────────────────────────────────────────────────────────────

@@ -142,8 +142,11 @@ export function IdeaEditor({
         </>
       }
     >
+      {/* the board checks the address itself (and adds the https:// a bare "example.com" lacks): the
+          browser's own check would block such an address with a bubble of its own */}
       <form
         id="idea-editor"
+        noValidate
         className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
@@ -181,9 +184,10 @@ export function IdeaEditor({
           <Field label={E.url} help={E.urlHint} error={urlBad ? E.urlInvalid : undefined}>
             <Input
               dir="ltr"
-              type="url"
               inputMode="url"
               autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder={E.urlPlaceholder}
               value={draft.url}
               onChange={(e) => set('url', e.target.value)}

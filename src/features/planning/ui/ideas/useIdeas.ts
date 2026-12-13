@@ -6,8 +6,18 @@ import { useUi } from '@/lib/i18n/client';
 import type { OgPreview, PlanIdea } from '../../model/plan';
 import type { ConvertKind, IdeaPatchInput } from '../../model/schemas-ideas';
 import { usePlan } from '../PlanProvider';
+import { DELETE_UNDO_MS, useDeferredDelete } from '../useDeferredDelete';
 import { readApi, uploadIdeaImage } from './api';
-import { byBoard, hasPreview, localIdea, newId, restorePatch, type Composed } from './model';
+import {
+  AUTO_PREVIEW_MS,
+  byBoard,
+  hasPreview,
+  localIdea,
+  newId,
+  readTried,
+  rememberTried,
+  type Composed,
+} from './model';
 
 /** The fields of a card the board changes (the same names as the API's). */
 export type IdeaFields = Partial<
@@ -44,10 +54,23 @@ interface Answer {
   created?: { taskId?: string; vendorId?: string; itemId?: string };
 }
 
+type PreviewAnswer = { preview?: OgPreview; code?: string };
+
+/** This browser's own storage, where it has one (not in a private window that refuses it). */
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Everything the ideas board does to the plan: each change shows at once (an optimistic patch of the
  * plan's view), is sent to the API, and is taken back with a message when it did not go through. Link
  * previews and pictures are read quietly (they are not changes, so the "all changes saved" line stays).
+ * A delete waits out its Undo window before it is sent (see useDeferredDelete), so Undo puts the card
+ * back exactly as it was, with its links to what it became.
  */
 export function useIdeas() {
   const plan = usePlan();
@@ -69,7 +92,7 @@ export function useIdeas() {
   const [names, setNames] = useState<Record<string, string>>({});
   const asked = useRef(new Set<string>());
   const retried = useRef(new Set<string>());
-  /** link cards whose page was read (or tried) in this visit */
+  /** link cards whose page was read (or tried) in this visit (and see readTried for earlier visits) */
   const tried = useRef(new Set<string>());
 
   const put = useCallback(
@@ -131,22 +154,33 @@ export function useIdeas() {
     [T.toast.saveFailed, failed, find, plan, put],
   );
 
-  /** Reads the page of a link card and keeps what it offers on the card. */
+  /**
+   * Reads the page of a link card and keeps what it offers on the card. The host hears of a page that
+   * could not be read only when they asked for it (adding the link, changing its address), not when the
+   * board read it by itself (`auto`). A read is remembered on this browser, whatever came of it, so a page
+   * that cannot be read is not read again by itself on the next visit.
+   */
   const loadPreview = useCallback(
-    async (id: string, url: string, started?: Promise<{ preview?: OgPreview; code?: string } | null>) => {
+    async (
+      id: string,
+      url: string,
+      { started, auto = false }: { started?: Promise<PreviewAnswer | null>; auto?: boolean } = {},
+    ) => {
       tried.current.add(id);
       setPreviewing((s) => new Set(s).add(id));
       try {
         const answer =
           (await started) ??
-          (await readApi<{ preview?: OgPreview; code?: string }>(plan.id, '/ideas/preview', { url }).then(
-            (r) => (r.ok ? r.body : { code: r.body?.code ?? 'failed' }),
+          (await readApi<PreviewAnswer>(plan.id, '/ideas/preview', { url }).then((r) =>
+            r.ok ? r.body : { code: r.body?.code ?? 'failed' },
           ));
+        rememberTried(browserStorage(), plan.id, id, Date.now());
         const preview = answer?.preview;
         if (hasPreview(preview ?? null)) {
           // only if the card is still there with this address
           if (find(id)?.url === url) await save(id, { ogPreview: preview });
-        } else toast({ title: answer?.code === 'rate_limited' ? T.preview.limit : T.preview.failed });
+        } else if (!auto)
+          toast({ title: answer?.code === 'rate_limited' ? T.preview.limit : T.preview.failed });
       } finally {
         setPreviewing((s) => {
           const next = new Set(s);
@@ -181,7 +215,7 @@ export function useIdeas() {
       const url = fields.type === 'link' && fields.url ? fields.url : null;
       // the preview is read while the card is saved
       const started = url
-        ? readApi<{ preview?: OgPreview; code?: string }>(plan.id, '/ideas/preview', { url }).then((r) =>
+        ? readApi<PreviewAnswer>(plan.id, '/ideas/preview', { url }).then((r) =>
             r.ok ? r.body : { code: r.body?.code ?? 'failed' },
           )
         : undefined;
@@ -191,7 +225,7 @@ export function useIdeas() {
       }
       const idea = await create(fields, id);
       if (url) {
-        if (idea) await loadPreview(id, url, started);
+        if (idea) await loadPreview(id, url, { started });
         else
           setPreviewing((s) => {
             const next = new Set(s);
@@ -223,39 +257,21 @@ export function useIdeas() {
     [loadPreview, save],
   );
 
-  /** Deletes a card, with a toast that puts it back (the same id and fields). */
-  const remove = useCallback(
-    async (idea: PlanIdea) => {
-      drop(idea.id);
-      const res = await plan.call('/ideas', { op: 'delete', ids: [idea.id] });
-      if (!res.ok) {
-        insert(idea);
-        toast({ variant: 'danger', title: T.toast.deleteFailed });
-        return;
-      }
+  /**
+   * Deletes a card: it leaves the board at once, with a toast that puts it back. The delete is sent only
+   * when the toast's time is up (or as the host leaves), so Undo sends nothing: the card is back as the
+   * server still has it, with its links to the task, vendor or budget line it became.
+   */
+  const { remove } = useDeferredDelete('ideas', {
+    offer: (_idea, undo) =>
       toast({
         title: T.toast.deleted,
-        action: {
-          label: t.planning.common.undo,
-          altText: T.toast.undoAlt,
-          onClick: () => {
-            void (async () => {
-              insert(idea);
-              const back = await plan.call<Answer>('/ideas', { op: 'save', idea: restorePatch(idea) });
-              if (!back.ok || !back.body?.idea) {
-                drop(idea.id);
-                toast({ variant: 'danger', title: T.toast.restoreFailed });
-                return;
-              }
-              put(back.body.idea);
-              toast({ title: T.toast.restored, variant: 'success' });
-            })();
-          },
-        },
-      });
-    },
-    [T.toast, drop, insert, plan, put, t.planning.common.undo, toast],
-  );
+        duration: DELETE_UNDO_MS,
+        action: { label: t.planning.common.undo, altText: T.toast.undoAlt, onClick: undo },
+      }),
+    restored: () => toast({ title: T.toast.restored, variant: 'success' }),
+    failed: () => toast({ variant: 'danger', title: T.toast.deleteFailed }),
+  });
 
   /** Ticks (or unticks) one line of a checklist card. */
   const tick = useCallback(
@@ -315,21 +331,26 @@ export function useIdeas() {
     })();
   }, [view.ideas, plan.id]);
 
-  // a link added a moment ago somewhere else (the quick-add) has no preview yet: read its page once
+  // A link added a moment ago somewhere else (the quick-add) has no preview yet: its page is read once,
+  // quietly. Once on this browser, not once a visit: a page that could not be read is not read again on
+  // every reload, each time spending one of the hour's previews.
   useEffect(() => {
-    const recent = Date.now() - 10 * 60 * 1000;
-    for (const i of view.ideas)
-      if (
+    const now = Date.now();
+    const due = view.ideas.filter(
+      (i): i is PlanIdea & { url: string } =>
         i.type === 'link' &&
-        i.url &&
+        !!i.url &&
         !i.ogPreview &&
         !tried.current.has(i.id) &&
-        Date.parse(i.createdAt) > recent
-      ) {
-        tried.current.add(i.id);
-        void loadPreview(i.id, i.url);
-      }
-  }, [view.ideas, loadPreview]);
+        Date.parse(i.createdAt) > now - AUTO_PREVIEW_MS,
+    );
+    if (due.length === 0) return;
+    const before = readTried(browserStorage(), plan.id, now);
+    for (const i of due) {
+      tried.current.add(i.id);
+      if (!before.has(i.id)) void loadPreview(i.id, i.url, { auto: true });
+    }
+  }, [view.ideas, loadPreview, plan.id]);
 
   /** A picture that did not load (its signed address ran out): asks for a new address, once. */
   const imageFailed = useCallback(

@@ -104,7 +104,7 @@ const view = (ideas: PlanIdea[], over: Partial<PlanView> = {}): PlanView => ({
 
 type Reply = { status?: number; body: unknown };
 type Handler = (body: Record<string, any>) => Reply | Promise<Reply>; // eslint-disable-line @typescript-eslint/no-explicit-any
-let calls: { path: string; body: Record<string, any> }[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+let calls: { path: string; body: Record<string, any>; keepalive?: boolean }[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 let handlers: Record<string, Handler>;
 
 const calledWith = (path: string) => calls.filter((c) => c.path === path).map((c) => c.body);
@@ -115,7 +115,7 @@ function stubServer() {
     vi.fn(async (url: string, init?: RequestInit) => {
       const path = String(url).replace(`/api/invitations/${ID}/planning`, '');
       const body = init?.body ? JSON.parse(String(init.body)) : {};
-      calls.push({ path, body });
+      calls.push({ path, body, ...(init?.keepalive ? { keepalive: true } : {}) });
       const reply = (await handlers[path]?.(body)) ?? { status: 404, body: { ok: false, code: 'not_found' } };
       const status = reply.status ?? 200;
       return { ok: status < 400, status, json: async () => reply.body } as Response;
@@ -134,6 +134,8 @@ beforeEach(() => {
   calls = [];
   handlers = {};
   stubServer();
+  // what the board remembers on this browser (the link previews it read) starts empty in every test
+  window.localStorage.clear();
   window.matchMedia = ((query: string) => ({
     matches: query.includes('min-width'),
     media: query,
@@ -325,6 +327,69 @@ describe('pasting a link', () => {
     expect(await screen.findByText('עמוד')).toBeTruthy();
     expect(calledWith('/ideas/preview')).toHaveLength(1);
   });
+
+  // M61: a page that could not be read was read again, with its message, on every visit in the card's
+  // first ten minutes, until the hour's 30 previews ran out
+  it('a page that could not be read is not read again on the next visit, and the board says nothing then', async () => {
+    handlers['/ideas'] = (b) =>
+      saved({ id: b.idea.id, type: 'link', url, createdAt: new Date().toISOString() });
+    handlers['/ideas/preview'] = () => ({ status: 422, body: { ok: false, code: 'preview_failed' } });
+    mount([]);
+    await type(url);
+    // the host just added it: they hear of it once
+    expect(await screen.findByText(T.preview.failed)).toBeTruthy();
+    expect(calledWith('/ideas/preview')).toHaveLength(1);
+
+    // a reload (and coming back to the board later) within the ten minutes
+    for (let visit = 0; visit < 2; visit++) {
+      cleanup();
+      mount([idea({ id: uuid(101), type: 'link', url, createdAt: new Date().toISOString() })]);
+      expect(screen.getByText('example.com')).toBeTruthy();
+      await act(async () => undefined);
+      expect(calledWith('/ideas/preview')).toHaveLength(1);
+      expect(screen.queryByText(T.preview.failed)).toBeNull();
+      expect(screen.queryByText(T.card.loadingPreview)).toBeNull();
+    }
+  });
+
+  it('a link added elsewhere whose page cannot be read: read once, quietly, and not again on the next visit', async () => {
+    const card = idea({ id: uuid(1), type: 'link', url, createdAt: new Date().toISOString() });
+    handlers['/ideas/preview'] = () => ({ status: 429, body: { ok: false, code: 'rate_limited' } });
+    mount([card]);
+    await waitFor(() => expect(calledWith('/ideas/preview')).toEqual([{ url }]));
+    await waitFor(() => expect(screen.queryByText(T.card.loadingPreview)).toBeNull());
+    // the host did not ask for it: no message, neither the failure nor the hour's limit
+    expect(screen.queryByText(T.preview.failed)).toBeNull();
+    expect(screen.queryByText(T.preview.limit)).toBeNull();
+    cleanup();
+    mount([card]);
+    await act(async () => undefined);
+    expect(calledWith('/ideas/preview')).toHaveLength(1);
+  });
+
+  it('a new address is still read when the host changes it, and they hear when it cannot be', async () => {
+    const card = idea({ id: uuid(1), type: 'link', url, title: 'אולם', createdAt: new Date().toISOString() });
+    handlers['/ideas'] = (b) => saved({ ...card, ...b.idea });
+    handlers['/ideas/preview'] = () => ({ status: 422, body: { ok: false, code: 'preview_failed' } });
+    mount([card]);
+    await waitFor(() => expect(calledWith('/ideas/preview')).toHaveLength(1));
+    cleanup();
+    mount([card]);
+    await act(async () => undefined);
+    expect(calledWith('/ideas/preview')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${T.card.edit}: אולם`) }));
+    const drawer = await screen.findByRole('dialog', { name: T.editor.editTitle });
+    fireEvent.change(within(drawer).getByLabelText(T.editor.url), {
+      target: { value: 'https://example.com/garden' },
+    });
+    await act(async () => {
+      fireEvent.click(within(drawer).getByRole('button', { name: T.editor.save }));
+    });
+    await waitFor(() =>
+      expect(calledWith('/ideas/preview')).toEqual([{ url }, { url: 'https://example.com/garden' }]),
+    );
+    expect(await screen.findByText(T.preview.failed)).toBeTruthy();
+  });
 });
 
 describe('a checklist', () => {
@@ -435,42 +500,83 @@ describe('deleting', () => {
   });
   const other = idea({ id: uuid(2), title: 'נשאר' });
 
-  async function remove() {
-    open(screen.getAllByRole('button', { name: T.card.actions })[0]!);
+  async function remove(title = 'למחוק') {
+    const own = screen.getAllByRole('article').find((a) => within(a).queryByText(title))!;
+    open(within(own).getByRole('button', { name: T.card.actions }));
     fireEvent.click(await screen.findByRole('menuitem', { name: T.card.delete }));
   }
+  const leave = () =>
+    act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
 
-  it('deletes at once, and Undo puts the same card back with the same id and fields', async () => {
-    handlers['/ideas'] = (b) =>
-      b.op === 'delete' ? { body: { ok: true, deleted: 1 } } : saved({ ...b.idea, id: b.idea.id });
+  it('takes the card off the board at once, sends nothing while Undo is possible, and Undo puts it back as it was', async () => {
     mount([card, other]);
     await remove();
-    await waitFor(() => expect(screen.queryByText('למחוק')).toBeNull());
-    expect(calledWith('/ideas')[0]).toEqual({ op: 'delete', ids: [uuid(1)] });
-    expect(await screen.findByText(T.toast.deleted)).toBeTruthy();
+    expect(screen.queryByText('למחוק')).toBeNull();
     expect(screen.getByText('נשאר')).toBeTruthy();
+    expect(await screen.findByText(T.toast.deleted)).toBeTruthy();
+    expect(calls).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'ביטול' }));
     expect(await screen.findByText('למחוק')).toBeTruthy();
-    const restore = calledWith('/ideas')[1]!;
-    expect(restore.op).toBe('save');
-    expect(restore.idea).toMatchObject({
-      id: uuid(1),
-      type: 'note',
-      title: 'למחוק',
-      body: 'תוכן',
-      color: 'success',
-      tags: ['א'],
-      pinned: true,
-      sort: 3,
-    });
     expect(await screen.findByText(T.toast.restored)).toBeTruthy();
+    // nothing was deleted, so nothing is made again
+    expect(calls).toEqual([]);
+    // and leaving now sends nothing either
+    await leave();
+    expect(calls).toEqual([]);
+  });
+
+  // M61: Undo used to make the card again without its links, so "turn into…" offered a second task
+  it('a card that became a task, a vendor and a budget line comes back with its links', async () => {
+    const linked = idea({
+      id: uuid(1),
+      title: 'אולם בגליל',
+      linkedTaskId: uuid(11),
+      linkedVendorId: uuid(12),
+      linkedBudgetItemId: uuid(13),
+    });
+    const task = idea({ id: uuid(3), title: 'חופה', linkedTaskId: uuid(14) });
+    mount([linked, task], {
+      tasks: [
+        { id: uuid(11), title: 'לסגור אולם' },
+        { id: uuid(14), title: 'להזמין חופה' },
+      ] as PlanView['tasks'],
+      vendors: [{ id: uuid(12), name: 'אולמי הגליל' } as PlanView['vendors'][number]],
+      items: [{ id: uuid(13), title: 'מקדמה' } as PlanView['items'][number]],
+    });
+    await remove('אולם בגליל');
+    await remove('חופה');
+    expect(screen.queryByRole('link', { name: 'משימה: לסגור אולם' })).toBeNull();
+    for (const undo of screen.getAllByRole('button', { name: 'ביטול' })) fireEvent.click(undo);
+    expect(await screen.findByRole('link', { name: 'משימה: לסגור אולם' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ספק: אולמי הגליל' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'סעיף תקציב: מקדמה' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'משימה: להזמין חופה' })).toBeTruthy();
+    // nothing left to turn the first into, and the second offers no second task
+    const chupa = screen.getAllByRole('article').find((a) => within(a).queryByText('חופה'))!;
+    open(within(chupa).getByRole('button', { name: T.makeInto.label }));
+    expect(await screen.findByRole('menuitem', { name: T.makeInto.vendor })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: T.makeInto.task })).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  it('leaving the page sends the delete at once, with keepalive', async () => {
+    handlers['/ideas'] = () => ({ body: { ok: true, deleted: 1 } });
+    mount([card, other]);
+    await remove();
+    await leave();
+    expect(calls).toEqual([{ path: '/ideas', body: { op: 'delete', ids: [uuid(1)] }, keepalive: true }]);
+    expect(screen.queryByText('למחוק')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ביטול' })).toBeNull();
   });
 
   it('keeps the card, with a message, when the delete is refused', async () => {
     handlers['/ideas'] = () => ({ status: 500, body: { ok: false } });
     mount([card, other]);
     await remove();
+    await leave();
     expect(await screen.findByText(T.toast.deleteFailed)).toBeTruthy();
     expect(screen.getByText('למחוק')).toBeTruthy();
   });
@@ -924,6 +1030,31 @@ describe('the full editor', () => {
     });
     expect(within(drawer).getByText(T.editor.empty)).toBeTruthy();
     expect(calls).toEqual([]);
+  });
+
+  // M61: the address field was the browser's type="url": a bare host was blocked by its own bubble
+  it('a link typed without https:// gets it and is saved (the browser’s own check does not stand in the way)', async () => {
+    const url = 'https://gan-hall.example.com/he';
+    handlers['/ideas'] = (b) =>
+      saved({ id: b.idea.id, type: 'link', url, ogPreview: b.idea.ogPreview ?? null });
+    handlers['/ideas/preview'] = () => ({ body: { ok: true, preview: { title: 'גן האירועים' } } });
+    mount([]);
+    fireEvent.click(screen.getByRole('button', { name: T.composer.more }));
+    const drawer = await screen.findByRole('dialog');
+    expect(drawer.querySelector('form')!.noValidate).toBe(true);
+    fireEvent.click(within(drawer).getByRole('radio', { name: T.types.link }));
+    const field = within(drawer).getByLabelText(T.editor.url) as HTMLInputElement;
+    expect(field.type).toBe('text');
+    expect(field.inputMode).toBe('url');
+    fireEvent.change(field, { target: { value: 'gan-hall.example.com/he' } });
+    expect(within(drawer).queryByText(T.editor.urlInvalid)).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(drawer).getByRole('button', { name: T.editor.create }));
+    });
+    expect(calledWith('/ideas')[0]).toMatchObject({ op: 'save', idea: { type: 'link', url } });
+    expect(calledWith('/ideas/preview')).toEqual([{ url }]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('גן האירועים')).toBeTruthy();
   });
 
   it('a link needs an http(s) address', async () => {

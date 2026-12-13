@@ -26,6 +26,7 @@ import {
 import type { PlanningDeps } from '@/features/planning/server/types';
 import {
   addTags,
+  AUTO_PREVIEW_MS,
   byBoard,
   draftHasContent,
   draftOf,
@@ -35,7 +36,8 @@ import {
   newId,
   normalizeUrl,
   parseComposer,
-  restorePatch,
+  readTried,
+  rememberTried,
   shortUrl,
   suggestName,
   suggestNotes,
@@ -1541,6 +1543,10 @@ describe('the composer', () => {
   it('normalizes an address typed in the editor', () => {
     expect(normalizeUrl('example.com')).toBe('https://example.com');
     expect(normalizeUrl('example.com/a?b=1')).toBe('https://example.com/a?b=1');
+    // M61: what a host types without https:// gets it, as the composer's www. does
+    expect(normalizeUrl('gan-hall.example.com/he')).toBe('https://gan-hall.example.com/he');
+    expect(normalizeUrl(' www.example.org ')).toBe('https://www.example.org');
+    expect(parseComposer('www.example.org')).toEqual({ type: 'link', url: normalizeUrl('www.example.org') });
     expect(normalizeUrl('http://example.com')).toBe('http://example.com');
     expect(normalizeUrl('HTTPS://Example.com/X')).toBe('HTTPS://Example.com/X');
     for (const bad of [
@@ -1676,6 +1682,10 @@ describe('the editor’s draft', () => {
       type: 'link',
       url: 'https://example.com',
     });
+    expect(draftPatch({ ...emptyDraft('link'), url: ' gan-hall.example.com/he ' })).toMatchObject({
+      type: 'link',
+      url: 'https://gan-hall.example.com/he',
+    });
     expect(draftPatch({ ...emptyDraft('image'), imagePath: 'a/b/c.png' }).type).toBe('image');
     expect(
       draftPatch({
@@ -1715,7 +1725,7 @@ describe('the editor’s draft', () => {
     ).toHaveLength(12);
   });
 
-  it('what Undo and the editor send is what the API takes', () => {
+  it('what the editor sends is what the API takes', () => {
     const full = idea({
       type: 'link',
       title: 'אולם',
@@ -1729,10 +1739,80 @@ describe('the editor’s draft', () => {
       items: [{ text: 'נרות', done: true }],
       sort: -20,
     });
-    expect(IdeaPatch.safeParse(restorePatch(full)).success).toBe(true);
-    expect(restorePatch(full)).toMatchObject({ id: IDEA_ID, sort: -20, pinned: true, color: 'brand' });
     expect(IdeaPatch.safeParse(draftPatch(draftOf(full))).success).toBe(true);
     expect(IdeaPatch.safeParse(draftPatch(emptyDraft('note'))).success).toBe(true);
+    expect(
+      IdeaPatch.safeParse(draftPatch({ ...emptyDraft('link'), url: 'gan-hall.example.com/he' })).success,
+    ).toBe(true);
+  });
+});
+
+describe('the link previews the board reads by itself', () => {
+  /** A browser's storage, in memory. */
+  function memoryStorage(): Storage & { data: Map<string, string> } {
+    const data = new Map<string, string>();
+    return {
+      data,
+      get length() {
+        return data.size;
+      },
+      clear: () => data.clear(),
+      getItem: (k) => data.get(k) ?? null,
+      key: (i) => [...data.keys()][i] ?? null,
+      removeItem: (k) => void data.delete(k),
+      setItem: (k, v) => void data.set(k, String(v)),
+    };
+  }
+  const KEY = `planning:ideas-preview-tried:${ID}`;
+  const A = '00000000-0000-4000-8000-00000000000a';
+  const B = '00000000-0000-4000-8000-00000000000b';
+
+  it('remembers a read across visits, for each event apart', () => {
+    const storage = memoryStorage();
+    expect(readTried(storage, ID, NOW).size).toBe(0);
+    rememberTried(storage, ID, A, NOW);
+    rememberTried(storage, ID, B, NOW + 1000);
+    expect([...readTried(storage, ID, NOW + 2000)]).toEqual([
+      [A, NOW],
+      [B, NOW + 1000],
+    ]);
+    expect(readTried(storage, CAT_ID, NOW + 2000).size).toBe(0);
+    expect(JSON.parse(storage.data.get(KEY)!)).toEqual({ [A]: NOW, [B]: NOW + 1000 });
+  });
+
+  it('keeps only the last ten minutes, and drops the rest from the storage', () => {
+    const storage = memoryStorage();
+    rememberTried(storage, ID, A, NOW);
+    rememberTried(storage, ID, B, NOW + 5 * 60_000);
+    expect([...readTried(storage, ID, NOW + AUTO_PREVIEW_MS).keys()]).toEqual([B]);
+    expect(JSON.parse(storage.data.get(KEY)!)).toEqual({ [B]: NOW + 5 * 60_000 });
+    // a write prunes too
+    rememberTried(storage, ID, A, NOW + 20 * 60_000);
+    expect(JSON.parse(storage.data.get(KEY)!)).toEqual({ [A]: NOW + 20 * 60_000 });
+    // nothing left: the key goes
+    expect(readTried(storage, ID, NOW + 40 * 60_000).size).toBe(0);
+    expect(storage.data.has(KEY)).toBe(false);
+  });
+
+  it('survives what it cannot read or write: no storage, a broken value, a storage that refuses', () => {
+    expect(readTried(null, ID, NOW).size).toBe(0);
+    expect(() => rememberTried(null, ID, A, NOW)).not.toThrow();
+    const storage = memoryStorage();
+    for (const junk of ['{', '[1,2]', 'null', '"x"', JSON.stringify({ [A]: 'soon', [B]: NOW + 60_000 })]) {
+      storage.data.set(KEY, junk);
+      expect(readTried(storage, ID, NOW).size, junk).toBe(0);
+    }
+    const refusing = {
+      ...memoryStorage(),
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    } as Storage;
+    expect(readTried(refusing, ID, NOW).size).toBe(0);
+    expect(() => rememberTried(refusing, ID, A, NOW)).not.toThrow();
   });
 });
 

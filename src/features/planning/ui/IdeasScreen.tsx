@@ -105,7 +105,7 @@ export function IdeasScreen() {
           onTick={(i) => api.tick(idea.id, i)}
           onPin={() => void api.save(idea.id, { pinned: !idea.pinned })}
           onColor={(color) => void api.save(idea.id, { color })}
-          onDelete={() => void api.remove(idea)}
+          onDelete={() => api.remove(idea)}
           onConvert={(kind) => setConverting({ id: idea.id, kind })}
           onSummarize={() => setSummarizing(idea.id)}
           onImageError={api.imageFailed}

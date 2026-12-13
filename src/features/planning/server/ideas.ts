@@ -30,8 +30,8 @@ export interface Converted {
 /**
  * POST …/planning/ideas { op: 'save' | 'delete' | 'convert', … }
  * - save: `{ idea: { id?, type?, title?, body?, url?, ogPreview?, imagePath?, color?, tags?, pinned?,
- *   items?, sort? } }` → `{ ok, idea }` — a new id is the client's to choose (undoing a delete puts the
- *   same card back); only the keys present change; `imagePath` must be one of this event's own files
+ *   items?, sort? } }` → `{ ok, idea }` — a new id is the client's to choose (a card shows at once, before
+ *   it is saved; a delete is sent only once its Undo window is over); only the keys present change; `imagePath` must be one of this event's own files
  * - delete: `{ ids }` → `{ ok, deleted }`
  * - convert: `{ id, kind: 'task' | 'vendor' | 'item', data }` → `{ ok, idea, created }`, the new row and
  *   the card's link to it made together
