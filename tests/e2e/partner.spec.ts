@@ -118,6 +118,9 @@ test.describe('the partner API', () => {
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     await page.fill('input[name=password]', 'my-own-password');
     await page.click('form:has(input[name=password]) button[type=submit]');
+    // the page says it's saved and offers the way on
+    await expect(page.getByRole('heading', { name: 'הסיסמה עודכנה' })).toBeVisible();
+    await page.getByRole('link', { name: 'לאירועים שלי' }).click();
     await page.waitForURL(/\/app\/invitations$/);
     const refused = await request.post('/api/partner/v1/login-links', {
       data: { externalId },
@@ -319,6 +322,9 @@ test.describe('the partner API', () => {
     await page.fill('input[name=email]', email);
     await page.fill('input[name=password]', 'a-good-password');
     await page.click('form:has(input[name=password]) button[type=submit]');
+    // the page says it's saved and offers the way on
+    await expect(page.getByRole('heading', { name: 'הסיסמה עודכנה' })).toBeVisible();
+    await page.getByRole('link', { name: 'לאירועים שלי' }).click();
     await page.waitForURL(/\/app\/invitations$/);
 
     const res = await provision(request, { email, fullName: 'Someone Else' });
