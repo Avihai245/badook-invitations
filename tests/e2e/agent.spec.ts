@@ -188,6 +188,26 @@ test.describe('the smart agent', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a new event whose plan ran out after the card: the card says so and shows the plans', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await signUp(page, 'agent-limit');
+    await open(page, '/app/agent');
+    await say(page, 'חתונה של נועה ואיתי ב-17.6.2027 בשעה 19:30');
+    const create = card(page, 'create');
+    await expect(create.getByTestId('agent-design')).toHaveCount(3);
+
+    // the free plan's one event is taken elsewhere before the approval
+    await createInvitation(page);
+    await create.getByTestId('agent-approve').click();
+    await expect(create).toHaveAttribute('data-phase', 'failed', { timeout: 25_000 });
+    await expect(create).toContainText('הגעתם למספר האירועים');
+    await expect(create.getByRole('link', { name: 'לחבילות' })).toHaveAttribute('href', '/app/billing');
+    await expect(create.getByTestId('agent-approve')).toHaveCount(0);
+  });
+
   test('a change to the invitation: shown first, saved on approval, taken back in one step; then published', async ({
     page,
   }, testInfo) => {

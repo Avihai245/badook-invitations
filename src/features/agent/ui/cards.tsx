@@ -396,6 +396,9 @@ function CreateCard({ entry, card }: { entry: CardEntry; card: Kind<'create'> })
       extra={
         entry.phase === 'ready' ? (
           <LinkButton href="/app/invitations/new">{A.create.allDesigns}</LinkButton>
+        ) : entry.phase === 'failed' && (entry.code === 'plan_limit' || entry.code === 'languages') ? (
+          // the plan ran out between the card and the click: show the way on, as the upgrade card does
+          <LinkButton href="/app/billing">{A.publish.plans}</LinkButton>
         ) : null
       }
     >
