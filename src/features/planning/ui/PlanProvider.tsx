@@ -30,6 +30,11 @@ export interface PlanApi {
   call<T = Record<string, unknown>>(path: string, body: unknown): Promise<ApiResponse<T>>;
   /** read the plan again (the totals and the system tasks are the server's to work out) */
   refresh(): Promise<boolean>;
+  /**
+   * A change that waits before it is sent (a delete that can still be undone): the line says "saving"
+   * until the function it answers is called.
+   */
+  hold(): () => void;
   status: SaveStatus;
   /** tries the last failed call again */
   retry(): void;
@@ -59,6 +64,7 @@ export function PlanProvider({
 }) {
   const [view, setView] = useState(initial);
   const [pending, setPending] = useState(0);
+  const [held, setHeld] = useState(0);
   const [failed, setFailed] = useState(false);
   const lastFailed = useRef<(() => Promise<unknown>) | null>(null);
   // what the server sends after a navigation replaces what this screen was loaded with
@@ -108,6 +114,16 @@ export function PlanProvider({
     void lastFailed.current?.();
   }, []);
 
+  const hold = useCallback(() => {
+    setHeld((n) => n + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      setHeld((n) => n - 1);
+    };
+  }, []);
+
   // closing the page while a change is still on its way would lose it: the browser asks first
   useEffect(() => {
     if (pending === 0) return;
@@ -124,10 +140,12 @@ export function PlanProvider({
       patch: (change) => setView((v) => change(v)),
       call,
       refresh,
-      status: pending > 0 ? 'saving' : failed ? 'failed' : 'saved',
+      hold,
+      // a held change is not on the server yet (it goes out as the page closes, so the browser does not ask)
+      status: pending > 0 || held > 0 ? 'saving' : failed ? 'failed' : 'saved',
       retry,
     }),
-    [id, view, call, refresh, pending, failed, retry],
+    [id, view, call, refresh, hold, pending, held, failed, retry],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

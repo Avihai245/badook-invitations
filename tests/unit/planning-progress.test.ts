@@ -95,7 +95,12 @@ function overview(
       rsvpDeadline: null,
     },
     settings: { templateKey: 'wedding', integrations } as unknown as RawPlanOverview['settings'],
-    totals: { totalBudget: 100000, committed: 20000, paid: 5000, planned: 90000 } as RawPlanOverview['totals'],
+    totals: {
+      totalBudget: 100000,
+      committed: 20000,
+      paid: 5000,
+      planned: 90000,
+    } as RawPlanOverview['totals'],
     facts: { tables: 0, confirmedUnseated: 0, stationReady: false },
     taskTotals: {
       total: tasks.length,
