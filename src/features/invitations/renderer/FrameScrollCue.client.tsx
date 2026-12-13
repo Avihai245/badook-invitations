@@ -54,20 +54,23 @@ export function FrameScrollCue() {
     if (cue) seen.observe(cue);
     const resized = new ResizeObserver(update);
     resized.observe(document.body);
-    // the cover opening (body.locked goes), the language switching (lang on <html>)
-    const changed = new MutationObserver(update);
-    changed.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    // a form that opens (a reply's details) moves what is under the arrow without a scroll
-    const grown = new MutationObserver(() => {
-      pressables = null;
+    // what changes without a scroll: the cover opening (body.locked goes), a form that opens (a reply's
+    // details), a block revealed (it starts rising into place), a question opening, the language
+    // switching (lang on <html>)
+    const changed = new MutationObserver((records) => {
+      if (records.some((r) => r.type === 'childList')) pressables = null;
       update();
     });
-    grown.observe(document.body, { childList: true, subtree: true });
+    changed.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden', 'open'],
+    });
     changed.observe(root, { attributes: true, attributeFilter: ['lang'] });
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
-    // so does a block that rises into place as it is revealed (the venue's buttons, a reply's choices):
-    // looked at again once it has settled
+    // a revealed block (the venue's buttons, a reply's choices) looked at again once it has settled
     document.addEventListener('transitionend', update, true);
     document.addEventListener('animationend', update, true);
     update();
@@ -76,7 +79,6 @@ export function FrameScrollCue() {
       seen.disconnect();
       resized.disconnect();
       changed.disconnect();
-      grown.disconnect();
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
       document.removeEventListener('transitionend', update, true);

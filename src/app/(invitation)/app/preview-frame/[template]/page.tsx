@@ -5,7 +5,10 @@ import { assetBasesFromEnv } from '@/features/invitations/renderer/assets';
 import { cinematicFor } from '@/features/invitations/server/cinematic';
 import { hostDb } from '@/features/invitations/server/host-db';
 import { getTemplate } from '@/features/invitations/templates/registry';
+// the page's, not the layout's: ./not-found.tsx is the site's own page, without the invitation's styles
+import '@/features/invitations/ui/invitation.css';
 import { serverEnv } from '@/lib/env';
+import { assertInvitationsEnabled } from '@/lib/feature';
 import { requestBaseUrl } from '@/lib/request-url';
 import { getSessionUser } from '@/lib/supabase/session';
 
@@ -25,6 +28,7 @@ export default async function PreviewFramePage({
   params: Params;
   searchParams: Search;
 }) {
+  assertInvitationsEnabled();
   const entry = getTemplate((await params).template);
   if (!entry) notFound();
   const env = serverEnv();
