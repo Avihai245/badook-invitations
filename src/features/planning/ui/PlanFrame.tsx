@@ -221,6 +221,6 @@ export function ToolHelp({
   title: string;
   items: { icon: ReactNode; label: string; text: string }[];
 }) {
-  const { t } = useUi();
-  return <AreaHelp label={t.common.helpLabel} title={title} items={items} />;
+  // named by its card's title, like every other area's "?"
+  return <AreaHelp title={title} items={items} />;
 }
