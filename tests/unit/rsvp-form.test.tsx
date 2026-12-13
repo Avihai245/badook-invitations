@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dictEntries, t } from '@/features/invitations/i18n/dictionary';
 import { setGuest } from '@/features/invitations/renderer/guest.client';
@@ -397,6 +397,114 @@ describe('RSVP form: the custom questions', () => {
     expect(parking.getAttribute('aria-invalid')).toBeNull();
     expect(document.querySelector('.field.err')).toBeNull();
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
+  });
+});
+
+// A personal link (?g=): the form starts from the guest the hosts listed. The live language switch renders
+// the form again (a remount: it starts from the draft kept in memory); a reload shows the guest kept for
+// the visit first and the server's fresh details next — renamed since, or gone.
+describe('RSVP form: a personal link', () => {
+  const michal = {
+    token: 'GuestTokenMMMMMMMM',
+    name: 'מיכל אברהם',
+    phone: '+972501111111',
+    partySize: 2,
+  };
+  const inEnglish = (slug: string): RsvpFormConfig => ({
+    ...config(slug),
+    locale: 'en',
+    intl: 'en-US',
+    strings: dictEntries('en', RSVP_KEYS),
+    notes: RSVP_NOTES.en,
+  });
+  const field = (key: Parameters<typeof t>[1], locale: 'he' | 'en' = 'he') =>
+    screen.getByLabelText(new RegExp(t(locale, key))) as HTMLInputElement;
+  const bringMore = () => screen.getByTestId('rsvp-bring-more');
+
+  it('a language switch keeps the request to bring more people, with the rest of the draft', async () => {
+    act(() => setGuest(michal));
+    const he = render(<RsvpForm config={config('lang-switch')} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    const more = within(screen.getAllByRole('group', { name: t('he', 'rsvp.adults') })[0]!);
+    fireEvent.click(more.getByRole('button', { name: t('he', 'rsvp.increase') }));
+    fireEvent.change(field('rsvp.fullName'), { target: { value: 'מיכל ודני' } });
+    const plus = within(bringMore()).getByRole('button', { name: t('he', 'rsvp.increase') });
+    fireEvent.click(plus);
+    fireEvent.click(plus);
+    expect(bringMore().querySelector('output')?.textContent).toBe('2');
+
+    he.unmount();
+    answer({ ok: true, responseId: 'r-m', editToken: 'michal-token-0123456789' });
+    render(<RsvpForm config={inEnglish('lang-switch')} />);
+    expect(field('rsvp.fullName', 'en').value).toBe('מיכל ודני');
+    expect(bringMore().querySelector('output')?.textContent).toBe('2');
+    expect(screen.getByText(t('en', 'rsvp.bringMoreHint'))).toBeTruthy();
+    now += 10_000;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: t('en', 'rsvp.submit') }));
+    });
+    expect(sent[0]).toMatchObject({ guestToken: michal.token, extraRequested: 2 });
+  });
+
+  it('a guest the hosts renamed: the fields the link filled follow; what the guest typed stays', () => {
+    act(() => setGuest(michal));
+    render(<RsvpForm config={config('renamed-full')} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect(field('rsvp.fullName').value).toBe('מיכל אברהם');
+    expect(field('rsvp.phone').value).toBe('0501111111');
+
+    // the server's fresh details: a new name and phone, after the kept ones
+    act(() => setGuest({ ...michal, name: 'מיכל אברהם-לוי', phone: '+972502222222' }));
+    expect(field('rsvp.fullName').value).toBe('מיכל אברהם-לוי');
+    expect(field('rsvp.phone').value).toBe('0502222222');
+
+    fireEvent.change(field('rsvp.fullName'), { target: { value: 'מיכלי' } });
+    act(() => setGuest({ ...michal, name: 'מיכל לוי', phone: '+972503333333' }));
+    expect(field('rsvp.fullName').value).toBe('מיכלי');
+    expect(field('rsvp.phone').value).toBe('0503333333');
+
+    // the "not coming" contact the same way
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.no')));
+    expect(field('rsvp.fullName').value).toBe('מיכל לוי');
+    fireEvent.change(field('rsvp.phone'), { target: { value: '0549999999' } });
+    act(() => setGuest({ ...michal, name: 'מיכל כהן', phone: '+972504444444' }));
+    expect(field('rsvp.fullName').value).toBe('מיכל כהן');
+    expect(field('rsvp.phone').value).toBe('0549999999');
+  });
+
+  it('first and last name follow together, and stay together once the guest typed over one', () => {
+    act(() => setGuest(michal));
+    render(<RsvpForm config={{ ...config('renamed-split'), nameFormat: 'split' }} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect([field('rsvp.firstName').value, field('rsvp.lastName').value]).toEqual(['מיכל', 'אברהם']);
+    act(() => setGuest({ ...michal, name: 'מיכל אברהם-לוי' }));
+    expect([field('rsvp.firstName').value, field('rsvp.lastName').value]).toEqual(['מיכל', 'אברהם-לוי']);
+    fireEvent.change(field('rsvp.firstName'), { target: { value: 'מיכלי' } });
+    act(() => setGuest({ ...michal, name: 'מיכל לוי' }));
+    expect([field('rsvp.firstName').value, field('rsvp.lastName').value]).toEqual(['מיכלי', 'אברהם-לוי']);
+  });
+
+  it('the fresh details win over a draft from before a language switch, too', () => {
+    act(() => setGuest(michal));
+    const first = render(<RsvpForm config={config('renamed-switch')} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    first.unmount();
+    // the switch and the server's answer come in the same render
+    act(() => setGuest({ ...michal, name: 'מיכל אברהם-לוי' }));
+    render(<RsvpForm config={inEnglish('renamed-switch')} />);
+    expect(field('rsvp.fullName', 'en').value).toBe('מיכל אברהם-לוי');
+  });
+
+  it('a guest the hosts deleted: their details and party size go; what the guest typed stays', () => {
+    act(() => setGuest(michal));
+    render(<RsvpForm config={config('deleted-guest')} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect(screen.getByTestId('rsvp-invited-for')).toBeTruthy();
+    fireEvent.change(field('rsvp.phone'), { target: { value: '0549999999' } });
+    act(() => setGuest(null));
+    expect(field('rsvp.fullName').value).toBe('');
+    expect(field('rsvp.phone').value).toBe('0549999999');
+    expect(screen.queryByTestId('rsvp-invited-for')).toBeNull();
   });
 });
 

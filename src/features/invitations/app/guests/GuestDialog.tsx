@@ -64,7 +64,8 @@ export function GuestDialog({
     if (phone.trim() && !e164) next.phone = f.badPhone;
     if (email.trim() && !EMAIL_RE.test(email.trim())) next.email = f.badEmail;
     const size = party.trim() ? Number(party) : null;
-    if (size !== null && !(Number.isInteger(size) && size >= 1 && size <= 99)) next.party = ' ';
+    // the field takes two digits: what it can refuse is a 0 — empty is "not set"
+    if (size !== null && !(Number.isInteger(size) && size >= 1 && size <= 99)) next.party = f.partyMin;
     setErrors(next);
     if (Object.keys(next).length) return;
     const body = {
@@ -157,7 +158,10 @@ export function GuestDialog({
         <Field label={f.partySize} help={f.optional} error={errors.party}>
           <Input
             value={party}
-            onChange={(e) => setParty(e.target.value.replace(/\D/g, '').slice(0, 2))}
+            onChange={(e) => {
+              setParty(e.target.value.replace(/\D/g, '').slice(0, 2));
+              if (errors.party) setErrors(({ party: _, ...rest }) => rest);
+            }}
             inputMode="numeric"
             dir="ltr"
           />

@@ -116,11 +116,25 @@ interface Draft {
   answers: Record<string, string | boolean>;
   message: string;
   decline: Contact;
+  /** a personal link's "we'd like to bring more people": how many more */
+  extra: number;
+  /** what the personal link filled in (see the prefill in RsvpForm) */
+  prefill: Prefill | null;
   sent: boolean;
   /** the reply went to one of the site's sample invitations: nothing was kept */
   demo: boolean;
 }
 const drafts = new Map<string, Draft>();
+
+/** A personal link's guest as the form was filled from them: the name, and the phone as it is typed. */
+interface Prefill {
+  name: string;
+  phone: string | undefined;
+}
+const prefillOf = (guest: { name: string; phone: string | null }): Prefill => ({
+  name: guest.name.trim(),
+  phone: guest.phone?.startsWith('+972') ? `0${guest.phone.slice(4)}` : (guest.phone ?? undefined),
+});
 
 function writeReply(key: string, reply: StoredReply) {
   try {
@@ -260,23 +274,43 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   const [fresh, setFresh] = useState(false);
   const badge = useRef<HTMLSpanElement>(null);
   const hpRef = useRef<HTMLInputElement>(null);
-  // a personal link (?g=): the guest's name and phone fill whatever is still empty
+  // A personal link (?g=): the guest's name and phone fill whatever is still empty — and follow the
+  // hosts' fresh details while a field still holds what the link filled in: a reload shows the guest
+  // kept for the visit first, then the server's (renamed since?), and a guest the hosts deleted takes
+  // their details away. What the guest typed is theirs and stays.
   const guest = useGuest();
+  const prefilled = useRef<Prefill | null>(kept?.prefill ?? null);
   useEffect(() => {
-    if (!guest) return;
-    const phone = guest.phone?.startsWith('+972') ? `0${guest.phone.slice(4)}` : (guest.phone ?? undefined);
-    const [first, ...rest] = guest.name.trim().split(/\s+/);
+    const before = prefilled.current;
+    const after = guest ? prefillOf(guest) : null;
+    if (!before && !after) return;
+    prefilled.current = after;
+    /** untouched by the guest: empty, or still as the link filled it */
+    const untouched = (value: string | undefined, filled: string | undefined) =>
+      !value || (before !== null && value === filled);
+    const split = (name: string | undefined) => {
+      const [first = '', ...rest] = (name ?? '').split(/\s+/);
+      return { first, last: rest.join(' ') };
+    };
+    const was = split(before?.name);
+    const is = split(after?.name);
     setAdults((list) => {
       const p = { ...(list[0] ?? {}) };
-      if (config.nameFormat === 'full') p.fullName ||= guest.name;
-      else if (!p.firstName && !p.lastName) {
-        p.firstName = first ?? '';
-        p.lastName = rest.join(' ');
+      if (config.nameFormat === 'full') {
+        if (untouched(p.fullName, before?.name)) p.fullName = after?.name;
+      } else if (untouched(p.firstName, was.first) && untouched(p.lastName, was.last)) {
+        // the first and last name go together: one typed over keeps the other as it is
+        p.firstName = is.first;
+        p.lastName = is.last;
       }
-      if (!p.phone && phone) p.phone = phone;
+      if (untouched(p.phone, before?.phone)) p.phone = after?.phone;
       return [p, ...list.slice(1)];
     });
-    setDecline((d) => ({ ...d, fullName: d.fullName || guest.name, phone: d.phone || phone }));
+    setDecline((d) => ({
+      ...d,
+      fullName: untouched(d.fullName, before?.name) ? after?.name : d.fullName,
+      phone: untouched(d.phone, before?.phone) ? after?.phone : d.phone,
+    }));
   }, [guest, config.nameFormat]);
 
   // a personal link counts as many as the guest was invited with — whatever the section's maximum —
@@ -288,7 +322,8 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     : party !== null
       ? Math.max(0, party - adults.length)
       : config.maxChildren;
-  const [extra, setExtra] = useState(0);
+  // a language switch renders the form again: the request stays with the rest of the draft
+  const [extra, setExtra] = useState(kept?.extra ?? 0);
   const full = party !== null && adults.length + children.length >= party;
   useEffect(() => {
     if (party === null) return;
@@ -315,10 +350,12 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
       answers,
       message,
       decline,
+      extra,
+      prefill: prefilled.current,
       sent: status === 'sent',
       demo,
     });
-  }, [config.slug, attending, adults, children, answers, message, decline, status, demo]);
+  }, [config.slug, attending, adults, children, answers, message, decline, extra, status, demo]);
 
   // A reply just sent: the (much shorter) "thank you" replaces the form — bring it into view, then a
   // "yes" bursts in the template's particles from the badge as its ring closes.

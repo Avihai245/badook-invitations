@@ -335,6 +335,7 @@ export const guestsEn: typeof guestsHe = {
     badEmail: 'Invalid email address',
     required: 'Required',
     belowConfirmed: '{n} already confirmed. To lower it, update their reply on the list first.',
+    partyMin: "At least 1. If you don't know yet, leave it empty.",
   },
   confirmDelete: {
     title: { one: 'Delete this guest?', other: 'Delete {n} guests?' },

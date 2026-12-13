@@ -328,6 +328,7 @@ export const guestsHe = {
     badEmail: 'כתובת המייל לא תקינה',
     required: 'שדה חובה',
     belowConfirmed: 'כבר אישרו {n} מגיעים. כדי להקטין, עדכנו קודם את ההגעה ברשימה.',
+    partyMin: 'לפחות מוזמן אחד. אם עוד לא יודעים, השאירו ריק.',
   },
   confirmDelete: {
     title: { one: 'למחוק את המוזמן?', other: 'למחוק {n} מוזמנים?' },

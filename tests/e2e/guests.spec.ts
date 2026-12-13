@@ -254,10 +254,17 @@ test.describe('guest list', () => {
     const [dana, yossef] = guests;
     expect(dana).toMatchObject({ phone: '+972501234567', token: expect.stringMatching(/^[\w-]{16,}$/) });
 
-    // "add by hand" with a phone already on the list: refused, and Dana stays Dana
+    // "add by hand": a party size of 0 says why it is refused (empty is "not set") — and with a phone
+    // already on the list: refused, and Dana stays Dana
     await addVia(page, 'הוספה ידנית');
     const add = page.getByRole('dialog', { name: 'הוספת מוזמן' });
     await add.getByLabel('שם מלא').fill('מישהו אחר');
+    await add.getByLabel('כמות מוזמנים').fill('0');
+    await add.getByRole('button', { name: 'שמירה' }).click();
+    const partyMin = add.getByText('לפחות מוזמן אחד. אם עוד לא יודעים, השאירו ריק.');
+    await expect(partyMin).toBeVisible();
+    await add.getByLabel('כמות מוזמנים').fill('');
+    await expect(partyMin).toHaveCount(0);
     await add.getByLabel('טלפון', { exact: true }).fill('050-1234567');
     await add.getByRole('button', { name: 'שמירה' }).click();
     await expect(add.getByText('מוזמן עם הטלפון הזה כבר ברשימה: דנה לוי')).toBeVisible();
@@ -369,6 +376,13 @@ test.describe('guest list', () => {
     await moreOf(page, 'דוד בלי טלפון');
     await page.getByRole('menuitem', { name: 'סימון כנשלח' }).click();
     await expect(row(page, 'דוד בלי טלפון')).toContainText('נשלח ידנית');
+    // (Sarah's personal link is open in a tab of hers meanwhile)
+    const sarah = (await listGuests(page, id)).find((g) => g.name === 'סבתא שרה')!;
+    const stale = await context.newPage();
+    await stale.emulateMedia({ reducedMotion: 'reduce' });
+    await stale.setExtraHTTPHeaders({ 'x-forwarded-for': `10.7.${Math.floor(Math.random() * 250)}.5` });
+    await open(stale, `/i/${slug}?g=${sarah.token}&open=1`);
+    await expect(stale.locator('[data-guest-greeting]')).toHaveText('סבתא שרה, שמחים להזמין אותך!');
     await moreOf(page, 'סבתא שרה');
     await page.getByRole('menuitem', { name: 'מחיקה' }).click();
     await page
@@ -376,6 +390,14 @@ test.describe('guest list', () => {
       .getByRole('button', { name: 'מחיקה' })
       .click();
     await expect(row(page, 'סבתא שרה')).toHaveCount(0);
+    // her link stops working there too: a reload greets no one and fills in nothing of hers
+    await stale.reload();
+    await stale.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    await expect(stale.locator('[data-guest-greeting]')).toHaveCount(0);
+    await stale.locator('.form .opt').first().click();
+    await expect(stale.locator('.form [id$="-a0.firstName"]')).toHaveValue('');
+    await expect(stale.locator('.form [data-testid="rsvp-invited-for"]')).toHaveCount(0);
+    await stale.close();
 
     // the export has everyone with their personal link (Excel-friendly CSV)
     const csv = await page.evaluate(async (invitationId) => {
