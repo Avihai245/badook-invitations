@@ -103,15 +103,33 @@ function AuthCard({ title, subtitle, children }: { title: string; subtitle: stri
   );
 }
 
-function FormError({ error }: { error?: AuthErrorKey }) {
+function useAuthError(error?: AuthErrorKey): string | null {
   const { t } = useUi();
-  const message = !error
+  return !error
     ? null
     : error in t.auth.errors
       ? t.auth.errors[error as keyof typeof t.auth.errors]
       : t.accountPage.auth.errors[error as keyof typeof t.accountPage.auth.errors];
+}
+
+/** The errors that belong to one field: shown on it (red, aria-invalid), not under the form. */
+const FIELD_ERRORS: Partial<Record<AuthErrorKey, 'email' | 'password'>> = {
+  invalid_email: 'email',
+  weak_password: 'password',
+};
+
+/** A field's own error, for its `<Field error>`. */
+function useFieldError(error: AuthErrorKey | undefined, field: 'email' | 'password') {
+  const message = useAuthError(error);
+  return error && FIELD_ERRORS[error] === field ? message : null;
+}
+
+/** The form's error line; a field's own error is shown on the field and only announced here. */
+function FormError({ error }: { error?: AuthErrorKey }) {
+  const message = useAuthError(error);
+  const onField = !!error && !!FIELD_ERRORS[error];
   return (
-    <p role="alert" aria-live="polite" className="min-h-5 text-[13px] text-danger">
+    <p role="alert" aria-live="polite" className={onField ? 'sr-only' : 'min-h-5 text-[13px] text-danger'}>
       {message}
     </p>
   );
@@ -309,6 +327,8 @@ export function SignupForm({
 }) {
   const { t, fmt } = useUi();
   const [state, action, pending] = useActionState<AuthState, FormData>(signUp, null);
+  const emailError = useFieldError(state?.error, 'email');
+  const passwordError = useFieldError(state?.error, 'password');
   const acceptRef = useRef<HTMLInputElement>(null);
   // the box left unticked: caught before sending (what was typed stays), or answered by the server
   const [unticked, setUnticked] = useState(false);
@@ -349,7 +369,7 @@ export function SignupForm({
         <Field label={t.auth.name}>
           <Input name="name" autoComplete="name" maxLength={80} defaultValue={state?.name} />
         </Field>
-        <Field label={t.auth.email} required>
+        <Field label={t.auth.email} required error={emailError}>
           <Input
             name="email"
             type="email"
@@ -360,7 +380,7 @@ export function SignupForm({
             required
           />
         </Field>
-        <Field label={t.auth.password} required help={t.auth.passwordHint}>
+        <Field label={t.auth.password} required help={t.auth.passwordHint} error={passwordError}>
           <Input
             name="password"
             type="password"
@@ -402,6 +422,7 @@ export function ForgotPasswordForm({ initialError }: { initialError?: AuthErrorK
     requestPasswordReset,
     initialError ? { error: initialError } : null,
   );
+  const forgotEmailError = useFieldError(state?.error, 'email');
   return (
     <AuthCard title={t.auth.forgotTitle} subtitle={state?.sent ? t.auth.linkSent : t.auth.forgotSubtitle}>
       {state?.sent ? (
@@ -410,7 +431,7 @@ export function ForgotPasswordForm({ initialError }: { initialError?: AuthErrorK
         </Button>
       ) : (
         <form action={action} className="flex flex-col gap-4" noValidate>
-          <Field label={t.auth.email} required>
+          <Field label={t.auth.email} required error={forgotEmailError}>
             <Input
               name="email"
               type="email"
@@ -440,10 +461,27 @@ export function ForgotPasswordForm({ initialError }: { initialError?: AuthErrorK
 export function UpdatePasswordForm() {
   const { t } = useUi();
   const [state, action, pending] = useActionState<AuthState, FormData>(updatePassword, null);
+  const passwordError = useFieldError(state?.error, 'password');
+  // saved: say so, and go on from here (the events, or the account it was changed from)
+  if (state?.updated) {
+    return (
+      <AuthCard title={t.auth.passwordUpdatedTitle} subtitle={t.auth.passwordUpdated}>
+        <div role="status" className="flex flex-col gap-2">
+          <Button asChild size="lg" fullWidth>
+            <Link href="/app/invitations">{t.auth.toEvents}</Link>
+          </Button>
+          <Button asChild variant="ghost" fullWidth>
+            <Link href="/app/account">{t.auth.toAccount}</Link>
+          </Button>
+        </div>
+      </AuthCard>
+    );
+  }
+  const noSession = state?.error === 'session_missing';
   return (
     <AuthCard title={t.auth.updateTitle} subtitle={t.auth.updateSubtitle}>
       <form action={action} className="flex flex-col gap-4" noValidate>
-        <Field label={t.auth.newPassword} required help={t.auth.passwordHint}>
+        <Field label={t.auth.newPassword} required help={t.auth.passwordHint} error={passwordError}>
           <Input
             name="password"
             type="password"
@@ -457,6 +495,13 @@ export function UpdatePasswordForm() {
         <Button type="submit" size="lg" fullWidth loading={pending}>
           {t.auth.updatePassword}
         </Button>
+        {/* a way on: a new link when this one has no session, else back to the account */}
+        <Link
+          href={noSession ? '/auth/forgot' : '/app/account'}
+          className="text-center text-[13px] text-muted underline-offset-2 hover:underline"
+        >
+          {noSession ? t.auth.newLink : t.auth.toAccount}
+        </Link>
       </form>
     </AuthCard>
   );

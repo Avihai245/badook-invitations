@@ -15,7 +15,14 @@ import { getActingAs, safeNext, sessionDb } from '@/lib/supabase/session';
 
 export type AuthErrorKey = keyof AppDict['auth']['errors'] | keyof AppDict['accountPage']['auth']['errors'];
 /** `email` and `name` go back into the form after an error: React clears a form once its action ran. */
-export type AuthState = { error?: AuthErrorKey; sent?: boolean; email?: string; name?: string } | null;
+export type AuthState = {
+  error?: AuthErrorKey;
+  sent?: boolean;
+  /** the new password is saved (the form says so, then offers the way on) */
+  updated?: boolean;
+  email?: string;
+  name?: string;
+} | null;
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MIN_PASSWORD = 8;
@@ -144,7 +151,7 @@ export async function updatePassword(_prev: AuthState, form: FormData): Promise<
   if (!data.user) return { error: 'session_missing' };
   const { error } = await db.auth.updateUser({ password });
   if (error) return { error: errorKey(error) };
-  redirect('/app/invitations');
+  return { updated: true };
 }
 
 /** Hashed one-time tokens (Supabase's are hex; nothing else is sent on). */
