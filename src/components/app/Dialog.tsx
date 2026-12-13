@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import type { ReactElement, ReactNode, RefObject } from 'react';
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { useDir, type Dir } from './direction';
 import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
@@ -16,8 +16,9 @@ export type DialogProps = {
   trigger?: ReactElement;
   /**
    * A dialog opened from outside (`open`, no `trigger`): the button that opened it. Radix gives the
-   * focus back only to its own trigger, so without this it lands on <body> when the dialog closes
-   * and a keyboard or screen-reader user starts again from the top of the page.
+   * focus back only to its own trigger, so without one it would land on <body> when the dialog closes
+   * and a keyboard or screen-reader user would start again from the top of the page. Left out, the
+   * element that had the focus as the dialog opened gets it back (when it is still on the page).
    */
   returnFocus?: RefObject<HTMLElement | null>;
   title: ReactNode;
@@ -62,6 +63,15 @@ export function Dialog({
   className,
 }: DialogProps) {
   const dir = useDir(dirProp);
+  // Who had the focus as the dialog opened: read before Radix moves it in (its focus scope does that
+  // in a passive effect, after this layout effect).
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open || trigger || returnFocus) return;
+    const el = document.activeElement;
+    opener.current = el instanceof HTMLElement && el !== document.body ? el : null;
+  }, [open, trigger, returnFocus]);
+  const back = returnFocus ?? (trigger ? undefined : opener);
   return (
     <RadixDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -79,10 +89,13 @@ export function Dialog({
             <RadixDialog.Content
               onPointerDownOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
               onCloseAutoFocus={
-                returnFocus
+                back
                   ? (event) => {
+                      const el = back.current;
+                      // gone meanwhile (a menu's item, a row that was deleted): Radix's own way
+                      if (!el?.isConnected) return;
                       event.preventDefault();
-                      returnFocus.current?.focus();
+                      el.focus();
                     }
                   : undefined
               }

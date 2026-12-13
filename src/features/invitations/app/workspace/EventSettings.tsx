@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Button, Card, PageHeader, useToast } from '@/components/app';
 import { ArchiveConfirm } from '../ArchiveConfirm';
+import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { PlanSettings } from '@/features/planning/ui/PlanSettings';
 import { useUi } from '@/lib/i18n/client';
 import { hostApi, loginUrl } from '../api';
@@ -48,6 +49,8 @@ export function EventSettingsScreen({
   const T = t.eventHome.tools;
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  // duplicating (or restoring) past the plan's events: why, and the way to a bigger plan
+  const [upgrade, setUpgrade] = useState<UpgradeReason | null>(null);
   const loc = item.locales.includes(locale) ? locale : item.defaultLocale;
   const name = hostsLine(item.hosts, loc) || t.eventTypes[item.eventType];
   const archived = item.status === 'archived';
@@ -60,6 +63,8 @@ export function EventSettingsScreen({
     });
     setBusy(false);
     if (res.status === 401) return window.location.assign(loginUrl());
+    const limit = upgradeReason(res.status, res.body);
+    if (limit) return setUpgrade(limit);
     if (!res.ok) return toast({ title: t.common.error, variant: 'danger' });
     done(res.body ?? {});
   };
@@ -162,6 +167,7 @@ export function EventSettingsScreen({
         />
       ) : null}
       {planning ? <PlanSettings open={planOpen} onOpenChange={setPlanOpen} /> : null}
+      {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}
     </div>
   );
 }
