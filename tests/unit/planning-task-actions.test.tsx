@@ -44,7 +44,14 @@ const task = (over: Partial<PlanTask> = {}): PlanTask => ({
   ...over,
 });
 // a template's task nobody renamed: the template names it, so it has no title of its own
-const templateTask = task({ id: TPL, title: null, notes: null, tplKey: 'set_budget', offsetDays: -410, sort: 10 });
+const templateTask = task({
+  id: TPL,
+  title: null,
+  notes: null,
+  tplKey: 'set_budget',
+  offsetDays: -410,
+  sort: 10,
+});
 
 const raw = (tasks: PlanTask[]): RawPlanState => ({
   invitation: {
@@ -90,7 +97,14 @@ const raw = (tasks: PlanTask[]): RawPlanState => ({
 const makeView = (tasks: PlanTask[]): PlanView =>
   composeView(
     raw(tasks),
-    { eventType: 'wedding', status: 'published', unpublishedChanges: false, guests: 80, sent: 0, responses: 0 },
+    {
+      eventType: 'wedding',
+      status: 'published',
+      unpublishedChanges: false,
+      guests: 80,
+      sent: 0,
+      responses: 0,
+    },
     { plan: 'pro', admin: false, overrides: NO_OVERRIDES, available: new Set(FEATURES) },
     NOW,
   );
@@ -271,7 +285,9 @@ describe('leaving before the Undo window runs out', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     visibility.mockRestore();
-    expect(deletes()).toEqual([expect.objectContaining({ body: { op: 'delete', ids: [OWN] }, keepalive: true })]);
+    expect(deletes()).toEqual([
+      expect.objectContaining({ body: { op: 'delete', ids: [OWN] }, keepalive: true }),
+    ]);
   });
 });
 
@@ -292,7 +308,10 @@ describe('an Undo for a task that is gone', () => {
     // and once the delete is on the server, a late change to the task sends nothing either
     let done = true;
     await act(async () => {
-      done = await h.result.current.actions.update({ ...task(), status: 'done' }, { status: 'todo' });
+      done = await h.result.current.actions.update(
+        { ...task(), status: 'done', derived: null },
+        { status: 'todo' },
+      );
     });
     expect(done).toBe(false);
     expect(saves()).toHaveLength(2);

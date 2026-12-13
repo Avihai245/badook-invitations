@@ -419,16 +419,18 @@ describe('the tasks', () => {
       (await taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, title: 'x' } }, d)).body,
     ).toMatchObject({ ok: false, code: 'invalid' });
     d.results.planning_task_save = pg('22008');
-    expect((await taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, status: 'todo' } }, d)).status).toBe(
-      400,
-    );
+    expect(
+      (await taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, status: 'todo' } }, d)).status,
+    ).toBe(400);
     // what is not about the values stays a server error
     d.results.planning_task_save = Object.assign(new Error('planning_task_save: timeout'), { code: '57014' });
-    await expect(taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, status: 'todo' } }, d)).rejects.toThrow(
-      'timeout',
-    );
+    await expect(
+      taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, status: 'todo' } }, d),
+    ).rejects.toThrow('timeout');
     d.results.planning_task_save = new Error('fetch failed');
-    await expect(taskOperation(OWNER, ID, { op: 'save', task: { id: TASK } }, d)).rejects.toThrow('fetch failed');
+    await expect(taskOperation(OWNER, ID, { op: 'save', task: { id: TASK } }, d)).rejects.toThrow(
+      'fetch failed',
+    );
   });
 
   it('a save with neither an id nor a title is refused before the database sees it', async () => {
