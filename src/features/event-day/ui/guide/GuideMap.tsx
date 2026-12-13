@@ -163,7 +163,7 @@ export function GuideMap({
                 key={l.id}
                 landmark={l}
                 // the marker would cover this one's name: the marker carries it instead
-                label={entrance && l.id === door?.id ? '' : l.label || m.landmarks[l.kind]}
+                label={l.id === door?.id ? '' : l.label || m.landmarks[l.kind]}
                 upright={angle}
                 fontSize={fs * 0.9}
               />
