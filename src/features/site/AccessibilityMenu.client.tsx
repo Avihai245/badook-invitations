@@ -38,8 +38,8 @@ function load(): Prefs {
  * font, line spacing, no animations and a large cursor. Each is a `data-a11y-*` attribute on <html>
  * (site.css styles them), kept in localStorage and applied before the first paint by A11Y_BOOT.
  * Its button floats halfway down every page (the corners belong to the support assistant and the
- * cookie notice): on the left from 640px, and on a phone at the edge where lines end; the menu opens
- * beside it.
+ * cookie notice), at the edge where lines end — left in Hebrew, right in English (at the start it hid
+ * the first letters of lines); the menu opens beside it.
  */
 export function AccessibilityMenu() {
   const { t } = useUi();
@@ -133,15 +133,16 @@ export function AccessibilityPanel({
         title={a.open}
         data-testid="a11y-button"
         className={cn(
-          'a11y-launcher fixed z-[55] grid size-12 place-items-center rounded-full text-white shadow-[0_10px_28px_-8px_rgba(30,58,138,0.65)] ring-2 ring-white/85 transition-[background-color,scale] hover:scale-105 print:hidden sm:left-4',
+          'a11y-launcher fixed z-[55] grid size-12 place-items-center rounded-full text-white shadow-[0_10px_28px_-8px_rgba(30,58,138,0.65)] ring-2 ring-white/85 transition-[background-color,scale] hover:scale-105 print:hidden',
           'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]',
           active ? 'bg-[#1d4ed8]' : 'bg-[#1e3a8a] hover:bg-[#1d4ed8]',
           corner
-            ? 'bottom-[max(16px,env(safe-area-inset-bottom))] left-3 size-11'
+            ? 'bottom-[max(16px,env(safe-area-inset-bottom))] left-3 size-11 sm:left-4'
             : // on a phone: a slim tab against the screen's edge — a 48px circle 12px in sat over the
               // forms' switches, counters and row menus, which line up along that edge. It is the end
-              // edge (left in Hebrew, right in English): at the start it hid the first letters of lines
-              'top-1/2 -translate-y-1/2 max-sm:end-0 max-sm:h-11 max-sm:w-8 max-sm:rounded-e-none max-sm:rounded-s-[14px] max-sm:ring-1',
+              // edge (left in Hebrew, right in English), on a tablet and a computer too: at the start
+              // it hid the first letters of lines
+              'top-1/2 -translate-y-1/2 max-sm:end-0 max-sm:h-11 max-sm:w-8 max-sm:rounded-e-none max-sm:rounded-s-[14px] max-sm:ring-1 sm:end-4',
         )}
       >
         <Accessibility aria-hidden className={cn('size-6', !corner && 'max-sm:size-5')} />
@@ -154,7 +155,7 @@ export function AccessibilityPanel({
           aria-labelledby="a11y-title"
           className={cn(
             'site-swap fixed z-[56] max-h-[calc(100dvh-24px)] w-[min(300px,calc(100vw-24px))] overflow-y-auto rounded-[16px] border border-line bg-surface p-4 text-ink shadow-[0_24px_60px_-12px_rgba(28,25,23,0.35)]',
-            corner ? 'bottom-[72px] left-3' : 'top-1/2 -translate-y-1/2 max-sm:end-3 sm:left-[4.75rem]',
+            corner ? 'bottom-[72px] left-3' : 'top-1/2 -translate-y-1/2 max-sm:end-3 sm:end-[4.75rem]',
           )}
         >
           <div className="flex items-center justify-between gap-2">

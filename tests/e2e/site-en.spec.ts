@@ -109,7 +109,7 @@ test('English: a “not found” has an English tab title; the scenes write the 
   await expect(how).not.toContainText('06.17.2027');
 });
 
-test('the accessibility tab: on an English phone at the end edge, clear of the lines and the video button', async ({
+test('the accessibility tab: in English at the end edge, clear of the lines and the video button', async ({
   page,
 }) => {
   await page.goto('/en');
@@ -119,7 +119,8 @@ test('the accessibility tab: on an English phone at the end edge, clear of the l
   const width = page.viewportSize()!.width;
   const box = (await a11y.boundingBox())!;
   if (phone()) expect(Math.round(box.x + box.width)).toBe(width);
-  else expect(box.x).toBeLessThan(40);
+  // on a tablet or a computer too it floats at the end edge, where English lines end
+  else expect(width - (box.x + box.width)).toBeLessThan(40);
 
   // the first screen's pause button never goes under it
   const pause = page.getByRole('button', { name: 'Pause the background video' });
