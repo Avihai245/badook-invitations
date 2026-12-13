@@ -322,7 +322,11 @@ export function AutoResult({
           <p className="text-[12.5px] text-muted">
             {plural(a.seated, result.seated)} ·{' '}
             <span data-testid="auto-score">{fmt(a.score, { score: result.score })}</span>
-            <InfoTip text={a.scoreHint} label={t.common.explain} className="-my-1 align-middle" />
+            <InfoTip
+              text={a.scoreHint}
+              label={fmt(t.common.explainOf, { name: a.scoreName })}
+              className="-my-1 align-middle"
+            />
           </p>
         </div>
         <IconButton label={a.close} size="sm" onClick={onClose}>

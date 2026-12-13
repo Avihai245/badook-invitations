@@ -1,10 +1,9 @@
 'use client';
 
-import { CloudOff, Eye, Palette, PenLine, Send, X } from 'lucide-react';
+import { CloudOff, Eye, Palette, PenLine, Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dialog, IconButton, cn, useDir, useMedia, useToast } from '@/components/app';
+import { Button, Dialog, TOAST_BOTTOM, cn, useMedia, useToast } from '@/components/app';
 import { ReviewDrawer } from '@/features/review/ui/host/ReviewDrawer';
 import { useReview } from '@/features/review/ui/host/ReviewProvider';
 import { useUi } from '@/lib/i18n/client';
@@ -21,6 +20,7 @@ import { FormPanel } from './FormPanel';
 import { usePreviewChannel } from './preview/usePreviewChannel';
 import { PublishDialog } from './PublishDialog';
 import { Rail } from './Rail';
+import { SectionsSheet } from './SectionsSheet';
 import { useEditor } from './state/EditorProvider';
 import { FlushContext } from './state/flush';
 import { useAutosave } from './state/useAutosave';
@@ -100,13 +100,27 @@ export function EditorShell({
   // Below 1024px the form and the preview take turns (and the rail lives in the bottom sheet).
   const desktop = useMedia('(min-width: 1024px)', true);
   const [mobileView, setMobileView] = useState<MobileView>('edit');
+  // While the tab bar shows (below 1024px), toasts sit above it: a failed save's stays until the save
+  // goes through, and would cover the tabs all that time.
+  useEffect(() => {
+    if (desktop) return;
+    const root = document.documentElement;
+    root.style.setProperty(TOAST_BOTTOM, TAB_BAR_HEIGHT);
+    return () => root.style.removeProperty(TOAST_BOTTOM);
+  }, [desktop]);
+  // The drawers (versions, comments) open from the top bar, not from a trigger of their own: closing
+  // one gives the focus back to the button it came from (a pin's: the preview it was in).
+  const drawerOpener = useRef<HTMLElement | null>(null);
   const channel = usePreviewChannel(frame, {
     doc,
     locale,
     cinematic: editor.features.cinematic ?? true,
     // the family's comments as numbered pins; a click on one opens it in the comments drawer
     pins: review?.previewPins ?? null,
-    onPin: (id) => review?.openDrawer(id),
+    onPin: (id) => {
+      drawerOpener.current = frame.current;
+      review?.openDrawer(id);
+    },
     paused: !desktop && mobileView !== 'preview',
     onSelect: (path, trying) => {
       const m = /^sections\.(\d+)/.exec(path);
@@ -290,9 +304,19 @@ export function EditorShell({
             device={device}
             onDevice={setDevice}
             onPublish={() => setPublishing(true)}
-            onVersions={() => setVersions(true)}
+            onVersions={(opener) => {
+              drawerOpener.current = opener;
+              setVersions(true);
+            }}
             onPreview={openPreview}
-            onComments={review?.access ? () => review.openDrawer() : undefined}
+            onComments={
+              review?.access
+                ? (opener) => {
+                    drawerOpener.current = opener;
+                    review.openDrawer();
+                  }
+                : undefined
+            }
           />
           {canAssist && !desktop ? (
             // a phone: over the form and the page alike (a wide screen has it at the top of the form)
@@ -372,6 +396,7 @@ export function EditorShell({
           {versions ? (
             <VersionsDrawer
               onClose={() => setVersions(false)}
+              returnFocus={drawerOpener}
               flush={autosave.flush}
               onRestored={(draft, updatedAt) => {
                 autosave.rebase(draft, updatedAt);
@@ -381,6 +406,7 @@ export function EditorShell({
           ) : null}
           {review?.drawer ? (
             <ReviewDrawer
+              returnFocus={drawerOpener}
               onShow={(comment) => {
                 // its section in the form, the preview scrolled to its pin (on a phone: the preview)
                 review.closeDrawer();
@@ -422,6 +448,9 @@ export function EditorShell({
 /** Marks "the next document is the one the approved changes made" (EditorShell's `assisted`). */
 const PENDING = {} as InvitationDocument;
 
+/** The phone's tab bar (MobileTabs, `h-14`): what the toasts keep clear of while it shows. */
+const TAB_BAR_HEIGHT = '3.5rem';
+
 /** Below 1024px: [עריכה | תצוגה | עיצוב | פרסום] (§9B.3-D). */
 function MobileTabs({
   view,
@@ -462,49 +491,5 @@ function MobileTabs({
       {item(m.design, Palette, onDesign)}
       {item(m.publish, Send, onPublish)}
     </nav>
-  );
-}
-
-/** The rail as a bottom sheet on small screens. */
-function SectionsSheet({
-  open,
-  onOpenChange,
-  onNavigate,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onNavigate: () => void;
-}) {
-  const { t } = useUi();
-  const dir = useDir();
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDialog.Portal>
-        {/* The sheet is inside the overlay, as in components/app/Dialog: the overlay is what locks the
-            page's scroll, and only what is under it in the React tree — the "add section" list and the
-            help bubbles, which open in portals — may still be scrolled by touch. */}
-        <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden">
-          <RadixDialog.Content
-            dir={dir}
-            className="fixed inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none"
-          >
-            <div className="flex items-center justify-between border-b border-line px-4 py-2">
-              <RadixDialog.Title className="text-[15px] font-bold">
-                {t.editor.sectionsSheet}
-              </RadixDialog.Title>
-              <RadixDialog.Close asChild>
-                <IconButton label={t.common.close}>
-                  <X />
-                </IconButton>
-              </RadixDialog.Close>
-            </div>
-            <RadixDialog.Description className="sr-only">{t.editor.rail.label}</RadixDialog.Description>
-            <div className="flex min-h-0 flex-1 flex-col [&_aside]:min-h-0 [&_aside]:flex-1">
-              <Rail onNavigate={onNavigate} />
-            </div>
-          </RadixDialog.Content>
-        </RadixDialog.Overlay>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
   );
 }

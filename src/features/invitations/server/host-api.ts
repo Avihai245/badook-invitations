@@ -33,7 +33,7 @@ import { blockedLocales, type TranslationRow } from '../translate/fields';
 export { isPremiumTemplate };
 import type { HostDb } from './host-db';
 import { NOTIFY_MODES } from '../lib/responses';
-import { VERSIONS } from '../lib/versions';
+import { hasUnpublishedChanges, VERSIONS } from '../lib/versions';
 
 export type ApiResult<T = unknown> = { status: number; body: T };
 const ok = <T>(body: T, status = 200): ApiResult<T> => ({ status, body });
@@ -546,7 +546,15 @@ export async function restoreEntry(
   const restored = await deps.db.restoreEntry(id, userId, entryId);
   if (!restored) return fail(404, 'not_found');
   if (restored.reviewChannel) await deps.broadcast?.(restored.reviewChannel, 'draft');
-  return ok({ ok: true, draft: restored.draft, updatedAt: restored.updatedAt });
+  // whether the restored draft is what guests see, for the editor's "unpublished changes" (the live
+  // version brought back takes it away). The restore is done: a failed read only leaves it unsaid.
+  const now = await deps.db.get(id, userId).catch(() => null);
+  return ok({
+    ok: true,
+    draft: restored.draft,
+    updatedAt: restored.updatedAt,
+    ...(now ? { unpublishedChanges: hasUnpublishedChanges({ ...now, draft: restored.draft }) } : {}),
+  });
 }
 
 export const SnapshotSchema = z.strictObject({ reason: z.enum(['concept', 'restore']) });

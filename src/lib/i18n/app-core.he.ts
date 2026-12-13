@@ -13,6 +13,8 @@ export const heCore = {
   common: {
     close: 'סגירה',
     explain: 'הסבר',
+    /** an ⓘ's name: what it explains ("הסבר: הציון"), so the ⓘs of a screen can be told apart */
+    explainOf: 'הסבר: {name}',
     cancel: 'ביטול',
     save: 'שמירה',
     delete: 'מחיקה',

@@ -476,6 +476,7 @@ export const seatingEn: SeatingDict = {
     failed: 'The seating didn’t work. Please try again.',
     resultTitle: 'The seating is ready',
     score: 'Score: {score}',
+    scoreName: 'the score',
     scoreHint: 'Penalty points for what didn’t work out. 0 is perfect; what matters more weighs more.',
     seated: { one: '1 person seated', other: '{n} people seated' },
     perfect: 'Everything worked out: all rules and wishes are kept.',

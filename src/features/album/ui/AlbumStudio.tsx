@@ -189,7 +189,6 @@ export function AlbumStudio({ initial }: { initial: HostAlbumView }) {
       : null;
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
       title={A.help.title}
       items={(Object.keys(A.help.items) as (keyof Help)[]).map((key) => {
         const Icon = HELP_ICONS[key];

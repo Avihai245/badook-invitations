@@ -201,7 +201,6 @@ export function FilmStudio({ initial }: { initial: FilmView }) {
 
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
       title={F.help.title}
       items={(Object.keys(F.help.items) as (keyof Help)[]).map((key) => {
         const Icon = HELP_ICONS[key];

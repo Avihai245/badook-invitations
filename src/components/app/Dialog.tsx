@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 import { useDir, type Dir } from './direction';
+import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
 import { cn } from './utils';
 
@@ -64,61 +65,64 @@ export function Dialog({
   return (
     <RadixDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay
-          dir={dir}
-          className={cn(
-            'fixed inset-0 z-[66] grid place-items-center overflow-y-auto bg-[rgba(28,25,23,0.4)] p-4 sm:p-6',
-            // motion-safe: a data-state selector would out-specify motion-reduce:animate-none.
-            'motion-safe:data-[state=open]:animate-app-fade-in motion-safe:data-[state=closed]:animate-app-fade-out',
-          )}
-        >
-          <RadixDialog.Content
-            onPointerDownOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
-            onCloseAutoFocus={
-              returnFocus
-                ? (event) => {
-                    event.preventDefault();
-                    returnFocus.current?.focus();
-                  }
-                : undefined
-            }
+      {/* a "?" in here doesn't open the help panel behind the window (Hint's ModalScope) */}
+      <ModalScope>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay
+            dir={dir}
             className={cn(
-              // min-w-0: a grid item may not grow past the screen because of a wide child
-              'relative w-full max-w-[560px] min-w-0 rounded-dialog bg-surface p-5 shadow-lg outline-none sm:p-6',
-              'motion-safe:data-[state=open]:animate-app-dialog-in motion-safe:data-[state=closed]:animate-app-dialog-out',
-              className,
+              'fixed inset-0 z-[66] grid place-items-center overflow-y-auto bg-[rgba(28,25,23,0.4)] p-4 sm:p-6',
+              // motion-safe: a data-state selector would out-specify motion-reduce:animate-none.
+              'motion-safe:data-[state=open]:animate-app-fade-in motion-safe:data-[state=closed]:animate-app-fade-out',
             )}
           >
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <RadixDialog.Title className="text-[18px] leading-snug font-bold">{title}</RadixDialog.Title>
-                {description != null && (
-                  <RadixDialog.Description className="mt-1 text-[14px] text-muted">
-                    {description}
-                  </RadixDialog.Description>
-                )}
-              </div>
-              {closeLabel || help != null ? (
-                <div className="-me-2 -mt-1.5 flex shrink-0 items-center gap-0.5">
-                  {help}
-                  {closeLabel && (
-                    <RadixDialog.Close asChild>
-                      <IconButton label={closeLabel}>
-                        <X />
-                      </IconButton>
-                    </RadixDialog.Close>
+            <RadixDialog.Content
+              onPointerDownOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
+              onCloseAutoFocus={
+                returnFocus
+                  ? (event) => {
+                      event.preventDefault();
+                      returnFocus.current?.focus();
+                    }
+                  : undefined
+              }
+              className={cn(
+                // min-w-0: a grid item may not grow past the screen because of a wide child
+                'relative w-full max-w-[560px] min-w-0 rounded-dialog bg-surface p-5 shadow-lg outline-none sm:p-6',
+                'motion-safe:data-[state=open]:animate-app-dialog-in motion-safe:data-[state=closed]:animate-app-dialog-out',
+                className,
+              )}
+            >
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <RadixDialog.Title className="text-[18px] leading-snug font-bold">{title}</RadixDialog.Title>
+                  {description != null && (
+                    <RadixDialog.Description className="mt-1 text-[14px] text-muted">
+                      {description}
+                    </RadixDialog.Description>
                   )}
                 </div>
-              ) : null}
-            </div>
-            {children != null && <div className="mt-5">{children}</div>}
-            {footer != null && (
-              <div className="mt-6 flex flex-wrap items-center justify-end gap-2">{footer}</div>
-            )}
-          </RadixDialog.Content>
-        </RadixDialog.Overlay>
-      </RadixDialog.Portal>
+                {closeLabel || help != null ? (
+                  <div className="-me-2 -mt-1.5 flex shrink-0 items-center gap-0.5">
+                    {help}
+                    {closeLabel && (
+                      <RadixDialog.Close asChild>
+                        <IconButton label={closeLabel}>
+                          <X />
+                        </IconButton>
+                      </RadixDialog.Close>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+              {children != null && <div className="mt-5">{children}</div>}
+              {footer != null && (
+                <div className="mt-6 flex flex-wrap items-center justify-end gap-2">{footer}</div>
+              )}
+            </RadixDialog.Content>
+          </RadixDialog.Overlay>
+        </RadixDialog.Portal>
+      </ModalScope>
     </RadixDialog.Root>
   );
 }

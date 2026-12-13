@@ -13,7 +13,7 @@ import {
   Send,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   Badge,
   Button,
@@ -50,7 +50,14 @@ const DAYS: Record<Expiry, 7 | 30 | null> = { never: null, d7: 7, d30: 30 };
  * comments, grouped by section: answered, marked handled (or open again), shown on the preview,
  * deleted. Live: new comments appear by themselves.
  */
-export function ReviewDrawer({ onShow }: { onShow: (comment: ReviewComment) => void }) {
+export function ReviewDrawer({
+  onShow,
+  returnFocus,
+}: {
+  onShow: (comment: ReviewComment) => void;
+  /** what opened the drawer (the top bar's button, the preview): the focus goes back to it on close */
+  returnFocus?: RefObject<HTMLElement | null>;
+}) {
   const review = useReview()!;
   const { t } = useUi();
   const r = t.studio.review;
@@ -59,6 +66,7 @@ export function ReviewDrawer({ onShow }: { onShow: (comment: ReviewComment) => v
     <Drawer
       open
       onOpenChange={(o) => !o && review.closeDrawer()}
+      returnFocus={returnFocus}
       title={r.title}
       description={r.description}
       closeLabel={t.common.close}

@@ -26,7 +26,18 @@ export { DirProvider, useDir, type Dir } from './direction';
 export { Drawer, type DrawerProps } from './Drawer';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Field, useFieldContext, useFieldControl, type FieldContextValue, type FieldProps } from './Field';
-export { AreaHelp, DisabledTrigger, Hint, HintProvider, InfoTip, isDisabledElement, type AreaHelpItem } from './Hint';
+export {
+  AreaHelp,
+  DisabledTrigger,
+  Hint,
+  HintProvider,
+  InfoTip,
+  isDisabledElement,
+  ModalScope,
+  useModalScope,
+  type AreaHelpItem,
+  type ModalScopeValue,
+} from './Hint';
 export { IconButton, type IconButtonProps } from './IconButton';
 export {
   Input,
@@ -49,6 +60,7 @@ export { StatusPage } from './StatusPage';
 export { Switch, type SwitchProps } from './Switch';
 export { Tabs, TabsPanel, type TabsItem, type TabsPanelProps, type TabsProps } from './Tabs';
 export {
+  TOAST_BOTTOM,
   ToastProvider,
   useToast,
   type ToastApi,

@@ -128,7 +128,6 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
 
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
       title={I.help.title}
       items={(Object.keys(I.help.items) as (keyof Help)[]).map((key) => {
         const Icon = HELP_ICONS[key];

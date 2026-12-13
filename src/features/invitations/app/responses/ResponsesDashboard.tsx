@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   Badge,
   Bars,
@@ -714,6 +714,10 @@ function ResponseDrawer({
   const { toast } = useToast();
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // the drawer opens from a reply's row or card, not a trigger: focus goes back to it
+  const opener = useRef<HTMLElement | null>(
+    typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null),
+  );
   const when = (iso: string) =>
     date(iso, {
       day: 'numeric',
@@ -740,6 +744,7 @@ function ResponseDrawer({
       <Drawer
         open
         onOpenChange={(o) => !o && onClose()}
+        returnFocus={opener}
         title={x.name}
         description={
           <span className="flex flex-wrap items-center gap-2">

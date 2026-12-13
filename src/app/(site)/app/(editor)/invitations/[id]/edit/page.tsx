@@ -9,6 +9,7 @@ import type { StudioAccess } from '@/features/invitations/editor/state/EditorPro
 import { fontFaceCss, libraryDisplayFamilies, pageFontFaces } from '@/features/invitations/fonts';
 import { FONT_LIBRARY } from '@/features/invitations/fonts/library';
 import { hostsLine } from '@/features/invitations/lib/text';
+import { hasUnpublishedChanges } from '@/features/invitations/lib/versions';
 import { assetBasesFromEnv } from '@/features/invitations/renderer/assets';
 import { galleryDb } from '@/features/live-gallery/server/db';
 import { hostDb } from '@/features/invitations/server/host-db';
@@ -58,8 +59,7 @@ export default async function EditInvitationPage({ params }: { params: Params })
     const why = whyOff(feature, input);
     return why === null ? 'on' : why === 'plan' ? 'plan' : undefined;
   };
-  const unpublishedChanges =
-    inv.status === 'published' && JSON.stringify(inv.draft) !== JSON.stringify(inv.published);
+  const unpublishedChanges = hasUnpublishedChanges(inv);
   return (
     <>
       {/* The font pair cards render the hosts' names in every pair of the template — in each script of

@@ -66,6 +66,7 @@ import { LineLengthDialog, PlanDialog, type PlanBusy } from './PlanDialog';
 import { SeatingCanvas, type CanvasControls } from './SeatingCanvas';
 import { LearnCard, SeatingTutorial } from './SeatingTutorial';
 import { TemplatePicker } from './TemplatePicker';
+import { isTyping, useEscapeBack } from './useEscapeBack';
 import { useSeatingSave, type SaveStatus } from './useSeatingSave';
 
 export type AutoAccess = 'on' | 'plan' | 'off';
@@ -87,9 +88,6 @@ type Drag = { unitId: string; x: number; y: number; over: { tableId: string; ok:
 
 /** One toast for seating people: the next one takes its place, so a run of drops doesn't pile toasts over the map. */
 const SEAT_TOAST = 'seating-seat';
-
-const isTyping = (el: EventTarget | null) =>
-  el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /**
  * The seating screen (/app/invitations/[id]/seating): the map of the hall — floor plan, tables,
@@ -175,6 +173,7 @@ export function SeatingScreen({
   const [runs, setRuns] = useState(0);
   const cancelRun = useRef<(() => void) | null>(null);
   const controls = useRef<CanvasControls>(null);
+  const root = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
 
@@ -245,20 +244,15 @@ export function SeatingScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Esc steps back: out of calibrating, then the picked table's panel, then full screen (a dialog
-  // handles its own Esc). Heard first (capture), while the screen is still as the host saw it: a
-  // dialog or the map closing on the same key re-renders this listener before the key reaches it
-  // in the bubble, and one Esc would then also leave full screen.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || dialog || isTyping(e.target)) return;
-      if (calibrating) setCalibrating(false);
-      else if (selection.length) setSelection([]);
-      else if (full) setFull(false);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [dialog, calibrating, selection.length, full]);
+  // Esc steps back: out of calibrating, then the picked table's panel, then full screen — one step a
+  // press, and only the top layer's: a "?" card, an ⓘ, a menu or a dialog closes on its own Esc, and
+  // the map's table drops itself, without the screen stepping back too (useEscapeBack)
+  useEscapeBack(root, () => {
+    if (dialog) return;
+    if (calibrating) setCalibrating(false);
+    else if (selection.length) setSelection([]);
+    else if (full) setFull(false);
+  });
 
   // full screen: the page behind doesn't scroll
   useEffect(() => {
@@ -701,7 +695,7 @@ export function SeatingScreen({
   const editorHeight = full ? 'min-h-0 flex-1' : 'h-[72dvh] min-h-[460px] lg:h-[min(76dvh,860px)]';
 
   return (
-    <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6">
+    <div ref={root} className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6">
       <PageHeader
         size="section"
         title={s.title}

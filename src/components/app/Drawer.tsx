@@ -2,8 +2,9 @@
 
 import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { useDir, type Dir } from './direction';
+import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
 import { cn } from './utils';
 
@@ -13,6 +14,12 @@ export type DrawerProps = {
   onOpenChange?: (open: boolean) => void;
   /** Optional trigger element (rendered via `Dialog.Trigger asChild`). */
   trigger?: ReactElement;
+  /**
+   * A drawer opened from outside (`open`, no `trigger`): the button that opened it. Radix gives the
+   * focus back only to its own trigger, so without this it lands on <body> when the drawer closes
+   * and a keyboard or screen-reader user starts again from the top of the page.
+   */
+  returnFocus?: RefObject<HTMLElement | null>;
   title: ReactNode;
   description?: ReactNode;
   /** aria-label of the close button (required — no built-in strings). */
@@ -41,6 +48,7 @@ export function Drawer({
   defaultOpen,
   onOpenChange,
   trigger,
+  returnFocus,
   title,
   description,
   closeLabel,
@@ -54,49 +62,60 @@ export function Drawer({
   return (
     <RadixDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay
-          dir={dir}
-          className={cn(
-            'fixed inset-0 z-[66] bg-[rgba(28,25,23,0.4)]',
-            // motion-safe: a data-state selector would out-specify motion-reduce:animate-none.
-            'motion-safe:data-[state=open]:animate-app-fade-in motion-safe:data-[state=closed]:animate-app-fade-out',
-          )}
-        >
-          <RadixDialog.Content
+      {/* a "?" in here doesn't open the help panel behind the window (Hint's ModalScope) */}
+      <ModalScope>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay
+            dir={dir}
             className={cn(
-              'slide-from-end absolute inset-y-0 end-0 flex w-full max-w-[480px] flex-col bg-surface shadow-lg outline-none',
-              'motion-safe:data-[state=open]:animate-app-drawer-in motion-safe:data-[state=closed]:animate-app-drawer-out',
-              className,
+              'fixed inset-0 z-[66] bg-[rgba(28,25,23,0.4)]',
+              // motion-safe: a data-state selector would out-specify motion-reduce:animate-none.
+              'motion-safe:data-[state=open]:animate-app-fade-in motion-safe:data-[state=closed]:animate-app-fade-out',
             )}
           >
-            <div className="flex items-start gap-3 border-b border-line py-4 ps-5 pe-3">
-              <div className="min-w-0 flex-1 pt-1">
-                <RadixDialog.Title className="text-[18px] leading-snug font-bold">{title}</RadixDialog.Title>
-                {description != null && (
-                  <RadixDialog.Description className="mt-0.5 text-[13px] text-muted">
-                    {description}
-                  </RadixDialog.Description>
-                )}
+            <RadixDialog.Content
+              onCloseAutoFocus={
+                returnFocus
+                  ? (event) => {
+                      event.preventDefault();
+                      returnFocus.current?.focus();
+                    }
+                  : undefined
+              }
+              className={cn(
+                'slide-from-end absolute inset-y-0 end-0 flex w-full max-w-[480px] flex-col bg-surface shadow-lg outline-none',
+                'motion-safe:data-[state=open]:animate-app-drawer-in motion-safe:data-[state=closed]:animate-app-drawer-out',
+                className,
+              )}
+            >
+              <div className="flex items-start gap-3 border-b border-line py-4 ps-5 pe-3">
+                <div className="min-w-0 flex-1 pt-1">
+                  <RadixDialog.Title className="text-[18px] leading-snug font-bold">{title}</RadixDialog.Title>
+                  {description != null && (
+                    <RadixDialog.Description className="mt-0.5 text-[13px] text-muted">
+                      {description}
+                    </RadixDialog.Description>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  {help}
+                  <RadixDialog.Close asChild>
+                    <IconButton label={closeLabel}>
+                      <X />
+                    </IconButton>
+                  </RadixDialog.Close>
+                </div>
               </div>
-              <div className="flex shrink-0 items-center gap-0.5">
-                {help}
-                <RadixDialog.Close asChild>
-                  <IconButton label={closeLabel}>
-                    <X />
-                  </IconButton>
-                </RadixDialog.Close>
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
-            {footer != null && (
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">
-                {footer}
-              </div>
-            )}
-          </RadixDialog.Content>
-        </RadixDialog.Overlay>
-      </RadixDialog.Portal>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
+              {footer != null && (
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">
+                  {footer}
+                </div>
+              )}
+            </RadixDialog.Content>
+          </RadixDialog.Overlay>
+        </RadixDialog.Portal>
+      </ModalScope>
     </RadixDialog.Root>
   );
 }

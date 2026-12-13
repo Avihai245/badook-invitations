@@ -10,6 +10,7 @@ export const enCore: SiteDict = {
   common: {
     close: 'Close',
     explain: 'Explanation',
+    explainOf: 'Explanation: {name}',
     cancel: 'Cancel',
     save: 'Save',
     delete: 'Delete',

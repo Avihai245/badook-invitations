@@ -145,7 +145,7 @@ export const studioEn: StudioDict = {
     restoreHint: 'Replaces the draft with this one. Your current draft is kept in the history first',
     restoreTitle: 'Restore “{label}”?',
     restoreBody:
-      'Your draft will be replaced with this one. The draft you have now is kept in the history first, and you can also undo right away with “Undo”. Guests see nothing until you publish again.',
+      'Your draft will be replaced with this one. The draft you have now is kept in the history first, and once it’s restored you can also bring yours back right away with the “Undo” arrow in the top bar. Guests see nothing until you publish again.',
     restored: 'Restored: {label}',
     failed: 'We couldn’t load the history.',
     empty: 'Nothing here yet. Every publish, and the draft’s saves as you work, will show up here.',

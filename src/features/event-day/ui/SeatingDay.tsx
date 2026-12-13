@@ -63,6 +63,7 @@ export function useSeatingDay({
   const [notices, setNotices] = useState<{ only: string[] | null } | null>(null);
   // the dialog opens from outside Radix: closing it gives the focus back to this button
   const noticesButton = useRef<HTMLButtonElement>(null);
+  const historyButton = useRef<HTMLButtonElement>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [changes, setChanges] = useState<SeatingChange[] | null>(null);
 
@@ -160,6 +161,7 @@ export function useSeatingDay({
       {day ? (
         <Hint text={E.history.buttonHint}>
           <Button
+            ref={historyButton}
             variant="secondary"
             icon={<History />}
             onClick={() => {
@@ -208,6 +210,7 @@ export function useSeatingDay({
         <Drawer
           open={historyOpen}
           onOpenChange={setHistoryOpen}
+          returnFocus={historyButton}
           title={E.history.title}
           description={E.history.intro}
           closeLabel={t.common.close}

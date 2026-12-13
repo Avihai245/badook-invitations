@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeftRight, Combine, UserCheck } from 'lucide-react';
+import { useRef } from 'react';
 import { Badge, Button, Drawer, Hint } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import type { TableFill } from '../../live';
@@ -121,10 +122,15 @@ export function TableSheet({
     (a, b) =>
       Number(a.status === 'declined') - Number(b.status === 'declined') || a.name.localeCompare(b.name),
   );
+  // the sheet opens from a table (on the map or in the list), not a trigger: focus goes back to it
+  const opener = useRef<HTMLElement | null>(
+    typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null),
+  );
   return (
     <Drawer
       open
       onOpenChange={(o) => !o && onClose()}
+      returnFocus={opener}
       title={fill ? fmt(s.title, { number: fill.table.number }) : s.noTableTitle}
       description={
         fill

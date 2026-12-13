@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDown, ExternalLink, RotateCcw } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { Badge, Button, Dialog, Drawer, Hint, Segmented, Skeleton, cn, useToast } from '@/components/app';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
@@ -28,13 +28,16 @@ export function VersionsDrawer({
   onClose,
   onRestored,
   flush,
+  returnFocus,
 }: {
   onClose: () => void;
   onRestored: (draft: InvitationDocument, updatedAt: string) => void;
   /** saves pending changes first (the draft kept before the restore is the current one) */
   flush: () => Promise<boolean>;
+  /** the button that opened the drawer: the focus goes back to it when the drawer closes */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { meta, doc } = useEditor();
+  const { meta, doc, setMeta } = useEditor();
   const { t, date, locale } = useUi();
   const { toast } = useToast();
   const h = t.studio.history;
@@ -45,6 +48,8 @@ export function VersionsDrawer({
   const [openId, setOpenId] = useState<number | null>(null);
   const [docs, setDocs] = useState<Record<number, InvitationDocument | 'failed' | 'loading'>>({});
   const [confirm, setConfirm] = useState<HistoryEntry | null>(null);
+  // the entry's "restore" button: a cancelled restore gives the focus back to it
+  const confirmOpener = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -82,14 +87,21 @@ export function VersionsDrawer({
     setBusy(true);
     // the server keeps the draft it replaces: first the latest edits have to be there
     await flush();
-    const res = await hostApi<{ ok: boolean; draft: InvitationDocument; updatedAt: string }>(
-      `/api/invitations/${meta.id}/history/${e.id}/restore`,
-      { method: 'POST' },
-    );
+    const res = await hostApi<{
+      ok: boolean;
+      draft: InvitationDocument;
+      updatedAt: string;
+      /** the restored draft is not what guests see (absent: the server couldn't tell) */
+      unpublishedChanges?: boolean;
+    }>(`/api/invitations/${meta.id}/history/${e.id}/restore`, { method: 'POST' });
     setBusy(false);
     setConfirm(null);
     if (res.ok && res.body?.ok) {
       onRestored(res.body.draft, res.body.updatedAt);
+      // the top bar's "unpublished changes" follows: the live version brought back takes it away, and
+      // another one over a draft that was the live one brings it (the next edit's save brings it again)
+      const { unpublishedChanges } = res.body;
+      if (typeof unpublishedChanges === 'boolean') setMeta({ unpublishedChanges });
       toast({ title: fmt(h.restored, { label: label(e) }), variant: 'success' });
       onClose();
     } else toast({ title: t.common.error, variant: 'danger' });
@@ -101,6 +113,7 @@ export function VersionsDrawer({
       <Drawer
         open
         onOpenChange={(o) => !o && onClose()}
+        returnFocus={returnFocus}
         title={h.title}
         description={h.description}
         closeLabel={t.common.close}
@@ -141,7 +154,10 @@ export function VersionsDrawer({
                 onToggle={() => expand(e)}
                 target={docs[e.id]}
                 current={doc}
-                onRestore={() => setConfirm(e)}
+                onRestore={(opener) => {
+                  confirmOpener.current = opener;
+                  setConfirm(e);
+                }}
                 invitationId={meta.id}
                 uiLocale={locale}
               />
@@ -156,6 +172,7 @@ export function VersionsDrawer({
         <Dialog
           open
           onOpenChange={(o) => !o && !busy && setConfirm(null)}
+          returnFocus={confirmOpener}
           title={fmt(h.restoreTitle, { label: label(confirm) })}
           description={h.restoreBody}
           closeLabel={t.common.close}
@@ -196,7 +213,7 @@ function HistoryRow({
   onToggle: () => void;
   target: InvitationDocument | 'failed' | 'loading' | undefined;
   current: InvitationDocument;
-  onRestore: () => void;
+  onRestore: (opener: HTMLElement) => void;
   invitationId: string;
   uiLocale: 'he' | 'en';
 }) {
@@ -239,7 +256,12 @@ function HistoryRow({
             </Button>
           </Hint>
           <Hint text={h.restoreHint}>
-            <Button variant="secondary" size="sm" icon={<RotateCcw />} onClick={onRestore}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<RotateCcw />}
+              onClick={(ev) => onRestore(ev.currentTarget)}
+            >
               {h.restore}
             </Button>
           </Hint>

@@ -183,9 +183,11 @@ export function InfoTip({
           side="top"
           sideOffset={6}
           collisionPadding={12}
+          aria-labelledby={`${id}-trigger`}
+          aria-describedby={`${id}-text`}
           className="z-[80] max-w-[min(300px,calc(100vw-24px))] rounded-[10px] bg-inverse px-3 py-2 text-[12.5px] leading-[1.45] text-white shadow-lg outline-none data-[state=open]:animate-app-fade-in motion-reduce:animate-none"
         >
-          {text}
+          <div id={`${id}-text`}>{text}</div>
           <Popover.Arrow className="fill-inverse" width={10} height={5} />
         </Popover.Content>
       </Popover.Portal>
@@ -199,41 +201,48 @@ export interface AreaHelpItem {
   text: ReactNode;
 }
 
-/**
- * "What does each button here do?" — a ? button that opens a card listing the area's buttons with
- * an explanation each. Works the same with a mouse, a keyboard and a finger.
- */
-export function AreaHelp({
-  label,
-  title,
-  items,
-  intro,
-  footer = true,
-  className,
-}: {
-  /** the ? button's accessible name, e.g. "הסבר על הכפתורים" */
-  label: string;
-  title: ReactNode;
+type AreaHelpProps = {
   items: readonly AreaHelpItem[];
   /** one line under the title, before the list */
   intro?: ReactNode;
   /**
-   * The card's last line from <HintProvider areaFooter> (ask the assistant). Off inside a modal
-   * dialog: what it opens would sit behind the dialog.
+   * The card's last line from <HintProvider areaFooter> (the guide, the assistant). Off inside a
+   * modal dialog (see <ModalScope>, which turns it off by itself): what it opens would sit behind
+   * the dialog.
    */
   footer?: boolean;
   className?: string;
-}) {
+} & (
+  | {
+      /** the card's title, which also names the ? button ("Colors: what each thing does") */
+      title: string;
+      /** the ? button's accessible name, when the title alone wouldn't say which area it explains */
+      label?: string;
+    }
+  | { title: ReactNode; label: string }
+);
+
+/**
+ * "What does each button here do?" — a ? button that opens a card listing the area's buttons with
+ * an explanation each. Works the same with a mouse, a keyboard and a finger. The button is named
+ * after the area it explains (by default the card's title), so two "?" on a screen don't share a
+ * name; the card is a dialog named by its title.
+ */
+export function AreaHelp({ label, title, items, intro, footer = true, className }: AreaHelpProps) {
   const dir = useDir();
+  const id = useId();
   const areaFooter = useContext(AreaFooter);
-  const end = footer ? areaFooter : null;
+  const modal = useContext(Modal);
+  // in a modal dialog only when the dialog makes way for the panel the footer opens
+  const end = footer && (!modal || modal.handOff) ? areaFooter : null;
+  const name = label ?? (typeof title === 'string' ? title : undefined);
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={label}
-          title={label}
+          aria-label={name}
+          title={name}
           data-testid="area-help"
           className={cn(
             'inline-grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=open]:bg-brand-soft data-[state=open]:text-brand-deep',
@@ -249,11 +258,19 @@ export function AreaHelp({
           align="end"
           sideOffset={8}
           collisionPadding={12}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={intro != null ? `${id}-intro` : undefined}
           // fits the room on screen: the list scrolls, the title and the footer stay in view
           className="z-[70] flex max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-[min(360px,calc(100vw-24px))] flex-col rounded-[14px] border border-line bg-surface p-4 shadow-lg outline-none data-[state=open]:animate-app-dialog-in motion-reduce:animate-none"
         >
-          <p className="shrink-0 text-[14px] font-bold">{title}</p>
-          {intro != null ? <p className="mt-1 shrink-0 text-[12.5px] text-muted">{intro}</p> : null}
+          <p id={`${id}-title`} className="shrink-0 text-[14px] font-bold">
+            {title}
+          </p>
+          {intro != null ? (
+            <p id={`${id}-intro`} className="mt-1 shrink-0 text-[12.5px] text-muted">
+              {intro}
+            </p>
+          ) : null}
           <ul className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
             {items.map((item, i) => (
               <li key={i} className="flex items-start gap-3">

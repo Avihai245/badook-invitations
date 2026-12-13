@@ -20,6 +20,20 @@ export interface DesignChoice {
 /** How the invitation is made from here: a short AI questionnaire, or the 3-step wizard. */
 export type CreateMode = 'ai' | 'manual';
 
+/** The buttons a preview ends with, as the "?" names them (help.*.ts, `gallery` and `preview`). */
+export type CreateButton = 'ai' | 'manual' | 'use';
+const CREATE_BUTTONS: readonly CreateButton[] = ['ai', 'manual', 'use'];
+
+/**
+ * What a "?" about the previews leaves out, given whether each design it is about offers the AI
+ * questionnaire (PreviewDialog's `ai`): such a preview ends with "quick create with AI" and "fill in
+ * manually", any other with one "use this design" — the "?" names only buttons a preview shows.
+ */
+export function createHelpHide(ai: readonly boolean[]): CreateButton[] {
+  const shown = new Set(ai.flatMap((x): CreateButton[] => (x ? ['ai', 'manual'] : ['use'])));
+  return CREATE_BUTTONS.filter((button) => !shown.has(button));
+}
+
 /**
  * Gallery preview (§9B.3-B): the template's demo invitation live in a phone, with its palette presets
  * and font pairs (its own, then the font library's) switching the preview instantly; then "Quick
@@ -72,7 +86,7 @@ export function PreviewDialog({
       title={fmt(t.gallery.preview.title, { name })}
       description={manifest.description[ui] ?? manifest.description.en}
       closeLabel={t.common.close}
-      help={<HelpFor area="preview" inDialog />}
+      help={<HelpFor area="preview" inDialog hide={createHelpHide([ai])} />}
       className="max-w-[920px]!"
       footer={
         <>

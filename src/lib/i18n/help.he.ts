@@ -104,6 +104,16 @@ export const helpHe = {
         text: 'עיצובים מיוחדים. אפשר לערוך אותם בכל חבילה, ולפרסם בחבילות Pro ו־Business.',
       },
       demo: { label: 'דמו חי', text: 'פותח הזמנה לדוגמה בלשונית חדשה, בדיוק כמו שהאורחים יראו אותה.' },
+      // the preview's buttons: "quick with AI" and "manual" when the design is in Hebrew or English
+      // (all of them today), one "use this design" otherwise (TemplateGallery hides what isn't shown)
+      ai: {
+        label: 'יצירה מהירה עם AI',
+        text: 'בתחתית התצוגה המקדימה: כמה שאלות קצרות (או הודעה אחת עם הכל), וההזמנה נבנית על העיצוב. אחר כך העורך נפתח עם הכל מוכן.',
+      },
+      manual: {
+        label: 'מילוי ידני',
+        text: 'אשף קצר במקום השאלות: סוג האירוע, שמות ותאריך, ושפה. אחר כך העורך נפתח עם הכל מוכן.',
+      },
       use: {
         label: 'שימוש בעיצוב הזה',
         text: 'אשף קצר: סוג האירוע, שמות ותאריך, ושפה. אחר כך העורך נפתח עם הכל מוכן.',
@@ -126,6 +136,15 @@ export const helpHe = {
       demo: {
         label: 'דמו חי בלשונית חדשה',
         text: 'ההזמנה לדוגמה במסך מלא, עם המעטפה, המוזיקה והאנימציות.',
+      },
+      // as in the gallery: "quick with AI" and "manual", or one "use this design" (PreviewDialog)
+      ai: {
+        label: 'יצירה מהירה עם AI',
+        text: 'כמה שאלות קצרות (או הודעה אחת עם הכל), וההזמנה נבנית על העיצוב הזה, עם הצבעים והגופנים שבחרתם כאן.',
+      },
+      manual: {
+        label: 'מילוי ידני',
+        text: 'ממשיך לאשף הקצר (סוג האירוע, שמות ותאריך, ושפה), עם הצבעים והגופנים שבחרתם כאן.',
       },
       use: {
         label: 'שימוש בעיצוב הזה',

@@ -339,6 +339,8 @@ export function SeatingCanvas({
       e.preventDefault();
       onOpenTable(id);
     } else if (e.key === 'Escape') {
+      // the table's own: the screen doesn't step back further on the same press (useEscapeBack)
+      e.preventDefault();
       onSelect([]);
       (e.currentTarget as SVGGElement).blur();
     }

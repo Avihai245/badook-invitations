@@ -219,7 +219,7 @@ export function GuestsPanel({
             <Switch label={g.showPending} checked={showPending} onCheckedChange={onShowPending} />
             <span>{g.showPending}</span>
           </label>
-          <InfoTip text={g.showPendingHint} label={t.common.explain} />
+          <InfoTip text={g.showPendingHint} label={fmt(t.common.explainOf, { name: g.showPending })} />
         </div>
       </div>
 

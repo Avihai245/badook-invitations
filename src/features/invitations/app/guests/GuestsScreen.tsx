@@ -525,7 +525,7 @@ export function GuestsScreen({
           <div className="max-w-2xl min-w-0">
             <div className="flex items-center gap-1">
               <PageTitle size="section">{g.title}</PageTitle>
-              <AreaHelp label={t.common.helpLabel} title={h.title} items={helpItems} />
+              <AreaHelp title={h.title} items={helpItems} />
             </div>
             <p className="mt-1 text-[14px] text-muted">{g.subtitle}</p>
           </div>
@@ -603,7 +603,7 @@ export function GuestsScreen({
                   </span>
                   <InfoTip
                     text={g.summary.hint}
-                    label={t.common.explain}
+                    label={fmt(t.common.explainOf, { name: g.summary.label })}
                     className="self-center"
                     testId="guests-count-info"
                   />

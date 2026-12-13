@@ -14,7 +14,7 @@ import { posterImage, posterSample, type PosterText } from '../poster';
 import { TemplatePoster, type PosterTemplate } from '../TemplatePoster';
 import { AssistantWizard, assistantLocale } from './AssistantWizard';
 import { CreateWizard, type WizardSeed } from './CreateWizard';
-import { PreviewDialog, type CreateMode } from './PreviewDialog';
+import { PreviewDialog, createHelpHide, type CreateMode } from './PreviewDialog';
 import { usePreviewVideos } from './preview-videos';
 import { EVENT_ICONS } from '../event-icons';
 import { HelpFor } from '../HelpFor';
@@ -52,6 +52,9 @@ export function initialPreview(id: string | null | undefined, admin: boolean): s
 /** The designs a chip shows. */
 export const matchesFilter = (manifest: Pick<TemplateManifest, 'categories' | 'scene'>, filter: Filter) =>
   filter === 'all' || (filter === 'animated' ? isAnimated(manifest) : manifest.categories.includes(filter));
+
+/** Whether a design's preview offers "quick create with AI" (the questionnaire writes Hebrew or English). */
+export const offersAi = (templateId: string, ui: UiLocale) => assistantLocale(templateId, ui) !== null;
 
 /** Dev/QA: the same fixture files on every card instead of the templates' own previews. */
 export interface DevPreviews {
@@ -115,6 +118,11 @@ export function TemplateGallery({
     [bases, previewLocale, devPreviews, admin],
   );
   const visible = templates.filter(({ manifest }) => matchesFilter(manifest, filter));
+  // the "?" names the buttons the previews end with
+  const helpHide = useMemo(
+    () => createHelpHide(templates.map(({ manifest }) => offersAi(manifest.id, locale as UiLocale))),
+    [templates, locale],
+  );
   const chips = useMemo(() => {
     const animated = templates.filter((x) => isAnimated(x.manifest)).length;
     return [
@@ -130,7 +138,7 @@ export function TemplateGallery({
       <style dangerouslySetInnerHTML={{ __html: fontCss }} />
       <PageHeader
         title={t.gallery.title}
-        help={<HelpFor area="gallery" />}
+        help={<HelpFor area="gallery" hide={helpHide} />}
         description={t.gallery.subtitle}
         actions={
           <Segmented<Locale>
@@ -219,7 +227,7 @@ export function TemplateGallery({
           locale={previewLocale}
           onLocaleChange={setPreviewLocale}
           onClose={() => setPreview(null)}
-          ai={assistantLocale(preview, locale as UiLocale) !== null}
+          ai={offersAi(preview, locale as UiLocale)}
           onUse={(choice, how) => {
             setPreview(null);
             setMode(how);

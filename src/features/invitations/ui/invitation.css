@@ -3576,11 +3576,12 @@ html[data-framed] body::-webkit-scrollbar {
 .dd.open .dd-menu {
   display: block;
 }
-/* An open menu lies over whatever comes after it, its z-index only counts inside the nearest stacking
-   context: its row, when that row is playing an entrance (.reveal, the reply's thank-you), and its
-   section (each .sec is a layer of its own at z-index 2, a .cine band is isolated). Without this, the
-   next section or the next block covers the menu's lower items and takes their clicks. So while the
-   menu is open, its row and its section rise above their neighbours. */
+/* An open menu lies over whatever comes after it. Its z-index only counts inside its nearest stacking
+   context: its row while that row plays an entrance (.reveal, the reply's thank-you), its section
+   (each .sec is a layer of its own at z-index 2) and a .cine band (isolated). Left there, the next
+   block or the next section covers the menu's lower items and takes their clicks. So while it is open
+   its row, its section and its band rise above their neighbours, and a band over media (clipped to
+   its picture) lets the menu out. */
 .actions:has(> .dd.open) {
   position: relative;
   z-index: 3;
@@ -3588,6 +3589,9 @@ html[data-framed] body::-webkit-scrollbar {
 .sec:has(.dd.open),
 .cine:has(.dd.open) {
   z-index: 3;
+}
+.cine[data-on-media]:has(.dd.open) {
+  overflow: visible;
 }
 .dd-menu a {
   display: flex;
@@ -4670,11 +4674,14 @@ body.lb-open {
   .success[data-fresh] .success-badge::after {
     animation: badgeRing 1.3s 0.85s var(--ease-out) both;
   }
+  /* a backwards fill: hidden until its turn, then back to its own styles. A forwards fill would keep a
+     transform on each block, a layer of its own, and the "edit my reply" link would cover the
+     calendar menu above it. */
   .success[data-fresh] h3 {
-    animation: successIn 0.95s 0.5s var(--spring) both;
+    animation: successIn 0.95s 0.5s var(--spring) backwards;
   }
   .success[data-fresh] > :nth-child(n + 3) {
-    animation: successIn 0.8s 0.9s var(--ease-out) both;
+    animation: successIn 0.8s 0.9s var(--ease-out) backwards;
   }
 }
 @keyframes badgeIn {

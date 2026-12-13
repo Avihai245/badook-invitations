@@ -65,10 +65,16 @@ export type ToastProviderProps = {
 const EXIT_MS = 200;
 let seq = 0;
 
+/** The CSS variable that lifts the toasts above a bar fixed to the bottom of the screen (see ToastProvider). */
+export const TOAST_BOTTOM = '--app-toast-bottom';
+
 /**
  * Radix Toast provider + viewport + `useToast()` store. Viewport: bottom-center on mobile, bottom
  * inline-end from 640px (a flex column aligned to `end`, so it follows the page direction). Swipe to
  * dismiss goes toward the inline-end edge. Danger toasts are announced assertively.
+ *
+ * A screen with a bar fixed to the bottom (the editor's tabs on a phone) sets `TOAST_BOTTOM` on the
+ * root element while the bar shows, to the bar's height: the toasts sit above it, not over it.
  */
 export function ToastProvider({
   children,
@@ -131,7 +137,7 @@ export function ToastProvider({
           ref={viewportRef}
           label={viewportLabel}
           className={cn(
-            'pointer-events-none fixed inset-x-0 bottom-0 z-[100] m-0 flex max-h-dvh list-none flex-col items-center gap-2 p-4 outline-none',
+            'pointer-events-none fixed inset-x-0 bottom-[var(--app-toast-bottom,0px)] z-[100] m-0 flex max-h-dvh list-none flex-col items-center gap-2 p-4 outline-none',
             'sm:items-end sm:p-6',
           )}
         />

@@ -31,3 +31,13 @@ export interface HistoryEntry {
   templateId: string | null;
   createdAt: string;
 }
+
+/**
+ * A published invitation whose draft is not what its guests see: the editor's "unpublished changes".
+ * Compared as the database returns both documents (the same document comes back in the same key
+ * order). The editor's page reads it when it opens; a restore answers it, since bringing back the
+ * live version takes it away.
+ */
+export function hasUnpublishedChanges(inv: { status: string; draft: unknown; published: unknown }): boolean {
+  return inv.status === 'published' && JSON.stringify(inv.draft) !== JSON.stringify(inv.published);
+}

@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as Popover from '@radix-ui/react-popover';
+import { useRef } from 'react';
 import { Badge, Button, Hint, IconButton, Menu, Segmented, cn, useDir } from '@/components/app';
 import { HelpFor } from '@/features/invitations/app/HelpFor';
 import { useReview } from '@/features/review/ui/host/ReviewProvider';
@@ -50,10 +51,14 @@ export function Topbar({
   device: Device;
   onDevice: (d: Device) => void;
   onPublish: () => void;
-  onVersions: () => void;
+  /**
+   * `opener`: the button it came from (on a phone, the ⋯ menu's): the drawer gives the focus back to it
+   * when it closes
+   */
+  onVersions: (opener: HTMLElement | null) => void;
   onPreview: () => void;
   /** the family's review (features/review) — absent when the event doesn't have it */
-  onComments?: () => void;
+  onComments?: (opener: HTMLElement | null) => void;
 }) {
   const { doc, meta, locale, setLocale, undo, redo, canUndo, canRedo } = useEditor();
   const { t, locale: ui, plural } = useUi();
@@ -65,6 +70,8 @@ export function Topbar({
   const e = t.editor;
   const title = titleNames(doc, ui);
   const published = meta.status === 'published';
+  // what the drawers opened from the ⋯ menu give the focus back to (its items are gone by then)
+  const more = useRef<HTMLButtonElement>(null);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
@@ -161,7 +168,7 @@ export function Topbar({
           >
             <MessageCircleQuestion />
           </IconButton>
-          <IconButton label={e.versions} tooltip onClick={onVersions}>
+          <IconButton label={e.versions} tooltip onClick={(ev) => onVersions(ev.currentTarget)}>
             <History />
           </IconButton>
           {onComments ? (
@@ -170,7 +177,7 @@ export function Topbar({
                 variant="secondary"
                 size="sm"
                 icon={<MessageSquareText />}
-                onClick={onComments}
+                onClick={(ev) => onComments(ev.currentTarget)}
                 aria-label={commentsLabel}
                 data-testid="review-button"
               >
@@ -193,16 +200,22 @@ export function Topbar({
         <div className="md:hidden">
           <Menu
             trigger={
-              <IconButton label={e.moreActions}>
+              <IconButton ref={more} label={e.moreActions}>
                 <MoreHorizontal />
               </IconButton>
             }
             items={[
               { label: e.preview, icon: <Eye />, onSelect: onPreview },
               { label: e.redo, icon: <Redo2 className="icon-dir" />, onSelect: redo, disabled: !canRedo },
-              { label: e.versions, icon: <History />, onSelect: onVersions },
+              { label: e.versions, icon: <History />, onSelect: () => onVersions(more.current) },
               ...(onComments
-                ? [{ label: commentsLabel, icon: <MessageSquareText />, onSelect: onComments }]
+                ? [
+                    {
+                      label: commentsLabel,
+                      icon: <MessageSquareText />,
+                      onSelect: () => onComments(more.current),
+                    },
+                  ]
                 : []),
               { label: t.support.open, icon: <MessageCircleQuestion />, onSelect: () => openSupport() },
               { type: 'separator' as const },

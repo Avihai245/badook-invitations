@@ -464,6 +464,8 @@ export const seatingHe = {
     failed: 'הסידור לא הצליח. נסו שוב.',
     resultTitle: 'הסידור מוכן',
     score: 'ציון: {score}',
+    /** what the score's ⓘ explains (its name) */
+    scoreName: 'הציון',
     scoreHint: 'נקודות קנס על מה שלא הסתדר. 0 זה מושלם, ומה שחשוב יותר שוקל יותר.',
     seated: { one: 'הושב אדם אחד', other: 'הושבו {n} אנשים' },
     perfect: 'הכל הסתדר: כל הכללים והבקשות נשמרו.',
