@@ -15,6 +15,7 @@ import {
   TaskOp,
   type InitInput,
   type SettingsInput,
+  type TaskOpInput,
 } from '../model/schemas';
 import { computeSchedule, todayIn } from '../model/schedule';
 import { TEMPLATES, isTemplateKey, templateKeyFor } from '../templates';
@@ -292,10 +293,45 @@ function refusal(answer: unknown): ApiResult | null {
   return null;
 }
 
+/** The Postgres error code of a value a table refused (class 22 data, 23 integrity), else null. */
+function refusedValue(err: unknown): string | null {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^2[23]/.test(code) ? code : null;
+}
+
+/**
+ * planning_task_save, with a value its table refuses answered as a refusal, not a 500. An id it does
+ * not know makes a new task, and a new task needs a name (the plan_tasks_named check), so a save with
+ * no title for a task that is gone (deleted meanwhile) fails that check: 404 `task_not_found`. The
+ * table's other checks are ones the schema already enforces.
+ */
+async function saveTask(
+  id: string,
+  userId: string,
+  task: Extract<TaskOpInput, { op: 'save' }>['task'],
+  deps: PlanningDeps,
+): Promise<ApiResult> {
+  // with no id it is always a new task, and a new task needs a title
+  if (!task.id && task.title === undefined) return fail(400, 'invalid', { fields: ['task.title'] });
+  try {
+    const saved = await deps.rpc<PlanTask | { ok: false; code: string } | null>('planning_task_save', {
+      p_id: id,
+      p_owner: userId,
+      p_task: task,
+    });
+    return refusal(saved) ?? ok({ task: saved });
+  } catch (err) {
+    const code = refusedValue(err);
+    if (!code) throw err;
+    // 23514: a check failed
+    return code === '23514' && task.title === undefined ? fail(404, 'task_not_found') : fail(400, 'invalid');
+  }
+}
+
 /**
  * POST …/planning/tasks { op: 'save' | 'delete' | 'reorder' | 'bulk', … } — the host's tasks: add or
- * change one (a new id is theirs to choose: undoing a delete puts the same task back), delete some,
- * reorder after a drag, hide or finish several at once.
+ * change one (a new id is theirs to choose), delete some, reorder after a drag, hide or finish several
+ * at once. 404 `task_not_found`: a change to a task that is gone.
  */
 export async function taskOperation(
   userId: string,
@@ -309,14 +345,8 @@ export async function taskOperation(
   if (!parsed.success) return invalid(parsed.error);
   const input = parsed.data;
   switch (input.op) {
-    case 'save': {
-      const task = await deps.rpc<PlanTask | { ok: false; code: string } | null>('planning_task_save', {
-        p_id: id,
-        p_owner: userId,
-        p_task: input.task,
-      });
-      return refusal(task) ?? ok({ task });
-    }
+    case 'save':
+      return saveTask(id, userId, input.task, deps);
     case 'delete': {
       const deleted = await deps.rpc<number | null>('planning_task_delete', {
         p_id: id,

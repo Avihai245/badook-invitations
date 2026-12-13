@@ -44,6 +44,42 @@ describe('security headers', () => {
     }
   });
 
+  it('the permissions policy names only features browsers recognize (no console warning on every load)', async () => {
+    // Chromium warns "Unrecognized feature" for anything outside its list (bluetooth was one)
+    const recognized = new Set([
+      'accelerometer',
+      'autoplay',
+      'browsing-topics',
+      'camera',
+      'clipboard-read',
+      'clipboard-write',
+      'display-capture',
+      'encrypted-media',
+      'fullscreen',
+      'geolocation',
+      'gyroscope',
+      'hid',
+      'idle-detection',
+      'magnetometer',
+      'microphone',
+      'midi',
+      'payment',
+      'picture-in-picture',
+      'publickey-credentials-get',
+      'screen-wake-lock',
+      'serial',
+      'usb',
+      'xr-spatial-tracking',
+    ]);
+    const policy = (await headersFor('/i/noa-and-itay'))['permissions-policy']!;
+    const directives = policy.split(',').map((d) => d.trim());
+    for (const d of directives) {
+      expect(d).toMatch(/^[a-z-]+=\((self)?\)$/);
+      expect(recognized, d).toContain(d.split('=')[0]);
+    }
+    expect(policy).not.toContain('bluetooth');
+  });
+
   it('no page can be framed by another site — except the payment frame’s return page', async () => {
     for (const path of ['/', '/i/noa-and-itay', '/app/admin', '/login', '/e/x/upload']) {
       const h = await headersFor(path);

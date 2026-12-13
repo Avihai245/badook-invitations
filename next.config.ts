@@ -226,11 +226,12 @@ const nextConfig: NextConfig = {
           // a link's address (personal tokens: ?g=, ?t=, ?a=) never leaves for another site, only the origin
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // powers the app never uses, off for every page and every frame in it (the camera is the
-          // station's scanner and the face search; payment stays the default, for Tranzila's frame)
+          // station's scanner and the face search; payment stays the default, for Tranzila's frame).
+          // Only features browsers know: an unknown one (e.g. bluetooth) is a console warning on every load.
           {
             key: 'Permissions-Policy',
             value:
-              'camera=(self), microphone=(), geolocation=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), browsing-topics=()',
+              'camera=(self), microphone=(), geolocation=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), browsing-topics=()',
           },
         ],
       },

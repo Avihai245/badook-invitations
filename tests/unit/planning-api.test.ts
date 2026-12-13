@@ -106,6 +106,8 @@ function deps(
     rpc: (async (fn: string, args: Record<string, unknown>) => {
       calls.push({ fn, args });
       if (fn === 'planning_state') return state.current;
+      // an Error stands for the database refusing the call (deps.rpc throws it, with its code)
+      if (results[fn] instanceof Error) throw results[fn];
       if (fn in results) return results[fn];
       return null;
     }) as PlanningDeps['rpc'],
@@ -393,11 +395,49 @@ describe('the tasks', () => {
       p_task: { title: 'x', dueDate: '2027-01-01' },
     });
     d.results.planning_task_save = { ok: false, code: 'invalid_link' };
-    expect((await taskOperation(OWNER, ID, { op: 'save', task: { vendorId: TASK } }, d)).status).toBe(400);
+    expect(
+      (await taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, vendorId: TASK } }, d)).status,
+    ).toBe(400);
     d.results.planning_task_save = { ok: false, code: 'too_many' };
     expect((await taskOperation(OWNER, ID, { op: 'save', task: { title: 'y' } }, d)).status).toBe(422);
     d.results.planning_task_save = null;
     expect((await taskOperation(OWNER, ID, { op: 'save', task: { title: 'y' } }, d)).status).toBe(404);
+  });
+
+  it('answers a save the table refuses with a refusal, not a 500', async () => {
+    const d = deps();
+    const pg = (code: string) =>
+      Object.assign(new Error('planning_task_save: violates check constraint "plan_tasks_named"'), { code });
+    // an id the database no longer has (deleted meanwhile) and no title: it would make a task with no name
+    d.results.planning_task_save = pg('23514');
+    expect(await taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, status: 'todo' } }, d)).toEqual({
+      status: 404,
+      body: { ok: false, code: 'task_not_found' },
+    });
+    // any other value a table refuses (a check, a date that does not exist) is the request's fault
+    expect(
+      (await taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, title: 'x' } }, d)).body,
+    ).toMatchObject({ ok: false, code: 'invalid' });
+    d.results.planning_task_save = pg('22008');
+    expect((await taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, status: 'todo' } }, d)).status).toBe(
+      400,
+    );
+    // what is not about the values stays a server error
+    d.results.planning_task_save = Object.assign(new Error('planning_task_save: timeout'), { code: '57014' });
+    await expect(taskOperation(OWNER, ID, { op: 'save', task: { id: TASK, status: 'todo' } }, d)).rejects.toThrow(
+      'timeout',
+    );
+    d.results.planning_task_save = new Error('fetch failed');
+    await expect(taskOperation(OWNER, ID, { op: 'save', task: { id: TASK } }, d)).rejects.toThrow('fetch failed');
+  });
+
+  it('a save with neither an id nor a title is refused before the database sees it', async () => {
+    const d = deps();
+    expect(await taskOperation(OWNER, ID, { op: 'save', task: { status: 'todo' } }, d)).toEqual({
+      status: 400,
+      body: { ok: false, code: 'invalid', fields: ['task.title'] },
+    });
+    expect(d.calls.filter((c) => c.fn === 'planning_task_save')).toHaveLength(0);
   });
 
   it('deletes, reorders and changes several at once', async () => {
