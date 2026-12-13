@@ -924,6 +924,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
                   <span>
                     {answers[q.id] === true ? <CoreIcon name="check" size={14} strokeWidth={2} /> : null}
                     {q.label}
+                    {q.required ? <span className="req"> *</span> : null}
                   </span>
                 </label>
               ) : (

@@ -2,7 +2,7 @@
 
 import { ArrowRight, Printer } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Button, Checkbox, Hint, Segmented } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { guestRows, tableRows } from '../export';
@@ -48,6 +48,8 @@ export function SeatingPrint({
   const box = (size ? null : itemsBounds(plan)) ?? contentBounds(plan);
   const planUrl = bg && bg.type !== 'application/pdf' && planBase ? `${planBase}/${bg.path}` : null;
   const columns = (paper === 'A3' ? 1 : 0) + (orientation === 'landscape' ? 3 : 2);
+  // the page's columns on paper and on a wide screen; a phone's screen shows at most two
+  const cols = { '--cols': columns, '--cols-sm': Math.min(columns, 2) } as CSSProperties;
   const pad = 1;
 
   return (
@@ -122,7 +124,7 @@ export function SeatingPrint({
 
         {show.map ? (
           <section
-            className="mb-6 break-after-page rounded-card border border-line bg-white p-2 print:border-0 print:p-0"
+            className="mb-6 break-after-page rounded-card border border-line bg-white p-2 last-of-type:break-after-auto print:border-0 print:p-0"
             data-testid="print-map"
           >
             <svg
@@ -150,12 +152,15 @@ export function SeatingPrint({
         ) : null}
 
         {show.list ? (
-          <section className="mb-6 break-after-page" data-testid="print-list">
+          <section className="mb-6 break-after-page last-of-type:break-after-auto" data-testid="print-list">
             <h2 className="mb-2 text-[17px] font-bold">{p.listTitle}</h2>
             {guests.length === 0 ? (
               <p className="text-[13px] text-muted">{p.empty}</p>
             ) : (
-              <ol className="gap-x-6 text-[12.5px]" style={{ columnCount: columns }}>
+              <ol
+                className="gap-x-6 text-[12.5px] [column-count:var(--cols-sm)] md:[column-count:var(--cols)] print:[column-count:var(--cols)]"
+                style={cols}
+              >
                 {guests.map((g) => (
                   <li
                     key={g.unitId}
@@ -187,7 +192,10 @@ export function SeatingPrint({
         {show.byTable ? (
           <section data-testid="print-tables">
             <h2 className="mb-2 text-[17px] font-bold">{p.tablesTitle}</h2>
-            <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+            <div
+              className="grid grid-cols-[repeat(var(--cols-sm),minmax(0,1fr))] gap-3 md:grid-cols-[repeat(var(--cols),minmax(0,1fr))] print:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
+              style={cols}
+            >
               {tables.map((r) => (
                 <div
                   key={r.table.id}

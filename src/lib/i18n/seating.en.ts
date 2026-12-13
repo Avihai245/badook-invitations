@@ -410,7 +410,8 @@ export const seatingEn: SeatingDict = {
   },
   rules: {
     title: 'Seating rules',
-    subtitle: 'Who must sit together and who mustn’t. Add rules from each family’s settings.',
+    subtitle:
+      'Who must sit together and who mustn’t. Add rules from each family’s settings, or just say in words who sits with whom.',
     empty: 'No rules yet. Open a family in the list and choose “Settings and wishes”.',
     together: '{a} and {b} together',
     apart: '{a} and {b} not together',

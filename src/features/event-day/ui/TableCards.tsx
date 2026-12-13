@@ -6,6 +6,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { Button, Checkbox, Hint, Segmented } from '@/components/app';
 import { intlLocale } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
+import { sortKey } from '@/features/seating/export';
 
 export interface TableCard {
   unitId: string;
@@ -43,9 +44,16 @@ export function TableCards({
   const C = t.eventDay.cards;
   const [order, setOrder] = useState<Order>('name');
   const [qr, setQr] = useState(codes);
-  const collator = useMemo(() => new Intl.Collator(intlLocale(locale), { sensitivity: 'base' }), [locale]);
+  // the same A→Z as the printed list at the entrance: "משפחת" aside, numbers as numbers
+  const collator = useMemo(
+    () => new Intl.Collator(intlLocale(locale), { sensitivity: 'base', numeric: true }),
+    [locale],
+  );
   const byName = useMemo(
-    () => [...cards].sort((a, b) => collator.compare(a.name, b.name)),
+    () =>
+      [...cards].sort(
+        (a, b) => collator.compare(sortKey(a.name), sortKey(b.name)) || collator.compare(a.name, b.name),
+      ),
     [cards, collator],
   );
   const byTable = useMemo(() => {

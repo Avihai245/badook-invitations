@@ -16,8 +16,10 @@ export function RsvpView({ section, ctx }: SectionViewProps<SectionOf<'rsvp'>>) 
   const closed = doc.event.rsvpDeadline
     ? ctx.now > endOfDayUtc(doc.event.rsvpDeadline, doc.timezone).getTime()
     : false;
+  // a subtitle that names the deadline waits for one: a raw "{deadline}" is never shown
+  const own = ctx.text(d.subtitle);
   const subtitle =
-    ctx.text(d.subtitle) ||
+    (doc.event.rsvpDeadline || !own.includes('{deadline}') ? own : '') ||
     (doc.event.rsvpDeadline ? ctx.t('rsvp.deadline', { date: ctx.tokens.deadline ?? '' }) : '');
 
   const config: RsvpFormConfig = {
@@ -27,7 +29,8 @@ export function RsvpView({ section, ctx }: SectionViewProps<SectionOf<'rsvp'>>) 
     strings: dictEntries(ctx.locale, RSVP_KEYS),
     notes: RSVP_NOTES[ctx.locale],
     legalNotice: ctx.legalNotice,
-    askChildren: d.askChildren,
+    // up to 0 children is no children question, as when it is off
+    askChildren: d.askChildren && d.maxChildren > 0,
     maxAdults: d.maxAdults,
     maxChildren: d.askChildren ? d.maxChildren : 0,
     requirePhone: d.requirePhone,
