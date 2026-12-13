@@ -82,7 +82,8 @@ export const siteEn: typeof siteHe = {
   scenes: {
     names: 'Noa & Itay',
     namesOther: 'נועה & איתי',
-    date: '06.17.2027',
+    // day first, as the designs' posters beside the scenes show it (en-GB, like the app)
+    date: '17.06.2027',
     place: 'Ahuzat HaGefen',
     fields: { names: 'Names', date: 'Date', place: 'Venue' },
     chosen: 'Chosen',

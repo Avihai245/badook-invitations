@@ -101,6 +101,8 @@ export function LiveHall({ initial, planBase }: { initial: DayView; planBase: st
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [notices, setNotices] = useState<{ only: string[] | null } | null>(null);
+  // the dialog opens from outside Radix: closing it gives the focus back to this button
+  const noticesButton = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(initial.now);
   const id = view.id;
@@ -334,6 +336,7 @@ export function LiveHall({ initial, planBase }: { initial: DayView; planBase: st
           guide ? (
             <Hint text={E.notices.buttonHint}>
               <Button
+                ref={noticesButton}
                 variant="secondary"
                 icon={<Send className="icon-dir" />}
                 onClick={() => setNotices({ only: null })}
@@ -721,6 +724,7 @@ export function LiveHall({ initial, planBase }: { initial: DayView; planBase: st
           open={!!notices}
           onOpenChange={(o) => !o && setNotices(null)}
           only={notices?.only ?? null}
+          returnFocus={noticesButton}
           onChanged={() => void reload()}
         />
       ) : null}

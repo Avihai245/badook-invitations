@@ -1,12 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { SiteRoot } from '@/features/site/SiteRoot';
-import { getUiLocale } from '@/lib/i18n/server';
+import { getUi, getUiLocale } from '@/lib/i18n/server';
 
-export const metadata: Metadata = {
-  title: { default: 'Badook — הזמנות דיגיטליות', template: '%s · Badook' },
-  robots: { index: false, follow: false },
-};
+/** In the visitor's UI language: a page with no title of its own shows the default one. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getUi();
+  return {
+    title: { default: `${t.brand} — ${t.home.title}`, template: `%s · ${t.brand}` },
+    robots: { index: false, follow: false },
+  };
+}
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 

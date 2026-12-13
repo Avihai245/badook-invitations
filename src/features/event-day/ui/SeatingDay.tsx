@@ -200,7 +200,7 @@ export function useSeatingDay({
           open={!!notices}
           onOpenChange={(o) => !o && setNotices(null)}
           only={notices?.only ?? null}
-          returnFocus={notices?.only ? undefined : noticesButton}
+          returnFocus={noticesButton}
           onChanged={() => void refreshTold()}
         />
       ) : null}

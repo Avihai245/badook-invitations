@@ -328,6 +328,8 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
         </section>
 
         {/* ── how it works: three live scenes along a path ──────────────────────────────────── */}
+        {/* each deferred section's --cv-size is its measured height by screen width, between the Hebrew
+            and the English page: a far estimate moved everything below it once the section was drawn */}
         <Suspense fallback={null}>
           {/* the posters' contents and fonts, fetched as each nears the screen (LazyTemplatePoster):
               a loader in each boundary that has posters, so it fills them only once React has
@@ -335,7 +337,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
           <PosterArtLoader fontsUrl={posterFontsUrl()} within="how" />
           <section
             id="how"
-            className="site-deferred relative isolate scroll-mt-16 overflow-hidden border-y border-line bg-surface"
+            className="site-deferred relative isolate scroll-mt-16 overflow-hidden border-y border-line bg-surface [--cv-size:1580px] md:[--cv-size:690px]"
           >
             <div
               aria-hidden
@@ -400,7 +402,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
 
         {/* ── everything an invitation needs: a phone that shows each feature live ──────────── */}
         <Suspense fallback={null}>
-          <section className="site-deferred relative isolate overflow-hidden bg-blush/70 [--cv-size:760px]">
+          <section className="site-deferred relative isolate overflow-hidden bg-blush/70 [--cv-size:1380px] lg:[--cv-size:870px]">
             <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-6 lg:py-24">
               <SectionTitle title={h.features.title} className="text-center" />
               <Reveal className="mt-12" delay={100}>
@@ -412,7 +414,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
 
         {/* ── from the invitation to the big day: a lit path through six moments (dark band) ── */}
         <Suspense fallback={null}>
-          <section className="site-deferred relative isolate overflow-hidden bg-[#1c1510] text-white [--cv-size:1800px]">
+          <section className="site-deferred relative isolate overflow-hidden bg-[#1c1510] text-white [--cv-size:2480px] sm:[--cv-size:2300px] lg:[--cv-size:1840px]">
             <div
               aria-hidden
               className="absolute inset-0 -z-10"
@@ -437,7 +439,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
         <Suspense fallback={null}>
           <section
             id="pricing"
-            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:2400px] sm:px-6 lg:py-24 lg:[--cv-size:1100px]"
+            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:1600px] sm:px-6 md:[--cv-size:780px] lg:py-24 lg:[--cv-size:710px]"
           >
             <SectionTitle
               title={s.plans.title}
@@ -455,7 +457,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
 
         {/* ── questions ─────────────────────────────────────────────────────────────────────── */}
         <Suspense fallback={null}>
-          <section id="faq" className="site-deferred scroll-mt-16 border-t border-line bg-surface">
+          <section id="faq" className="site-deferred scroll-mt-16 border-t border-line bg-surface [--cv-size:830px]">
             <div className="mx-auto max-w-[860px] px-5 py-20 sm:px-6 lg:py-24">
               <SectionTitle title={s.faq.title} className="text-center" />
               <div className="mt-10 flex flex-col gap-3">
@@ -480,7 +482,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
 
         {/* ── last call ─────────────────────────────────────────────────────────────────────── */}
         <Suspense fallback={null}>
-          <section className="site-deferred px-5 py-20 [--cv-size:520px] sm:px-6">
+          <section className="site-deferred px-5 py-20 [--cv-size:350px] sm:px-6">
             <Reveal className="relative isolate mx-auto max-w-[1100px] overflow-hidden rounded-[28px] bg-inverse px-6 py-16 text-center text-white sm:py-20">
               <div
                 aria-hidden

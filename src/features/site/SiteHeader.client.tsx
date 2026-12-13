@@ -17,8 +17,10 @@ const SECTIONS = ['sample', 'how', 'designs', 'pricing', 'faq'] as const;
  * the page scrolls; elsewhere it is solid. On phones the links fold into a menu.
  */
 export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
-  const { t } = useUi();
+  const { t, locale } = useUi();
   const s = t.site.nav;
+  // the home page in this language: each language is its own static page
+  const home = locale === 'en' ? '/en' : '/';
   const [scrolled, setScrolled] = useState(!overHero);
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
@@ -59,7 +61,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
   }, [open]);
 
   const light = overHero && !scrolled && !open;
-  const href = (id: (typeof SECTIONS)[number]) => (overHero ? `#${id}` : `/#${id}`);
+  const href = (id: (typeof SECTIONS)[number]) => (overHero ? `#${id}` : `${home}#${id}`);
   const label = { sample: s.sample, designs: s.designs, how: s.how, pricing: s.pricing, faq: s.faq };
 
   return (
@@ -80,7 +82,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
         {t.shell.skipToContent}
       </a>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-5 sm:px-6">
-        <Link href="/" className="rounded-btn text-[19px]" onClick={() => setOpen(false)}>
+        <Link href={home} className="rounded-btn text-[19px]" onClick={() => setOpen(false)}>
           <BrandLogo label={t.brand} tone={light ? 'onDark' : 'auto'} />
         </Link>
         <nav aria-label={s.label} className="max-lg:hidden">
