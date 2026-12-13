@@ -114,11 +114,13 @@ const ServerEnvSchema = z.object({
   // instructions in words read by the AI a day per account (the editor's "change it in words"); the
   // site's ceiling for them is INVITES_AI_DAILY_LIMIT
   INVITES_EDIT_AI_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(30),
-  // the smart agent (the chat that runs an event; features/agent) uses the same key: on wherever the key
-  // is set, unless switched off here
+  // the smart agent (the chat that runs an event; features/agent) uses the same key — ANTHROPIC_API_KEY,
+  // and without it OPENAI_API_KEY: on wherever a key is set, unless switched off here
   INVITES_AGENT: flag(true),
   // its own model; empty: INVITES_AI_MODEL, and without that the default (features/agent/server/deps.ts)
   INVITES_AGENT_AI_MODEL: z.string().trim().default(''),
+  // its model when it runs on OpenAI's key; empty: INVITES_AI_MODEL_OPENAI
+  INVITES_AGENT_AI_MODEL_OPENAI: z.string().trim().default(''),
   // the host's messages to it a day, per account (never a ceiling for the whole site): on a paid plan,
   // and on the free plan
   INVITES_AGENT_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(60),

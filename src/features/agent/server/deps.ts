@@ -8,20 +8,37 @@ import { rateKey } from '@/lib/links/tokens';
 import { getActingAs } from '@/lib/supabase/session';
 import { serviceDb } from '@/lib/supabase/server';
 import type { CatalogTemplate } from '../model/tidy';
-import { askAgent } from './ai';
+import { askAgent, type AgentAiConfig } from './ai';
 import { loadSnapshot } from './snapshot';
 import type { AgentDeps } from './turn';
 
 /** The model the agent runs on where none is set (INVITES_AGENT_AI_MODEL, INVITES_AI_MODEL). */
 export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5';
 
-/** The model the agent runs on here (null: there is no key, or the agent is switched off). */
-export function agentAi() {
+/**
+ * The model the agent runs on here (null: there is no key, or the agent is switched off). Anthropic's
+ * key first (the agent's prompts are written for it); without it OpenAI's, on INVITES_AGENT_AI_MODEL_OPENAI
+ * or the site's OpenAI model (INVITES_AI_MODEL_OPENAI, which has a default of its own).
+ */
+export function agentAi(): AgentAiConfig | null {
   const env = serverEnv();
-  // on wherever the key is: a deployment that set no model gets the default one
-  const model = env.INVITES_AGENT_AI_MODEL || env.INVITES_AI_MODEL || DEFAULT_AGENT_MODEL;
-  if (!env.INVITES_AGENT || !env.ANTHROPIC_API_KEY) return null;
-  return { apiKey: env.ANTHROPIC_API_KEY, model, apiBase: env.INVITES_AI_API_BASE };
+  if (!env.INVITES_AGENT) return null;
+  if (env.ANTHROPIC_API_KEY)
+    return {
+      provider: 'anthropic',
+      apiKey: env.ANTHROPIC_API_KEY,
+      // on wherever the key is: a deployment that set no model gets the default one
+      model: env.INVITES_AGENT_AI_MODEL || env.INVITES_AI_MODEL || DEFAULT_AGENT_MODEL,
+      apiBase: env.INVITES_AI_API_BASE,
+    };
+  if (env.OPENAI_API_KEY)
+    return {
+      provider: 'openai',
+      apiKey: env.OPENAI_API_KEY,
+      model: env.INVITES_AGENT_AI_MODEL_OPENAI || env.INVITES_AI_MODEL_OPENAI,
+      apiBase: env.INVITES_AI_API_BASE_OPENAI,
+    };
+  return null;
 }
 
 /** Whether this deployment offers the agent (its entries in the app show only then). */

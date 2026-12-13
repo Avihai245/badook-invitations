@@ -1,13 +1,12 @@
 import 'server-only';
 import { featuresFor } from '@/features/flags/server';
-import { ask } from '@/features/planning/server/ai';
+import { ask, wordsAiConfig } from '@/features/planning/server/ai';
 import { serverEnv } from '@/lib/env';
 import { rateKey } from '@/lib/links/tokens';
 import { serviceDb } from '@/lib/supabase/server';
 import type { HostDeps } from '../server/host-api';
 import { hostDb } from '../server/host-db';
 import { getTemplate } from '../templates/registry';
-import { translateAi } from '../translate/deps';
 import { EDIT_PROMPT, EDIT_SCHEMA } from './edits';
 import { assistAi, type AssistDeps } from './server';
 
@@ -21,7 +20,8 @@ export function assistDeps(host: Pick<HostDeps, 'features'>): AssistDeps {
       const has = await (host.features ? host.features(id) : featuresFor(id));
       return { liveGallery: has.has('live_gallery'), cinematic: has.has('cinematic') };
     },
-    ai: assistAi(translateAi(), ask, EDIT_PROMPT, EDIT_SCHEMA),
+    // Anthropic's model when it is set up, else OpenAI's (the smart agent's edits come here too)
+    ai: assistAi(wordsAiConfig(env), ask, EDIT_PROMPT, EDIT_SCHEMA),
     async rateHit(key, limit, windowSeconds) {
       const { data, error } = await serviceDb().rpc('gallery_rate_hit', {
         p_key_hash: key,
@@ -37,4 +37,4 @@ export function assistDeps(host: Pick<HostDeps, 'features'>): AssistDeps {
 }
 
 /** Whether this deployment has the model (the editor offers "change it in words" only then). */
-export const assistAvailable = () => translateAi() !== null;
+export const assistAvailable = () => wordsAiConfig(serverEnv()) !== null;

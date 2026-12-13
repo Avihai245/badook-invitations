@@ -679,3 +679,186 @@ describe('askAgent: a model that does not take the structured format or the effo
     expect(next.calls[0]!.body.system).toHaveLength(1);
   });
 });
+
+/** OpenAI's Chat Completions API: the same call over the other provider's key. */
+describe('askAgent on OpenAI', () => {
+  const OA = {
+    provider: 'openai' as const,
+    apiKey: 'sk-oa-test',
+    model: 'gpt-5-mini',
+    apiBase: 'https://oa.test',
+  };
+  const completion = (content: string | null, more: Record<string, unknown> = {}, finish = 'stop') => ({
+    id: 'chatcmpl_1',
+    object: 'chat.completion',
+    choices: [
+      { index: 0, message: { role: 'assistant', content, refusal: null, ...more }, finish_reason: finish },
+    ],
+    usage: { prompt_tokens: 1500, completion_tokens: 90, prompt_tokens_details: { cached_tokens: 1024 } },
+  });
+  const ANSWER = { reply: 'שלום' };
+  const OAOK = () => respond(200, completion(JSON.stringify(ANSWER)));
+  const oaError = (status: number, text: string, type = 'invalid_request_error') =>
+    respond(status, { error: { message: text, type, param: null, code: null } });
+  type OaBody = Record<string, unknown> & {
+    messages: { role: string; content: string }[];
+    response_format: { type: string; json_schema?: { name: string; strict: boolean; schema: unknown } };
+  };
+  const bodyOf = (f: ReturnType<typeof fakeFetch>, i = 0) => f.calls[i]!.body as unknown as OaBody;
+
+  it('is one POST to Chat Completions with the key as a bearer token', async () => {
+    const f = fakeFetch(OAOK());
+    const out = await run(askAgent(input(), OA, f.fetch));
+    expect(out).toEqual({
+      status: 'ok',
+      json: ANSWER,
+      usage: { input: 1500, output: 90, cacheRead: 1024, cacheWrite: 0 },
+    });
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0]!.url).toBe('https://oa.test/v1/chat/completions');
+    expect(f.calls[0]!.init.method).toBe('POST');
+    expect(new Headers(f.calls[0]!.init.headers).get('authorization')).toBe('Bearer sk-oa-test');
+    expect(new Headers(f.calls[0]!.init.headers).get('x-api-key')).toBeNull();
+  });
+
+  it('the rules, then the state with the first message, then the conversation; strict JSON schema; low effort', async () => {
+    const f = fakeFetch(OAOK());
+    await run(askAgent(input(), OA, f.fetch));
+    const body = bodyOf(f);
+    expect(body.model).toBe('gpt-5-mini');
+    expect(body.max_completion_tokens).toBe(AGENT.maxTokens * 2);
+    expect(body).not.toHaveProperty('max_tokens');
+    expect(body.messages).toEqual([
+      { role: 'system', content: SECRET_SYSTEM },
+      { role: 'user', content: `${SECRET_STATE}\n\nהודעה ראשונה` },
+      { role: 'assistant', content: 'תשובה' },
+      { role: 'user', content: SECRET_MESSAGE },
+    ]);
+    expect(body.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'agent_event', strict: true, schema: AGENT_EVENT_SCHEMA },
+    });
+    expect(body.reasoning_effort).toBe('low');
+    for (const key of ['system', 'output_config', 'temperature', 'stream'])
+      expect(body).not.toHaveProperty(key);
+  });
+
+  it('a gpt-4 model: max_tokens and no reasoning effort', async () => {
+    const f = fakeFetch(OAOK());
+    await run(
+      askAgent(input({ profile: 'start', schema: AGENT_START_SCHEMA }), { ...OA, model: 'gpt-4o' }, f.fetch),
+    );
+    const body = bodyOf(f);
+    expect(body.max_tokens).toBe(AGENT.maxTokens * 2);
+    expect(body).not.toHaveProperty('reasoning_effort');
+    expect(body.response_format.json_schema?.name).toBe('agent_start');
+  });
+
+  it('a refusal is "refused"', async () => {
+    const f = fakeFetch(respond(200, completion(null, { refusal: 'I can’t help with that.' })));
+    expect(await run(askAgent(input(), OA, f.fetch))).toEqual({ status: 'refused' });
+  });
+
+  it('an answer cut at the cap is "cut_short", once', async () => {
+    const f = fakeFetch(respond(200, completion('{"reply": "של', {}, 'length')));
+    expect(await run(askAgent(input(), OA, f.fetch))).toEqual({ status: 'error', error: 'cut_short' });
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it('text that is not JSON is asked again; then "not_json"', async () => {
+    const f = fakeFetch(respond(200, completion('שלום')));
+    expect(await run(askAgent(input(), OA, f.fetch))).toEqual({ status: 'error', error: 'not_json' });
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it.each([429, 500, 503])('a %i is tried once more', async (status) => {
+    const f = fakeFetch(oaError(status, 'busy', 'server_error'), OAOK());
+    expect((await run(askAgent(input(), OA, f.fetch))).status).toBe('ok');
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it('a 401 is "failed" at once, logged in the provider’s words and never the conversation', async () => {
+    const f = fakeFetch(oaError(401, 'Incorrect API key provided'));
+    expect(await run(askAgent(input(), OA, f.fetch))).toEqual({ status: 'error', error: 'failed' });
+    expect(f.calls).toHaveLength(1);
+    const logged = errors.mock.calls.flat().join(' ');
+    expect(logged).toContain('Incorrect API key provided');
+    for (const secret of [SECRET_SYSTEM, SECRET_STATE, SECRET_MESSAGE, 'sk-oa-test'])
+      expect(logged).not.toContain(secret);
+  });
+
+  it('the wrong token parameter: asked again with the other one, and remembered', async () => {
+    const f = fakeFetch(
+      oaError(
+        400,
+        "Unsupported parameter: 'max_completion_tokens' is not supported with this model. Use 'max_tokens' instead.",
+      ),
+      OAOK(),
+    );
+    expect((await run(askAgent(input(), { ...OA, model: 'custom-model' }, f.fetch))).status).toBe('ok');
+    expect(bodyOf(f, 1).max_tokens).toBe(AGENT.maxTokens * 2);
+    expect(bodyOf(f, 1)).not.toHaveProperty('max_completion_tokens');
+    const next = fakeFetch(OAOK());
+    await run(askAgent(input(), { ...OA, model: 'custom-model' }, next.fetch));
+    expect(next.calls).toHaveLength(1);
+    expect(bodyOf(next)).toHaveProperty('max_tokens');
+  });
+
+  it('refused reasoning effort: asked again without it, remembered', async () => {
+    const f = fakeFetch(
+      oaError(400, "Unsupported parameter: 'reasoning_effort' is not supported with this model."),
+      OAOK(),
+    );
+    expect((await run(askAgent(input(), OA, f.fetch))).status).toBe('ok');
+    expect(bodyOf(f, 1)).not.toHaveProperty('reasoning_effort');
+    expect(bodyOf(f, 1).response_format.type).toBe('json_schema');
+    const next = fakeFetch(OAOK());
+    await run(askAgent(input(), OA, next.fetch));
+    expect(bodyOf(next)).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('refused schema: JSON mode with the shape spelled out, remembered per profile', async () => {
+    const f = fakeFetch(
+      oaError(400, "Invalid schema for response_format 'agent_event': not supported."),
+      OAOK(),
+    );
+    expect((await run(askAgent(input(), OA, f.fetch))).status).toBe('ok');
+    const body = bodyOf(f, 1);
+    expect(body.response_format).toEqual({ type: 'json_object' });
+    expect(body.messages[1]!.role).toBe('system');
+    expect(body.messages[1]!.content).toContain('JSON Schema');
+    expect(body.messages[1]!.content).toContain(JSON.stringify(AGENT_EVENT_SCHEMA));
+    const start = fakeFetch(OAOK());
+    await run(askAgent(input({ profile: 'start', schema: AGENT_START_SCHEMA }), OA, start.fetch));
+    expect(bodyOf(start).response_format.type).toBe('json_schema');
+  });
+
+  it('a model that refuses whatever it is sent is not asked without end', async () => {
+    const f = fakeFetch(
+      oaError(
+        400,
+        "Invalid schema for response_format: reasoning_effort and max_completion_tokens use 'max_tokens'",
+      ),
+    );
+    expect(await run(askAgent(input(), OA, f.fetch))).toEqual({ status: 'error', error: 'failed' });
+    expect(f.calls.length).toBeLessThanOrEqual(4);
+  });
+
+  it('what OpenAI refused is not what Anthropic refused: each keeps its own', async () => {
+    const f = fakeFetch(oaError(400, "Unsupported parameter: 'reasoning_effort'"), OAOK());
+    await run(askAgent(input(), OA, f.fetch));
+    const anthropic = fakeFetch(respond(200, message('{"reply":"שלום"}')));
+    await run(askAgent(input(), CONFIG, anthropic.fetch));
+    expect(anthropic.calls[0]!.url).toBe('https://api.model.example/v1/messages');
+    expect(anthropic.calls[0]!.body.output_config).toHaveProperty('effort', 'low');
+  });
+
+  it('no time for an attempt: "timeout", and nothing is sent', async () => {
+    const f = fakeFetch(OAOK());
+    expect(await run(askAgent(input({ budgetMs: AGENT.minAttemptMs - 1 }), OA, f.fetch))).toEqual({
+      status: 'error',
+      error: 'timeout',
+    });
+    expect(f.calls).toHaveLength(0);
+  });
+});

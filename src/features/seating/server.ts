@@ -8,6 +8,7 @@ import { invitationsEnabled } from '@/lib/feature';
 import { serviceDb } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/supabase/session';
 import type { ApiResult, SaveAnswer, SeatingDeps } from './api';
+import { wordsAiConfig } from '@/features/planning/server/ai';
 import { seatingAi } from './server-ai';
 import { readCappedText } from '@/lib/read-body';
 
@@ -39,14 +40,11 @@ export const seatingDeps: SeatingDeps = {
     return { path: data.path, url: data.signedUrl, token: data.token };
   },
   newId: randomUUID,
-  // the same model, key and daily cap as the plan's AI tools
+  // the same key and daily cap as the plan's AI tools
   get ai() {
     const env = serverEnv();
-    return seatingAi(
-      env.ANTHROPIC_API_KEY && env.INVITES_AI_MODEL
-        ? { apiKey: env.ANTHROPIC_API_KEY, model: env.INVITES_AI_MODEL, apiBase: env.INVITES_AI_API_BASE }
-        : null,
-    );
+    // Anthropic's when it is set up, else OpenAI's (the smart agent's seating comes here too)
+    return seatingAi(wordsAiConfig(env));
   },
   async rateHit(key, limit, windowSeconds) {
     const { data, error } = await serviceDb().rpc('gallery_rate_hit', {
