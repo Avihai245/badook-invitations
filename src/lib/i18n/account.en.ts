@@ -31,6 +31,8 @@ export const accountEn: typeof accountHe = {
   keep: 'Cancel',
   deleting: 'Deleting…',
   error: 'Something went wrong. Please try again in a moment.',
+  actingAs:
+    'While viewing as a customer you can’t delete the account. Only its owner can, from their own account.',
   help: {
     save: 'Saves the name and phone on your account.',
     delete: 'Permanently deletes the account and everything in it.',
