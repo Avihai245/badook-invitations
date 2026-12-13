@@ -314,6 +314,33 @@ describe('RSVP form: editing a reply after the hosts changed the form', () => {
     ]);
   });
 
+  it("a personal link's request to bring more people comes back with the edit", async () => {
+    act(() =>
+      setGuest({ token: 'GuestTokenCCCCCCCC', name: 'יוסף כהן', phone: '+972527654321', partySize: 1 }),
+    );
+    window.localStorage.setItem(
+      'rsvp:more-people:GuestTokenCCCCCCCC',
+      JSON.stringify({
+        responseId: 'r-2',
+        editToken: 'more-token-0123456789',
+        draft: {
+          attending: true,
+          answers: {},
+          message: null,
+          adults: [{ fullName: 'יוסף כהן', phone: '0527654321' }],
+          children: [],
+          extraRequested: 2,
+        },
+      }),
+    );
+    answer({ ok: true, responseId: 'r-2', editToken: 'more-token-0123456789' });
+    render(<RsvpForm config={config('more-people')} />);
+    fireEvent.click(screen.getByRole('button', { name: t('he', 'rsvp.alreadyReplied') }));
+    await send();
+    expect(await screen.findByText('תודה, נתראה!')).toBeTruthy();
+    expect(sent[0]).toMatchObject({ editToken: 'more-token-0123456789', extraRequested: 2 });
+  });
+
   it('a refusal on something no field shows (the page opened before the change) is said by Send', async () => {
     answer({ ok: false, code: 'invalid', fieldErrors: { children: 'שדה חובה', 'a0.dietary': 'שדה חובה' } });
     render(<RsvpForm config={config('stale-page')} />);

@@ -87,7 +87,10 @@ interface StoredReply {
   responseId: string;
   editToken: string;
   draft?: Pick<RsvpSubmission, 'answers' | 'message'> &
-    ({ attending: true; adults: Adult[]; children: Child[] } | { attending: false; contact: Contact });
+    (
+      | { attending: true; adults: Adult[]; children: Child[]; extraRequested?: number }
+      | { attending: false; contact: Contact }
+    );
 }
 type Contact = { fullName?: string; phone?: string; email?: string };
 const storageKey = (slug: string, guestToken?: string) =>
@@ -350,6 +353,8 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
       setAttending(true);
       setAdults(d.adults.length ? d.adults : [{}]);
       setChildren(d.children);
+      // a personal link's "we'd like to bring more" comes back too (sent again with the edit)
+      setExtra(d.extraRequested ?? 0);
     } else {
       setAttending(false);
       setDecline(d.contact);
