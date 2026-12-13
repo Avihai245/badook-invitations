@@ -52,3 +52,21 @@ describe('an open calendar menu is on top', () => {
     }
   });
 });
+
+describe('on a touch screen', () => {
+  it('the menu can open upward (CalendarMenu measures; no room below a button low on the screen)', () => {
+    expect(decls('.dd.up .dd-menu', 'top')).toEqual(['auto']);
+    expect(decls('.dd.up .dd-menu', 'bottom')).toEqual(['calc(100% + 6px)']);
+  });
+
+  it('an outline button’s hover tint is for a mouse only (it would stick to the last button tapped)', () => {
+    const media: string[] = [];
+    root.walkRules((rule: Rule) => {
+      if (!rule.selectors.includes('.btn-outline:hover')) return;
+      if (!rule.nodes.some((n) => n.type === 'decl' && n.prop === 'background')) return;
+      const parent = rule.parent;
+      media.push(parent?.type === 'atrule' ? (parent as { params: string }).params : '');
+    });
+    expect(media).toEqual(['(hover: hover)']);
+  });
+});

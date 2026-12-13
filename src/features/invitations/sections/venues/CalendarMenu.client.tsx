@@ -24,7 +24,7 @@ function visibleBand(el: HTMLElement): { top: number; bottom: number } {
   let top = 0;
   let bottom = window.innerHeight;
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-    if (getComputedStyle(p).overflowY === 'visible') continue;
+    if (!/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) continue;
     const r = p.getBoundingClientRect();
     top = Math.max(top, r.top);
     bottom = Math.min(bottom, r.bottom);
