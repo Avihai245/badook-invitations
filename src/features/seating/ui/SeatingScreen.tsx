@@ -61,7 +61,7 @@ import { CanvasToolbar, SeatingHelp } from './CanvasToolbar';
 import { AddGuestsPicker, RulesDialog, SeatPicker, UnitDialog } from './dialogs';
 import { GuestsPanel, listedUnits } from './GuestsPanel';
 import { LandmarkInspector, TableInspector } from './Inspector';
-import { PlanFileError, preparePlanFile, renderStoredPdf, uploadTo } from './plan-file';
+import { PlanFileError, isPdf, preparePlanFile, renderStoredPdf, uploadTo } from './plan-file';
 import { LineLengthDialog, PlanDialog, type PlanBusy } from './PlanDialog';
 import { SeatingCanvas, type CanvasControls } from './SeatingCanvas';
 import { LearnCard, SeatingTutorial } from './SeatingTutorial';
@@ -450,11 +450,7 @@ export function SeatingScreen({
   ) => update((p) => ({ ...p, layout: { ...p.layout, background, source, venuePlan, metersPerPixel: mpp } }));
   const onPlanFile = async (file: File) => {
     setPlanError(null);
-    setPlanBusy(
-      /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
-        ? { kind: 'rendering' }
-        : { kind: 'uploading', percent: 0 },
-    );
+    setPlanBusy(isPdf(file) ? { kind: 'rendering' } : { kind: 'uploading', percent: 0 });
     try {
       const image = await preparePlanFile(file);
       setPlanBusy({ kind: 'uploading', percent: 0 });
@@ -468,7 +464,10 @@ export function SeatingScreen({
       const code = err instanceof PlanFileError ? err.code : 'failed';
       setPlanError(
         code === 'too_large'
-          ? s.plan.tooLarge
+          ? // a PDF may be larger than an image: each is told its own limit
+            isPdf(file)
+            ? s.plan.tooLargePdf
+            : s.plan.tooLarge
           : code === 'bad_type'
             ? s.plan.badType
             : code === 'pdf'
