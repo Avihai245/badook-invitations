@@ -274,7 +274,15 @@ function planStep(base: string, f: HomeFacts): Draft {
       complete: false,
       ready: false,
     };
-  return { key: 'plan', tool: 'plan', variant: 'done', href: `${base}/plan`, complete: true, ready: true };
+  // a plan that exists never stays on /plan (it leads home): the done step opens its tasks
+  return {
+    key: 'plan',
+    tool: 'plan',
+    variant: 'done',
+    href: `${base}/plan/tasks`,
+    complete: true,
+    ready: true,
+  };
 }
 
 function seatingStep(base: string, f: HomeFacts, tools: ReadonlySet<ToolKey>): Draft {

@@ -68,13 +68,12 @@ async function cardFacts(ownerId: string, items: InvitationSummary[]) {
             }).catch(() => null)
           : null;
       const planned = !!o?.raw.settings;
-      const totals = o?.raw.taskTotals;
       const planning: CardPlanning | null = o
         ? {
             planned,
             totalBudget: o.raw.totals?.totalBudget ?? null,
             week: planned ? dueWithin(o.tasks, o.today, 7).length : 0,
-            open: totals ? Math.max(0, totals.total - totals.done - totals.skipped) : 0,
+            open: planned ? o.progress.total - o.progress.done : 0,
           }
         : null;
       const { tools } = toolsView(item, input, planned);

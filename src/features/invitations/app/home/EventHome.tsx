@@ -67,7 +67,8 @@ export function EventHome({
       track('event_enter', { invitationId: id, props: { via: 'redirect' } });
     if (url.searchParams.has('via')) {
       url.searchParams.delete('via');
-      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      // a null state keeps Next's router in step, so a refresh doesn't bring ?via back
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     track('home_view', {
       invitationId: id,
@@ -81,7 +82,12 @@ export function EventHome({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
   }, [id]);
   const rsvp = tools.includes('invite') && (data.item.sent > 0 || data.item.responses > 0);
-  const budget = tools.includes('plan') && !!data.planning?.budget && data.planning.budget.total > 0;
+  // the plan's settings can keep the budget off the overview (standalone, or the switch turned off)
+  const budget =
+    tools.includes('plan') &&
+    !!data.planning?.overview &&
+    !!data.planning.budget &&
+    data.planning.budget.total > 0;
   const tasks = tools.includes('plan') && !!data.planning?.planned;
   const widgets = [rsvp, budget, tasks].filter(Boolean).length;
   return (

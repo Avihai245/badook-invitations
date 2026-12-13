@@ -34,7 +34,7 @@ import {
   moveId,
   type Chip,
 } from '../model/tasks-view';
-import { isDone } from '../model/week';
+import { isDone, taskProgress } from '../model/week';
 import { Intro } from './Intro';
 import { PlanFrame, ToolHelp } from './PlanFrame';
 import { usePlan } from './PlanProvider';
@@ -101,6 +101,7 @@ export function TasksScreen() {
 
   const integrations = readIntegrations(view.settings?.integrations);
   const suggested = view.tasks.filter(isSuggested);
+  const progress = taskProgress(view.tasks);
   const filtered = useMemo(() => filterTasks(view.tasks, chips, view.today), [view.tasks, chips, view.today]);
   const filtering = chips.size > 0;
 
@@ -413,8 +414,8 @@ export function TasksScreen() {
       <CostPrompt task={costFor} title={costFor ? nameOf(costFor) : ''} onClose={() => setCostFor(null)} />
       <p className="sr-only" aria-live="polite">
         {fmt(P.overview.tasks.progress, {
-          done: number(view.tasks.filter(isDone).length),
-          total: number(view.tasks.filter((x) => x.status !== 'skipped').length),
+          done: number(progress.done),
+          total: number(progress.total),
         })}
       </p>
     </PlanFrame>

@@ -1,6 +1,7 @@
 import 'server-only';
 import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
+import { readIntegrations } from '@/features/planning/model/integrations';
 import { planningOverview } from '@/features/planning/server/badge';
 import { DEFAULT_ZONE } from '@/features/planning/server/view';
 import { daysBetween, todayIn } from '@/features/planning/model/schedule';
@@ -31,6 +32,8 @@ export interface EventHomeData {
     planned: boolean;
     templateKey: string | null;
     budget: { total: number; committed: number; paid: number; planned: number } | null;
+    /** the host keeps the budget card on the overview (the plan's settings: standalone turns it off) */
+    overview: boolean;
     tasks: { total: number; done: number; week: number; next: PlanTask | null };
     confirmed: { adults: number; children: number };
   } | null;
@@ -97,20 +100,27 @@ export async function loadEventHome(
   let seating: HomeFacts['seating'] = null;
   // the plan's numbers (and the seating's, which the plan's facts carry) — only when the event can plan
   if (planningOn) {
-    const o = await planningOverview(ownerId, item.id, {
-      eventType: item.eventType,
-      status: item.status,
-      unpublishedChanges: item.unpublishedChanges,
-      guests: item.guests,
-      sent: item.sent,
-      responses: item.responses,
-    }).catch((err) => (console.error('[event home] planning', err), null));
+    const o = await planningOverview(
+      ownerId,
+      item.id,
+      {
+        eventType: item.eventType,
+        status: item.status,
+        unpublishedChanges: item.unpublishedChanges,
+        guests: item.guests,
+        sent: item.sent,
+        responses: item.responses,
+      },
+      now,
+    ).catch((err) => (console.error('[event home] planning', err), null));
     if (o) {
       const totals = o.raw.totals;
-      const tt = o.raw.taskTotals;
+      // once the event has passed the plan is a summary: nothing due this week, nothing next
+      const ahead = !!o.raw.settings && daysLeft >= 0;
       planning = {
         planned: !!o.raw.settings,
         templateKey: o.raw.settings?.templateKey ?? null,
+        overview: readIntegrations(o.raw.settings?.integrations).overview,
         budget:
           totals && totals.totalBudget !== null
             ? {
@@ -121,10 +131,9 @@ export async function loadEventHome(
               }
             : null,
         tasks: {
-          total: tt ? tt.total - tt.skipped : 0,
-          done: tt?.done ?? 0,
-          week: o.raw.settings && daysLeft >= 0 ? dueWithin(o.tasks, o.today, 7).length : 0,
-          next: o.raw.settings ? nextTask(o.tasks) : null,
+          ...o.progress,
+          week: ahead ? dueWithin(o.tasks, o.today, 7).length : 0,
+          next: ahead ? nextTask(o.tasks) : null,
         },
         confirmed: {
           adults: o.raw.headcount?.confirmedAdults ?? 0,
@@ -155,7 +164,7 @@ export async function loadEventHome(
           planned: planning.planned,
           totalBudget: planning.budget?.total ?? null,
           week: planning.tasks.week,
-          open: Math.max(0, planning.tasks.total - planning.tasks.done),
+          open: planning.tasks.total - planning.tasks.done,
         }
       : null,
     seating,

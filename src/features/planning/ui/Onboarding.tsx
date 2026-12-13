@@ -2,7 +2,18 @@
 
 import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Card, cn, Field, Input, Switch, Textarea, useToast } from '@/components/app';
+import {
+  Badge,
+  Button,
+  Card,
+  cn,
+  Field,
+  Input,
+  rovingKeyDown,
+  Switch,
+  Textarea,
+  useToast,
+} from '@/components/app';
 import { AiNote } from '@/features/legal/notices/AiNote.client';
 import { useUi } from '@/lib/i18n/client';
 import { INTEGRATION_MODES, type IntegrationMode, type PlanView } from '../model/plan';
@@ -76,7 +87,8 @@ export function Onboarding() {
   const eventDate = view.invitation.date;
   const daysLeft = eventDate ? daysBetween(view.today, eventDate) : null;
   const summary = useMemo(() => {
-    if (!tpl) return null;
+    // "other" has no ready plan of its own (only the blank one): its choices below say how to start
+    if (!tpl || isOtherType) return null;
     const system = systemTasksFor({
       size: tpl.size,
       seating: view.features.seating,
@@ -90,7 +102,7 @@ export function Onboarding() {
       squeezed: daysLeft !== null && daysLeft >= 0 && daysLeft < horizon,
       full: tpl.size === 'full',
     };
-  }, [tpl, view.features.seating, view.features.checkin, daysLeft]);
+  }, [tpl, isOtherType, view.features.seating, view.features.checkin, daysLeft]);
 
   const modeText: Record<IntegrationMode, { title: string; body: string }> = {
     standalone: { title: O.link.standalone, body: O.link.standaloneBody },
@@ -127,6 +139,9 @@ export function Onboarding() {
     })),
   ];
   const showChoices = options.length > 1 || (isOther && options.length > 0);
+  // one tab stop per radio group (the chosen card, else the first one open); the arrows move between them
+  const choiceStop = (options.find((o) => o.key === choice && !o.locked) ?? options.find((o) => !o.locked))
+    ?.key;
 
   const make = async () => {
     setBusy(true);
@@ -266,6 +281,7 @@ export function Onboarding() {
                 <div
                   role="radiogroup"
                   aria-label={isOther ? O.event.other : TT.startFrom}
+                  onKeyDown={rovingKeyDown}
                   className="grid gap-3 sm:grid-cols-2"
                 >
                   {options.map((o) => (
@@ -275,6 +291,8 @@ export function Onboarding() {
                       role="radio"
                       aria-checked={choice === o.key}
                       disabled={o.locked}
+                      tabIndex={o.key === choiceStop ? 0 : -1}
+                      data-roving-item=""
                       onClick={() => setChoice(o.key)}
                       className={cn(
                         'flex min-h-11 flex-col items-start gap-1 rounded-card border p-4 text-start transition-colors disabled:opacity-60',
@@ -405,23 +423,27 @@ export function Onboarding() {
               <h3 className="text-[17px] font-bold">{O.link.title}</h3>
               <p className="mt-1 text-[14px] text-muted">{O.link.body}</p>
             </div>
-            <div role="radiogroup" aria-label={O.link.title} className="flex flex-col gap-3">
+            <div
+              role="radiogroup"
+              aria-label={O.link.title}
+              onKeyDown={rovingKeyDown}
+              className="flex flex-col gap-3"
+            >
               {INTEGRATION_MODES.map((m) => (
                 <button
                   key={m}
                   type="button"
                   role="radio"
                   aria-checked={mode === m}
+                  tabIndex={mode === m ? 0 : -1}
+                  data-roving-item=""
                   onClick={() => setMode(m)}
                   className={cn(
                     'flex min-h-11 flex-col items-start gap-1 rounded-card border p-4 text-start transition-colors',
                     mode === m ? 'border-brand bg-brand-soft/50' : 'border-line bg-surface hover:bg-subtle',
                   )}
                 >
-                  <span className="flex items-center gap-2 text-[14.5px] font-bold">
-                    {modeText[m].title}
-                    {m === 'recommended' ? <Badge variant="info">{O.link.recommended}</Badge> : null}
-                  </span>
+                  <span className="text-[14.5px] font-bold">{modeText[m].title}</span>
                   <span className="text-[13px] text-muted">{modeText[m].body}</span>
                 </button>
               ))}

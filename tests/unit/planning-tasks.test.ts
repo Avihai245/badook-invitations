@@ -14,7 +14,7 @@ import {
   timelineKey,
   type Chip,
 } from '@/features/planning/model/tasks-view';
-import { dueWithin, isDone, isOpen, nextTask } from '@/features/planning/model/week';
+import { dueWithin, isDone, isOpen, nextTask, taskProgress } from '@/features/planning/model/week';
 
 const TODAY = '2027-05-01';
 let n = 0;
@@ -69,6 +69,31 @@ describe('which tasks are the host’s to do', () => {
     const first = task({ dueDate: '2027-05-05', priority: 0, sort: 5 });
     const urgent = task({ dueDate: '2027-05-05', priority: 1, sort: 99 });
     expect(nextTask([first, urgent])!.id).toBe(urgent.id);
+  });
+});
+
+describe('the plan’s progress', () => {
+  it('counts every task not hidden, and as done the ones the host or the app ticked', () => {
+    const tasks = [
+      task({ status: 'done' }),
+      task({ systemKey: 'invitation_designed', derived: true }),
+      task({ systemKey: 'guests_uploaded', derived: false }),
+      task({ systemKey: 'final_headcount', derived: null }),
+      task({ status: 'skipped' }),
+      task({ status: 'skipped', systemKey: 'invites_sent', derived: true }),
+      task({ suggestHide: true }),
+      task(),
+    ];
+    expect(taskProgress(tasks)).toEqual({ total: 6, done: 2 });
+    // the same "done" the timeline groups by
+    const shown = tasks.filter((t) => t.status !== 'skipped');
+    expect(taskProgress(tasks).done).toBe(shown.filter((t) => timelineKey(t, TODAY) === 'done').length);
+  });
+
+  it('a plan whose last open task is the app’s own reaches "all done"', () => {
+    const tasks = [task({ status: 'done' }), task({ systemKey: 'invitation_published', derived: true })];
+    expect(taskProgress(tasks)).toEqual({ total: 2, done: 2 });
+    expect(taskProgress([])).toEqual({ total: 0, done: 0 });
   });
 });
 

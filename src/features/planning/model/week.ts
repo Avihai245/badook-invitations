@@ -11,6 +11,19 @@ export const isOpen = (t: Pick<TaskView, 'status' | 'suggestHide' | 'derived'>) 
 /** A task done, by the host or by the app. */
 export const isDone = (t: Pick<TaskView, 'status' | 'derived'>) => t.status === 'done' || t.derived === true;
 
+/**
+ * The plan's progress as the tasks screen counts it: every task the host didn't hide, and of those the
+ * ones done by the host or by the app. The event's home, its navigation and the list's cards use it too,
+ * so "done" means the same everywhere.
+ */
+export function taskProgress(tasks: readonly Pick<TaskView, 'status' | 'derived'>[]): {
+  total: number;
+  done: number;
+} {
+  const kept = tasks.filter((t) => t.status !== 'skipped');
+  return { total: kept.length, done: kept.filter(isDone).length };
+}
+
 /** Open tasks that are overdue or due within `days` days (undated ones are nobody's deadline). */
 export function dueWithin<T extends Pick<TaskView, 'status' | 'suggestHide' | 'derived' | 'dueDate'>>(
   tasks: readonly T[],

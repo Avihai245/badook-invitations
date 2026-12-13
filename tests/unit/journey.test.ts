@@ -105,6 +105,16 @@ describe('journey — the event’s path by the tools the host chose', () => {
     expect(calm.steps[0]).toMatchObject({ variant: 'onTrack', state: 'waiting' });
   });
 
+  it('a finished plan is done and opens its tasks (the bare plan page leads back home)', () => {
+    const done = run({ planning: { planned: true, totalBudget: 1, week: 0, open: 0 } }, tools('plan'));
+    expect(done.steps[0]).toMatchObject({
+      key: 'plan',
+      variant: 'done',
+      state: 'done',
+      href: `/app/invitations/${ID}/plan/tasks`,
+    });
+  });
+
   it('seating alone: the host seats their own list; with the invitation it waits for replies', () => {
     expect(current({}, tools('seating'))).toBe('seating:start');
     const both = run(

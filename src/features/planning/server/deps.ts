@@ -5,7 +5,9 @@ import { hostDb } from '@/features/invitations/server/host-db';
 import { serverEnv } from '@/lib/env';
 import { rateKey } from '@/lib/links/tokens';
 import { serviceDb } from '@/lib/supabase/server';
+import type { TaskStatus } from '../model/categories';
 import type { PrivateTemplateItems } from '../model/draft';
+import type { SystemKey } from '../model/types';
 import { planningAi } from './ai';
 import type { PlanningDeps } from './types';
 
@@ -16,6 +18,24 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await serviceDb().rpc(fn, args);
   if (error) throw Object.assign(new Error(`${fn}: ${error.message}`), { code: error.code });
   return data as T;
+}
+
+/**
+ * Every task's status and system key. planning_overview's totals count only the host's own ticks, so the
+ * system tasks the app ticks are judged from these. Only for an event whose owner was checked.
+ */
+export async function planTaskStates(
+  invitationId: string,
+): Promise<{ status: TaskStatus; systemKey: SystemKey | null }[]> {
+  const { data, error } = await serviceDb()
+    .from('plan_tasks')
+    .select('status, system_key')
+    .eq('invitation_id', invitationId);
+  if (error) throw new Error(`plan_tasks: ${error.message}`);
+  return ((data ?? []) as { status: TaskStatus; system_key: SystemKey | null }[]).map((r) => ({
+    status: r.status,
+    systemKey: r.system_key,
+  }));
 }
 
 /** The planning API's dependencies on Supabase (the service role; every function checks the owner). */
