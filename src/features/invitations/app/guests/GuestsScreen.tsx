@@ -165,7 +165,7 @@ export function GuestsScreen({
     if (!url.searchParams.has('import') && !url.searchParams.has('send')) return;
     url.searchParams.delete('import');
     url.searchParams.delete('send');
-    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
   }, []);
 
   const unmatched = useMemo(() => {

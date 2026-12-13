@@ -67,7 +67,9 @@ export function EventHome({
       track('event_enter', { invitationId: id, props: { via: 'redirect' } });
     if (url.searchParams.has('via')) {
       url.searchParams.delete('via');
-      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      // null, not history.state: Next copies its own state in and learns the new address — with its
+      // state passed through it takes the call for its own, keeps ?via, and a refresh brings it back
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     track('home_view', {
       invitationId: id,

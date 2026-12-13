@@ -129,7 +129,7 @@ export function Tour({ seenOnAccount = false }: { seenOnAccount?: boolean }) {
     const url = new URL(window.location.href);
     if (url.searchParams.has('tour')) {
       url.searchParams.delete('tour');
-      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
   };
 
