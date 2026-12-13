@@ -133,6 +133,62 @@ const EMAIL_OK = (s: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s);
 const ALLERGIES: DietaryKey[] = ['nut_allergy', 'other_allergy'];
 const needsNotes = (p: { dietary?: DietaryKey[] }) => (p.dietary ?? []).some((k) => ALLERGIES.includes(k));
 
+type StoredDraft = NonNullable<StoredReply['draft']>;
+type FormShape = Pick<
+  RsvpFormConfig,
+  'askChildren' | 'maxAdults' | 'maxChildren' | 'nameFormat' | 'dietary' | 'customQuestions'
+>;
+
+/**
+ * A stored reply refilled for an edit, fitted to the form as it is now: the hosts may have changed it
+ * since the guest answered (fewer adults, no children, a dietary option or a question taken away).
+ * Whatever the form can no longer show is left out, so the guest sees — and sends — only what it asks;
+ * the server would refuse the rest, on fields the guest can neither see nor change.
+ */
+export function fitStoredReply(
+  draft: StoredDraft,
+  form: FormShape,
+  party: number | null = null,
+): StoredDraft {
+  const answers: Record<string, string | boolean> = {};
+  for (const q of form.customQuestions) {
+    const v = draft.answers?.[q.id];
+    if (v === undefined) continue;
+    const fits =
+      q.type === 'boolean'
+        ? typeof v === 'boolean'
+        : typeof v === 'string' && (q.type === 'text' || !!q.options?.some((o) => o.value === v));
+    if (fits) answers[q.id] = v;
+  }
+  if (!draft.attending) return { ...draft, answers };
+
+  const offered = new Set<DietaryKey>(form.dietary.enabled ? form.dietary.options : []);
+  const diet = (p: { dietary?: DietaryKey[]; dietaryNotes?: string }) => {
+    const dietary = (p.dietary ?? []).filter((k) => offered.has(k));
+    // the allergy notes show (and are sent) only with an allergy still ticked
+    return { dietary, dietaryNotes: needsNotes({ dietary }) ? p.dietaryNotes : undefined };
+  };
+  const name = (p: Adult): Adult => {
+    const split = [p.firstName, p.lastName].map((s) => s?.trim()).filter(Boolean);
+    if (form.nameFormat === 'full')
+      return p.fullName?.trim() || !split.length ? p : { ...p, fullName: split.join(' ') };
+    if (split.length || !p.fullName?.trim()) return p;
+    const [first = '', ...rest] = p.fullName.trim().split(/\s+/);
+    return { ...p, firstName: first, lastName: rest.join(' ') };
+  };
+  // a personal link counts as many as the guest was invited with (as the form's steppers do)
+  const adults = (draft.adults.length ? draft.adults : [{}])
+    .slice(0, Math.max(1, party ?? form.maxAdults))
+    .map((p) => ({ ...name(p), ...diet(p) }));
+  const maxChildren = !form.askChildren
+    ? 0
+    : party !== null
+      ? Math.max(0, party - adults.length)
+      : form.maxChildren;
+  const children = draft.children.slice(0, maxChildren).map((c) => ({ ...c, ...diet(c) }));
+  return { ...draft, answers, adults, children };
+}
+
 /** The notes under the form and in its "thank you": the invitation's own quiet UI text. */
 const NOTE_STYLE: CSSProperties = {
   fontFamily: 'var(--f-ui)',
@@ -190,6 +246,8 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   const [message, setMessage] = useState(kept?.message ?? '');
   const [decline, setDecline] = useState<Contact>(kept?.decline ?? {});
   const [errors, setErrors] = useState<Errors>({});
+  /** an error the form has no field for (the server's `adults`, `children`, `a0.dietary`…): said by Send */
+  const [formError, setFormError] = useState(false);
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>(kept?.sent ? 'sent' : 'idle');
   const [demo, setDemo] = useState(kept?.demo ?? false);
   const [focusFirstError, setFocusFirstError] = useState(0);
@@ -277,13 +335,17 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     return () => window.clearTimeout(id);
   }, [status, fresh, attending, celebrateKind, celebrateColors]);
 
-  /** "You already replied — edit": refill the form from the stored answers; the next send replaces the reply. */
+  /**
+   * "You already replied — edit": refill the form from the stored answers, fitted to the form as it is
+   * now (the hosts may have changed it since); the next send replaces the reply.
+   */
   const editStoredReply = () => {
-    const d = reply?.draft;
-    if (!d) return;
+    if (!reply?.draft) return;
+    const d = fitStoredReply(reply.draft, config, party);
     setAnswers(d.answers ?? {});
     setMessage(d.message ?? '');
     setErrors({});
+    setFormError(false);
     if (d.attending) {
       setAttending(true);
       setAdults(d.adults.length ? d.adults : [{}]);
@@ -447,9 +509,13 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     };
   }
 
+  /** Some error has no field on screen to show it (every field has its `<id>-err` message). */
+  const unshown = (e: Errors) => Object.keys(e).some((k) => !document.getElementById(`${fid(k)}-err`));
+
   async function submit() {
     const e = validate();
     setErrors(e);
+    setFormError(unshown(e));
     if (Object.keys(e).length) {
       setFocusFirstError((n) => n + 1);
       return;
@@ -504,7 +570,10 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
       return;
     }
     if (result && !result.ok && result.fieldErrors) {
+      // a refusal is never silent: what no field can show (the form changed since the page opened)
+      // is said by Send
       setErrors(result.fieldErrors);
+      setFormError(unshown(result.fieldErrors));
       setStatus('idle');
       setFocusFirstError((n) => n + 1);
       return;
@@ -681,6 +750,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
               onChange={() => {
                 setAttending(v);
                 setErrors({});
+                setFormError(false);
               }}
             />
             <span className="radio" aria-hidden="true">
@@ -912,51 +982,71 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
             </div>
           ) : null}
 
-          {config.customQuestions.map((q) => (
-            <div className={errors[`q.${q.id}`] ? 'grp field err' : 'grp field'} key={q.id}>
-              {q.type === 'boolean' ? (
-                <label className="chip">
-                  <input
-                    type="checkbox"
-                    checked={answers[q.id] === true}
-                    onChange={(ev) => setAnswers((a) => ({ ...a, [q.id]: ev.target.checked }))}
-                  />
-                  <span>
-                    {answers[q.id] === true ? <CoreIcon name="check" size={14} strokeWidth={2} /> : null}
-                    {q.label}
-                    {q.required ? <span className="req"> *</span> : null}
-                  </span>
-                </label>
-              ) : (
-                <>
-                  <label className="q" htmlFor={fid(`q.${q.id}`)}>
-                    {q.label}
-                    {q.required ? <span className="req"> *</span> : null}
-                  </label>
-                  {q.type === 'select' ? (
-                    <select
-                      id={fid(`q.${q.id}`)}
-                      value={String(answerOf(q) ?? '')}
-                      onChange={(ev) => setAnswers((a) => ({ ...a, [q.id]: ev.target.value }))}
-                    >
-                      {q.options?.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
+          {config.customQuestions.map((q) => {
+            // wired like every other field: answering clears its error; the error is announced and
+            // named by the control it belongs to
+            const path = `q.${q.id}`;
+            const error = errors[path];
+            const answer = (v: string | boolean) => {
+              setAnswers((a) => ({ ...a, [q.id]: v }));
+              clearError(path);
+            };
+            const aria = {
+              'aria-invalid': error ? true : undefined,
+              'aria-describedby': error ? `${fid(path)}-err` : undefined,
+            };
+            return (
+              <div className={error ? 'grp field err' : 'grp field'} key={q.id}>
+                {q.type === 'boolean' ? (
+                  <label className="chip">
                     <input
-                      id={fid(`q.${q.id}`)}
-                      value={String(answers[q.id] ?? '')}
-                      onChange={(ev) => setAnswers((a) => ({ ...a, [q.id]: ev.target.value }))}
+                      id={fid(path)}
+                      type="checkbox"
+                      checked={answers[q.id] === true}
+                      onChange={(ev) => answer(ev.target.checked)}
+                      {...aria}
                     />
-                  )}
-                </>
-              )}
-              <span className="msg">{errors[`q.${q.id}`] ?? ''}</span>
-            </div>
-          ))}
+                    <span>
+                      {answers[q.id] === true ? <CoreIcon name="check" size={14} strokeWidth={2} /> : null}
+                      {q.label}
+                      {q.required ? <span className="req"> *</span> : null}
+                    </span>
+                  </label>
+                ) : (
+                  <>
+                    <label className="q" htmlFor={fid(path)}>
+                      {q.label}
+                      {q.required ? <span className="req"> *</span> : null}
+                    </label>
+                    {q.type === 'select' ? (
+                      <select
+                        id={fid(path)}
+                        value={String(answerOf(q) ?? '')}
+                        onChange={(ev) => answer(ev.target.value)}
+                        {...aria}
+                      >
+                        {q.options?.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id={fid(path)}
+                        value={String(answers[q.id] ?? '')}
+                        onChange={(ev) => answer(ev.target.value)}
+                        {...aria}
+                      />
+                    )}
+                  </>
+                )}
+                <span className="msg" id={`${fid(path)}-err`} role={error ? 'alert' : undefined}>
+                  {error ?? ''}
+                </span>
+              </div>
+            );
+          })}
         </>
       ) : null}
 
@@ -1038,6 +1128,11 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
                 </>
               )}
             </button>
+            {formError ? (
+              <p className="form-status" role="alert" data-testid="rsvp-form-error">
+                {t(L, 'rsvp.error.changed')}
+              </p>
+            ) : null}
             <p
               className="form-status"
               role="status"

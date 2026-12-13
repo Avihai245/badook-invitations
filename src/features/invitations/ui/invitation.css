@@ -3579,6 +3579,12 @@ html[data-framed] body::-webkit-scrollbar {
 .dd.open .dd-menu {
   display: block;
 }
+/* no room for it below its button (the button low on a phone's screen): it opens upward
+   (CalendarMenu.client.tsx measures) */
+.dd.up .dd-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
 /* An open menu lies over whatever comes after it. Its z-index only counts inside its nearest stacking
    context: its row while that row plays an entrance (.reveal, the reply's thank-you), its section
    (each .sec is a layer of its own at z-index 2) and a .cine band (isolated). Left there, the next
@@ -4787,6 +4793,9 @@ body.lb-open {
   .dd.open .dd-menu {
     animation: menuIn 0.3s var(--ease-out) backwards;
   }
+  .dd.open.up .dd-menu {
+    animation-name: menuUp;
+  }
 }
 @keyframes radioPop {
   from {
@@ -4819,6 +4828,12 @@ body.lb-open {
   from {
     opacity: 0;
     transform: translateY(-6px) scale(0.97);
+  }
+}
+@keyframes menuUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
   }
 }
 .linkbtn {

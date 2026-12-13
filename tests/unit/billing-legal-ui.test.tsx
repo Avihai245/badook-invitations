@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignupForm } from '@/app/(site)/(auth)/AuthForms';
 import { HintProvider, ToastProvider } from '@/components/app';
 import { BillingScreen } from '@/features/billing/BillingScreen.client';
+import { UpgradeDialog } from '@/features/billing/UpgradeDialog.client';
 import { PLAN_LIMITS, effectivePlan, type PlanId } from '@/features/billing/plans';
 import type { BillingPageData } from '@/features/billing/server/billing';
 import { UiProvider } from '@/lib/i18n/provider';
 
 // The sign-up form and the billing screen with version 2 of the legal documents in force: an unticked box
 // to accept the terms (sign-up), and the disclosure and box before a paid plan or a pack is paid for.
-// Not in force: neither is there.
+// Not in force: neither is there. And the billing screen's dialogs for a keyboard: closing one gives the
+// focus back to the button that opened it; and the upgrade prompt's wording.
 
 const signUp = vi.fn(async (_prev: unknown, _form: FormData) => null as unknown);
 vi.mock('@/app/(site)/(auth)/actions', () => ({
@@ -21,13 +23,17 @@ vi.mock('@/app/(site)/(auth)/actions', () => ({
   updatePassword: vi.fn(),
   continueWithLink: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-beforeEach(() => signUp.mockClear());
+beforeEach(() => {
+  signUp.mockClear();
+  refresh.mockClear();
+});
 
 const inUi = (locale: 'he' | 'en', node: React.ReactNode) => (
   <UiProvider locale={locale}>
@@ -274,5 +280,126 @@ describe('billing screen: before paying', () => {
     expect(terms.querySelector('a[href="/terms#plans"]')).not.toBeNull();
     expect(terms.querySelector('a[href="/refunds"]')).not.toBeNull();
     expect(terms.querySelector('a[href="/terms#cancel"]')).toBeNull();
+  });
+});
+
+// ─── the dialogs give the focus back (m86-d4) ────────────────────────────────────────────────────
+
+const DAY = 86_400_000;
+const proPage = (over: Partial<BillingPageData['account']> = {}) =>
+  page({
+    plan: 'pro',
+    planStatus: 'active',
+    planRenewsAt: new Date(NOW + 16 * DAY).toISOString(),
+    billingProvider: 'tranzila',
+    hasSubscription: true,
+    ...over,
+  });
+
+beforeAll(() => {
+  // a focused button shows its tooltip, which Radix measures; jsdom has no ResizeObserver
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+
+// as a keyboard opens it: the button has the focus, then Enter (a click)
+const press = (button: HTMLElement) => {
+  button.focus();
+  fireEvent.click(button);
+};
+const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+describe('billing screen: closing a dialog gives the focus back to its button', () => {
+  it('the cancel dialog, closed with “Keep my plan” or Escape: back on “Cancel subscription”', async () => {
+    render(inUi('en', <BillingScreen data={proPage()} status={null} />));
+    const opener = screen.getByRole('button', { name: 'Cancel subscription' });
+    press(opener);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep my plan' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+
+    press(opener);
+    await screen.findByRole('dialog');
+    escape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('opened from “Move to Free”: back there', async () => {
+    render(inUi('en', <BillingScreen data={proPage()} status={null} />));
+    const opener = screen.getByRole('button', { name: 'Move to Free' });
+    press(opener);
+    await screen.findByRole('dialog');
+    escape();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('the terms before paying, closed with “Back”: back on the plan’s button', async () => {
+    render(inUi('en', <BillingScreen data={page()} status={null} legal />));
+    press(screen.getByRole('button', { name: 'Upgrade to Pro' }));
+    await screen.findByTestId('purchase-review');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.queryByTestId('purchase-review')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Upgrade to Pro' })),
+    );
+  });
+
+  it('Tranzila’s card form, closed before paying: back on the button, drawn again once it is free', async () => {
+    answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 15.84 });
+    render(inUi('en', <BillingScreen data={page()} status={null} />));
+    press(screen.getByRole('button', { name: 'Buy' }));
+    await screen.findByTestId('payment-frame');
+    // while the purchase is open the buttons are off (and drawn anew: a disabled one gets a wrapper)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('payment-frame')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Buy' })));
+  });
+});
+
+// ─── buying a canceled plan again (m86-d3) ───────────────────────────────────────────────────────
+
+describe('billing screen: a canceled plan, still in force', () => {
+  it('“Renew Pro (new payment)” opens a purchase of the same plan', async () => {
+    const f = answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 49 });
+    render(inUi('en', <BillingScreen data={proPage({ planStatus: 'canceled' })} status={null} />));
+    fireEvent.click(screen.getByRole('button', { name: 'Renew Pro (new payment)' }));
+    await screen.findByTestId('payment-frame');
+    expect(sent(f)).toEqual([['/api/billing/checkout', { product: 'pro' }]]);
+  });
+
+  it('a cancel the server refuses (nothing left to cancel) shows no error: the page is read again', async () => {
+    answerCheckout({ ok: false, code: 'nothing_to_cancel' }, 409);
+    render(inUi('en', <BillingScreen data={proPage()} status={null} />));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel subscription' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel subscription' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(screen.queryByText('Something went wrong. Please try again in a moment.')).toBeNull();
+  });
+});
+
+// ─── the upgrade prompt (m86-d5) ─────────────────────────────────────────────────────────────────
+
+describe('the upgrade prompt: how many invitations the plan allows', () => {
+  const body = (locale: 'he' | 'en', limit: number) => {
+    render(inUi(locale, <UpgradeDialog reason={{ code: 'plan_limit', limit }} onClose={() => {}} />));
+    const text = screen.getByRole('dialog').textContent;
+    cleanup();
+    return text;
+  };
+
+  it('one invitation, in words that fit one', () => {
+    expect(body('he', 1)).toContain('בחבילה שלכם אפשר הזמנה פעילה אחת בו־זמנית.');
+    expect(body('en', 1)).toContain('Your plan allows 1 active invitation at a time.');
+  });
+
+  it('more than one', () => {
+    expect(body('he', 5)).toContain('בחבילה שלכם אפשר 5 הזמנות פעילות בו־זמנית.');
+    expect(body('he', 2)).toContain('בחבילה שלכם אפשר 2 הזמנות פעילות בו־זמנית.');
+    expect(body('en', 5)).toContain('Your plan allows 5 active invitations at a time.');
   });
 });

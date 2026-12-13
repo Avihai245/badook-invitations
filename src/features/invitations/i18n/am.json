@@ -57,6 +57,7 @@
   "rsvp.error.email": "ትክክል ያልሆነ ኢሜይል አድራሻ",
   "rsvp.error.contact": "እባክዎ ስልክ ወይም ኢሜይል ያስገቡ",
   "rsvp.error.network": "ችግር ተፈጥሯል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።",
+  "rsvp.error.changed": "መልስዎን ማስቀመጥ አልተቻለም — አስተናጋጆቹ ቅጹን አሁን ቀይረውት ሊሆን ይችላል። ገጹን ያድሱ እና እንደገና ይላኩ።",
   "diet.none": "ምንም ምርጫ የለኝም",
   "diet.kosher": "ኮሸር",
   "diet.kosher_mehadrin": "ኮሸር (መሃድሪን)",

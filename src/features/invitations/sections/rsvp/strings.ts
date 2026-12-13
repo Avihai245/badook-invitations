@@ -41,6 +41,7 @@ export const RSVP_KEYS = [
   'rsvp.error.email',
   'rsvp.error.contact',
   'rsvp.error.network',
+  'rsvp.error.changed',
   'diet.none',
   'diet.kosher',
   'diet.kosher_mehadrin',

@@ -55,5 +55,6 @@
   },
   "rsvp.bringMore": "Want to bring more people?",
   "rsvp.bringMoreHint": "We'll pass the request to the hosts for their approval.",
-  "rsvp.more": "More"
+  "rsvp.more": "More",
+  "rsvp.error.changed": "We couldn't save your reply — the hosts may have just updated the form. Refresh the page and send it again."
 }

@@ -31,9 +31,7 @@ const DAY = 86_400_000;
  * is that renewal's monthly credits.
  */
 export function creditReasons(history: BillingPageData['history']): string[] {
-  const renewed = new Set(
-    history.renewals.filter((r) => r.status === 'paid').map((r) => Date.parse(r.at)),
-  );
+  const renewed = new Set(history.renewals.filter((r) => r.status === 'paid').map((r) => Date.parse(r.at)));
   return history.credits.map((c) =>
     c.reason === 'purchase' && c.delta > 0 && renewed.has(Date.parse(c.at)) ? 'plan_grant' : c.reason,
   );
@@ -373,15 +371,17 @@ export function BillingScreen({
     const retry = pastDue && plan === a.effective;
     // the canceled plan, still in force: kept by buying it again (a new payment, a new month from today)
     const renew = canceledRunning && plan === a.effective;
+    // a plan above the one in force is an upgrade while nothing renews (Free, or canceled); one below
+    // it is a switch, and so is any change of a plan that still renews
+    const upgrade =
+      planRank(plan) > planRank(a.effective) && (a.effective === 'free' || a.planStatus === 'canceled');
     const label = retry
       ? b.choose.retry
       : renew
         ? plan === 'pro'
           ? b.choose.renewPro
           : b.choose.renewBusiness
-        : // a higher plan than the one in force is an upgrade; a lower one, or any change of a plan that
-          // still renews, a switch
-          planRank(plan) > planRank(a.effective) && (a.effective === 'free' || a.planStatus === 'canceled')
+        : upgrade
           ? b.choose[plan]
           : plan === 'pro'
             ? b.choose.switchPro

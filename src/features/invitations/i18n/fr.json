@@ -61,6 +61,7 @@
   "rsvp.error.email": "Adresse e-mail invalide",
   "rsvp.error.contact": "Indiquez un téléphone ou un e-mail",
   "rsvp.error.network": "Une erreur est survenue. Réessayez dans un instant.",
+  "rsvp.error.changed": "Impossible d’enregistrer votre réponse — les hôtes viennent peut-être de modifier le formulaire. Actualisez la page et renvoyez-la.",
   "diet.none": "Aucun régime particulier",
   "diet.kosher": "Casher",
   "diet.kosher_mehadrin": "Casher (mehadrin)",

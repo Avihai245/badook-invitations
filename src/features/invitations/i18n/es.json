@@ -61,6 +61,7 @@
   "rsvp.error.email": "Correo electrónico no válido",
   "rsvp.error.contact": "Indica un teléfono o un correo electrónico",
   "rsvp.error.network": "Algo salió mal. Vuelve a intentarlo en un momento.",
+  "rsvp.error.changed": "No pudimos guardar tu respuesta: puede que los anfitriones acaben de cambiar el formulario. Actualiza la página y vuelve a enviarla.",
   "diet.none": "Sin preferencias",
   "diet.kosher": "Kosher",
   "diet.kosher_mehadrin": "Kosher (mehadrin)",

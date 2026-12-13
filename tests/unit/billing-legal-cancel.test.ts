@@ -5,7 +5,8 @@ import type { DueRenewal } from '@/features/billing/server/billing';
 
 // Does cancelling really stop the billing? What cancelPlan does for an account billed through Tranzila
 // (we charge its stored token ourselves) and through PayPlus (its own monthly charge, stopped at PayPlus),
-// what happens when PayPlus will not stop it, a second cancel, and — pinned as they are today, not as
+// what happens when PayPlus will not stop it, a second cancel, a plan whose time is already up, and —
+// pinned as they are today, not as
 // they should be — the two places where a cancel is not the end of it (see the DEFECT / DECISION tests).
 // The Tranzila side of "a canceled plan is never charged" is the database's rule: tests/db/billing-cancel.test.ts.
 
@@ -232,6 +233,23 @@ describe('cancelling a plan billed through Tranzila', () => {
     expect(calls('billing_apply')).toEqual([]);
   });
 
+  it('a plan whose time is up (its renewal never came, past the grace days) has nothing to cancel: 409, nothing written', async () => {
+    const { cancelPlan } = await billing();
+    const { loadAccount } = await accountApi();
+    for (const planStatus of ['active', 'past_due'] as const) {
+      state.account = account({ planStatus, planRenewsAt: at(-20) });
+      expect((await loadAccount(user)).effective).toBe('free');
+      expect(await cancelPlan(user)).toEqual({ status: 409, body: { ok: false, code: 'nothing_to_cancel' } });
+      expect(state.account.planStatus).toBe(planStatus);
+    }
+    expect(calls('billing_apply')).toEqual([]);
+    expect(providerCalls()).toEqual([]);
+    // still in its grace days, it is canceled as before
+    state.account = account({ planStatus: 'past_due', planRenewsAt: at(-13) });
+    expect((await cancelPlan(user)).status).toBe(200);
+    expect(state.account.planStatus).toBe('canceled');
+  });
+
   it('the cancel event id is its own: a repeated cancel never collides with the first', async () => {
     const { cancelPlan } = await billing();
     await cancelPlan(user);
@@ -284,6 +302,19 @@ describe('cancelling a plan billed through PayPlus', () => {
     fetchMock.mockClear();
     expect((await cancelPlan(user)).status).toBe(409);
     expect(providerCalls()).toEqual([]);
+  });
+
+  it('a PayPlus plan whose time is up, with its subscription: PayPlus is still told to stop it', async () => {
+    // PayPlus may still charge it (its renewal notices stopped coming): stopping it is never refused
+    state.account = account({
+      billingProvider: 'payplus',
+      billingSubscriptionId: 'rec-77',
+      planRenewsAt: at(-20),
+    });
+    const { cancelPlan } = await billing();
+    expect(await cancelPlan(user)).toEqual({ status: 200, body: { ok: true } });
+    expect(providerCalls()).toEqual(['https://payplus.test/api/v1.0/RecurringPayments/rec-77/Valid']);
+    expect(state.account.planStatus).toBe('canceled');
   });
 
   it('a PayPlus plan without a subscription id (nothing to stop) is just canceled', async () => {
