@@ -521,6 +521,51 @@ test('telling guests their table, then re-seating: only the moved family hears a
   expect(errors).toEqual([]);
 });
 
+test('a table message WhatsApp refuses is reported as not sent, with why, on the toast and the family’s row', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one run: the messages are the WhatsApp stand-in’s');
+  test.setTimeout(60_000);
+  const ev = await eventWithTables(page, 'day-refused', 'business', 20);
+  const levi = ev.families[1]!;
+  // the stand-in's number that isn't on WhatsApp (…0000: 131026, not retried)
+  await sql(`update invitation_guests set phone = $2 where invitation_id = $1 and token = $3`, [
+    ev.id,
+    `${levi.phone.slice(0, -4)}0000`,
+    levi.token,
+  ]);
+  const errors = collectErrors(page);
+
+  await open(page, `/app/invitations/${ev.id}/seating`);
+  const opener = page.getByTestId('seating-notices');
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'לשלוח לאורחים את מספר השולחן' });
+  await expect(dialog.locator('[data-notice-state="unsent"]')).toHaveCount(3);
+  await dialog.getByTestId('notices-send').click();
+  const told = toast(page, 'נשלח ל־2 משפחות');
+  await expect(told).toBeVisible();
+  await expect(told).toContainText('לא נשלח למשפחה אחת');
+  await expect(told).toContainText('המספר לא רשום בוואטסאפ');
+  await expect(told).toContainText('הקרדיט הוחזר');
+  const row = dialog.locator('[data-notice-row="משפחת לוי"]');
+  await expect(row).toHaveAttribute('data-notice-failed', 'notOnWhatsapp');
+  await expect(row).toContainText('השליחה נכשלה');
+  await expect(row).toContainText('המספר לא רשום בוואטסאפ');
+
+  // closing gives the focus back to the button that opened it
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  // the failure stays on the row after a reload (the server says so, not just this page)
+  await open(page, `/app/invitations/${ev.id}/seating`);
+  await page.getByTestId('seating-notices').click();
+  await expect(row).toHaveAttribute('data-notice-failed', 'notOnWhatsapp');
+  // one family left to send to: one credit, in the singular
+  await expect(dialog.getByTestId('notices-dialog')).toContainText('קרדיט אחד · יתרה');
+  expect(errors).toEqual([]);
+});
+
 test('without the package the event day is offered, switched off it is gone, and the APIs refuse', async ({
   page,
 }, testInfo) => {
