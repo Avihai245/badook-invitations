@@ -347,7 +347,7 @@ export function SignupForm({
       >
         <input type="hidden" name="next" value={next} />
         <Field label={t.auth.name}>
-          <Input name="name" autoComplete="name" maxLength={80} />
+          <Input name="name" autoComplete="name" maxLength={80} defaultValue={state?.name} />
         </Field>
         <Field label={t.auth.email} required>
           <Input

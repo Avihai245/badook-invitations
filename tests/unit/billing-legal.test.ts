@@ -83,9 +83,16 @@ function signupForm(over: Record<string, string> = {}) {
 describe('sign-up', () => {
   it('without the box ticked, no account is made (version 2)', async () => {
     const { signUp } = await import('@/app/(site)/(auth)/actions');
+    // the typed name and email go back into the form (React clears a form once its action ran)
     expect(await signUp(null, signupForm({ accept: '' }))).toEqual({
       error: 'terms_required',
       email: 'dana@example.com',
+      name: 'Dana',
+    });
+    expect(await signUp(null, signupForm({ password: 'short' }))).toEqual({
+      error: 'weak_password',
+      email: 'dana@example.com',
+      name: 'Dana',
     });
     // a value that is not the box’s own is not an acceptance either
     expect(await signUp(null, signupForm({ accept: 'on' }))).toMatchObject({ error: 'terms_required' });

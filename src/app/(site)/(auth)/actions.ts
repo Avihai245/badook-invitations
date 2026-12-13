@@ -14,7 +14,8 @@ import { googleSignInEnabled } from '@/lib/supabase/providers';
 import { getActingAs, safeNext, sessionDb } from '@/lib/supabase/session';
 
 export type AuthErrorKey = keyof AppDict['auth']['errors'] | keyof AppDict['accountPage']['auth']['errors'];
-export type AuthState = { error?: AuthErrorKey; sent?: boolean; email?: string } | null;
+/** `email` and `name` go back into the form after an error: React clears a form once its action ran. */
+export type AuthState = { error?: AuthErrorKey; sent?: boolean; email?: string; name?: string } | null;
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MIN_PASSWORD = 8;
@@ -70,18 +71,18 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   const password = field(form, 'password');
   const name = field(form, 'name').trim().slice(0, 80);
   const next = safeNext(form.get('next'));
-  if (!EMAIL_RE.test(email)) return { error: 'invalid_email', email };
-  if (password.length < MIN_PASSWORD) return { error: 'weak_password', email };
+  if (!EMAIL_RE.test(email)) return { error: 'invalid_email', email, name };
+  if (password.length < MIN_PASSWORD) return { error: 'weak_password', email, name };
   // version 2 of the legal documents: no account without the box ticked (the form checks it too)
   const legal = legalStatus().active;
-  if (legal && form.get('accept') !== 'yes') return { error: 'terms_required', email };
+  if (legal && form.get('accept') !== 'yes') return { error: 'terms_required', email, name };
   const db = await sessionDb();
   const { data, error } = await db.auth.signUp({
     email,
     password,
     options: { data: name ? { name } : {}, emailRedirectTo: await callbackUrl(next) },
   });
-  if (error) return { error: errorKey(error), email };
+  if (error) return { error: errorKey(error), email, name };
   // a new account: the admin console's numbers and feed
   nudgeAfter('user');
   // the evidence of the acceptance; an address that already has an account comes back with no
