@@ -6,9 +6,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const hydrated = (page: Page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 const phone = () => test.info().project.name === 'mobile';
-/** The visitor's UI language, as the language switch sets it. */
+/** The visitor's UI language, as the language switch sets it (for the whole site). */
 const uiLang = (page: Page, value: 'he' | 'en') =>
-  page.context().addCookies([{ name: 'ui_lang', value, url: test.info().project.use.baseURL! }]);
+  page
+    .context()
+    .addCookies([{ name: 'ui_lang', value, url: new URL('/', test.info().project.use.baseURL).href }]);
 
 /** Where a section's top is on the screen (64: just under the sticky header). */
 const topOf = (page: Page, id: string) =>
@@ -18,7 +20,7 @@ const topOf = (page: Page, id: string) =>
 async function headerLink(page: Page, name: string): Promise<Locator> {
   const header = page.getByRole('banner');
   if (!phone()) return header.getByRole('navigation').getByRole('link', { name, exact: true });
-  await header.getByRole('button', { name: 'Menu' }).click();
+  await header.getByRole('button', { name: 'Menu', exact: true }).click();
   return page.locator('#site-menu').getByRole('link', { name, exact: true });
 }
 

@@ -12,6 +12,7 @@ import {
   sourceLocaleOf,
   textFields,
   valueAt,
+  type TranslationRow,
 } from './fields';
 
 /**
@@ -26,6 +27,10 @@ import {
 /** A host's machine runs per day, and the most a run translates. */
 export const TRANSLATE_LIMITS = { runsPerDay: 30, maxTexts: 200, maxChars: 40_000 } as const;
 
+/**
+ * Rows are only added or replaced, never dropped or marked stale: ↶ or a restored version can bring a
+ * machine text back, and it must still be in review then.
+ */
 export interface TranslationsDb {
   list(id: string, ownerId: string): Promise<{ rows: TranslationRow[]; glossary: string[] } | null>;
   save(id: string, ownerId: string, rows: NewRow[]): Promise<number | null>;
@@ -81,10 +86,10 @@ const GlossarySchema = z.strictObject({
 const trimmed = (v: string | undefined) => (v ?? '').trim();
 
 /**
- * GET — the invitation's translations and glossary, and whether the machine translation is on. It
- * only reads: the saved draft can be a passing state (a language removed, then brought back with ↶),
- * so where each row stands is worked out against the document it is looked at with (translationState),
- * in the editor and in the publish check, and never written back.
+ * GET — the invitation's translations and glossary, and whether the machine translation is on. It only
+ * reads: the saved draft may be a passing state (a language removed and brought back with ↶), and a
+ * row dropped or sent back to review because of it could not be undone. Where a row stands is worked
+ * out against the document it is looked at with (translationState), never stored.
  */
 export async function listTranslations(userId: string, id: string, deps: TranslateDeps): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
