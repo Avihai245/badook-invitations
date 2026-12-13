@@ -35,18 +35,14 @@ export default async function PreviewFrameLayout({
 }) {
   const entry = getTemplate((await params).template);
   return (
-    <html
-      lang="he"
-      dir="rtl"
-      data-template={entry?.manifest.id}
-      data-opened="1"
-      suppressHydrationWarning
-    >
+    <html lang="he" dir="rtl" data-template={entry?.manifest.id} data-opened="1" suppressHydrationWarning>
       <head>
         {/* every pair of the template in every script — the host may add any language while editing */}
         {entry ? (
           <style
-            dangerouslySetInnerHTML={{ __html: fontFaceCss(pageFontFaces(entry.manifest, undefined, LOCALES)) }}
+            dangerouslySetInnerHTML={{
+              __html: fontFaceCss(pageFontFaces(entry.manifest, undefined, LOCALES)),
+            }}
           />
         ) : null}
         {/* an optimized image that fails falls back to its original address (renderer/images.ts) */}

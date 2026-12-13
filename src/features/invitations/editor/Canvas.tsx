@@ -27,6 +27,39 @@ function useFitScale(ref: RefObject<HTMLElement | null>, w: number, h: number): 
   return scale;
 }
 
+/** The site's floating accessibility button (features/site/AccessibilityMenu.client.tsx). */
+const A11Y_BUTTON = '.a11y-launcher';
+
+/**
+ * Room for the floating accessibility button beside the computer preview. The button floats at the
+ * window's left edge, halfway down, and the canvas reaches that edge when the editor is right-to-left
+ * (Hebrew): the 1280px frame, scaled to the canvas's width, lay under it. On the side the button is on,
+ * this is how far it reaches into the canvas plus 8px of air, less the 24px every frame keeps from the
+ * canvas's edges anyway (useFitScale) — 0 when it floats elsewhere (over the rail, left-to-right).
+ */
+function useA11yRoom(ref: RefObject<HTMLElement | null>): { left: number; right: number } {
+  const [room, setRoom] = useState({ left: 0, right: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      const box = el.getBoundingClientRect();
+      const button = document.querySelector(A11Y_BUTTON)?.getBoundingClientRect();
+      let left = 0;
+      let right = 0;
+      if (button?.width && button.bottom > box.top && button.top < box.bottom) {
+        if (button.left + button.width / 2 < box.left + box.width / 2)
+          left = Math.max(0, Math.round(button.right + 8 - box.left - 24));
+        else right = Math.max(0, Math.round(box.right - (button.left - 8) - 24));
+      }
+      setRoom((r) => (r.left === left && r.right === right ? r : { left, right }));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return room;
+}
+
 /** The live preview (§9B.3-D canvas): dot grid, "live" chip, the phone (or a desktop browser) iframe. */
 export function Canvas({
   device,
@@ -48,10 +81,14 @@ export function Canvas({
   const box = useRef<HTMLDivElement>(null);
   const phoneScale = useFitScale(box, 412, 866);
   const desktopScale = useFitScale(box, DESKTOP.width, DESKTOP.height + DESKTOP.bar);
+  // the computer preview (and its buttons below) keeps clear of the floating accessibility button: the
+  // canvas's padding narrows the box the frame is fitted and centred in
+  const a11yRoom = useA11yRoom(box);
   const src = `/app/preview-frame/${template.id}`;
   return (
     <div
       ref={box}
+      style={device === 'desktop' ? { paddingLeft: a11yRoom.left, paddingRight: a11yRoom.right } : undefined}
       className={cn(
         'relative flex flex-col items-center justify-center gap-3.5 overflow-hidden bg-canvas-editor bg-[radial-gradient(#D6D3D1_1px,transparent_1px)] [background-size:16px_16px]',
         className,

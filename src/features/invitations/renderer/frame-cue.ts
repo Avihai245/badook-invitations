@@ -33,7 +33,12 @@ export function cueBox(cue: HTMLElement): Box | null {
   const size = parseFloat(style.width) || r.width;
   const bottom = window.innerHeight - (parseFloat(style.bottom) || 0);
   const cx = r.left + r.width / 2;
-  return { left: cx - size / 2 - RING, right: cx + size / 2 + RING, top: bottom - size - RING, bottom: bottom + RING };
+  return {
+    left: cx - size / 2 - RING,
+    right: cx + size / 2 + RING,
+    top: bottom - size - RING,
+    bottom: bottom + RING,
+  };
 }
 
 /** What a press at (x, y) lands on, the arrow left out. */

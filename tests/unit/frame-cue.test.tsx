@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FrameScrollCue } from '@/features/invitations/renderer/FrameScrollCue.client';
 import { cueBox, pressThrough, pressableUnder } from '@/features/invitations/renderer/frame-cue';
 
 // The frame's "scroll down" arrow (renderer/FrameScrollCue.client.tsx) steps aside from anything a guest
@@ -63,8 +65,10 @@ beforeEach(() => {
       .reverse();
 });
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-framed');
 });
 
 describe('the arrow’s box', () => {
@@ -161,5 +165,41 @@ describe('a press on the arrow over something pressable', () => {
   it('over text it is the arrow’s own', () => {
     place(node('p'), { left: 0, top: 700, right: 390, bottom: 844 });
     expect(pressThrough(arrow(), 195, 800)).toBe(false);
+  });
+});
+
+describe('the arrow in a frame', () => {
+  it('passes a press over a button on to it, scrolls by itself over text, and always for the keyboard', async () => {
+    document.documentElement.setAttribute('data-framed', '');
+    const observer = class {
+      observe() {}
+      disconnect() {}
+    };
+    vi.stubGlobal('IntersectionObserver', observer);
+    vi.stubGlobal('ResizeObserver', observer);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    render(<FrameScrollCue />);
+    await waitFor(() => expect(document.querySelector('.frame-cue')).not.toBeNull());
+    const cue = document.querySelector<HTMLElement>('.frame-cue')!;
+    expect(cue.getAttribute('aria-label')).toBe('גללו למטה');
+
+    place(node('p'), { left: 0, top: 700, right: 390, bottom: 844 });
+    const button = place(node('button'), { left: 196, top: 812, right: 350, bottom: 856 });
+    const clicked = vi.fn();
+    button.addEventListener('click', clicked);
+    // drawn over both (a reveal moved the button under it since it last looked)
+    place(cue, { left: 172, top: 780, right: 218, bottom: 826 });
+
+    fireEvent.click(cue, { detail: 1, clientX: 205, clientY: 820 });
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    fireEvent.click(cue, { detail: 1, clientX: 195, clientY: 790 });
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(cue, { detail: 0 });
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(clicked).toHaveBeenCalledTimes(1);
   });
 });

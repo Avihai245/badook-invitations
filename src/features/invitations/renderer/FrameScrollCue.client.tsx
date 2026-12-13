@@ -37,9 +37,13 @@ export function FrameScrollCue() {
         document.body.classList.contains('locked') || document.body.classList.contains('lb-open');
       const left = root.scrollHeight - window.innerHeight - window.scrollY;
       const cue = button.current;
-      pressables ??= Array.from(document.querySelectorAll(PRESSABLE));
-      const inTheWay = !!cue && pressableUnder(cue, pressables);
-      setShown(!locked && !heroCueSeen && left > END_PX && !inTheWay);
+      const wanted = !locked && !heroCueSeen && left > END_PX;
+      // (looked for only where the arrow would show)
+      const inTheWay =
+        wanted &&
+        !!cue &&
+        pressableUnder(cue, (pressables ??= Array.from(document.querySelectorAll(PRESSABLE))));
+      setShown(wanted && !inTheWay);
       setHe(root.lang !== 'en');
     };
     // once a frame at most (a scroll fires many times a frame)

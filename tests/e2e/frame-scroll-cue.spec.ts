@@ -6,7 +6,7 @@ import { expect, test, type Frame, type Page } from '@playwright/test';
 
 test.skip(({ viewport }) => (viewport?.width ?? 0) < 1280, 'the computer editor with its phone preview');
 
-async function editorFrame(page: Page): Promise<Frame> {
+async function signUp(page: Page) {
   await page.goto('/signup');
   await page.fill(
     'input[name=email]',
@@ -16,6 +16,10 @@ async function editorFrame(page: Page): Promise<Frame> {
   await page.click('form:has(input[name=password]) button[type=submit]');
   await page.waitForURL(/\/app\/invitations$/);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+}
+
+async function editorFrame(page: Page): Promise<Frame> {
+  await signUp(page);
   const { id } = await page.evaluate(async () => {
     const res = await fetch('/api/invitations', {
       method: 'POST',
@@ -181,4 +185,39 @@ test('the arrow never lies over a button or a link — a venue’s map buttons, 
   const computer = await coveredWhereShown(frame);
   expect(computer.shown).toBeGreaterThan(10);
   expect(computer.found).toEqual([]);
+});
+
+test('“open in a new tab” is a page of its own; another account gets the site’s 404 (m33-d3, m33-d4)', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const frame = await editorFrame(page);
+  // in the editor's frame: no scrollbar, the arrow
+  expect(await frame.evaluate(() => document.documentElement.hasAttribute('data-framed'))).toBe(true);
+  await expect(frame.locator('.frame-cue')).toHaveCount(1);
+
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('button', { name: 'פתיחה בלשונית חדשה' }).click(),
+  ]);
+  await tab.waitForURL(/\/app\/preview-frame\/sahar-bordeaux\?invitation=/);
+  await tab.locator('.cover, h1.names').first().waitFor();
+  // as the guest's page: the browser's scrollbar, no floating arrow
+  expect(await tab.evaluate(() => document.documentElement.hasAttribute('data-framed'))).toBe(false);
+  await expect(tab.locator('.frame-cue')).toHaveCount(0);
+  expect(
+    await tab.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('scrollbar-width')),
+  ).not.toBe('none');
+
+  // the same link, opened by someone else: not theirs — the site's own "not found", in Hebrew
+  const other = await browser.newContext();
+  const stranger = await other.newPage();
+  await signUp(stranger);
+  const res = await stranger.goto(tab.url());
+  expect(res!.status()).toBe(404);
+  await expect(stranger.getByRole('heading', { level: 1 })).toHaveText('לא מצאנו את העמוד הזה');
+  await expect(stranger.getByRole('link', { name: 'לכל ההזמנות שלי' })).toBeVisible();
+  await expect(stranger.getByText('This page could not be found')).toHaveCount(0);
+  await other.close();
 });
