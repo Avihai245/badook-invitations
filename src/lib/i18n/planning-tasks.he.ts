@@ -101,6 +101,7 @@ export const planningTasksHe = {
     deleted: 'המשימה נמחקה',
     moved: 'הסדר נשמר',
     restored: 'המשימה הוחזרה',
+    gone: 'המשימה כבר נמחקה',
   },
   drawer: {
     title: 'פרטי המשימה',

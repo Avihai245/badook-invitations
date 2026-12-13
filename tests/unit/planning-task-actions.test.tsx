@@ -308,6 +308,6 @@ describe('an Undo for a task that is gone', () => {
     expect(done).toBe(false);
     expect(saves()).toHaveLength(1);
     expect(ids(h)).toEqual([TPL]);
-    expect(screen.getAllByText(C.failed).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(T.toast.gone).length).toBeGreaterThan(0);
   });
 });

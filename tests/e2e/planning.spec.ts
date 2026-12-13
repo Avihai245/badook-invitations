@@ -148,7 +148,9 @@ test('deleting a ready-made task: Undo brings it back with its template link; wi
   type Row = { id: string; title: string | null; tpl_key: string; offset_days: number | null };
   const ready = await sql<Row>(
     `select id, title, tpl_key, offset_days from plan_tasks
-     where invitation_id = $1 and tpl_key is not null and system_key is null order by sort limit 3`,
+     where invitation_id = $1 and tpl_key is not null and system_key is null and status = 'todo'
+       and not suggest_hide
+     order by sort limit 3`,
     [host.id],
   );
   const stored = async (id: string) =>

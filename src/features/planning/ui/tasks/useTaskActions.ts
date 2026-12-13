@@ -92,16 +92,20 @@ export function useTaskActions() {
       });
       if (!res.ok || !res.body?.task) {
         // deleted on the server (another tab or device): it leaves this list too
-        if (res.body?.code === 'task_not_found') drop(task.id);
-        else setTask(task.id, task);
-        failed();
+        if (res.body?.code === 'task_not_found') {
+          drop(task.id);
+          toast({ title: T.toast.gone });
+        } else {
+          setTask(task.id, task);
+          failed();
+        }
         return false;
       }
       // the server's word on what it stored (the time it was done, the dates it kept)
       setTask(task.id, res.body.task);
       return true;
     },
-    [plan, setTask, drop, failed],
+    [plan, setTask, drop, failed, toast, T.toast.gone],
   );
 
   const undoable = useCallback(
