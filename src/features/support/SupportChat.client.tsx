@@ -228,8 +228,9 @@ function Inline({
       const raw = (bare ?? path)!;
       const trimmed = raw.replace(/[.,;:!?'"»”]+$/, '');
       const to = supportLink(trimmed, invitationId);
-      // a bare path of this site: linked under the screen's name, never shown as a path
-      const name = path ? supportPageName(trimmed, locale === 'en' ? 'en' : 'he') : null;
+      // a page of this site, as a bare path or a full address: linked under the screen's name, never
+      // shown as a path or an address
+      const name = to ? supportPageName(internalPath(trimmed) ?? trimmed, locale === 'en' ? 'en' : 'he') : null;
       parts.push(to ? link(to, name ?? <bdi dir="ltr">{trimmed}</bdi>, at) : trimmed);
       if (trimmed.length < raw.length) parts.push(raw.slice(trimmed.length));
     } else parts.push(whole);
@@ -285,7 +286,7 @@ function Answer({
 // ── the chat ─────────────────────────────────────────────────────────────────────────────────────────
 
 export function SupportChat() {
-  const { t, locale, fmt } = useUi();
+  const { t, locale, fmt, plural } = useUi();
   const s = t.support;
   const legal = useLegalNotices();
   const path = usePathname();
@@ -300,6 +301,8 @@ export function SupportChat() {
   // "talk to a person": a ticket for the team with this conversation (features/support/tickets)
   // (shown; hidden while back in the chat, its draft kept; null: none)
   const [handoff, setHandoff] = useState<'shown' | 'hidden' | null>(null);
+  // team answers not seen yet, as the button that opened the panel knew them (marked in the team's tab)
+  const [unread, setUnread] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -316,9 +319,8 @@ export function SupportChat() {
   const invitationId = currentInvitationId(path);
 
   useEffect(() => setMessages(load()), []);
-  useEffect(() => {
-    if (!busy) save(messages);
-  }, [messages, busy]);
+  // saved while an answer is written too: a reload keeps the question, and load() marks the half answer stopped
+  useEffect(() => save(messages), [messages]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -345,8 +347,11 @@ export function SupportChat() {
       const controller = new AbortController();
       abort.current = controller;
       let text = '';
-      const show = (content: string, state?: Msg['state']) =>
+      const show = (content: string, state?: Msg['state']) => {
+        // restart() let go of this answer: it must not land in the new conversation
+        if (abort.current !== controller) return;
         setMessages((list) => [...list.slice(0, -1), { role: 'assistant', content, state }]);
+      };
       try {
         const res = await fetch('/api/support/chat', {
           method: 'POST',
@@ -376,8 +381,11 @@ export function SupportChat() {
         if (controller.signal.aborted) show(text, 'stopped');
         else show(navigator.onLine === false ? s.errors.offline : s.errors.generic, 'error');
       } finally {
-        abort.current = null;
-        setBusy(false);
+        // after restart() a new question may already be on its way: leave its controller alone
+        if (abort.current === controller) {
+          abort.current = null;
+          setBusy(false);
+        }
       }
     },
     [messages, locale, s],
@@ -392,6 +400,7 @@ export function SupportChat() {
       if (!returnTo.current && document.activeElement instanceof HTMLElement)
         returnTo.current = document.activeElement;
       setOpen(true);
+      setUnread(detail.unread ?? 0);
       setTab(detail.question ? 'assistant' : (detail.tab ?? 'assistant'));
       if (detail.tab === 'guide') setArticle(detail.article ?? null);
       if (detail.question) void askRef.current(detail.question);
@@ -454,7 +463,11 @@ export function SupportChat() {
   };
 
   const restart = () => {
-    abort.current?.abort();
+    // let go of an answer still being written before stopping it, so show() drops what is left of it
+    const answering = abort.current;
+    abort.current = null;
+    answering?.abort();
+    setBusy(false);
     setHandoff(null);
     setMessages([]);
     setInput('');
@@ -472,20 +485,22 @@ export function SupportChat() {
   return (
     <>
       {/* always there (the sidebar's help opens the same panel); in the editor a small round button in
-          the preview's corner, clear of the phone and above the phone editor's own bottom bar */}
+          the preview's corner, on computers only: below lg the form fills the screen and the button
+          would sit on its switches, and the editor's top bar has help there (its "?" and its menu) */}
       <button
         type="button"
         hidden={open || inAgent}
         onClick={() => openHelp()}
-        // its visible words are its name; the editor's round button has none, so it is named
-        aria-label={inEditor ? s.open : undefined}
+        // its visible words are its name; the editor's round button has none, so it gets the same
+        // words (it opens the help panel, not the assistant)
+        aria-label={inEditor ? s.launcher : undefined}
         aria-haspopup="dialog"
         data-testid="support-launcher"
         data-compact={inEditor ? '' : undefined}
         className={cn(
           'support-launcher fixed z-[55] flex items-center rounded-full bg-linear-to-br from-brand to-brand-strong text-white shadow-[0_14px_34px_-10px_rgba(122,82,48,0.75)] transition-transform hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus print:hidden',
           inEditor
-            ? 'end-3 bottom-[68px] size-11 justify-center lg:end-5 lg:bottom-5'
+            ? 'end-5 bottom-5 size-11 justify-center max-lg:hidden'
             : 'end-4 bottom-4 h-13 gap-2.5 ps-1.5 pe-5 max-sm:w-13 max-sm:justify-center max-sm:p-0 sm:end-6 sm:bottom-6',
         )}
       >
@@ -587,6 +602,12 @@ export function SupportChat() {
                 >
                   <Icon aria-hidden className="size-4 shrink-0" />
                   <span className="truncate">{t.helpCenter.tabs[key]}</span>
+                  {key === 'contact' && unread ? (
+                    <>
+                      <span aria-hidden className="size-2 shrink-0 rounded-full bg-brand-strong" />
+                      <span className="sr-only">({plural(t.tickets.navUnread, unread)})</span>
+                    </>
+                  ) : null}
                   {tab === key ? (
                     <span
                       aria-hidden
@@ -640,9 +661,20 @@ export function SupportChat() {
                   <Link
                     href="/app/support"
                     onClick={onNavigate}
-                    className="flex h-11 items-center justify-center gap-2 rounded-[12px] border border-line-strong text-[14px] font-semibold hover:bg-subtle"
+                    data-testid="help-my-tickets"
+                    className={cn(
+                      'flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-[12px] border px-3 py-2 text-[14px] font-semibold hover:bg-subtle',
+                      unread ? 'border-brand bg-brand-soft/60 text-brand-deep' : 'border-line-strong',
+                    )}
                   >
                     {t.helpCenter.contact.myTickets}
+                    {/* the new answer the dot on "Help" told of is here */}
+                    {unread ? (
+                      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium">
+                        <span aria-hidden className="size-2 rounded-full bg-brand-strong" />
+                        {plural(t.tickets.navUnread, unread)}
+                      </span>
+                    ) : null}
                   </Link>
                   <Link
                     href="/contact"

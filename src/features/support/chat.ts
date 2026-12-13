@@ -185,17 +185,18 @@ export function manualAnswer(question: string, k: KnowledgeContext, locale: 'he'
       if (score > (best?.score ?? 0)) best = { title: part.title, line, score };
     }
   }
-  const contact = `${k.site}/contact`;
+  // a named link, as the chat shows its links: never a bare address in the text
+  const contact = locale === 'en' ? '[the contact form](/contact)' : 'ב[טופס יצירת הקשר](/contact)';
   // one meaningful word in common is enough only for a one- or two-word question
   const needed = q.size <= 2 ? 1 : 2;
   if (!best || best.score < needed)
     return locale === 'en'
-      ? `I couldn't find that in the guide. You can ask the team through the contact form: ${contact}`
-      : `לא מצאתי את זה במדריך. אפשר לשאול את הצוות בטופס יצירת הקשר: ${contact}`;
+      ? `I couldn't find that in the guide. You can ask the team through ${contact}.`
+      : `לא מצאתי את זה במדריך. אפשר לשאול את הצוות ${contact}.`;
   const line = best.line.replace(/^- /, '');
   return locale === 'en'
-    ? `From the guide (${best.title}):\n${line}\n\nNeed more help? ${contact}`
-    : `מהמדריך (${best.title}):\n${line}\n\nצריכים עוד עזרה? ${contact}`;
+    ? `From the guide (${best.title}):\n${line}\n\nNeed more help? Write to us through ${contact}.`
+    : `מהמדריך (${best.title}):\n${line}\n\nצריכים עוד עזרה? כתבו לנו ${contact}.`;
 }
 
 const encoder = new TextEncoder();
@@ -387,10 +388,11 @@ export async function supportChat(
   if (!provider || !(await rateHit(rateKey('global'), env.INVITES_AI_DAILY_LIMIT, 24 * 3600)))
     return { status: 200, stream: textStream(manualAnswer(question, k, locale)) };
 
+  // the contact form as a named link, like the chat's other links: never a bare address in the text
   const fallback = () =>
     locale === 'en'
-      ? `Sorry, I couldn't answer right now. Please try again in a moment, or write to us: ${k.site}/contact`
-      : `סליחה, לא הצלחתי לענות כרגע. נסו שוב בעוד רגע, או כתבו לנו: ${k.site}/contact`;
+      ? "Sorry, I couldn't answer right now. Please try again in a moment, or write to us through [the contact form](/contact)."
+      : 'סליחה, לא הצלחתי לענות כרגע. נסו שוב בעוד רגע, או כתבו לנו ב[טופס יצירת הקשר](/contact).';
   const screen = screenNote(screenOf(page));
   let url: string;
   let init: RequestInit;

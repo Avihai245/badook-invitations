@@ -31,22 +31,57 @@ export function legalMetadata(doc: LegalDoc, brand: string): Metadata {
   };
 }
 
-function Block({ block }: { block: LegalBlock }) {
+/** Words in a section that name another page of the site, and where they lead. */
+export interface SectionLink {
+  words: string;
+  href: string;
+}
+
+/**
+ * The pages a section's words lead to, by section id. They live here and not in the documents because
+ * version 1 is frozen byte for byte: the words are linked where they stand, the text stays as it was.
+ */
+export const SECTION_LINKS: Readonly<Record<string, readonly SectionLink[]>> = {
+  contact: [
+    { words: 'טופס יצירת הקשר', href: '/contact' },
+    { words: 'contact form', href: '/contact' },
+  ],
+};
+
+/** The text with the first of `links` it contains made a link; the text itself unchanged. */
+export function withLinks(text: string, links: readonly SectionLink[] = []): ReactNode {
+  for (const l of links) {
+    const at = text.indexOf(l.words);
+    if (at === -1) continue;
+    return (
+      <>
+        {text.slice(0, at)}
+        <Link className="font-semibold underline underline-offset-2" href={l.href}>
+          {l.words}
+        </Link>
+        {text.slice(at + l.words.length)}
+      </>
+    );
+  }
+  return text;
+}
+
+function Block({ block, links }: { block: LegalBlock; links?: readonly SectionLink[] }) {
   if (typeof block === 'string')
-    return <p className="mt-3 text-[15.5px] leading-[1.75] text-pretty">{block}</p>;
+    return <p className="mt-3 text-[15.5px] leading-[1.75] text-pretty">{withLinks(block, links)}</p>;
   if ('list' in block)
     return (
       <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-[15.5px] leading-[1.7] marker:text-brand">
         {block.list.map((item) => (
           <li key={item} className="text-pretty">
-            {item}
+            {withLinks(item, links)}
           </li>
         ))}
       </ul>
     );
   return (
     <p className="mt-4 rounded-card border border-brand-line bg-brand-soft/60 px-4 py-3 text-[15px] leading-[1.7] font-medium text-pretty">
-      {block.note}
+      {withLinks(block.note, links)}
     </p>
   );
 }
@@ -98,7 +133,9 @@ export function LegalContent({
       </div>
       <div className="mx-auto grid max-w-[1100px] gap-10 px-5 py-10 sm:px-6 lg:grid-cols-[240px_1fr]">
         <nav aria-label={l.contents} className="max-lg:hidden">
-          <div className="sticky top-24">
+          {/* no taller than the window, scrolling on its own, so its last entries stay in reach on a
+              short screen; the padding keeps the links' focus ring inside the scrolling box */}
+          <div className="sticky top-24 -mx-1 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain px-1 pb-1">
             <p className="text-[13px] font-bold tracking-wide text-muted uppercase">{l.contents}</p>
             <ol className="mt-3 flex flex-col gap-1.5 border-s border-line ps-4 text-[14px]">
               {doc.sections.map((s) => (
@@ -119,7 +156,7 @@ export function LegalContent({
             <section key={s.id} id={s.id} className="scroll-mt-24 pt-8">
               <h2 className="text-[20px] font-bold">{s.heading}</h2>
               {s.body.map((block, i) => (
-                <Block key={i} block={block} />
+                <Block key={i} block={block} links={SECTION_LINKS[s.id]} />
               ))}
             </section>
           ))}

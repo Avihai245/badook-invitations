@@ -7,6 +7,8 @@ export interface SupportOpenDetail {
   tab?: 'guide' | 'assistant' | 'contact';
   /** the guide's article to open (its slug); none: the guide's index, with this screen's articles first */
   article?: string;
+  /** team answers the user hasn't seen, when the opener knows them: the team's tab marks them */
+  unread?: number;
 }
 
 export function openSupport(question?: string) {

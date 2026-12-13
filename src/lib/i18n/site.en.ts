@@ -264,7 +264,9 @@ export const siteEn: typeof siteHe = {
     details: 'Contact details',
     company: 'Company',
     address: 'Address',
-    privacy: 'Your details are used only to answer you, under the privacy policy.',
+    /** {link}: privacyLink, a link to the privacy policy */
+    privacy: 'Your details are used only to answer you, under the {link}.',
+    privacyLink: 'privacy policy',
   },
   legal: {
     updated: 'Last updated: {date}',

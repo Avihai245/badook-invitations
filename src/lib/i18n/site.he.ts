@@ -262,7 +262,9 @@ export const siteHe = {
     details: 'פרטי התקשרות',
     company: 'חברה',
     address: 'כתובת',
-    privacy: 'הפרטים ישמשו רק כדי לענות לפנייה, לפי מדיניות הפרטיות.',
+    /** {link}: privacyLink, a link to the privacy policy */
+    privacy: 'הפרטים ישמשו רק כדי לענות לפנייה, לפי {link}.',
+    privacyLink: 'מדיניות הפרטיות',
   },
   legal: {
     updated: 'עודכן לאחרונה: {date}',

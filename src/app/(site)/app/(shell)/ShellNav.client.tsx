@@ -216,7 +216,8 @@ export function MobileTabBar({ unread = 0 }: { unread?: number }) {
         </TabLink>
         <button
           type="button"
-          onClick={() => openHelp()}
+          // the dot tells of a new answer from the team: it opens the team's tab, where the answer is marked
+          onClick={() => openHelp(unread ? { tab: 'contact', unread } : {})}
           aria-haspopup="dialog"
           className="relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted transition-colors hover:text-ink"
         >
