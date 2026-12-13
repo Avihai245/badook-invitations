@@ -231,38 +231,39 @@ describe('the machine translation call', () => {
   });
 });
 
-describe('translating an invitation (server)', () => {
-  function deps(doc: InvitationDocument, over: Partial<TranslateDeps> = {}) {
-    let stored: TranslationRow[] = [];
-    const db = {
-      list: vi.fn(async () => ({ rows: stored, glossary: ['אחוזת הגפן'] })),
-      save: vi.fn(async (_id: string, _o: string, rows: NewRow[]) => {
-        stored = [
-          ...stored.filter((s) => !rows.some((r) => r.locale === s.locale && r.path === s.path)),
-          ...rows.map((r, i) => ({ ...r, id: `r${stored.length + i}`, updatedAt: 'now' })),
-        ];
-        return rows.length;
-      }),
-      glossary: vi.fn(async (_i: string, _o: string, terms: string[]) => terms),
-      runBegin: vi.fn(async () => true),
+/** The server's dependencies around a saved draft: a database in memory, a model that answers "RU <text>". */
+function deps(doc: InvitationDocument, over: Partial<TranslateDeps> = {}) {
+  let stored: TranslationRow[] = [];
+  const db = {
+    list: vi.fn(async () => ({ rows: stored, glossary: ['אחוזת הגפן'] })),
+    save: vi.fn(async (_id: string, _o: string, rows: NewRow[]) => {
+      stored = [
+        ...stored.filter((s) => !rows.some((r) => r.locale === s.locale && r.path === s.path)),
+        ...rows.map((r, i) => ({ ...r, id: `r${stored.length + i}`, updatedAt: 'now' })),
+      ];
+      return rows.length;
+    }),
+    glossary: vi.fn(async (_i: string, _o: string, terms: string[]) => terms),
+    runBegin: vi.fn(async () => true),
+  };
+  const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+    const task = JSON.parse(JSON.parse(String(init.body)).messages[0].content) as {
+      texts: { id: string; text: string }[];
     };
-    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
-      const task = JSON.parse(JSON.parse(String(init.body)).messages[0].content) as {
-        texts: { id: string; text: string }[];
-      };
-      return modelSays(task.texts.map((t) => ({ id: t.id, text: `RU ${t.text}` })));
-    });
-    const d: TranslateDeps = {
-      db,
-      draft: vi.fn(async () => doc),
-      features: vi.fn(async () => new Set<Feature>(['translate_ai', 'languages'])),
-      ai: AI,
-      fetch: fetchImpl as unknown as typeof fetch,
-      ...over,
-    };
-    return { d, db, fetchImpl, rows: () => stored };
-  }
+    return modelSays(task.texts.map((t) => ({ id: t.id, text: `RU ${t.text}` })));
+  });
+  const d: TranslateDeps = {
+    db,
+    draft: vi.fn(async () => doc),
+    features: vi.fn(async () => new Set<Feature>(['translate_ai', 'languages'])),
+    ai: AI,
+    fetch: fetchImpl as unknown as typeof fetch,
+    ...over,
+  };
+  return { d, db, fetchImpl, rows: () => stored };
+}
 
+describe('translating an invitation (server)', () => {
   it('fills the language’s missing texts — never the names — and records each with its source', async () => {
     const doc = trilingual();
     const { d, db, fetchImpl, rows } = deps(doc);
@@ -427,36 +428,6 @@ describe('removing a language and ↶', () => {
       saved = setAt(saved, `${docPathOf(saved, t.path)}.ru`, t.text);
     d.draft = vi.fn(async () => saved);
     return { d, rows, saved };
-  }
-
-  function deps(doc: InvitationDocument) {
-    let stored: TranslationRow[] = [];
-    const db = {
-      list: vi.fn(async () => ({ rows: stored, glossary: [] })),
-      save: vi.fn(async (_id: string, _o: string, rows: NewRow[]) => {
-        stored = [
-          ...stored.filter((s) => !rows.some((r) => r.locale === s.locale && r.path === s.path)),
-          ...rows.map((r, i) => ({ ...r, id: `r${stored.length + i}`, updatedAt: 'now' })),
-        ];
-        return rows.length;
-      }),
-      glossary: vi.fn(async (_i: string, _o: string, terms: string[]) => terms),
-      runBegin: vi.fn(async () => true),
-    };
-    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
-      const task = JSON.parse(JSON.parse(String(init.body)).messages[0].content) as {
-        texts: { id: string; text: string }[];
-      };
-      return modelSays(task.texts.map((t) => ({ id: t.id, text: `RU ${t.text}` })));
-    });
-    const d: TranslateDeps = {
-      db,
-      draft: vi.fn(async () => doc),
-      features: vi.fn(async () => new Set<Feature>(['translate_ai', 'languages'])),
-      ai: AI,
-      fetch: fetchImpl as unknown as typeof fetch,
-    };
-    return { d, rows: () => stored };
   }
 
   it('machine text never approved is still in review after ↶ — publishing waits for it', async () => {
