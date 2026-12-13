@@ -63,8 +63,7 @@ export function Topbar({
     ? `${t.studio.review.button}, ${plural(t.studio.review.railBadge, openComments)}`
     : t.studio.review.button;
   const e = t.editor;
-  const names =
-    hostsText(doc, doc.locales.includes(ui) ? ui : doc.defaultLocale) || t.eventTypes[doc.eventType];
+  const title = titleNames(doc, ui);
   const published = meta.status === 'published';
 
   return (
@@ -80,11 +79,17 @@ export function Topbar({
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold">
           <h1 className="truncate">
-            <bdi>{names}</bdi>
-            <span className="max-sm:hidden">
-              {e.titleSeparator}
-              {t.eventTypes[doc.eventType]}
-            </span>
+            {title ? (
+              <>
+                <bdi lang={title.lang}>{title.names}</bdi>
+                <span className="max-sm:hidden">
+                  {e.titleSeparator}
+                  {t.eventTypes[doc.eventType]}
+                </span>
+              </>
+            ) : (
+              t.eventTypes[doc.eventType]
+            )}
           </h1>
           <Badge variant={published ? 'live' : 'draft'}>
             {published ? t.status.published : t.status.draft}
@@ -222,6 +227,19 @@ export function Topbar({
       </div>
     </header>
   );
+}
+
+/**
+ * The hosts' names for the editor's title: in the UI's language, else in the invitation's default
+ * language (a language just added has no names yet). null: no names yet, so the title is the event
+ * type alone.
+ */
+export function titleNames(doc: InvitationDocument, ui: Locale): { names: string; lang: Locale } | null {
+  for (const lang of doc.locales.includes(ui) ? [ui, doc.defaultLocale] : [doc.defaultLocale]) {
+    const names = hostsText(doc, lang);
+    if (names) return { names, lang };
+  }
+  return null;
 }
 
 /**

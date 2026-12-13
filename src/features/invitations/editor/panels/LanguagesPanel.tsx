@@ -19,7 +19,7 @@ import { useUi } from '@/lib/i18n/client';
 import type { Locale } from '../../contracts/types';
 import { isFreeLocale, nativeName } from '../../lib/locales';
 import { showsHebrewDate } from '../../lib/hebrew-date';
-import { textFields } from '../../translate/fields';
+import { missingTexts } from '../../translate/fields';
 import { PanelCard } from '../fields/fields';
 import { addLocale, removeLocale } from '../locales';
 import { moveAt } from '../paths';
@@ -45,10 +45,6 @@ export function LanguagesPanel() {
   const addable = template.supportsLocales.filter(
     (locale) => !doc.locales.includes(locale) && (moreLanguages || isFreeLocale(locale)),
   );
-  const fields = textFields(doc);
-  const missingIn = (locale: Locale) =>
-    fields.filter((f) => !(f.value[locale] ?? '').trim() && Object.values(f.value).some((v) => v?.trim()))
-      .length;
 
   const move = (from: number, to: number) => apply((d) => moveAt(d, 'locales', from, to), null);
 
@@ -58,7 +54,10 @@ export function LanguagesPanel() {
         <p className="-mt-1 text-[12px] text-muted">{l.order}</p>
         <ul className="flex flex-col gap-2" data-testid="invitation-languages">
           {doc.locales.map((locale, i) => {
-            const missing = locale === doc.defaultLocale ? 0 : missingIn(locale);
+            // names apart: the machine never writes them, so they alone don't offer "translate"
+            const { texts, names } =
+              locale === doc.defaultLocale ? { texts: [], names: [] } : missingTexts(doc, locale);
+            const missing = texts.length;
             const pending = tr?.pending(locale).length ?? 0;
             return (
               <li
@@ -99,9 +98,12 @@ export function LanguagesPanel() {
                 </div>
                 {locale !== doc.defaultLocale ? (
                   <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                    <span className={missing || pending ? 'text-warning' : 'text-success'}>
+                    <span className={missing || names.length || pending ? 'text-warning' : 'text-success'}>
                       {[
                         missing ? plural(l.missingCount, missing, { n: number(missing) }) : null,
+                        names.length
+                          ? plural(l.missingNames, names.length, { n: number(names.length) })
+                          : null,
                         pending ? plural(l.reviewCount, pending, { n: number(pending) }) : null,
                       ]
                         .filter(Boolean)

@@ -812,6 +812,7 @@ export const editorEn: EditorDict = {
       more: 'More languages',
       locked: 'Languages beyond Hebrew and English aren’t available for this invitation.',
       missingCount: { one: '1 text missing', other: '{n} texts missing' },
+      missingNames: { one: '1 name to write yourself', other: '{n} names to write yourself' },
       reviewCount: { one: '1 to review', other: '{n} to review' },
       complete: 'All translated',
       translate: 'Translate into {language}',

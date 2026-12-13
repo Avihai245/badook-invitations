@@ -806,6 +806,7 @@ export const editorHe = {
       more: 'שפות נוספות',
       locked: 'שפות מעבר לעברית ולאנגלית לא זמינות בהזמנה הזו.',
       missingCount: { one: 'חסר טקסט אחד', other: 'חסרים {n} טקסטים' },
+      missingNames: { one: 'שם אחד לכתוב בעצמכם', other: '{n} שמות לכתוב בעצמכם' },
       reviewCount: { one: 'אחד לבדיקה', other: '{n} לבדיקה' },
       complete: 'הכל מתורגם',
       translate: 'תרגום ל{language}',
