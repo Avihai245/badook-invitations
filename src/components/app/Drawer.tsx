@@ -90,7 +90,9 @@ export function Drawer({
             >
               <div className="flex items-start gap-3 border-b border-line py-4 ps-5 pe-3">
                 <div className="min-w-0 flex-1 pt-1">
-                  <RadixDialog.Title className="text-[18px] leading-snug font-bold">{title}</RadixDialog.Title>
+                  <RadixDialog.Title className="text-[18px] leading-snug font-bold">
+                    {title}
+                  </RadixDialog.Title>
                   {description != null && (
                     <RadixDialog.Description className="mt-0.5 text-[13px] text-muted">
                       {description}

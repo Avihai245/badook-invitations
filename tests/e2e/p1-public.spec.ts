@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { stubExternalMedia } from '../support/external';
 import { Client } from 'pg';
 import { demoInvitations } from '../../scripts/seed';
@@ -43,6 +43,18 @@ async function open(page: Page, url: string) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   return res;
 }
+
+/** A dropdown's items that something else covers at their centre — where a mouse click would land. */
+const coveredItems = (menu: Locator) =>
+  menu.locator('.dd-menu a').evaluateAll((els) =>
+    els
+      .filter((a) => {
+        const r = a.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !top || !a.contains(top);
+      })
+      .map((a) => a.textContent?.trim()),
+  );
 
 /** Each test gets its own client address, so the per-IP RSVP rate limit never couples tests. */
 async function asGuest(page: Page) {
@@ -268,6 +280,34 @@ test.describe('RSVP', () => {
     expect(rows).toEqual([
       { primary_name: name, email: null, message: null, first_name: null, last_name: null, full_name: name },
     ]);
+  });
+
+  test('the fresh thank-you: its calendar menu lies over "edit my reply" — Google opens, the form stays closed', async ({
+    page,
+  }, testInfo) => {
+    await asGuest(page);
+    // with motion: the thank-you's entrance is what left its blocks as layers over the menu
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open(page, '/i/noa-and-itay?open=1');
+    const form = page.locator('.form');
+    await form.locator('.opt').first().click();
+    await form.locator('[id$="-a0.firstName"]').fill('דנה');
+    await form.locator('[id$="-a0.lastName"]').fill(`E2e${testInfo.project.name}${randomUUID().slice(0, 6)}`);
+    await form.locator('[id$="-a0.phone"]').fill('050-123-4567');
+    await form.locator('button.btn-primary').click();
+    const success = page.locator('.success[role="status"][data-fresh]');
+    await expect(success).toBeVisible({ timeout: 10_000 });
+    const menu = success.locator('.dd');
+    await menu.locator('button').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await menu.locator('button').click();
+    expect(await coveredItems(menu)).toEqual([]);
+    const [tab] = await Promise.all([
+      page.context().waitForEvent('page'),
+      menu.locator('.dd-menu a').first().click(),
+    ]);
+    await tab.close();
+    await expect(success).toBeVisible();
+    await expect(form.locator('.opt')).toHaveCount(0);
   });
 
   test('decline needs a name and a phone or email, then stores a reply without attendees', async ({

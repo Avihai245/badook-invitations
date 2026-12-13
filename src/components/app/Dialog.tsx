@@ -95,7 +95,9 @@ export function Dialog({
             >
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <RadixDialog.Title className="text-[18px] leading-snug font-bold">{title}</RadixDialog.Title>
+                  <RadixDialog.Title className="text-[18px] leading-snug font-bold">
+                    {title}
+                  </RadixDialog.Title>
                   {description != null && (
                     <RadixDialog.Description className="mt-1 text-[14px] text-muted">
                       {description}

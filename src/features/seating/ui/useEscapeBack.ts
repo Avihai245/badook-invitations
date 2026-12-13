@@ -33,7 +33,7 @@ export function useEscapeBack(root: RefObject<HTMLElement | null>, back: () => v
     const onKey = (e: KeyboardEvent) => {
       if (isEscapeBack(e, root.current)) backRef.current();
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [root]);
 }

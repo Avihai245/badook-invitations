@@ -78,7 +78,9 @@ describe('a "?" card and an ⓘ bubble, to a screen reader', () => {
         <HelpFor area="sectionColors" />
       </>,
     );
-    const titles = (['editor', 'rail', 'sectionMotion', 'sectionColors'] as const).map((a) => he.help[a].title);
+    const titles = (['editor', 'rail', 'sectionMotion', 'sectionColors'] as const).map(
+      (a) => he.help[a].title,
+    );
     const names = screen.getAllByTestId('area-help').map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(titles);
     expect(screen.queryByRole('button', { name: he.common.helpLabel })).toBeNull();
@@ -106,7 +108,9 @@ describe('a "?" card and an ⓘ bubble, to a screen reader', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'הסבר על הכלים' }));
     const card = screen.getByRole('dialog', { name: 'הכלים במפה' });
-    expect(document.getElementById(card.getAttribute('aria-describedby')!)!.textContent).toBe('גוררים שולחנות');
+    expect(document.getElementById(card.getAttribute('aria-describedby')!)!.textContent).toBe(
+      'גוררים שולחנות',
+    );
   });
 
   it('an ⓘ is named by what it explains; its bubble is named like it and described by its text', () => {
@@ -204,7 +208,11 @@ describe('Esc on the seating screen', () => {
     useEscapeBack(root, back);
     return (
       <div ref={root}>
-        <AreaHelp label="הסבר על הכלים" title="מה כל כפתור עושה" items={[{ label: 'שולחן', text: 'מוסיף' }]} />
+        <AreaHelp
+          label="הסבר על הכלים"
+          title="מה כל כפתור עושה"
+          items={[{ label: 'שולחן', text: 'מוסיף' }]}
+        />
         <InfoTip label="הסבר: גם מי שעוד לא ענו" text="מוזמנים שעוד לא אישרו" />
         <input aria-label="חיפוש" />
         {/* the map's table: drops itself on Esc, and says so */}
@@ -219,7 +227,8 @@ describe('Esc on the seating screen', () => {
       </div>
     );
   }
-  const esc = (el: Element = document.activeElement ?? document.body) => fireEvent.keyDown(el, { key: 'Escape' });
+  const esc = (el: Element = document.activeElement ?? document.body) =>
+    fireEvent.keyDown(el, { key: 'Escape' });
 
   it('closes the open "?" card or ⓘ bubble and nothing else; the next Esc steps the screen back', () => {
     const back = vi.fn();
@@ -297,7 +306,9 @@ describe('the design gallery’s and the preview’s "?"', () => {
     const ids = [...TEMPLATES.values()].filter((e) => e.manifest.listed).map((e) => e.manifest.id);
     for (const ui of ['he', 'en'] as const) {
       const ai = ids.map((id) => offersAi(id, ui));
-      expect(createHelpHide(ai)).toEqual(ai.every(Boolean) ? ['use'] : ai.some(Boolean) ? [] : ['ai', 'manual']);
+      expect(createHelpHide(ai)).toEqual(
+        ai.every(Boolean) ? ['use'] : ai.some(Boolean) ? [] : ['ai', 'manual'],
+      );
     }
     expect(ids.every((id) => offersAi(id, 'he'))).toBe(true);
   });

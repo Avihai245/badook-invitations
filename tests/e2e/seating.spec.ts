@@ -357,7 +357,13 @@ test.describe('seating', () => {
     await open(page, `/app/invitations/${id}/seating`);
     for (let i = 0; i < 3; i++) await addRoundTable(page);
     await expect(tableOnMap(page, 3)).toBeVisible();
-    // Esc closes the picked table's panel
+    // one Esc, one layer: the "?" card closes and the picked table stays; the next Esc closes its panel
+    await expect(page.getByTestId('table-inspector')).toBeVisible();
+    await page.getByRole('button', { name: 'הסבר על הכלים' }).filter({ visible: true }).first().click();
+    const toolsHelp = page.getByRole('dialog', { name: 'מה כל כפתור עושה', exact: true });
+    await expect(toolsHelp).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(toolsHelp).toBeHidden();
     await expect(page.getByTestId('table-inspector')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('table-inspector')).toHaveCount(0);
@@ -374,7 +380,7 @@ test.describe('seating', () => {
     await expect(result).toContainText('הושבו 25 אנשים');
     await expect(result.getByTestId('auto-score')).toContainText('ציון:');
     // what the score means: a tap opens it (a phone has no hover)
-    await result.getByRole('button', { name: 'הסבר' }).click();
+    await result.getByRole('button', { name: 'הסבר: הציון' }).click();
     await expect(page.getByText('נקודות קנס על מה שלא הסתדר')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('seating-summary')).toContainText('כל מאשרי ההגעה יושבים');

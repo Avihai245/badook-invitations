@@ -437,6 +437,8 @@ test.describe('versions and saves', () => {
     await entry.getByRole('button', { name: 'שחזור' }).click();
     await page.getByRole('dialog').last().getByRole('button', { name: 'שחזור' }).click();
     await expect(page.getByText('שוחזר: שמירה אוטומטית', { exact: true })).toBeVisible({ timeout: 20_000 });
+    // the drawer closed with the restore: the focus is back on the button that opened it, not on <body>
+    await expect(page.getByRole('button', { name: 'גרסאות', exact: true })).toBeFocused();
     const frame = page.frameLocator('iframe[title="תצוגה מקדימה של ההזמנה"]');
     if (eyebrow) await expect(frame.locator('.hero .eyebrow')).toContainText(eyebrow);
     await saved(page);
