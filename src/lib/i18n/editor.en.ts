@@ -742,7 +742,7 @@ export const editorEn: EditorDict = {
       deadlineAfterEvent:
         'Later than the event date ({date}). If the event moved, change its date in “Event details”.',
       deadlinePassed:
-        'This date has passed — guests see the closed message instead of the RSVP form. To reopen, pick a later date or clear it.',
+        'This date has passed — guests see the closed message instead of the RSVP form. To reopen the form, pick a later date.',
     },
     cover: {
       enabled: 'Opening envelope',
@@ -1065,7 +1065,7 @@ export const editorEn: EditorDict = {
     nextBody:
       'Add your guest list, and each guest gets a personal invitation on WhatsApp and replies in their own name.',
     toGuests: 'Continue to the guests',
-    published: 'Invitation published',
+    link: 'Link to the invitation',
     translations: {
       one: '1 machine translation in {language} waits for your review',
       other: '{n} machine translations in {language} wait for your review',

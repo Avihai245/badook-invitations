@@ -16,11 +16,13 @@ export function RsvpView({ section, ctx }: SectionViewProps<SectionOf<'rsvp'>>) 
   const closed = doc.event.rsvpDeadline
     ? ctx.now > endOfDayUtc(doc.event.rsvpDeadline, doc.timezone).getTime()
     : false;
-  // a subtitle that names the deadline waits for one: a raw "{deadline}" is never shown
+  // a subtitle that names the deadline waits for one: a raw "{deadline}" is never shown. Once the form
+  // has closed there is none: it asks for a reply by a day that has passed, above the closed message.
   const own = ctx.text(d.subtitle);
-  const subtitle =
-    (doc.event.rsvpDeadline || !own.includes('{deadline}') ? own : '') ||
-    (doc.event.rsvpDeadline ? ctx.t('rsvp.deadline', { date: ctx.tokens.deadline ?? '' }) : '');
+  const subtitle = closed
+    ? ''
+    : (doc.event.rsvpDeadline || !own.includes('{deadline}') ? own : '') ||
+      (doc.event.rsvpDeadline ? ctx.t('rsvp.deadline', { date: ctx.tokens.deadline ?? '' }) : '');
 
   const config: RsvpFormConfig = {
     slug: doc.share.slug,
