@@ -689,6 +689,27 @@ test.describe('seven languages', () => {
       .click();
     await saved(page);
 
+    // removing English and ↶ (each saved, the translations read again in between) brings its machine
+    // text back still waiting for review: nothing dropped, nothing published unreviewed
+    const savedLocales = async () =>
+      (
+        await query<{ l: string[] }>(`select draft->'locales' as l from invitations where id = $1`, [
+          created.id,
+        ])
+      )[0]?.l;
+    await english.getByRole('button', { name: 'הסרת אנגלית' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'הסרת אנגלית' }).click();
+    await expect.poll(savedLocales, { timeout: 15_000 }).toEqual(['he']);
+    await page.locator('header').getByRole('button', { name: 'ביטול', exact: true }).click();
+    await expect.poll(savedLocales, { timeout: 15_000 }).toEqual(['he', 'en']);
+    await saved(page);
+    await expect(english).toContainText('לבדיקה');
+    expect(
+      await query(`select 1 from translations where invitation_id = $1 and deleted_at is not null`, [
+        created.id,
+      ]),
+    ).toEqual([]);
+
     // publishing waits for the review: the server says so, and so does the dialog
     const refused = await page.evaluate(async (invitationId) => {
       const r = await fetch(`/api/invitations/${invitationId}/publish`, {

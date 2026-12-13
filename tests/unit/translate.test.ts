@@ -448,7 +448,12 @@ describe('removing a language and ↶', () => {
     expect(rows()).toEqual(before);
     expect(blockedLocales(saved, rows())).toEqual(['ru']);
     const eyebrow = textFields(saved).find((f) => f.field === 'hero.eyebrow')!;
-    expect(translationState(saved, rows().find((r) => r.path === eyebrow.path)!)).toBe('machine');
+    expect(
+      translationState(
+        saved,
+        rows().find((r) => r.path === eyebrow.path)!,
+      ),
+    ).toBe('machine');
     expect(await publishWith(saved, rows())).toMatchObject({
       status: 422,
       body: { code: 'translations_unreviewed', locales: ['ru'] },
