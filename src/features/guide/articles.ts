@@ -200,8 +200,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     },
     steps: [
       {
-        he: 'מגיעים לגלריית העיצובים מהאשף "אירוע חדש" ("מעצבים את ההזמנה" או "הכול"), או מ"דילוג לגלריית העיצובים".',
-        en: 'Reach the design gallery from the “New event” wizard (“Designing the invitation” or “Everything”), or via “Skip to the design gallery”.',
+        he: 'מגיעים לגלריית העיצובים מהאשף "אירוע חדש" (בוחרים "הזמנה דיגיטלית ואישורי הגעה"), או מ"דילוג לגלריית העיצובים".',
+        en: 'Reach the design gallery from the “New event” wizard (choose “Digital invitation & RSVPs”), or via “Skip to the design gallery”.',
       },
       {
         he: 'מסננים לפי סוג האירוע או "מונפשים", ולוחצים על עיצוב לתצוגה חיה עם "צבעים" ו"גופנים".',

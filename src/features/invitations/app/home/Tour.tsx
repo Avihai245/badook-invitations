@@ -77,12 +77,45 @@ export function Tour({ seenOnAccount = false }: { seenOnAccount?: boolean }) {
     measure();
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
-    card.current?.focus();
     return () => {
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
   }, [key]);
+
+  // The card is a modal: focus goes into it at each stop (once it is drawn: the first stop draws it a
+  // render after the measuring), Escape closes it from anywhere, and Tab stays between its buttons.
+  const shown = !!(steps && key && rect);
+  useEffect(() => {
+    if (shown) card.current?.focus({ preventScroll: true });
+  }, [shown, key]);
+  const closeRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !card.current) return;
+      const items = [...card.current.querySelectorAll<HTMLElement>('button:not([disabled])')];
+      if (!items.length) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      const inside = card.current.contains(active);
+      if (!inside || (e.shiftKey && (active === first || active === card.current))) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [shown]);
 
   const close = (finished = false) => {
     track(finished ? 'tour_done' : 'tour_skip', { props: { at: at + 1 } });
@@ -100,6 +133,7 @@ export function Tour({ seenOnAccount = false }: { seenOnAccount?: boolean }) {
     }
   };
 
+  closeRef.current = () => close();
   if (!steps || !key || !rect) return null;
   const last = at === steps.length - 1;
   const words = T.steps[key];
@@ -128,7 +162,7 @@ export function Tour({ seenOnAccount = false }: { seenOnAccount?: boolean }) {
       : Math.max(16, hole.top - 12 - 190);
 
   return (
-    <div className="fixed inset-0 z-[80]" data-testid="tour" onKeyDown={(e) => e.key === 'Escape' && close()}>
+    <div className="fixed inset-0 z-[80]" data-testid="tour">
       <div
         aria-hidden
         className="pointer-events-none absolute rounded-[20px] shadow-[0_0_0_9999px_rgba(20,16,13,0.62)] ring-2 ring-white/80 transition-all duration-300 motion-reduce:transition-none"

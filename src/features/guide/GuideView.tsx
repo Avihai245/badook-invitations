@@ -244,6 +244,7 @@ export function GuideArticleView({
         {full ? (
           <Link
             href={`/app/guide/${article.slug}`}
+            onClick={onNavigate}
             className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-deep hover:underline"
           >
             {H.openFull}
