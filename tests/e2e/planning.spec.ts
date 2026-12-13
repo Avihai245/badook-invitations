@@ -189,7 +189,8 @@ test('deleting a ready-made task: Undo brings it back with its template link; wi
 
   // leaving the screen before the toast is gone still deletes it
   await remove(third!.id);
-  await page.getByRole('link', { name: 'תקציב' }).first().click();
+  await navTo(page, 'budget');
+  await expect(navItem(page, 'budget')).toHaveAttribute('aria-current', 'page');
   await expect.poll(() => stored(third!.id), { timeout: 10_000 }).toBeNull();
 });
 
