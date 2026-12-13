@@ -159,8 +159,8 @@ export function BackgroundVideo({
       </div>
       {/* phones: at the top, under the menu button — the first screen's content runs past the screen's
           bottom, where the button would hardly show; it only moves up from there, so it never passes
-          the accessibility tab halfway down the left edge. Wider: the bottom right corner, in both
-          languages — at the left it slid under that tab while the page scrolled. */}
+          the accessibility tab halfway down the screen's edge (on that same side). Wider: the bottom
+          right corner, in both languages — at the left it slid under that tab while the page scrolled. */}
       <button
         type="button"
         onClick={toggle}

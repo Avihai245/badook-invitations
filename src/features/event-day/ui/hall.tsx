@@ -170,7 +170,7 @@ export const HallTableGlyph = memo(function HallTableGlyph({
   );
 });
 
-const LANDMARK_LOOK: Record<Landmark['kind'], { fill: string; stroke: string; text: string }> = {
+export const LANDMARK_LOOK: Record<Landmark['kind'], { fill: string; stroke: string; text: string }> = {
   stage: { fill: '#ede9fe', stroke: '#7c3aed', text: '#5b21b6' },
   dance: { fill: '#e0f2fe', stroke: '#0284c7', text: '#075985' },
   bar: { fill: '#fef3c7', stroke: '#d97706', text: '#92400e' },
@@ -179,7 +179,7 @@ const LANDMARK_LOOK: Record<Landmark['kind'], { fill: string; stroke: string; te
   exit: { fill: '#dcfce7', stroke: '#16a34a', text: '#166534' },
 };
 
-/** A landmark (stage, dance floor, bar…) with its name, upright. */
+/** A landmark (stage, dance floor, bar…) with its name, upright (an empty name: none drawn). */
 export const HallLandmark = memo(function HallLandmark({
   landmark,
   label,
@@ -214,17 +214,19 @@ export const HallLandmark = memo(function HallLandmark({
           vectorEffect="non-scaling-stroke"
         />
       </g>
-      <text
-        transform={`rotate(${-upright})`}
-        fontSize={fs}
-        fontWeight={600}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fill={c.text}
-        style={{ pointerEvents: 'none' }}
-      >
-        {label}
-      </text>
+      {label ? (
+        <text
+          transform={`rotate(${-upright})`}
+          fontSize={fs}
+          fontWeight={600}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill={c.text}
+          style={{ pointerEvents: 'none' }}
+        >
+          {label}
+        </text>
+      ) : null}
     </g>
   );
 });
