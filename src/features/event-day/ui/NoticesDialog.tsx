@@ -178,10 +178,10 @@ export function NoticesDialog({
     if (!unitIds.length) return;
     setBusy('send');
     const res = await dayApi.sendNotices(id, unitIds);
-    setBusy(null);
     if (res.status === 401) return window.location.assign(loginUrl());
     const body = res.body as (typeof res.body & { needed?: number; balance?: number }) | null;
     if (!res.ok || !body) {
+      setBusy(null);
       const code = body?.code;
       const title =
         code === 'credits'
@@ -196,7 +196,9 @@ export function NoticesDialog({
     }
     // WhatsApp's answers: a refused message is never reported as sent
     const { sent, failed, waiting } = sendCounts(body);
+    // still busy until the list shows what was sent: the old one offers the same families again
     const fresh = await load();
+    setBusy(null);
     // why, from the list as it is now (each failed family's row says it too)
     const reasons = [
       ...new Set(
