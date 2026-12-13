@@ -2,7 +2,7 @@
 
 import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrandLogo } from '@/components/app/BrandLogo';
 import { Button } from '@/components/app/Button';
 import { cn } from '@/components/app/utils';
@@ -21,6 +21,9 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
   const s = t.site.nav;
   const [scrolled, setScrolled] = useState(!overHero);
   const [open, setOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!overHero) return;
@@ -30,11 +33,29 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [overHero]);
 
+  // the menu closes with Esc, a tap outside the header, or once the page scrolls away: the header is
+  // sticky, so an open menu would otherwise ride down the page over the content
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const close = () => {
+      // the focus was in the menu: back to its button, not lost on <body>
+      if (menu.current?.contains(document.activeElement)) toggle.current?.focus();
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const onDown = (e: PointerEvent) => {
+      if (!header.current?.contains(e.target as Node)) close();
+    };
+    const from = window.scrollY;
+    const onScroll = () => Math.abs(window.scrollY - from) > 48 && close();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [open]);
 
   const light = overHero && !scrolled && !open;
@@ -43,6 +64,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
 
   return (
     <header
+      ref={header}
       className={cn(
         'sticky top-0 z-40 transition-[background-color,box-shadow,color] duration-300',
         overHero && '-mb-16',
@@ -95,6 +117,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
             <Link href="/signup">{t.home.start}</Link>
           </Button>
           <button
+            ref={toggle}
             type="button"
             className={cn(
               'grid size-9 place-items-center rounded-btn lg:hidden [&_svg]:size-5',
@@ -110,7 +133,14 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
         </div>
       </div>
       {open ? (
-        <div id="site-menu" className="site-swap border-t border-line bg-canvas px-5 pt-3 pb-5 lg:hidden">
+        // over the page, not in its flow: a menu that pushed the content down made the browser scroll
+        // the page by its height to keep the content in place (scroll anchoring), which would read as
+        // the visitor scrolling away and close it at once
+        <div
+          ref={menu}
+          id="site-menu"
+          className="site-swap absolute inset-x-0 top-full border-y border-line bg-canvas px-5 pt-3 pb-5 shadow-[0_24px_40px_-24px_rgba(28,25,23,0.35)] lg:hidden"
+        >
           <nav aria-label={s.label}>
             <ul className="flex flex-col">
               {SECTIONS.map((id) => (

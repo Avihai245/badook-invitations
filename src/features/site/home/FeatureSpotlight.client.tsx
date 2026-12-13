@@ -30,6 +30,8 @@ export function FeatureSpotlight({
   const [still, setStill] = useState(false);
   const [hover, setHover] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
@@ -68,6 +70,16 @@ export function FeatureSpotlight({
     setAuto(false);
     if (focus) tabs.current[i]?.focus();
   };
+  // narrow screens stack the phone above the list: a tap on a feature further down would change a
+  // scene that is off screen, so the phone is brought into view — as little as needed, nothing when
+  // it shows whole already (the panel's scroll-mt keeps it clear of the sticky site header). Side by
+  // side (wide screens), it is beside the tab that was clicked.
+  const showPhone = () => {
+    const phone = panel.current?.getBoundingClientRect();
+    const tabsTop = list.current?.getBoundingClientRect().top;
+    if (!phone || tabsTop === undefined || phone.bottom > tabsTop) return;
+    panel.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  };
   const onKey = (e: KeyboardEvent, i: number) => {
     const n = items.length;
     const to =
@@ -94,10 +106,11 @@ export function FeatureSpotlight({
       onPointerLeave={() => setHover(false)}
     >
       <div
+        ref={panel}
         id="hx-spot-panel"
         role="tabpanel"
         aria-labelledby={`hx-tab-${current.key}`}
-        className="relative mx-auto w-full max-w-[280px]"
+        className="relative mx-auto w-full max-w-[280px] scroll-mt-20"
       >
         <div aria-hidden className="site-glow absolute inset-[-14%] -z-10 rounded-full" />
         <Play className="hx-spot-phone">
@@ -106,7 +119,13 @@ export function FeatureSpotlight({
           </div>
         </Play>
       </div>
-      <div role="tablist" aria-label={label} aria-orientation="vertical" className="flex flex-col gap-1.5">
+      <div
+        ref={list}
+        role="tablist"
+        aria-label={label}
+        aria-orientation="vertical"
+        className="flex flex-col gap-1.5"
+      >
         {items.map((item, i) => (
           <button
             key={item.key}
@@ -119,7 +138,11 @@ export function FeatureSpotlight({
             aria-selected={i === active}
             aria-controls="hx-spot-panel"
             tabIndex={i === active ? 0 : -1}
-            onClick={() => pick(i)}
+            onClick={(e) => {
+              pick(i);
+              // a tap or a click (detail > 0), not Enter / Space: a keyboard user stays on the tab
+              if (e.detail > 0) showPhone();
+            }}
             onKeyDown={(e) => onKey(e, i)}
             className="hx-feat focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >

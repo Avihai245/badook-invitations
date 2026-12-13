@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { useDir, type Dir } from './direction';
 import { IconButton } from './IconButton';
 import { cn } from './utils';
@@ -13,6 +13,12 @@ export type DialogProps = {
   onOpenChange?: (open: boolean) => void;
   /** Optional trigger element (rendered via `Dialog.Trigger asChild`). */
   trigger?: ReactElement;
+  /**
+   * A dialog opened from outside (`open`, no `trigger`): the button that opened it. Radix gives the
+   * focus back only to its own trigger, so without this it lands on <body> when the dialog closes
+   * and a keyboard or screen-reader user starts again from the top of the page.
+   */
+  returnFocus?: RefObject<HTMLElement | null>;
   title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
@@ -43,6 +49,7 @@ export function Dialog({
   defaultOpen,
   onOpenChange,
   trigger,
+  returnFocus,
   title,
   description,
   children,
@@ -68,6 +75,14 @@ export function Dialog({
         >
           <RadixDialog.Content
             onPointerDownOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
+            onCloseAutoFocus={
+              returnFocus
+                ? (event) => {
+                    event.preventDefault();
+                    returnFocus.current?.focus();
+                  }
+                : undefined
+            }
             className={cn(
               // min-w-0: a grid item may not grow past the screen because of a wide child
               'relative w-full max-w-[560px] min-w-0 rounded-dialog bg-surface p-5 shadow-lg outline-none sm:p-6',

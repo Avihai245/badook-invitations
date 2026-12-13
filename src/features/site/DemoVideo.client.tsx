@@ -77,10 +77,12 @@ export function TourVideo({ className, compact = false }: { className?: string; 
   const T = t.demoVideo.tour;
   const [open, setOpen] = useState(false);
   const opened = useOpened(open);
+  const opener = useRef<HTMLButtonElement>(null);
   const tourPoster = imageSet(TOUR_VIDEO.poster, compact ? '112px' : '(min-width: 640px) 220px, 168px', 75);
   return (
     <>
       <button
+        ref={opener}
         type="button"
         onClick={() => setOpen(true)}
         data-testid="tour-video"
@@ -125,6 +127,7 @@ export function TourVideo({ className, compact = false }: { className?: string; 
         <Dialog
           open={open}
           onOpenChange={setOpen}
+          returnFocus={opener}
           title={T.title}
           closeLabel={t.common.close}
           className="max-w-[980px]"
@@ -150,6 +153,7 @@ export function DemoVideo({ className, label }: { className?: string; label?: st
   const V = t.demoVideo;
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const engaged = useFirstInteraction();
   const [seen, setSeen] = useState(false);
   const [open, setOpen] = useState(false);
@@ -228,6 +232,7 @@ export function DemoVideo({ className, label }: { className?: string; label?: st
         )}
       />
       <button
+        ref={opener}
         type="button"
         onClick={() => setOpen(true)}
         className="absolute end-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-ink/75 px-3.5 py-2 text-[13px] font-semibold text-white backdrop-blur transition-colors hover:bg-ink"
@@ -239,6 +244,7 @@ export function DemoVideo({ className, label }: { className?: string; label?: st
         <Dialog
           open={open}
           onOpenChange={setOpen}
+          returnFocus={opener}
           title={V.tour.title}
           closeLabel={t.common.close}
           className="max-w-[980px]"

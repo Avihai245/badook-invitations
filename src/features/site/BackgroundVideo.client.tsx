@@ -157,13 +157,17 @@ export function BackgroundVideo({
           />
         ) : null}
       </div>
+      {/* phones: at the top, under the menu button — the first screen's content runs past the screen's
+          bottom, where the button would hardly show; it only moves up from there, so it never passes
+          the accessibility tab halfway down the left edge. Wider: the bottom right corner, in both
+          languages — at the left it slid under that tab while the page scrolled. */}
       <button
         type="button"
         onClick={toggle}
         aria-pressed={paused}
         aria-label={paused ? labels.play : labels.pause}
         title={paused ? labels.play : labels.pause}
-        className="absolute end-4 bottom-4 z-20 grid size-10 place-items-center rounded-full bg-black/35 text-white backdrop-blur transition hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:end-6 sm:bottom-6 [&_svg]:size-4"
+        className="absolute z-20 grid size-10 place-items-center rounded-full bg-black/35 text-white backdrop-blur transition hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:end-4 max-sm:top-[4.25rem] sm:right-6 sm:bottom-6 [&_svg]:size-4"
       >
         {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
       </button>
