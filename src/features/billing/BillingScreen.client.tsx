@@ -342,6 +342,8 @@ export function BillingScreen({
     const res = await post('/api/billing/cancel', {});
     setBusy(null);
     setConfirmCancel(false);
+    // nothing left to cancel (canceled meanwhile, or its time is up): the page shows how it stands
+    if (res.body?.code === 'nothing_to_cancel') return router.refresh();
     if (!res.ok) return toast({ title: b.errors.server, variant: 'danger' });
     toast({ title: fmt(b.cancel.done, { date: renews }), variant: 'success' });
     router.refresh();

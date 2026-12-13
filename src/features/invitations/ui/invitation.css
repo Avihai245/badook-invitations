@@ -3511,8 +3511,11 @@ html[data-framed] body::-webkit-scrollbar {
   color: var(--inv-accent-text);
   background: transparent;
 }
-.btn-outline:hover {
-  background: var(--accent-08);
+/* pointed at with a mouse only: on a touch screen :hover sticks to the last button tapped */
+@media (hover: hover) {
+  .btn-outline:hover {
+    background: var(--accent-08);
+  }
 }
 .btn-primary {
   height: 52px;

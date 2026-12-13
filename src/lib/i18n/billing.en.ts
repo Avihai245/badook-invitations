@@ -50,6 +50,8 @@ export const billingEn: typeof billingHe = {
     switchPro: 'Switch to Pro',
     switchBusiness: 'Switch to Business',
     retry: 'Pay again',
+    renewPro: 'Renew Pro (new payment)',
+    renewBusiness: 'Renew Business (new payment)',
   },
   toFree: 'Move to Free',
   cancel: {
@@ -147,6 +149,8 @@ export const billingEn: typeof billingHe = {
       'Stops the monthly charges, like canceling: the paid plan stays until the end of the period you paid for, then the account moves to the free plan. Published invitations keep working.',
     retry:
       'Pays for the plan again, with another card if you like. The new payment replaces the monthly charge that failed.',
+    renew:
+      'Your subscription is canceled, with no more charges. To keep the plan, pay again: you are charged today, the plan renews every month from today, and its monthly credits are added at once. Days left in the canceled period are not carried over.',
     usage:
       'The cards under your plan: how many invitations are active out of what the plan allows (archiving one frees a place), how many guests each invitation’s list can have, and how many credits are left for sending on WhatsApp (one message = one credit).',
     history:
@@ -164,8 +168,11 @@ export const billingEn: typeof billingHe = {
   upgrade: {
     planLimitTitle: 'You’ve reached your plan’s invitations',
     guestsTitle: 'You’ve reached your plan’s guest limit',
-    planLimitBody:
-      'Your plan allows {limit} active invitations at a time. Archive an old one, or upgrade to create more.',
+    planLimitBody: {
+      one: 'Your plan allows 1 active invitation at a time. Archive an old one, or upgrade to create more.',
+      other:
+        'Your plan allows {n} active invitations at a time. Archive an old one, or upgrade to create more.',
+    },
     premiumTitle: 'A premium design',
     premiumBody: 'This design is included in Pro and Business. Keep editing, and publish after upgrading.',
     sceneTitle: 'An animated invitation',

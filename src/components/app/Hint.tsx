@@ -206,9 +206,9 @@ type AreaHelpProps = {
   /** one line under the title, before the list */
   intro?: ReactNode;
   /**
-   * The card's last line from <HintProvider areaFooter> (the guide, the assistant). Off inside a
-   * modal dialog (see <ModalScope>, which turns it off by itself): what it opens would sit behind
-   * the dialog.
+   * The card's last line from <HintProvider areaFooter> (the guide, the assistant); false leaves it
+   * out. Inside a modal (a <ModalScope>: any <Dialog> or <Drawer>) it is left out by itself, unless
+   * the modal makes way — what it opens would sit behind the dialog.
    */
   footer?: boolean;
   className?: string;
