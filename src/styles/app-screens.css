@@ -383,3 +383,13 @@
     transform: rotate(1.6deg);
   }
 }
+
+/* ── toasts above a phone's bottom tab bar ────────────────────────────────────────────────────
+   The app's tab bar and an event's bottom bar are fixed to the bottom below 1024px (h-16 + the safe
+   area): toasts sit above them instead of over their buttons. A screen that sets its own offset on
+   <html> (the editor's tabs, TOAST_BOTTOM in Toast.tsx) wins: an inline style outranks this rule. */
+@media (width < 1024px) {
+  :root:has([data-toast-above]) {
+    --app-toast-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}

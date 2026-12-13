@@ -192,6 +192,7 @@ export function MobileTabBar({ unread = 0 }: { unread?: number }) {
     <nav
       aria-label={s.label}
       data-tabbar=""
+      data-toast-above
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgba(28,25,23,0.25)] backdrop-blur lg:hidden"
     >
       <div className="flex h-16 items-stretch ps-1 pe-[76px]">
