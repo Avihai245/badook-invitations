@@ -28,10 +28,15 @@ export function SectionJump() {
       const link = e.target instanceof Element ? e.target.closest('a[href*="#"]') : null;
       if (!(link instanceof HTMLAnchorElement) || link.hash.length < 2) return;
       // this page only: another page is a new load, which <head> takes care of
-      if (link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search)
+      if (
+        link.origin !== location.origin ||
+        link.pathname !== location.pathname ||
+        link.search !== location.search
+      )
         return;
-      const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
-      // a section above the deferred ones (the sample) is where the estimates don't reach
+      // the sections' ids are plain words, as the hash has them
+      const target = document.getElementById(link.hash.slice(1));
+      // above the deferred sections (the sample) nothing is estimated: the jump lands there anyway
       if (!target?.closest('.site-deferred')) return;
       document.documentElement.setAttribute(SECTION_JUMP_ATTR, '');
       release();

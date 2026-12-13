@@ -21,5 +21,7 @@ export const SECTION_JUMP_ATTR = 'data-section-jump';
  */
 export const homeBoot = (locale: 'he' | 'en') =>
   `try{var c=document.cookie;if(/(?:^|; )(?:signed_in=1|sb-[^=;]*-auth-token)/.test(c))location.replace('/app/invitations');else{var m=/(?:^|; )${UI_LOCALE_COOKIE}=(he|en)(?:;|$)/.exec(c);if(m&&m[1]!=='${locale}')location.replace((m[1]==='en'?'/en':'/')+location.search+location.hash);else{${
-    locale === 'en' ? `if(!m)document.cookie='${UI_LOCALE_COOKIE}=en;path=/;max-age=31536000;samesite=lax';` : ''
+    locale === 'en'
+      ? `if(!m)document.cookie='${UI_LOCALE_COOKIE}=en;path=/;max-age=31536000;samesite=lax';`
+      : ''
   }if(location.hash.length>1)document.documentElement.setAttribute('${SECTION_JUMP_ATTR}','')}}}catch(e){}`;

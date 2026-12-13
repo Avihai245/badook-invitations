@@ -7,12 +7,11 @@ import { isUuid } from '../server/host-db';
 import { translateTexts, type AiConfig, type SourceText } from './ai';
 import {
   docPathOf,
+  missingTexts,
   sourceHash,
   sourceLocaleOf,
   textFields,
-  translationState,
   valueAt,
-  type TranslationRow,
 } from './fields';
 
 /**
@@ -30,8 +29,6 @@ export const TRANSLATE_LIMITS = { runsPerDay: 30, maxTexts: 200, maxChars: 40_00
 export interface TranslationsDb {
   list(id: string, ownerId: string): Promise<{ rows: TranslationRow[]; glossary: string[] } | null>;
   save(id: string, ownerId: string, rows: NewRow[]): Promise<number | null>;
-  markStale(id: string, ownerId: string, ids: string[]): Promise<number | null>;
-  discard(id: string, ownerId: string, locale: Locale, paths: string[] | null): Promise<number | null>;
   glossary(id: string, ownerId: string, terms: string[]): Promise<string[] | null>;
   runBegin(
     id: string,
@@ -84,34 +81,19 @@ const GlossarySchema = z.strictObject({
 const trimmed = (v: string | undefined) => (v ?? '').trim();
 
 /**
- * GET — the invitation's translations and glossary, and whether the machine translation is on. Rows
- * whose source changed are marked stale here; rows of a language or a text no longer in the draft
- * are dropped.
+ * GET — the invitation's translations and glossary, and whether the machine translation is on. It
+ * only reads: the saved draft can be a passing state (a language removed, then brought back with ↶),
+ * so where each row stands is worked out against the document it is looked at with (translationState),
+ * in the editor and in the publish check, and never written back.
  */
 export async function listTranslations(userId: string, id: string, deps: TranslateDeps): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
-  const [doc, stored] = await Promise.all([deps.draft(id, userId), deps.db.list(id, userId)]);
-  if (!doc || !stored) return fail(404, 'not_found');
-  const stale: string[] = [];
-  const gone = new Map<Locale, string[]>();
-  const rows: TranslationRow[] = [];
-  for (const row of stored.rows) {
-    const state = translationState(doc, row);
-    if (state === 'gone' && (!doc.locales.includes(row.locale) || !valueAt(doc, row.path))) {
-      gone.set(row.locale, [...(gone.get(row.locale) ?? []), row.path]);
-      continue;
-    }
-    if (state === 'stale' && row.status !== 'stale') {
-      stale.push(row.id);
-      rows.push({ ...row, status: 'stale' });
-    } else rows.push(row);
-  }
-  if (stale.length) await deps.db.markStale(id, userId, stale);
-  for (const [locale, paths] of gone) await deps.db.discard(id, userId, locale, paths);
+  const stored = await deps.db.list(id, userId);
+  if (!stored) return fail(404, 'not_found');
   const features = await deps.features(id);
   return ok({
     ok: true,
-    rows,
+    rows: stored.rows,
     glossary: stored.glossary,
     translate: features.has('translate_ai') && !!deps.ai,
   });
@@ -138,10 +120,11 @@ export async function translateLocale(
   if (!doc.locales.includes(locale) || doc.locales.length < 2) return fail(400, 'locale');
 
   const wanted = paths ? new Set(paths) : null;
+  const fields = wanted
+    ? textFields(doc).filter((f) => !f.name && wanted.has(f.path))
+    : missingTexts(doc, locale).texts;
   const sources: (SourceText & { path: string; hash: string })[] = [];
-  for (const f of textFields(doc)) {
-    if (f.name) continue;
-    if (wanted ? !wanted.has(f.path) : trimmed(f.value[locale])) continue;
+  for (const f of fields) {
     const from = sourceLocaleOf(doc, f.value, locale);
     if (!from) continue;
     const text = trimmed(f.value[from]);

@@ -52,6 +52,9 @@ export interface TranslationRow {
  * - approved: the machine's text, approved by the host
  * - own: the host changed the text since — their own words count as approved
  * - gone: the text, or the language, is no longer in the invitation
+ *
+ * The state is worked out against the document each time and never stored: a row whose text or
+ * language is gone stays, so ↶ (or a restored version) brings back its machine text still in review.
  */
 export type TranslationState = 'machine' | 'stale' | 'approved' | 'own' | 'gone';
 
@@ -129,6 +132,24 @@ const text = (value: L10n | null | undefined, locale: Locale) => (value?.[locale
 export function sourceLocaleOf(doc: InvitationDocument, value: L10n, target: Locale): Locale | null {
   const order = [doc.defaultLocale, ...doc.locales.filter((l) => l !== doc.defaultLocale)];
   return order.find((l) => l !== target && text(value, l)) ?? null;
+}
+
+/**
+ * The texts a language still lacks that another of the invitation's languages has: `texts` the machine
+ * translates, `names` the host writes. The languages panel and the machine translation both count from
+ * here, so the panel offers "translate" only when there is something to translate.
+ */
+export function missingTexts(
+  doc: InvitationDocument,
+  locale: Locale,
+): { texts: TextField[]; names: TextField[] } {
+  const texts: TextField[] = [];
+  const names: TextField[] = [];
+  for (const f of textFields(doc)) {
+    if (text(f.value, locale) || !sourceLocaleOf(doc, f.value, locale)) continue;
+    (f.name ? names : texts).push(f);
+  }
+  return { texts, names };
 }
 
 /**

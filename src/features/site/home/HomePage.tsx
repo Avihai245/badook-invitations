@@ -457,7 +457,10 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
 
         {/* ── questions ─────────────────────────────────────────────────────────────────────── */}
         <Suspense fallback={null}>
-          <section id="faq" className="site-deferred scroll-mt-16 border-t border-line bg-surface [--cv-size:830px]">
+          <section
+            id="faq"
+            className="site-deferred scroll-mt-16 border-t border-line bg-surface [--cv-size:830px]"
+          >
             <div className="mx-auto max-w-[860px] px-5 py-20 sm:px-6 lg:py-24">
               <SectionTitle title={s.faq.title} className="text-center" />
               <div className="mt-10 flex flex-col gap-3">
