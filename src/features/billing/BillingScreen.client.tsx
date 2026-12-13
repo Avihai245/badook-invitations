@@ -65,6 +65,7 @@ function PurchaseReview({
   price,
   plan,
   busy,
+  returnFocus,
   onConfirm,
   onClose,
 }: {
@@ -73,6 +74,8 @@ function PurchaseReview({
   price: string;
   plan: boolean;
   busy: boolean;
+  /** the button the purchase started from: the focus goes back to it when this closes */
+  returnFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -107,6 +110,7 @@ function PurchaseReview({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      returnFocus={returnFocus}
       title={r.title}
       description={line}
       closeLabel={t.common.close}
@@ -426,6 +430,8 @@ export function BillingScreen({
       at: r.at,
     })),
   ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+  // credit movements: a renewal's monthly credits named as the plan's, not as a purchase
+  const reasons = creditReasons(data.history);
 
   // how the payment the visitor came back from ended: our record decides, not the address they came to
   const returned: keyof typeof b.returned | null =
@@ -514,9 +520,14 @@ export function BillingScreen({
               </p>
             ) : null}
           </div>
-          {a.plan !== 'free' && a.planStatus !== 'canceled' && !a.admin && !gift ? (
+          {a.plan !== 'free' && a.planStatus !== 'canceled' && !a.admin && !gift && !lapsed ? (
             <Hint text={b.help.cancel}>
-              <Button variant="ghost" icon={<XCircle />} onClick={() => setConfirmCancel(true)}>
+              <Button
+                variant="ghost"
+                icon={<XCircle />}
+                data-opener="cancel"
+                onClick={() => askCancel('cancel')}
+              >
                 {b.cancel.button}
               </Button>
             </Hint>
@@ -568,7 +579,7 @@ export function BillingScreen({
           locale={locale}
           prices={discount?.prices ?? data.prices}
           listPrices={discount ? data.prices : undefined}
-          current={pastDue ? undefined : a.effective}
+          current={pastDue || canceledRunning ? undefined : a.effective}
           action={planAction}
         />
       </div>
@@ -627,6 +638,7 @@ export function BillingScreen({
                     variant="secondary"
                     disabled={off || busy !== null}
                     loading={busy === p.product}
+                    data-opener={p.product}
                     onClick={() => choose(p.product)}
                   >
                     {busy === p.product ? b.going : b.packs.buy}
@@ -683,7 +695,7 @@ export function BillingScreen({
                       <p className="truncate">
                         {c.reason === 'support' && c.delta < 0
                           ? b.history.reasons.support_removed
-                          : (b.history.reasons[c.reason as keyof typeof b.history.reasons] ?? c.reason)}
+                          : (b.history.reasons[reasons[i] as keyof typeof b.history.reasons] ?? reasons[i])}
                       </p>
                       <p className="text-[12px] text-muted">
                         {date(c.at, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -717,6 +729,7 @@ export function BillingScreen({
             setBusy(null);
           }}
           keepOnOutside
+          returnFocus={opener}
           title={b.pay.title}
           description={fmt(b.pay.body, {
             product: b.products[payFrame.product],
@@ -751,6 +764,7 @@ export function BillingScreen({
               : (data.packs.find((p) => p.product === review)?.price ?? 0),
           )}
           busy={busy === review}
+          returnFocus={opener}
           onConfirm={() => void buy(review, true)}
           onClose={() => setReview(null)}
         />
@@ -760,6 +774,7 @@ export function BillingScreen({
         <Dialog
           open
           onOpenChange={(open) => !open && setConfirmCancel(false)}
+          returnFocus={opener}
           title={b.cancel.title}
           description={fmt(b.cancel.body, { date: renews })}
           closeLabel={t.common.close}
