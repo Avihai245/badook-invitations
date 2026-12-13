@@ -3576,6 +3576,19 @@ html[data-framed] body::-webkit-scrollbar {
 .dd.open .dd-menu {
   display: block;
 }
+/* An open menu lies over whatever comes after it, its z-index only counts inside the nearest stacking
+   context: its row, when that row is playing an entrance (.reveal, the reply's thank-you), and its
+   section (each .sec is a layer of its own at z-index 2, a .cine band is isolated). Without this, the
+   next section or the next block covers the menu's lower items and takes their clicks. So while the
+   menu is open, its row and its section rise above their neighbours. */
+.actions:has(> .dd.open) {
+  position: relative;
+  z-index: 3;
+}
+.sec:has(.dd.open),
+.cine:has(.dd.open) {
+  z-index: 3;
+}
 .dd-menu a {
   display: flex;
   align-items: center;

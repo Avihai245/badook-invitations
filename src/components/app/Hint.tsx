@@ -7,6 +7,8 @@ import {
   createContext,
   isValidElement,
   useContext,
+  useId,
+  useMemo,
   type ComponentProps,
   type ReactElement,
   type ReactNode,
@@ -16,6 +18,30 @@ import { cn } from './utils';
 
 /** What every <AreaHelp> card ends with (the host app: a way to ask the support assistant). */
 const AreaFooter = createContext<ReactNode>(null);
+
+/** The modal dialog a part of the page is in (see <ModalScope>). */
+export interface ModalScopeValue {
+  /** closes the dialog, so that what opens next (the help panel) is in front and answers at once */
+  handOff?: () => void;
+}
+
+const Modal = createContext<ModalScopeValue | null>(null);
+
+/**
+ * Marks its children as inside a modal dialog. The help panel that an <AreaHelp> card's footer opens
+ * (HintProvider's `areaFooter`: the guide, the assistant) would sit behind the dialog, under its
+ * pointer lock: a tap meant for the panel lands on the dialog's overlay. So inside a modal the card
+ * has no footer, unless the dialog can make way: with `handOff` (closes the dialog) the footer stays,
+ * and its buttons call `handOff` before they open the panel. <Dialog> and <Drawer> set one around
+ * their content; a modal built another way sets its own.
+ */
+export function ModalScope({ handOff, children }: { handOff?: () => void; children: ReactNode }) {
+  const value = useMemo(() => ({ handOff }), [handOff]);
+  return <Modal.Provider value={value}>{children}</Modal.Provider>;
+}
+
+/** The modal dialog around this part of the page (null: none), for a help footer to make way. */
+export const useModalScope = () => useContext(Modal);
 
 /** Wrap a group of hinted buttons (the host app mounts one for all its pages). */
 export function HintProvider({
