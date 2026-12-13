@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { NoticeRow, SeatingChange } from '@/features/event-day/model';
+import { withFailures, type NoticeRow, type SeatingChange } from '@/features/event-day/model';
 import { describeChange } from '@/features/event-day/ui/HistoryList';
 import { withName } from '@/features/event-day/ui/named';
-import { noticeState } from '@/features/event-day/ui/NoticesDialog';
-import { movedIds } from '@/features/event-day/ui/useNotifyOutcome';
+import { noticeFailure, noticeState } from '@/features/event-day/ui/NoticesDialog';
+import { movedIds, sendCounts, toastLines } from '@/features/event-day/ui/useNotifyOutcome';
 import { fmt, plural } from '@/lib/i18n/app';
 import { dictFor } from '@/lib/i18n/dict';
 import { eventDayGuestEn } from '@/lib/i18n/event-day-guest.en';
@@ -51,6 +51,73 @@ describe('telling guests their table: where a family stands', () => {
     // said they aren't coming (still at a table): nothing to tell them
     expect(noticeState(row({ status: 'declined' }))).toBe('none');
     expect(noticeState(row({ table: null }))).toBe('none');
+  });
+});
+
+describe('telling guests their table: a message WhatsApp refused', () => {
+  const failure = (unitId: string, at: string, error = '131026 · not a WhatsApp user') => ({
+    unitId,
+    error,
+    at,
+  });
+
+  it('marks the family until something newer was told or is on its way', () => {
+    const at = '2027-06-17T10:05:00.123456+00:00';
+    const [plain] = withFailures([row({})], [failure('u1', at)]);
+    expect(plain!.failed).toEqual({ error: '131026 · not a WhatsApp user', at });
+    // the newest failure wins (the list comes in any order)
+    const [newest] = withFailures(
+      [row({})],
+      [failure('u1', '2027-06-17T09:00:00Z', 'timeout'), failure('u1', at, '130429 · Rate limit hit')],
+    );
+    expect(newest!.failed?.error).toBe('130429 · Rate limit hit');
+    // told by hand afterwards, or sent again: no longer a failure
+    expect(withFailures([row({ told: told(12) })], [failure('u1', '2027-06-17T09:00:00Z')])[0]!.failed).toBe(
+      undefined,
+    );
+    expect(withFailures([row({ queued: true })], [failure('u1', at)])[0]!.failed).toBe(undefined);
+    // told table 7 earlier, the update to 12 failed: still an update, and the failure shows
+    expect(withFailures([row({ told: told(7, 't7') })], [failure('u1', at)])[0]!.failed?.at).toBe(at);
+    // another family's failure isn't this one's
+    expect(withFailures([row({})], [failure('u2', at)])[0]!.failed).toBe(undefined);
+  });
+
+  it('says why while the family still needs its number', () => {
+    const failed = (error: string) => ({ error, at: '2027-06-17T10:00:00Z' });
+    expect(noticeFailure(row({}))).toBeNull();
+    expect(noticeFailure(row({ failed: failed('131026 · not a WhatsApp user') }))).toBe('notOnWhatsapp');
+    expect(noticeFailure(row({ told: told(7, 't7'), failed: failed('130429 · Rate limit hit') }))).toBe(
+      'limited',
+    );
+    expect(noticeFailure(row({ failed: failed('no_guest') }))).toBe('other');
+    // told its number since (moved back), or no longer seated: nothing to say
+    expect(noticeFailure(row({ told: told(12), failed: failed('timeout') }))).toBeNull();
+    expect(noticeFailure(row({ table: null, failed: failed('timeout') }))).toBeNull();
+  });
+
+  it('counts what a send did: sent, failed, still to go — never more than it queued', () => {
+    expect(sendCounts({ queued: 2, sent: 1, failed: 1 })).toEqual({ sent: 1, failed: 1, waiting: 0 });
+    // WhatsApp asked to wait: nothing sent yet
+    expect(sendCounts({ queued: 1, sent: 0, failed: 0 })).toEqual({ sent: 0, failed: 0, waiting: 1 });
+    // the first batch also carried older messages
+    expect(sendCounts({ queued: 2, sent: 3, failed: 1 })).toEqual({ sent: 1, failed: 1, waiting: 0 });
+  });
+
+  it('puts a toast’s lines one under the other', () => {
+    expect(toastLines([null, false, undefined])).toBeUndefined();
+    expect(renderToStaticMarkup(toastLines(['לא נשלח למשפחה אחת', null, 'הקרדיט הוחזר']))).toBe(
+      '<span class="block">לא נשלח למשפחה אחת</span><span class="block">הקרדיט הוחזר</span>',
+    );
+  });
+});
+
+describe('the credits a send costs', () => {
+  it('one credit is said in the singular', () => {
+    const N = { he: eventDayHe.notices, en: eventDayEn.notices };
+    expect(plural('he', N.he.cost, 1, { credits: 6 })).toBe('קרדיט אחד · יתרה 6');
+    expect(plural('en', N.en.cost, 1, { credits: 6 })).toBe('1 credit · balance 6');
+    expect(plural('he', N.he.cost, 3, { credits: 6 })).toBe('3 קרדיטים · יתרה 6');
+    expect(plural('en', N.en.cost, 3, { credits: 6 })).toBe('3 credits · balance 6');
   });
 });
 

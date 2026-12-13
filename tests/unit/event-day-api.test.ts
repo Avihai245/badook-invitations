@@ -313,6 +313,7 @@ function hostWorld(
       ),
       changes: rec('changes', () => [change()]),
       notices: rec('notices', () => ({ rows: [] })),
+      failedNotices: rec('failedNotices', () => []),
       queueNotices: rec('queueNotices', () => ({ ok: true, queued: 1, balance: 9 })),
       markNotices: rec('markNotices', () => 2),
       noticesPending: rec('noticesPending', () => 0),
@@ -539,6 +540,31 @@ describe('telling guests their table', () => {
       status: 422,
       body: { code: 'nobody', skipped: { noPhone: 1 } },
     });
+    // a refused message shows on its family's row, with WhatsApp's reason
+    const notice = (unitId: string, over: Record<string, unknown> = {}) => ({
+      unitId,
+      guestId: null,
+      name: unitId,
+      seats: 2,
+      status: 'confirmed',
+      phone: '+972521111111',
+      token: 'guest-personal-token-1',
+      reach: 'ok',
+      table: { id: TABLE, number: 4, label: null },
+      told: null,
+      queued: false,
+      ...over,
+    });
+    w.answers.notices = { rows: [notice('failed'), notice('fine')] };
+    w.answers.failedNotices = [
+      { unitId: 'failed', error: '131026 · not a WhatsApp user', at: '2027-06-17T10:00:00.12345+00:00' },
+    ];
+    const withFailure = await host.noticesState(OWNER, INV, 'https://site', w.deps);
+    expect((withFailure.body.rows as { failed?: unknown }[]).map((r) => r.failed ?? null)).toEqual([
+      { error: '131026 · not a WhatsApp user', at: '2027-06-17T10:00:00.12345+00:00' },
+      null,
+    ]);
+    expect(w.calls.find((c) => c.fn === 'failedNotices')!.args).toEqual([INV]);
     const notReady = hostWorld({ ready: false });
     expect((await notReady.deps.notify.ready()) || null).toBeNull();
     expect(
