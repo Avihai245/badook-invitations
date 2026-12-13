@@ -446,6 +446,23 @@ describe('publish', () => {
     expect(bad.db.setSlug).not.toHaveBeenCalled();
   });
 
+  it('a new slug of hyphens alone, or with one at an end or two in a row, is refused (m36-d4)', async () => {
+    for (const slug of ['---', '-noa-itay', 'noa-itay-', 'noa--itay']) {
+      const d = deps();
+      const r = await publish(USER, ID, { slug }, d);
+      expect(r, slug).toMatchObject({ status: 422, body: { ok: false, code: 'slug_invalid' } });
+      expect(d.db.setSlug).not.toHaveBeenCalled();
+      expect(d.db.publish).not.toHaveBeenCalled();
+    }
+  });
+
+  it('an older stored slug of another form still publishes as it is (the rule is for new ones)', async () => {
+    const d = deps({ get: vi.fn(async () => invitation({ slug: 'noa--itay-' })) });
+    expect((await publish(USER, ID, {}, d)).status).toBe(200);
+    expect((await publish(USER, ID, { slug: 'noa--itay-' }, d)).status).toBe(200);
+    expect(d.db.setSlug).not.toHaveBeenCalled();
+  });
+
   it('unknown or foreign invitation → 404', async () => {
     expect((await publish(USER, ID, {}, deps({ get: vi.fn(async () => null) }))).status).toBe(404);
   });
@@ -494,6 +511,16 @@ describe('slug, restore, archive', () => {
       available: false,
     });
     expect(d.db.slugAvailable).toHaveBeenCalledWith('noa-and-itay', ID);
+    // the rule of a new address (m36-d4): no hyphen at an end, none doubled, not hyphens alone
+    const none = deps();
+    for (const slug of ['---', '-abc', 'abc-', 'a--b'])
+      expect((await checkSlug(slug, ID, none)).body, slug).toEqual({
+        ok: true,
+        valid: false,
+        available: false,
+      });
+    expect(none.db.slugAvailable).not.toHaveBeenCalled();
+    expect((await checkSlug('noa-itay-2027', ID, deps())).body).toMatchObject({ valid: true });
   });
 
   it('restore returns the new draft and updatedAt', async () => {

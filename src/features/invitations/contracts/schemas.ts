@@ -58,6 +58,12 @@ export const PaletteKeySchema = z.enum(PALETTE_KEYS);
 
 export const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const SLUG_RE = /^[a-z0-9-]{3,60}$/;
+/**
+ * An address set now (publish with a new slug, the availability check): 3–60 characters, words of
+ * a-z/0-9 joined by single hyphens — none at either end, none doubled, not hyphens alone. Only for a
+ * NEW address: stored ones are read with SLUG_RE (an older one may not pass this and still loads).
+ */
+export const NEW_SLUG_RE = /^(?=.{3,60}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 export const HHmmSchema = z.string().regex(HHMM_RE, 'Expected HH:mm (24h)');

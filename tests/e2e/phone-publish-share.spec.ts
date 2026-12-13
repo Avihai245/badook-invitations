@@ -169,13 +169,22 @@ test('publish from a phone: the deadline warning, then the share screen', async 
   await expect(page.getByText('מאוחר מתאריך האירוע (17 ביוני 2027).', { exact: false })).toBeVisible();
   await saved(page);
 
-  // the publish window (from the bottom bar) names it, and what's missing (the venue)
-  await page.getByRole('navigation', { name: 'מצב העורך' }).getByRole('button', { name: 'פרסום' }).click();
+  // the publish window (from the bottom bar, while the preview shows) names it, and what's missing
+  // (the venue): its row brings the form back with the field in hand, not just the preview (m34-d0)
+  const tabs = page.getByRole('navigation', { name: 'מצב העורך' });
+  await tabs.getByRole('button', { name: 'תצוגה' }).click();
+  await tabs.getByRole('button', { name: 'פרסום' }).click();
   let dialog = page.getByRole('dialog');
   await expect(
     dialog.getByText('התאריך האחרון לאישור הגעה (20 ביוני 2027) מאוחר מתאריך האירוע (17 ביוני 2027)'),
   ).toBeVisible();
+  // the address keeps its room beside the domain (its badge on a line of its own) (m34-d4)
+  const address = dialog.getByRole('textbox', { name: 'כתובת ההזמנה' });
+  expect((await address.boundingBox())!.width).toBeGreaterThan(150);
   await dialog.getByRole('button', { name: /שם המקום/ }).click();
+  await expect(tabs.getByRole('button', { name: 'עריכה' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('textbox', { name: 'שם המקום' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'שם המקום' })).toBeFocused();
   await page.getByRole('textbox', { name: 'שם המקום' }).fill('אחוזת הגפן');
   await page.getByRole('textbox', { name: 'כתובת', exact: true }).fill('דרך הכרמים 12, זכרון יעקב');
   await saved(page);
@@ -186,6 +195,13 @@ test('publish from a phone: the deadline warning, then the share screen', async 
   await dialog.getByRole('button', { name: 'פרסום', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'ההזמנה באוויר!' })).toBeVisible({ timeout: 20_000 });
   const url = await dialog.getByRole('textbox').inputValue();
+  // all of the link shows, on as many lines as it takes (m34-d4)
+  const link = dialog.getByRole('textbox', { name: 'הקישור להזמנה' });
+  expect(
+    await link.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+    ),
+  ).toBe(true);
   await dialog.getByRole('link', { name: 'QR והודעה מוכנה' }).click();
 
   // the share screen, on a phone

@@ -359,6 +359,7 @@ export function EditorShell({
 
           <MobileTabs
             view={mobileView}
+            changes={meta.status === 'published' && meta.unpublishedChanges}
             onEdit={() => {
               setMobileView('edit');
               setRailTab('sections');
@@ -383,6 +384,8 @@ export function EditorShell({
           {publishing ? (
             <PublishDialog
               onClose={() => setPublishing(false)}
+              // a row of its list goes to the field: a phone on the preview shows the form for it
+              onJump={() => setMobileView('edit')}
               flush={autosave.flush}
               onPublished={autosave.touched}
             />
@@ -453,15 +456,21 @@ const PENDING = {} as InvitationDocument;
 /** The phone's tab bar (MobileTabs, `h-14`): what the toasts keep clear of while it shows. */
 const TAB_BAR_HEIGHT = '3.5rem';
 
-/** Below 1024px: [עריכה | תצוגה | עיצוב | פרסום] (§9B.3-D). */
+/**
+ * Below 1024px: [עריכה | תצוגה | עיצוב | פרסום] (§9B.3-D). A live invitation with changes since its
+ * publish: "פרסום השינויים", with a dot — a phone's only sign of them (the top bar has no room for its
+ * badge there).
+ */
 function MobileTabs({
   view,
+  changes,
   onEdit,
   onPreview,
   onDesign,
   onPublish,
 }: {
   view: MobileView;
+  changes: boolean;
   onEdit: () => void;
   onPreview: () => void;
   onDesign: () => void;
@@ -469,17 +478,26 @@ function MobileTabs({
 }) {
   const { t } = useUi();
   const m = t.editor.mobileTabs;
-  const item = (label: string, Icon: typeof Eye, onClick: () => void, current = false) => (
+  const item = (label: string, Icon: typeof Eye, onClick: () => void, current = false, dot = false) => (
     <button
       type="button"
       onClick={onClick}
       aria-current={current || undefined}
       className={cn(
-        'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+        'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-semibold',
         current ? 'text-ink' : 'text-muted',
       )}
     >
-      <Icon aria-hidden size={20} strokeWidth={1.75} className={Icon === Send ? 'icon-dir' : undefined} />
+      <span className="relative flex">
+        <Icon aria-hidden size={20} strokeWidth={1.75} className={Icon === Send ? 'icon-dir' : undefined} />
+        {dot ? (
+          <span
+            aria-hidden
+            data-testid="unpublished-dot"
+            className="absolute -end-1 -top-0.5 size-2 rounded-full bg-warning ring-2 ring-surface"
+          />
+        ) : null}
+      </span>
       {label}
     </button>
   );
@@ -491,7 +509,7 @@ function MobileTabs({
       {item(m.edit, PenLine, onEdit, view === 'edit')}
       {item(m.preview, Eye, onPreview, view === 'preview')}
       {item(m.design, Palette, onDesign)}
-      {item(m.publish, Send, onPublish)}
+      {item(changes ? t.editor.publishChanges : m.publish, Send, onPublish, false, changes)}
     </nav>
   );
 }

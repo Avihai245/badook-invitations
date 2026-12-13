@@ -1035,7 +1035,9 @@ export const editorHe = {
     available: 'פנוי',
     current: 'הכתובת הנוכחית',
     taken: 'הכתובת תפוסה — נסו אחרת',
-    invalid: '3–60 תווים: a-z, 0-9 ומקף',
+    invalid: '3–60 תווים: אותיות באנגלית (a-z) וספרות, עם מקף בודד ביניהן — לא בהתחלה ולא בסוף',
+    /** the field's help when a live invitation is given another address */
+    relink: 'הקישור הקודם, וכל קישור שכבר שלחתם, יפסיקו לעבוד מיד.',
     errors: { one: 'צריך לתקן דבר אחד לפני הפרסום', other: 'צריך לתקן {n} דברים לפני הפרסום' },
     warnings: { one: 'כדאי לבדוק דבר אחד', other: 'כדאי לבדוק {n} דברים' },
     ready: 'הכל מוכן לפרסום',

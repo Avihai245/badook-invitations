@@ -28,10 +28,11 @@ import type { EditorDict } from '@/lib/i18n/editor.he';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { HHMM_RE } from '../../contracts/schemas';
-import type { InvitationDocument, L10n, Locale, Section } from '../../contracts/types';
+import type { EventType, InvitationDocument, L10n, Locale, Section } from '../../contracts/types';
 import { LOCALES, dirOf } from '../../contracts/types';
-import { todayIn, type Issue } from '../../contracts/validate';
+import { todayIn, type FieldKey, type Issue } from '../../contracts/validate';
 import { TEXT_TOKENS, cappedLength } from '../../lib/l10n';
+import { COUPLE_EVENTS } from '../../templates/seed-copy';
 import { getAt } from '../paths';
 import { useEditor } from '../state/EditorProvider';
 import { useMachineText } from '../translations';
@@ -56,16 +57,28 @@ const useHighlight = () => useContext(PreviewControlsContext).highlight;
 // ─── issues ────────────────────────────────────────────────────────────────────────────────────
 
 /**
+ * A field's name where something is said about it (an issue, the translations review): the label it
+ * has in the form. A couple's first name is "שם 1" there (the event panel), so "שם 1" here too.
+ */
+export function fieldLabel(field: FieldKey, e: EditorDict, eventType?: EventType): string {
+  if (field === 'hosts.primary' && eventType && COUPLE_EVENTS.includes(eventType))
+    return e.f.hosts.primaryCouple;
+  return e.fieldLabels[field];
+}
+
+/**
  * Human text of a validation issue ("חסר תרגום לאנגלית ב'שורת מיקום'"). Date params (YYYY-MM-DD —
- * which dates clash) are written by `date`, the UI language's formatter.
+ * which dates clash) are written by `date`, the UI language's formatter. `eventType`: the
+ * invitation's, for the fields whose label depends on it (fieldLabel).
  */
 export function issueText(
   issue: Issue,
   e: EditorDict,
   fieldName?: string,
   date?: (iso: string) => string,
+  eventType?: EventType,
 ): string {
-  const field = fieldName ?? (issue.field ? e.fieldLabels[issue.field] : '');
+  const field = fieldName ?? (issue.field ? fieldLabel(issue.field, e, eventType) : '');
   const locale = issue.params?.locale as Locale | undefined;
   const params = Object.fromEntries(
     Object.entries(issue.params ?? {}).map(([k, v]) => [
@@ -749,31 +762,57 @@ export function RangeField({
   );
 }
 
-/** Focuses (and scrolls to) the field of a focus request once the panel shows it. */
+/**
+ * Focuses (and scrolls to) the field of a focus request once the panel shows it — on a phone, once
+ * the form is the one showing (it takes turns with the preview): a hidden field can't take the focus.
+ */
 export function useFocusRequest(container: RefObject<HTMLElement | null>) {
   const { focusRequest } = useEditor();
   const handled = useRef(0);
   useEffect(() => {
     if (!focusRequest || handled.current === focusRequest.nonce) return;
-    // Wait a frame: collapsed list items open in response to the same request.
-    const raf = requestAnimationFrame(() => {
-      const root = container.current;
-      if (!root) return;
-      const parts = focusRequest.path.split('.');
-      for (let n = parts.length; n > 0; n--) {
-        const candidate = parts.slice(0, n).join('.');
-        const el = root.querySelector<HTMLElement>(`[data-field-path="${CSS.escape(candidate)}"]`);
-        if (!el) continue;
-        handled.current = focusRequest.nonce;
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        // the field's own box first: a text's language tabs come before it (beside its label)
-        const control =
-          el.querySelector<HTMLElement>('input:not([type="hidden"]):not([hidden]), textarea, select') ??
-          el.querySelector<HTMLElement>('button[role="switch"], button');
-        control?.focus({ preventScroll: true });
-        return;
-      }
-    });
-    return () => cancelAnimationFrame(raf);
+    let raf = 0;
+    let shown: ResizeObserver | null = null;
+    const attempt = () => {
+      cancelAnimationFrame(raf);
+      // Wait a frame: collapsed list items open in response to the same request.
+      raf = requestAnimationFrame(() => {
+        const root = container.current;
+        if (!root) return;
+        if (hiddenPanel(root)) {
+          // the form shows again (display: none → a box of its own): try once more then
+          if (!shown && typeof ResizeObserver !== 'undefined') {
+            shown = new ResizeObserver(() => {
+              if (!hiddenPanel(root)) attempt();
+            });
+            shown.observe(root);
+          }
+          return;
+        }
+        shown?.disconnect();
+        const parts = focusRequest.path.split('.');
+        for (let n = parts.length; n > 0; n--) {
+          const candidate = parts.slice(0, n).join('.');
+          const el = root.querySelector<HTMLElement>(`[data-field-path="${CSS.escape(candidate)}"]`);
+          if (!el) continue;
+          handled.current = focusRequest.nonce;
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          // the field's own box first: a text's language tabs come before it (beside its label)
+          const control =
+            el.querySelector<HTMLElement>('input:not([type="hidden"]):not([hidden]), textarea, select') ??
+            el.querySelector<HTMLElement>('button[role="switch"], button');
+          control?.focus({ preventScroll: true });
+          return;
+        }
+      });
+    };
+    attempt();
+    return () => {
+      cancelAnimationFrame(raf);
+      shown?.disconnect();
+    };
   }, [focusRequest, container]);
 }
+
+/** Not rendered (display: none on it or above it). Browsers without checkVisibility: taken as shown. */
+const hiddenPanel = (el: HTMLElement) => typeof el.checkVisibility === 'function' && !el.checkVisibility();

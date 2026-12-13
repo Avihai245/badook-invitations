@@ -13,7 +13,7 @@ import {
   type TextField,
   type TranslationState,
 } from '../translate/fields';
-import { sectionName } from './fields/fields';
+import { fieldLabel, sectionName } from './fields/fields';
 import { useEditor } from './state/EditorProvider';
 import { useTranslations } from './translations';
 
@@ -102,7 +102,7 @@ export function TranslationReview({
   };
 
   const label = (field: TextField) => {
-    const name = e.fieldLabels[field.field] ?? field.field;
+    const name = fieldLabel(field.field, e, doc.eventType) ?? field.field;
     return field.section ? `${sectionName(field.section, e, ui)} · ${name}` : name;
   };
 

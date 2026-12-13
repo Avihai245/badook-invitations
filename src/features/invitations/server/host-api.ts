@@ -12,6 +12,7 @@ import {
   ISODateSchema,
   L10nSchema,
   LocaleSchema,
+  NEW_SLUG_RE,
   SLUG_RE,
   TimezoneSchema,
 } from '../contracts/schemas';
@@ -409,7 +410,8 @@ export async function saveDraft(
 // ─── slug ────────────────────────────────────────────────────────────────────────────────────────
 
 export async function checkSlug(slug: string, id: string | null, deps: HostDeps): Promise<ApiResult> {
-  if (!SLUG_RE.test(slug)) return ok({ ok: true, valid: false, available: false });
+  // the address the host is about to set: the rule of new addresses ('---', 'my-slug-' are refused)
+  if (!NEW_SLUG_RE.test(slug)) return ok({ ok: true, valid: false, available: false });
   return ok({ ok: true, valid: true, available: await deps.db.slugAvailable(slug, id) });
 }
 
@@ -427,6 +429,8 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
 
   const previousSlug = inv.status === 'published' ? inv.slug : null;
   const slug = parsed.data.slug?.trim() || inv.slug;
+  // a new address follows the rule of new ones (the stored one stays as it is, whatever its form)
+  if (slug !== inv.slug && !NEW_SLUG_RE.test(slug)) return fail(422, 'slug_invalid');
   const draft = { ...inv.draft, share: { ...inv.draft.share, slug } };
   // Validate first, so a failed publish never leaves a half-applied slug change behind.
   // (share.slug is checked here too — the schema's slug format rule.)

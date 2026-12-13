@@ -704,6 +704,7 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
       e,
       issue.code === 'empty_section' && s ? sectionName(s, e, ui) : undefined,
       (iso) => date(iso),
+      ev.doc.eventType,
     );
   };
   const approve = async (): Promise<RunOutcome> => {

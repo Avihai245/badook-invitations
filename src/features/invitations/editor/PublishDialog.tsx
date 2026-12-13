@@ -13,10 +13,10 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Dialog, Field, Hint, Input, cn, useToast } from '@/components/app';
+import { Button, Dialog, Field, Hint, Input, cn, useDir, useToast } from '@/components/app';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
-import { SLUG_RE } from '../contracts/schemas';
+import { NEW_SLUG_RE } from '../contracts/schemas';
 import { LOCALES, RTL_LOCALES, type Locale } from '../contracts/types';
 import { validateDocument, type Issue } from '../contracts/validate';
 import { hostApi } from '../app/api';
@@ -43,10 +43,16 @@ const LOCALE_SUFFIX = new RegExp(`\\.(${LOCALES.join('|')})$`);
 
 export function PublishDialog({
   onClose,
+  onJump,
   flush,
   onPublished,
 }: {
   onClose: () => void;
+  /**
+   * A row took the host to its field: the form has to be what shows (a phone shows the form or the
+   * preview, one at a time), or the window just closes over the preview.
+   */
+  onJump?: () => void;
   flush: () => Promise<boolean>;
   /** publishing moves the row's `updatedAt`: the autosave's next save has to start from the new one */
   onPublished?: (updatedAt: string) => void;
@@ -65,12 +71,17 @@ export function PublishDialog({
   const [error, setError] = useState<string | null>(null);
   // the plan doesn't include this: a premium design, or turning off the credit
   const [premium, setPremium] = useState<'premium' | 'branding' | 'scene' | null>(null);
+  // the address that would be set: a hyphen still at the end of what is being typed goes (the current
+  // address stays as it is, whatever its form)
+  const wanted = slug === meta.slug ? slug : slug.replace(/-+$/, '');
   const base = publicBaseUrl.replace(/\/+$/, '');
-  const url = `${base}/i/${phase === 'done' ? meta.slug : slug}`;
+  const url = `${base}/i/${phase === 'done' ? meta.slug : wanted}`;
+  // a live invitation moving to another address: its link, and every link already sent, stop working
+  const relink = meta.status === 'published' && wanted !== meta.slug;
 
   const { errors, warnings } = useMemo(
-    () => validateDocument({ ...doc, share: { ...doc.share, slug } }, template, { mode: 'publish' }),
-    [doc, template, slug],
+    () => validateDocument({ ...doc, share: { ...doc.share, slug: wanted } }, template, { mode: 'publish' }),
+    [doc, template, wanted],
   );
   // The slug's own format is shown next to the field, not in the list.
   const listErrors = errors.filter((i) => i.path !== 'share.slug');
@@ -80,14 +91,14 @@ export function PublishDialog({
   const pendingLocales = [...new Set(pendingTranslations.map((r) => r.locale))];
 
   useEffect(() => {
-    if (slug === meta.slug) return setSlugState('current');
-    if (!SLUG_RE.test(slug)) return setSlugState('invalid');
+    if (wanted === meta.slug) return setSlugState('current');
+    if (!NEW_SLUG_RE.test(wanted)) return setSlugState('invalid');
     setSlugState('checking');
     const ctrl = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
         const res = await hostApi<{ valid: boolean; available: boolean }>(
-          `/api/invitations/slug?${new URLSearchParams({ slug, id: meta.id })}`,
+          `/api/invitations/slug?${new URLSearchParams({ slug: wanted, id: meta.id })}`,
           { signal: ctrl.signal },
         );
         if (!res.body) return setSlugState('available'); // offline: the publish call decides
@@ -100,13 +111,14 @@ export function PublishDialog({
       ctrl.abort();
       window.clearTimeout(timer);
     };
-  }, [slug, meta.slug, meta.id]);
+  }, [wanted, meta.slug, meta.id]);
 
   const jump = (issue: Issue) => {
     const target = issueTarget(issue, doc);
     if (!target) return;
     setShowIssues(true);
     onClose();
+    onJump?.();
     // a text's issue names its language ("missing in Hebrew"): the field opens on that language
     const lang = LOCALE_SUFFIX.exec(issue.path)?.[1] as Locale | undefined;
     if (lang && doc.locales.includes(lang)) setLocale(lang);
@@ -122,7 +134,7 @@ export function PublishDialog({
     }
     const res = await hostApi<PublishResponse>(`/api/invitations/${meta.id}/publish`, {
       method: 'POST',
-      body: slug === meta.slug ? {} : { slug },
+      body: wanted === meta.slug ? {} : { slug: wanted },
     });
     const body = res.body;
     if (res.ok && body?.ok) {
@@ -135,13 +147,15 @@ export function PublishDialog({
         unpublishedChanges: false,
       });
       setShowIssues(false);
+      // the window itself says so ("the invitation is live!"): no toast as well, whose layer would
+      // take the first Escape meant for the window
       setPhase('done');
-      toast({ title: p.published, variant: 'success' });
       return;
     }
     setPhase('review');
     const failed = res.body as { code?: string; locales?: Locale[] } | null;
-    if (res.status === 409) setSlugState('taken');
+    if (failed?.code === 'slug_invalid') setSlugState('invalid');
+    else if (res.status === 409) setSlugState('taken');
     else if (res.status === 422 && failed?.code === 'translations_unreviewed')
       setError(p.blockedTranslations);
     else if (res.status === 422) setShowIssues(true);
@@ -174,7 +188,8 @@ export function PublishDialog({
       const s = doc.sections.find((x) => x.id === issue.sectionId);
       if (s) return issueText(issue, e, sectionName(s, e, ui), shownDate);
     }
-    return issueText(issue, e, undefined, shownDate);
+    // a couple's first name is "שם 1", as in the form
+    return issueText(issue, e, undefined, shownDate, doc.eventType);
   };
   const where = (issue: Issue) => {
     const target = issueTarget(issue, doc);
@@ -212,8 +227,10 @@ export function PublishDialog({
           </>
         }
       >
-        <div className="flex items-center gap-2">
-          <Input readOnly value={url} dir="ltr" onFocus={(ev) => ev.target.select()} />
+        {/* the whole link, wrapped onto more lines on a phone (a one-line box showed only its domain),
+            and "copy" under it when there's no room beside it */}
+        <div className="flex flex-wrap items-start gap-2">
+          <LinkBox url={url} />
           <Button
             variant="secondary"
             icon={<Copy />}
@@ -275,21 +292,28 @@ export function PublishDialog({
       <div className="flex flex-col gap-5">
         <Field
           label={p.slug}
-          help={slugState === 'invalid' ? undefined : p.slugHelp}
+          help={
+            slugState === 'invalid' ? undefined : relink ? (
+              <span className="inline-flex items-start gap-1 font-semibold text-warning" data-testid="relink">
+                <TriangleAlert aria-hidden size={14} strokeWidth={1.75} className="mt-px shrink-0" />
+                {p.relink}
+              </span>
+            ) : (
+              p.slugHelp
+            )
+          }
           error={slugState === 'invalid' ? p.invalid : slugState === 'taken' ? p.taken : undefined}
         >
-          <div className="flex items-center gap-2" dir="ltr">
+          {/* the address keeps 10rem at least (under the domain on a narrow phone); the badge has a
+              line of its own on a phone */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5" dir="ltr">
             <span className="shrink-0 text-[13px] text-muted">{base.replace(/^https?:\/\//, '')}/i/</span>
             <Input
+              className="min-w-0 flex-[1_1_10rem]"
               value={slug}
-              onChange={(ev) =>
-                setSlug(
-                  ev.target.value
-                    .toLowerCase()
-                    .replace(/[^a-z0-9-]/g, '-')
-                    .slice(0, 60),
-                )
-              }
+              onChange={(ev) => setSlug(typedSlug(ev.target.value))}
+              // done typing: no hyphen left at the end
+              onBlur={() => setSlug(wanted)}
               dir="ltr"
               textAlign="start"
               spellCheck={false}
@@ -429,12 +453,62 @@ export function PublishDialog({
   );
 }
 
+/**
+ * What the address field keeps of what is typed: a-z, 0-9 and single hyphens in place of anything
+ * else ('My Slug שלום' → 'my-slug-'), never a hyphen first (so never hyphens alone). A hyphen at the
+ * end stays while typing (the next word follows it); it goes at the check, the publish and the blur.
+ */
+export function typedSlug(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, 60);
+}
+
+/**
+ * The published link, read-only: all of it, on as many lines as it takes (a textbox still, to select
+ * and copy by hand). The box under it, invisible, gives it its height (a textarea doesn't grow alone).
+ */
+function LinkBox({ url }: { url: string }) {
+  const { t } = useUi();
+  // the same box twice: the invisible copy is laid out like the text and sets the height
+  const text = 'px-3 py-[7px] text-[14px] leading-6 [overflow-wrap:anywhere] whitespace-pre-wrap';
+  return (
+    <div className="grid min-w-0 flex-[1_1_16rem]" dir="ltr">
+      <span aria-hidden className={cn(text, 'invisible col-start-1 row-start-1 border')}>
+        {url}
+      </span>
+      <textarea
+        readOnly
+        rows={1}
+        value={url}
+        aria-label={t.editor.publishDialog.link}
+        onFocus={(ev) => ev.target.select()}
+        data-testid="published-link"
+        className={cn(
+          text,
+          'col-start-1 row-start-1 w-full resize-none overflow-hidden rounded-input border border-line bg-surface text-ink',
+          'focus:border-ink focus:shadow-ring focus:outline-hidden',
+        )}
+      />
+    </div>
+  );
+}
+
+/** The address's state, in the UI's direction (on a phone it has a line of its own, under the address). */
 function SlugBadge({ state }: { state: SlugState }) {
   const { t } = useUi();
+  const dir = useDir();
   const p = t.editor.publishDialog;
   if (state === 'checking')
     return (
-      <span className="flex shrink-0 items-center gap-1 text-[12px] text-muted" aria-live="polite">
+      <span
+        className="flex shrink-0 items-center gap-1 text-[12px] text-muted max-sm:basis-full"
+        dir={dir}
+        aria-live="polite"
+      >
         <LoaderCircle aria-hidden size={14} className="motion-safe:animate-spin" />
         {p.checking}
       </span>
@@ -442,7 +516,8 @@ function SlugBadge({ state }: { state: SlugState }) {
   if (state === 'available' || state === 'current')
     return (
       <span
-        className="flex shrink-0 items-center gap-1 text-[12px] font-semibold text-success"
+        className="flex shrink-0 items-center gap-1 text-[12px] font-semibold text-success max-sm:basis-full"
+        dir={dir}
         aria-live="polite"
       >
         <CircleCheck aria-hidden size={14} strokeWidth={1.75} />

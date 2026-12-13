@@ -164,7 +164,9 @@ test.describe('host: create → edit → publish', () => {
     await expect(dialog.getByRole('heading', { name: 'ההזמנה באוויר!' })).toBeVisible({ timeout: 20_000 });
     const url = await dialog.getByRole('textbox').inputValue();
     expect(url).toMatch(/\/i\/noa-and-[a-z0-9-]+$/); // transliterated from the Hebrew names
-    await dialog.getByRole('button', { name: 'סגירה' }).click();
+    // one Escape closes it: no toast of its own over it to take the first one (m34-d2)
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await expect(page.getByText('פורסמה', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'פתיחת ההזמנה' })).toHaveAttribute('href', url);
 
