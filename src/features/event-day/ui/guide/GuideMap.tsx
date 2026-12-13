@@ -258,7 +258,7 @@ export function GuideMap({
                 {door ? (
                   // the entrance's name, above "you are here" (the dot sits where it was)
                   <text
-                    transform={`rotate(${-angle}) translate(0 ${-0.75 - fs * 1.3})`}
+                    transform={`rotate(${-angle}) translate(0 ${-0.75 - fs * 1.4})`}
                     fontSize={fs * 0.7}
                     fontWeight={600}
                     textAnchor="middle"
