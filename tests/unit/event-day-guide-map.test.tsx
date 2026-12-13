@@ -32,7 +32,14 @@ const data = (over: Partial<GuidePageData> = {}): GuidePageData => ({
       { id: 'stage', kind: 'stage', x: 1, y: 5, w: 1, h: 5, rotation: 0, label: null },
     ],
   },
-  route: { points: [{ x: 10, y: 10 }, { x: 5.5, y: 8.5 }], length: 4.7, entranceId: 'door' },
+  route: {
+    points: [
+      { x: 10, y: 10 },
+      { x: 5.5, y: 8.5 },
+    ],
+    length: 4.7,
+    entranceId: 'door',
+  },
   checkin: null,
   inviteUrl: '/i/noa-and-itay?g=token',
   ...over,

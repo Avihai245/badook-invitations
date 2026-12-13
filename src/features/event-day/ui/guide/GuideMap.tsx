@@ -67,9 +67,7 @@ export function GuideMap({
   // the entrance the guest starts from: "you are here" stands on it
   const door = useMemo(
     () =>
-      data.hall.landmarks.find((l) =>
-        route ? l.id === route.entranceId : l.kind === 'entrance',
-      ) ?? null,
+      data.hall.landmarks.find((l) => (route ? l.id === route.entranceId : l.kind === 'entrance')) ?? null,
     [route, data.hall.landmarks],
   );
   const entrance: Point | null = useMemo(() => {

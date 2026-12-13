@@ -277,8 +277,14 @@ export const eventDayEn: EventDayDict = {
     sending: 'Sending…',
     sent: { one: 'Sent to 1 family', other: 'Sent to {n} families' },
     notSent: { one: 'Not sent to 1 family', other: 'Not sent to {n} families' },
-    onTheWay: { one: 'The message goes out within a few minutes', other: '{n} messages go out within a few minutes' },
-    waiting: { one: '1 more message goes out within a few minutes', other: '{n} more messages go out within a few minutes' },
+    onTheWay: {
+      one: 'The message goes out within a few minutes',
+      other: '{n} messages go out within a few minutes',
+    },
+    waiting: {
+      one: '1 more message goes out within a few minutes',
+      other: '{n} more messages go out within a few minutes',
+    },
     refunded: { one: 'The credit was returned', other: 'The credits were returned' },
     failure: {
       timeout: 'WhatsApp didn’t confirm it. You can send it again',
