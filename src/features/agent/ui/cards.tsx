@@ -170,6 +170,7 @@ function Shell({
             <Button
               variant={tone === 'danger' ? 'danger' : 'primary'}
               icon={tone === 'danger' ? <Trash2 /> : <CircleCheck />}
+              className="pointer-coarse:min-h-11"
               disabled={!canApprove || locked}
               onClick={() => void agent.run(entry.id, approve)}
               data-testid="agent-approve"
@@ -178,6 +179,7 @@ function Shell({
             </Button>
             <Button
               variant="ghost"
+              className="pointer-coarse:min-h-11"
               disabled={locked}
               onClick={() => agent.decline(entry.id)}
               data-testid="agent-decline"
@@ -203,6 +205,7 @@ function Shell({
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="pointer-coarse:min-h-11"
                   icon={<Undo2 className="icon-dir" />}
                   disabled={locked}
                   onClick={() => void agent.undo(entry.id, onUndo)}
@@ -300,6 +303,7 @@ const LinkButton = ({
   <Button
     variant="secondary"
     size="sm"
+    className="pointer-coarse:min-h-11"
     icon={external ? <ExternalLink className="icon-dir" /> : <ArrowUpRight className="icon-dir" />}
     asChild
   >
@@ -606,7 +610,7 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
             variant="ghost"
             size="sm"
             icon={<Eye />}
-            className="lg:hidden"
+            className="pointer-coarse:min-h-11 lg:hidden"
             onClick={() => agent.showCanvas('invitation')}
           >
             {A.edit.preview}
@@ -614,11 +618,21 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
         ) : live && asked.status !== 'asking' ? (
           <>
             {asked.status === 'error' ? (
-              <Button variant="secondary" size="sm" onClick={() => setAgain((v) => v + 1)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                onClick={() => setAgain((v) => v + 1)}
+              >
                 {A.card.retry}
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={() => agent.decline(entry.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:min-h-11"
+              onClick={() => agent.decline(entry.id)}
+            >
               {t.common.close}
             </Button>
           </>
@@ -671,8 +685,11 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
   const e = t.editor;
   const common = useCommonFailure();
   const live = entry.phase === 'ready';
-  const update = ev.status === 'published';
-  const upToDate = update && !ev.unpublished;
+  // a card that is done says what it did then: the event's state since (a later edit, another publish)
+  // is not this card's to show
+  const done = entry.phase === 'done';
+  const update = done ? entry.result?.update === 1 : ev.status === 'published';
+  const upToDate = !done && update && !ev.unpublished;
   const { errors, warnings } = useMemo(
     () =>
       live && ev.edit
@@ -712,7 +729,7 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
       };
     }
     ev.published(res.result.slug);
-    return { ok: true, result: { slug: res.result.slug } };
+    return { ok: true, result: { slug: res.result.slug, update: update ? 1 : 0 } };
   };
   const slug = String(entry.result?.slug ?? ev.slug);
   const paid = ['premium_template', 'premium_scene', 'branding', 'languages'].includes(entry.code ?? '');
@@ -740,7 +757,7 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
         ) : null
       }
     >
-      {upToDate ? (
+      {done ? null : upToDate ? (
         <p className="text-[13.5px]">{P.upToDate}</p>
       ) : errors.length ? (
         <>
@@ -893,7 +910,13 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
       })}
       extra={
         entry.phase === 'done' ? (
-          <Button variant="ghost" size="sm" icon={<Users />} onClick={() => agent.showCanvas('guests')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="pointer-coarse:min-h-11"
+            icon={<Users />}
+            onClick={() => agent.showCanvas('guests')}
+          >
             {t.agent.canvas.openGuests}
           </Button>
         ) : null
@@ -1186,7 +1209,13 @@ function ShowGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'sho
       icon={<Users />}
       title={title}
       extra={
-        <Button variant="ghost" size="sm" icon={<Users />} onClick={() => agent.showCanvas('guests')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="pointer-coarse:min-h-11"
+          icon={<Users />}
+          onClick={() => agent.showCanvas('guests')}
+        >
           {S.open}
         </Button>
       }
@@ -1282,7 +1311,13 @@ function SeatingExtra({ entry, ev }: { entry: CardEntry; ev: EventData }) {
   if (entry.phase === 'done')
     return (
       <>
-        <Button variant="ghost" size="sm" icon={<LayoutGrid />} onClick={() => agent.showCanvas('tables')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="pointer-coarse:min-h-11"
+          icon={<LayoutGrid />}
+          onClick={() => agent.showCanvas('tables')}
+        >
           {t.agent.canvas.tabs.tables}
         </Button>
         <LinkButton href={`/app/invitations/${ev.id}/seating`}>{T.open}</LinkButton>
@@ -1408,11 +1443,21 @@ function ArrangeCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'arrang
         live && asked.status !== 'asking' && !preview?.done ? (
           <>
             {asked.status === 'error' ? (
-              <Button variant="secondary" size="sm" onClick={() => setAgain((v) => v + 1)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                onClick={() => setAgain((v) => v + 1)}
+              >
                 {A.card.retry}
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={() => agent.decline(entry.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:min-h-11"
+              onClick={() => agent.decline(entry.id)}
+            >
               {t.common.close}
             </Button>
           </>

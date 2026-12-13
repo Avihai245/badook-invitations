@@ -267,6 +267,10 @@ test.describe('the smart agent', () => {
     await approve(page, 'publish');
     await done(page, 'publish');
     await expect(card(page, 'publish')).toContainText('ההזמנה באוויר');
+    // done, the card keeps what it did (the first publishing), not the event's state since
+    await expect(card(page, 'publish').getByRole('heading')).toHaveText('פרסום ההזמנה');
+    await expect(card(page, 'publish')).not.toContainText('אין שינויים חדשים');
+    await expect(card(page, 'publish')).not.toContainText('השינויים שבטיוטה');
     await expect(page.getByTestId('agent-status')).toContainText('באוויר');
     expect(
       (await sql<{ status: string }>(`select status from invitations where id = $1`, [id]))[0]!.status,

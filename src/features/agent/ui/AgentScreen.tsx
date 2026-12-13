@@ -165,13 +165,14 @@ function Screen({ persist }: { persist: boolean }) {
           <IconButton
             label={A.top.newChat}
             tooltip
+            className="pointer-coarse:size-11"
             onClick={() => setConfirmNew(true)}
             data-testid="agent-new-chat"
           >
             <MessageSquarePlus />
           </IconButton>
         ) : null}
-        <IconButton label={A.top.help} tooltip onClick={() => openHelp()}>
+        <IconButton label={A.top.help} tooltip className="pointer-coarse:size-11" onClick={() => openHelp()}>
           <CircleHelp />
         </IconButton>
       </header>
