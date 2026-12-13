@@ -5,6 +5,9 @@ import { useId } from 'react';
 import { cn } from '@/components/app';
 import { FONT_LIBRARY } from '../../fonts/library';
 
+/** Whether a font pair is one of the shared library's (not the template's own). */
+export const isLibraryFont = (id: string) => FONT_LIBRARY.some((p) => p.id === id);
+
 /**
  * The font library after the template's own pairs ("More fonts"): each pair's name written in its
  * display faces — Hebrew and English.
@@ -39,7 +42,10 @@ export function LibraryFontPairs({
             <button
               key={pair.id}
               type="button"
-              {...(mode === 'radio' ? { role: 'radio', 'aria-checked': on } : { 'aria-pressed': on })}
+              {...(mode === 'radio'
+                ? // inside the editor's radio group: one Tab stop, the arrows move (rovingKeyDown)
+                  { role: 'radio', 'aria-checked': on, 'data-roving-item': '', tabIndex: on ? 0 : -1 }
+                : { 'aria-pressed': on })}
               onClick={() => onSelect(pair.id)}
               data-font-pair={pair.id}
               className={cn(

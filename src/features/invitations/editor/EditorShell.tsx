@@ -125,7 +125,11 @@ export function EditorShell({
   const controls = useMemo(
     () => ({
       highlight,
-      replay,
+      // the opening, played again; on a phone the editor shows the preview for it, as for a section
+      replay: () => {
+        setMobileView('preview');
+        replay();
+      },
       // a section's motion, played in the phone; on a phone the editor shows the preview for it
       play: (path: string, ms: number, options?: { show?: boolean }) => {
         if (options?.show !== false) setMobileView('preview');

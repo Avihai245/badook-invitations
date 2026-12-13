@@ -12,6 +12,7 @@ import {
   Select,
   SwatchGroup,
   cn,
+  rovingKeyDown,
   useToast,
 } from '@/components/app';
 import { StudioPanel } from '@/features/art-direction/ui/StudioPanel';
@@ -49,7 +50,7 @@ import {
   hostsText,
   usePreviewControls,
 } from '../fields/fields';
-import { LibraryFontPairs } from '../fields/font-library';
+import { LibraryFontPairs, isLibraryFont } from '../fields/font-library';
 import { AUDIO_TYPES, UploadTile, useUploader } from '../fields/media';
 import { useEditor, type PanelId } from '../state/EditorProvider';
 import { FontSuggestions, OpeningPicker, PhotoPaletteCard, ScenePanel, StylePanel } from './DesignCinematic';
@@ -321,8 +322,14 @@ function FontsPanel() {
       <FontSuggestions />
       <PanelCard>
         <FieldFrame path="theme.fontPairId" label={e.names.fonts}>
-          <div role="radiogroup" aria-label={e.names.fonts} className="flex flex-col gap-2">
-            {template.fontPairs.map((pair) => {
+          {/* one Tab stop; the arrows move between the pairs (and pick them), as in any radio group */}
+          <div
+            role="radiogroup"
+            aria-label={e.names.fonts}
+            className="flex flex-col gap-2"
+            onKeyDown={rovingKeyDown}
+          >
+            {template.fontPairs.map((pair, index) => {
               const on = doc.theme.fontPairId === pair.id;
               return (
                 <button
@@ -330,6 +337,15 @@ function FontsPanel() {
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  data-roving-item=""
+                  tabIndex={
+                    on ||
+                    (index === 0 &&
+                      !isLibraryFont(doc.theme.fontPairId) &&
+                      !template.fontPairs.some((p) => p.id === doc.theme.fontPairId))
+                      ? 0
+                      : -1
+                  }
                   onClick={() => update('theme.fontPairId', pair.id, null)}
                   className={cn(
                     'flex items-center justify-between gap-3 rounded-card border bg-surface px-3 py-3 text-start',
