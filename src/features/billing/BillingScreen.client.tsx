@@ -343,7 +343,8 @@ export function BillingScreen({
     // nothing left to cancel (canceled meanwhile, or its time is up): the page shows how it stands
     if (res.body?.code === 'nothing_to_cancel') return router.refresh();
     if (!res.ok) return toast({ title: b.errors.server, variant: 'danger' });
-    toast({ title: fmt(b.cancel.done, { date: renews }), variant: 'success' });
+    // after a failed charge the period was never paid for: canceling ends the plan now
+    toast({ title: pastDue ? b.cancel.doneNow : fmt(b.cancel.done, { date: renews }), variant: 'success' });
     router.refresh();
   };
 
@@ -778,7 +779,7 @@ export function BillingScreen({
           onOpenChange={(open) => !open && setConfirmCancel(false)}
           returnFocus={opener}
           title={b.cancel.title}
-          description={fmt(b.cancel.body, { date: renews })}
+          description={pastDue ? b.cancel.bodyNow : fmt(b.cancel.body, { date: renews })}
           closeLabel={t.common.close}
           footer={
             <>

@@ -328,6 +328,23 @@ describe('billing screen: closing a dialog gives the focus back to its button', 
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it('after a failed charge, the cancel dialog says the plan ends now, not "active until" a past date', async () => {
+    // renewed 2 days ago and the charge failed: still in force for the grace days
+    render(
+      inUi(
+        'en',
+        <BillingScreen
+          data={proPage({ planStatus: 'past_due', planRenewsAt: new Date(NOW - 2 * DAY).toISOString() })}
+          status={null}
+        />,
+      ),
+    );
+    press(screen.getByRole('button', { name: 'Cancel subscription' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('moves to the free plan right away');
+    expect(dialog.textContent).not.toContain('stays active until');
+  });
+
   it('opened from “Move to Free”: back there', async () => {
     render(inUi('en', <BillingScreen data={proPage()} status={null} />));
     const opener = screen.getByRole('button', { name: 'Move to Free' });

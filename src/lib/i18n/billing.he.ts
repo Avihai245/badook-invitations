@@ -60,6 +60,10 @@ export const billingHe = {
     confirm: 'ביטול המנוי',
     keep: 'השארת המנוי',
     done: 'המנוי בוטל. החבילה פעילה עד {date}.',
+    /** canceling after a charge that didn't go through: nothing was paid for this period, so it ends now */
+    bodyNow:
+      'לא יהיו חיובים נוספים. החיוב האחרון לא עבר, ולכן החשבון יעבור לחבילה החינמית מיד. הזמנות שכבר פורסמו ימשיכו לעבוד.',
+    doneNow: 'המנוי בוטל. החשבון עבר לחבילה החינמית.',
   },
   packs: {
     title: 'קרדיטים להודעות וואטסאפ',

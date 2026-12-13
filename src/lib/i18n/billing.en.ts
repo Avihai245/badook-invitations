@@ -61,6 +61,9 @@ export const billingEn: typeof billingHe = {
     confirm: 'Cancel subscription',
     keep: 'Keep my plan',
     done: 'Your subscription was canceled. The plan is active until {date}.',
+    bodyNow:
+      'There will be no more charges. The last charge didn’t go through, so your account moves to the free plan right away. Published invitations keep working.',
+    doneNow: 'Your subscription was canceled. Your account is on the free plan.',
   },
   packs: {
     title: 'Credits for WhatsApp messages',
