@@ -72,7 +72,7 @@ export const planningBudgetHe = {
   /** the screen's "how it works", for a first visit (closed: remembered for this event) */
   intro: {
     title: 'איך עובד התקציב — בשלושה צעדים',
-    plan: 'מה תכננתם: כבר חילקנו את התקציב לקטגוריות. אפשר לשנות כל סכום.',
+    plan: 'מה תכננתם: לכל קטגוריה סכום מתוכנן מתוך התקציב. קובעים ומשנים אותו בכל רגע.',
     close: 'מה סגרתם: הצעת מחיר או ספק שסגרתם — מוסיפים כהוצאה בקטגוריה שלה.',
     pay: 'מה שילמתם: מקדמות ותשלומים, וסימון כששולם. נזכיר לפני כל תשלום.',
   },
@@ -89,6 +89,8 @@ export const planningBudgetHe = {
     nothing: 'עוד לא נסגר כלום',
     open: 'פתיחת הקטגוריה {name}',
     meter: '{name}: {percent} מהמתוכנן',
+    unplanned: 'לא תוכנן',
+    unplannedMeter: '{name}: יש הוצאות ואין סכום מתוכנן',
   },
   upcoming: {
     title: 'התשלומים הבאים',
@@ -216,7 +218,7 @@ export const planningBudgetHe = {
       per_guest: 'מחיר לאורח',
       per_table: 'מחיר לשולחן',
     },
-    childPrice: 'מחיר לכל ילד (אם שונה)',
+    childPrice: 'מחיר לכל ילד (ריק: בלי עלות לילדים)',
     follows: 'מחושב לפי {numbers}',
     notFollowingGuests: 'התקציב לא עוקב אחרי רשימת המוזמנים, אז אלה המספרים שהזנתם.',
     notFollowingSeating: 'מספר השולחנות הוא מה שהזנתם, לא מה שבסידור השולחנות.',

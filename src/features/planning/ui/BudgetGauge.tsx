@@ -313,7 +313,18 @@ export function BudgetGauge({
  * A small half circle for one share (a category's committed against its plan): the zone's color, the
  * percent under it. Springs in like the big one; its meaning is in its label and text, not the color.
  */
-export function MiniGauge({ ratio, label, className }: { ratio: number; label: string; className?: string }) {
+/** `text`: what the gauge says instead of a percentage (a category with nothing planned has no share). */
+export function MiniGauge({
+  ratio,
+  label,
+  text,
+  className,
+}: {
+  ratio: number;
+  label: string;
+  text?: string;
+  className?: string;
+}) {
   const { dir, number } = useUi();
   const rtl = dir === 'rtl';
   const value = useSpring(Math.max(0, Math.min(GAUGE_MAX, ratio)));
@@ -330,7 +341,7 @@ export function MiniGauge({ ratio, label, className }: { ratio: number; label: s
       aria-valuemin={0}
       aria-valuemax={130}
       aria-valuenow={Math.min(percent, 130)}
-      aria-valuetext={`${number(percent)}%`}
+      aria-valuetext={text ?? `${number(percent)}%`}
       className={cn('relative shrink-0', className)}
       style={{ width: w }}
       data-zone={zone}
@@ -364,7 +375,7 @@ export function MiniGauge({ ratio, label, className }: { ratio: number; label: s
         className="absolute inset-x-0 bottom-0 text-center text-[12px] leading-none font-bold"
         aria-hidden
       >
-        {number(percent)}%
+        {text ?? `${number(percent)}%`}
       </span>
     </div>
   );

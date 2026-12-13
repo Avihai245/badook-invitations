@@ -388,10 +388,15 @@ export function CategoryGauges({
                   over > 0 ? 'border-danger-line' : 'border-line',
                 )}
               >
-                <MiniGauge
-                  ratio={ratio}
-                  label={fmt(C.meter, { name, percent: `${number(Math.round(ratio * 100))}%` })}
-                />
+                {r.totals.planned > 0 || r.totals.committed <= 0 ? (
+                  <MiniGauge
+                    ratio={ratio}
+                    label={fmt(C.meter, { name, percent: `${number(Math.round(ratio * 100))}%` })}
+                  />
+                ) : (
+                  // spent with nothing planned: the gauge is full, but there is no share to give
+                  <MiniGauge ratio={ratio} label={fmt(C.unplannedMeter, { name })} text={C.unplanned} />
+                )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-bold">{name}</span>
                   <span className="mt-0.5 block text-[12.5px] text-muted">
