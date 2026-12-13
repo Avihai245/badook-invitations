@@ -6,8 +6,8 @@ import type { DueRenewal } from '@/features/billing/server/billing';
 // Does cancelling really stop the billing? What cancelPlan does for an account billed through Tranzila
 // (we charge its stored token ourselves) and through PayPlus (its own monthly charge, stopped at PayPlus),
 // what happens when PayPlus will not stop it, a second cancel, a plan whose time is already up, and —
-// pinned as they are today, not as
-// they should be — the two places where a cancel is not the end of it (see the DEFECT / DECISION tests).
+// pinned as they are today, not as they should be — the two places where a cancel is not the end of it
+// (see the DEFECT / DECISION tests).
 // The Tranzila side of "a canceled plan is never charged" is the database's rule: tests/db/billing-cancel.test.ts.
 
 vi.mock('server-only', () => ({}));
