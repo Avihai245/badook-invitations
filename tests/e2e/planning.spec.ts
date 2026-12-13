@@ -168,10 +168,10 @@ test('deleting a ready-made task: Undo brings it back with its template link; wi
   const [first, second, third] = ready;
   expect(first!.title).toBeNull();
   await remove(first!.id);
-  await expect(page.getByText('המשימה נמחקה')).toBeVisible();
+  await expect(page.getByText('המשימה נמחקה').first()).toBeVisible();
   await page.getByRole('button', { name: 'ביטול', exact: true }).click();
   await expect(row(first!.id)).toBeVisible();
-  await expect(page.getByText('המשימה הוחזרה')).toBeVisible();
+  await expect(page.getByText('המשימה הוחזרה').first()).toBeVisible();
   await page.waitForTimeout(7_000);
   expect(await stored(first!.id)).toEqual(first);
   await page.reload();
@@ -191,7 +191,8 @@ test('deleting a ready-made task: Undo brings it back with its template link; wi
   await remove(third!.id);
   await navTo(page, 'budget');
   await expect(navItem(page, 'budget')).toHaveAttribute('aria-current', 'page');
-  await expect.poll(() => stored(third!.id), { timeout: 10_000 }).toBeNull();
+  // sent as the tasks screen went away, not when its window would have run out
+  await expect.poll(() => stored(third!.id), { timeout: 3_000 }).toBeNull();
 });
 
 test('a system task ticks itself when the invitation is published, and its button goes to the place', async ({
