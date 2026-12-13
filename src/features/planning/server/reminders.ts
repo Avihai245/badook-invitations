@@ -123,7 +123,8 @@ export async function sendPlanReminders(
           title: due.hosts ? hostsLine(due.hosts, due.defaultLocale ?? 'he') : t.eventTypes[item.eventType],
           tasks,
           payments,
-          url: `${env.INVITES_PUBLIC_BASE_URL}/app/invitations/${due.id}/plan`,
+          // the tasks screen: /plan itself leads to the event home once the plan exists
+          url: `${env.INVITES_PUBLIC_BASE_URL}/app/invitations/${due.id}/plan/tasks`,
           brand: env.INVITES_BRAND_NAME,
         }),
       });

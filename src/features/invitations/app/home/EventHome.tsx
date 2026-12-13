@@ -67,8 +67,7 @@ export function EventHome({
       track('event_enter', { invitationId: id, props: { via: 'redirect' } });
     if (url.searchParams.has('via')) {
       url.searchParams.delete('via');
-      // a null state keeps Next's router in step, so a refresh doesn't bring ?via back
-      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     }
     track('home_view', {
       invitationId: id,
