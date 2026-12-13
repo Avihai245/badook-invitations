@@ -173,14 +173,14 @@ describe('length caps', () => {
     );
   });
 
-  it('monogram: at most maxGlyphs visible glyphs (spaces ignored)', () => {
-    const doc = wedding(); // sahar-bordeaux: maxGlyphs 3
-    doc.cover.monogram = { he: 'נ & א', en: 'NOAI' };
+  it('monogram: up to 12 visible glyphs on any design (spaces ignored)', () => {
+    const doc = wedding(); // sahar-bordeaux: a seal made for 3, but a longer line takes two
+    doc.cover.monogram = { he: 'איתן חוגג 13', en: 'EITAN TURNS 13 TODAY' };
     expect(check(doc).errors).toEqual([
       expect.objectContaining({
         path: 'cover.monogram.en',
         code: 'monogram_too_long',
-        params: { max: 3, locale: 'en' },
+        params: { max: 12, locale: 'en' },
       }),
     ]);
   });
@@ -340,7 +340,7 @@ describe('switched off: what is off never shows, so nothing in it is checked', (
   it('no cover → its monogram, hint and seal color are not checked', () => {
     const doc = wedding();
     doc.cover.enabled = false;
-    doc.cover.monogram = { he: 'נועה ואיתי לוי', en: '' };
+    doc.cover.monogram = { he: 'נועה ואיתי לוי־כהן', en: '' };
     doc.cover.hint = { he: 'לחצו', en: '' };
     doc.cover.sealColor = '#123456';
     expect(brief(check(doc).issues)).toEqual([]);

@@ -11,7 +11,7 @@ import { findFontPair } from '../fonts/library';
 import { validVtt } from '../lib/captions';
 import { contrastRatio } from '../lib/contrast';
 import { cappedLength } from '../lib/l10n';
-import { visibleGlyphCount } from '../lib/text';
+import { monogramCap, visibleGlyphCount } from '../lib/text';
 import { isHttpsUrl } from '../lib/urls';
 import { parseVideoLink } from '../lib/video-links';
 import { safeMigrateDocument } from './migrate';
@@ -495,7 +495,7 @@ export function validateDocument(
         continue;
       }
       if (f.field === 'cover.monogram') {
-        const max = template.cover.overlay.text.maxGlyphs;
+        const max = monogramCap(template.cover.overlay.text.maxGlyphs);
         if (template.cover.overlay.kind !== 'none' && visibleGlyphCount(text, locale) > max)
           add({
             path: `${f.path}.${locale}`,

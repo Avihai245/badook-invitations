@@ -3,12 +3,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { TemplateManifest } from '../../contracts/types';
 import { mixHex } from '../../lib/contrast';
+import { MONOGRAM_MAX_GLYPHS, monogramLines } from '../../lib/text';
 import { INK, inkWidth } from './ink';
 import { textDir, type Variant } from './localized';
 
 type Effect = TemplateManifest['cover']['overlay']['text']['effect'];
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/** Line height of a two-line monogram, in ems. */
+const LEADING = 1.05;
 
 /**
  * The host's monogram drawn over the blank overlay PNG (§5 "Cover overlay rendering"): SVG text in the
@@ -18,6 +22,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
  * lightened 22% when the overlay is recolored), `foil` (a gold sheen that sweeps once when opened)
  * and `print` (flat ink at 0.9 with a little paper roughness). A monogram in several languages ("נ&א"
  * / "N&I") draws each one, fitted on its own; the page's language shows (invitation.css `[data-lg]`).
+ * A long one on a seal ("איתן חוגג 13") takes two even lines (monogramLines), each fitted.
  */
 export function Monogram({
   variants,
@@ -41,8 +46,16 @@ export function Monogram({
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const W = wide ? 220 : 100;
   const H = 100;
+  // a ticket's text is one line; a seal's longer text, two
+  const linesOf = (text: string) => monogramLines(text, undefined, wide ? MONOGRAM_MAX_GLYPHS : 6);
+  // two lines also fit the seal's height
+  const tall = (lines: number) => (lines > 1 ? (H * 0.62) / (lines * LEADING) : Infinity);
   // A first guess by glyph count (the server has no fonts to measure); refined after mount.
-  const guess = (text: string) => Math.min(wide ? 40 : 38, ((W * 0.58) / ([...text].length || 1)) * 1.7);
+  const guess = (text: string) => {
+    const lines = linesOf(text);
+    const longest = Math.max(1, ...lines.map((l) => [...l].length));
+    return Math.min(wide ? 40 : 38, ((W * 0.58) / longest) * 1.7, tall(lines.length));
+  };
   const [sizes, setSizes] = useState<Record<string, number>>({});
   const refs = useRef(new Map<string, SVGTextElement>());
   const sweep = useRef<SVGAnimateElement>(null);
@@ -55,15 +68,17 @@ export function Monogram({
       if (!live) return;
       const next: Record<string, number> = {};
       for (const [text, el] of refs.current) {
-        const width = el.getComputedTextLength();
+        const lines = linesOf(text);
+        // the widest line (each is its own tspan)
+        const width = Math.max(0, ...[...el.querySelectorAll('tspan')].map((t) => t.getComputedTextLength()));
         const current = Number(el.getAttribute('font-size')) || guess(text);
         if (width <= 0) continue;
         let size = (current * (W * 0.58)) / width;
         // a script's swashes reach past its letters' width (a Cyrillic stand-in's more than most):
         // they may, as far as the seal's edge
-        const ink = inkWidth(el, text, current);
+        const ink = Math.max(0, ...lines.map((l) => inkWidth(el, l, current)));
         if (ink > 0) size = Math.min(size, (current * (W * INK)) / ink);
-        next[text] = Math.min(wide ? 44 : 42, size);
+        next[text] = Math.min(wide ? 44 : 42, size, tall(lines.length));
       }
       if (Object.keys(next).length) setSizes((s) => ({ ...s, ...next }));
     };
@@ -88,45 +103,37 @@ export function Monogram({
       : color;
   const draw = (text: string) => {
     const style: CSSProperties = { fontFamily: 'var(--f-monogram)', direction: textDir(text) };
-    const at = {
-      x: W / 2,
-      y: H / 2,
-      dy: '.35em',
-      textAnchor: 'middle' as const,
-      fontSize: sizes[text] ?? guess(text),
-      style,
-    };
+    const lines = linesOf(text);
+    const fontSize = sizes[text] ?? guess(text);
+    const step = fontSize * LEADING;
+    const top = H / 2 - ((lines.length - 1) * step) / 2;
+    // each line its own centred tspan; a light or a shadow copy is the same, moved by (dx, dy)
+    const body = (dx = 0, dy = 0) =>
+      lines.map((line, i) => (
+        <tspan key={i} x={W / 2 + dx} y={top + i * step + dy} dy=".35em">
+          {line}
+        </tspan>
+      ));
+    const at = { textAnchor: 'middle' as const, fontSize, style };
     return (
       <>
         {effect === 'emboss' ? (
           <>
-            <text
-              {...at}
-              x={at.x - 0.7}
-              y={at.y - 0.7}
-              fill="rgba(255,255,255,.4)"
-              filter={`url(#soft${uid})`}
-            >
-              {text}
+            <text {...at} fill="rgba(255,255,255,.4)" filter={`url(#soft${uid})`}>
+              {body(-0.7, -0.7)}
             </text>
-            <text {...at} x={at.x + 0.9} y={at.y + 0.9} fill="rgba(0,0,0,.35)" filter={`url(#soft${uid})`}>
-              {text}
+            <text {...at} fill="rgba(0,0,0,.35)" filter={`url(#soft${uid})`}>
+              {body(0.9, 0.9)}
             </text>
           </>
         ) : null}
         {effect === 'deboss' ? (
           <>
-            <text {...at} x={at.x - 0.7} y={at.y - 0.7} fill="rgba(0,0,0,.35)" filter={`url(#soft${uid})`}>
-              {text}
+            <text {...at} fill="rgba(0,0,0,.35)" filter={`url(#soft${uid})`}>
+              {body(-0.7, -0.7)}
             </text>
-            <text
-              {...at}
-              x={at.x + 0.7}
-              y={at.y + 0.7}
-              fill="rgba(255,255,255,.45)"
-              filter={`url(#soft${uid})`}
-            >
-              {text}
+            <text {...at} fill="rgba(255,255,255,.45)" filter={`url(#soft${uid})`}>
+              {body(0.7, 0.7)}
             </text>
           </>
         ) : null}
@@ -140,7 +147,7 @@ export function Monogram({
           opacity={effect === 'print' ? 0.9 : 1}
           filter={effect === 'print' ? `url(#prn${uid})` : undefined}
         >
-          {text}
+          {body()}
         </text>
       </>
     );

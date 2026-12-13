@@ -30,7 +30,7 @@ import {
 import { fontStack } from '../../fonts';
 import { contrastRatio } from '../../lib/contrast';
 import { LOCALE_INFO } from '../../lib/locales';
-import { visibleGlyphCount } from '../../lib/text';
+import { monogramCap, visibleGlyphCount } from '../../lib/text';
 import { timezoneOptions } from '../../lib/timezones';
 import { templateFileUrl, withStartAt } from '../../renderer/assets';
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
@@ -103,7 +103,7 @@ function CoverPanel() {
   const c = e.f.cover;
   const { replay } = usePreviewControls();
   const overlay = template.cover.overlay;
-  const max = overlay.text.maxGlyphs;
+  const max = monogramCap(overlay.text.maxGlyphs);
   return (
     <>
       <PanelCard>

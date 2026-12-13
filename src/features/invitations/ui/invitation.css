@@ -919,7 +919,9 @@ a {
 .co-mono {
   font-family: var(--f-monogram);
   line-height: 1;
-  white-space: nowrap;
+  /* a long monogram comes in two lines (monogramLines): kept as they are, centred */
+  white-space: pre;
+  text-align: center;
 }
 .co.opening :is(.cover-hint, .co-scroll) {
   animation: none;

@@ -12,7 +12,7 @@ import {
 } from 'react';
 import type { Locale } from '../../contracts/types';
 import { LOCALE_INFO } from '../../lib/locales';
-import { graphemes, visibleGlyphCount } from '../../lib/text';
+import { graphemes, monogramLines, visibleGlyphCount } from '../../lib/text';
 import { INK, inkWidth } from './ink';
 import { textDir, type Variant } from './localized';
 
@@ -35,14 +35,12 @@ const seal = (pct: number, mix: '#fff' | '#000') => `color-mix(in srgb, var(--in
 /**
  * Lines and font size for the cover text in `width` viewBox units. Up to 3 glyphs (initials, "N&I")
  * keep the design's size; longer text ("DANA 30", a name) shrinks to fit — on two lines, split at
- * its last space, where the art is tall enough (`twoLines`). An estimate by glyph count: the text is
- * drawn before its font is measurable.
+ * the space that keeps them even (monogramLines), where the art is tall enough (`twoLines`). An
+ * estimate by glyph count: the text is drawn before its font is measurable.
  */
 function fitText(text: string, locale: Locale, base: number, width: number, twoLines: boolean) {
   if (visibleGlyphCount(text, locale) <= 3) return { lines: [text], size: base };
-  const cut = text.trim().lastIndexOf(' ');
-  const lines =
-    twoLines && cut > 0 ? [text.trim().slice(0, cut).trim(), text.trim().slice(cut + 1)] : [text.trim()];
+  const lines = twoLines ? monogramLines(text, locale, 3) : [text.trim()];
   const em = EM[LOCALE_INFO[locale].script]; // average advance of a display face's capitals / letters
   const longest = Math.max(...lines.map((l) => graphemes(l, locale).length));
   const size = Math.min(base * (lines.length > 1 ? 0.8 : 1), width / (longest * em));
