@@ -66,6 +66,8 @@ export function QuickAddVendor({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      // a stray tap on the dimmed page doesn't throw away what was typed
+      keepOnOutside
       title={Q.title}
       description={Q.description}
       closeLabel={t.planning.common.close}

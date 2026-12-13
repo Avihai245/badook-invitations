@@ -69,7 +69,7 @@ export function VendorCard({
           aria-label={fmt(C.open, { name: vendor.name })}
           className="min-h-11 min-w-0 flex-1 rounded-btn px-2 py-1.5 text-start hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus"
         >
-          <span className="line-clamp-2 block text-[14.5px] leading-snug font-semibold break-words text-ink">
+          <span className="line-clamp-2 text-[14.5px] leading-snug font-semibold break-words text-ink">
             {vendor.name}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">

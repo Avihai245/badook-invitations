@@ -62,10 +62,10 @@ const collision: CollisionDetection = (args) => {
 export function VendorBoard(props: BoardProps) {
   return (
     <>
-      <div data-testid="vendors-columns" className="hidden lg:block">
+      <div data-testid="vendors-columns" className="hidden xl:block">
         <Columns {...props} />
       </div>
-      <div data-testid="vendors-groups" className="lg:hidden">
+      <div data-testid="vendors-groups" className="xl:hidden">
         <Groups {...props} />
       </div>
     </>
@@ -132,8 +132,8 @@ function Columns({
         className={cn(
           'grid items-start gap-3',
           filter === 'all'
-            ? 'lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,0.8fr)]'
-            : 'max-w-[520px] lg:grid-cols-1',
+            ? 'xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,0.8fr)]'
+            : 'max-w-[520px] xl:grid-cols-1',
         )}
       >
         {columns.map((status) => {

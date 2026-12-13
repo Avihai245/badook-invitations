@@ -375,6 +375,22 @@ describe('what is missing', () => {
     await waitFor(() => expect(list().getAllByText('קייטרינג הים')).toHaveLength(1));
   });
 
+  it('a tap on the dimmed page keeps the form and what was typed', async () => {
+    mount(makeView(raw()));
+    fireEvent.click(screen.getAllByRole('button', { name: T.add })[0]!);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(new RegExp(T.quick.name)), {
+      target: { value: 'צלם אחד' },
+    });
+    fireEvent.pointerDown(document.body);
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(document.body);
+    const still = screen.getByRole('dialog');
+    expect((within(still).getByLabelText(new RegExp(T.quick.name)) as HTMLInputElement).value).toBe(
+      'צלם אחד',
+    );
+  });
+
   it('a vendor that could not be saved is taken off again, with a message', async () => {
     mount(makeView(raw()));
     fakeServer();

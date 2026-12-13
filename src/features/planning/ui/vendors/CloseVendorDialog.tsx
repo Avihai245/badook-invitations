@@ -219,6 +219,8 @@ function Body({
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
+      // the payment rows the host filled in aren't lost to a stray tap outside
+      keepOnOutside
       title={K.title}
       description={fmt(K.description, { name: vendor.name })}
       closeLabel={t.planning.common.close}

@@ -26,7 +26,8 @@ export function MissingCard({ rows, onAdd }: { rows: MissingRow[]; onAdd: (categ
             {M.allClosed}
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          // one column on a phone: an implicit auto column grows to the longest name and widens the page
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((row) => {
               const name = t.planning.categories[row.category];
               const open = row.inProgress.length;
