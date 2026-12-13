@@ -376,7 +376,10 @@ export function SeatingCanvas({
         onPointerUp={(e) => finish(e, false)}
         onPointerCancel={(e) => finish(e, true)}
         onDoubleClick={(e) => {
-          const id = (e.target as Element).closest<SVGGElement>('[data-table-id]')?.dataset.tableId;
+          // the map holds the pointer while pressed (setPointerCapture), so the browser aims the
+          // click at the map itself: the table is the one under the pointer
+          const under = document.elementFromPoint(e.clientX, e.clientY) ?? (e.target as Element);
+          const id = under.closest<SVGGElement>('[data-table-id]')?.dataset.tableId;
           if (id) onOpenTable(id);
         }}
       >

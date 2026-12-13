@@ -370,7 +370,11 @@ export const seatingEn: SeatingDict = {
     tooMany: 'More than the seats left',
   },
   blocked: {
-    full: 'Table {number} has {free} seats left, and {name} are {needed}. Pick another table or add seats.',
+    full: {
+      one: 'Table {number} has 1 seat left, and {name} are {needed}. Pick another table or add seats.',
+      other: 'Table {number} has {n} seats left, and {name} are {needed}. Pick another table or add seats.',
+    },
+    fullNone: 'Table {number} is full, and {name} are {needed}. Pick another table or add seats.',
     declined: '{name} said they won’t come.',
     seated: '{name} sit at table {number}',
     moved: '{name} moved to table {number}',

@@ -360,7 +360,11 @@ export const seatingHe = {
     tooMany: 'גדולים מהמקום שנשאר',
   },
   blocked: {
-    full: 'בשולחן {number} נשארו {free} מקומות, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
+    full: {
+      one: 'בשולחן {number} נשאר מקום אחד, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
+      other: 'בשולחן {number} נשארו {n} מקומות, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
+    },
+    fullNone: 'שולחן {number} מלא, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
     declined: '{name} הודיעו שלא יגיעו.',
     seated: '{name} יושבים בשולחן {number}',
     moved: '{name} עברו לשולחן {number}',

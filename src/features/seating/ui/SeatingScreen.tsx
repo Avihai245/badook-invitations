@@ -85,6 +85,9 @@ type DialogState =
 
 type Drag = { unitId: string; x: number; y: number; over: { tableId: string; ok: boolean } | null };
 
+/** One toast for seating people: the next one takes its place, so a run of drops doesn't pile toasts over the map. */
+const SEAT_TOAST = 'seating-seat';
+
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
@@ -330,9 +333,11 @@ export function SeatingScreen({
     update(() => r.plan);
     select([r.id]);
   };
-  const patchTable = (tableId: string, patch: TablePatch) => {
+  const patchTable = (tableId: string, patch: TablePatch, leaving = false) => {
     const r = updateTable(plan, byId, tableId, patch);
     if (!r.ok) {
+      // typed in a panel that is closing: the refusal is not the next table's to show
+      if (leaving) return;
       setTableError(
         r.reason === 'number_taken'
           ? fmt(s.inspector.numberTaken, { number: r.number })
@@ -397,18 +402,19 @@ export function SeatingScreen({
     const check = canSeat(plan, byId, unitId, tableId);
     const unit = byId.get(unitId);
     if (!check.ok) {
-      if (check.reason === 'full')
+      if (check.reason === 'full') {
+        const vars = { number: check.table.number, name: unit?.name ?? '', needed: check.needed };
         toast({
+          id: SEAT_TOAST,
           variant: 'danger',
-          title: fmt(s.blocked.full, {
-            number: check.table.number,
-            free: check.free,
-            name: unit?.name ?? '',
-            needed: check.needed,
-          }),
+          title: check.free > 0 ? plural(s.blocked.full, check.free, vars) : fmt(s.blocked.fullNone, vars),
         });
-      else if (check.reason === 'declined')
-        toast({ variant: 'danger', title: fmt(s.blocked.declined, { name: unit?.name ?? '' }) });
+      } else if (check.reason === 'declined')
+        toast({
+          id: SEAT_TOAST,
+          variant: 'danger',
+          title: fmt(s.blocked.declined, { name: unit?.name ?? '' }),
+        });
       return false;
     }
     const moved = !!plan.assignments[unitId] && plan.assignments[unitId]!.tableId !== tableId;
@@ -417,6 +423,7 @@ export function SeatingScreen({
     dayTools.guard(fn, () => {
       update(fn);
       toast({
+        id: SEAT_TOAST,
         variant: 'success',
         title: fmt(moved ? s.blocked.moved : s.blocked.seated, {
           name: unit?.name ?? '',
@@ -1045,13 +1052,14 @@ export function SeatingScreen({
               ) : null}
               {selectedTable ? (
                 <TableInspector
+                  key={selectedTable.id}
                   table={selectedTable}
                   seated={taken.get(selectedTable.id) ?? 0}
                   people={unitsAt(plan, selectedTable.id).flatMap((uid) =>
                     byId.get(uid) ? [byId.get(uid)!] : [],
                   )}
                   error={tableError}
-                  onPatch={(patch) => patchTable(selectedTable.id, patch)}
+                  onPatch={(patch, leaving) => patchTable(selectedTable.id, patch, leaving)}
                   onDuplicate={() => {
                     const r = duplicateTable(plan, selectedTable.id);
                     if (!r) return;
@@ -1065,6 +1073,7 @@ export function SeatingScreen({
                 />
               ) : selectedLandmark ? (
                 <LandmarkInspector
+                  key={selectedLandmark.id}
                   landmark={selectedLandmark}
                   onPatch={(patch) =>
                     update(

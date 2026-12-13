@@ -1,7 +1,7 @@
 'use client';
 
 import { Copy, Lock, LockOpen, Minus, Plus, RotateCcw, RotateCw, Trash2, UserPlus, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Hint, IconButton, Input, Segmented, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import {
@@ -14,6 +14,24 @@ import {
   type Zone,
 } from '../model';
 import type { TablePatch } from '../plan';
+
+/**
+ * What was typed and not saved yet is saved when the field goes away. The map takes the selection on
+ * a press, before the field's blur: without this, typing and then clicking another table or the
+ * floor lost the words (a panel belongs to one table: it is keyed by it).
+ */
+function useSaveOnLeave(save: () => void) {
+  const dirty = useRef(false);
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(
+    () => () => {
+      if (dirty.current) latest.current();
+    },
+    [],
+  );
+  return dirty;
+}
 
 /** A number field that commits on Enter or when it loses focus (never a half-typed value). */
 function NumberField({
@@ -31,15 +49,25 @@ function NumberField({
   min: number;
   max: number;
   step?: number;
-  onCommit(v: number): void;
+  /** leaving: the panel is closing (moving to another table, or none) */
+  onCommit(v: number, leaving?: boolean): void;
   testId?: string;
   className?: string;
 }) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
-  const commit = () => {
+  const parse = () => {
     const n = Number(text.replace(',', '.'));
-    if (Number.isFinite(n) && n >= min && n <= max && n !== value) onCommit(n);
+    return Number.isFinite(n) && n >= min && n <= max && n !== value ? n : null;
+  };
+  const dirty = useSaveOnLeave(() => {
+    const n = parse();
+    if (n !== null) onCommit(n, true);
+  });
+  const commit = () => {
+    dirty.current = false;
+    const n = parse();
+    if (n !== null) onCommit(n);
     else setText(String(value));
   };
   return (
@@ -53,7 +81,10 @@ function NumberField({
         max={max}
         step={step}
         data-testid={testId}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          dirty.current = true;
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -62,6 +93,57 @@ function NumberField({
           }
         }}
         className="h-9 tabular-nums"
+      />
+    </label>
+  );
+}
+
+/** A name field: saved on Enter, when it loses focus, or when its panel goes away. */
+function LabelField({
+  label,
+  value,
+  placeholder,
+  onCommit,
+  testId,
+  className,
+}: {
+  label: string;
+  value: string | null;
+  placeholder: string;
+  onCommit(v: string): void;
+  testId?: string;
+  className?: string;
+}) {
+  const [text, setText] = useState(value ?? '');
+  useEffect(() => setText(value ?? ''), [value]);
+  const changed = () => text.trim() !== (value ?? '');
+  const dirty = useSaveOnLeave(() => {
+    if (changed()) onCommit(text);
+  });
+  const commit = () => {
+    dirty.current = false;
+    if (changed()) onCommit(text);
+  };
+  return (
+    <label className={cn('flex flex-col gap-1', className)}>
+      <span className="text-[12px] font-semibold text-muted">{label}</span>
+      <Input
+        value={text}
+        maxLength={LIMITS.label}
+        placeholder={placeholder}
+        data-testid={testId}
+        onChange={(e) => {
+          setText(e.target.value);
+          dirty.current = true;
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          }
+        }}
+        className="h-9"
       />
     </label>
   );
@@ -117,7 +199,8 @@ export function TableInspector({
   seated: number;
   people: UnitInfo[];
   error: string | null;
-  onPatch(patch: TablePatch): void;
+  /** leaving: the panel is closing; a refusal then is not shown on the next table's panel */
+  onPatch(patch: TablePatch, leaving?: boolean): void;
   onDuplicate(): void;
   onRemove(): void;
   onAddGuests(): void;
@@ -137,22 +220,17 @@ export function TableInspector({
           value={table.number}
           min={1}
           max={LIMITS.number}
-          onCommit={(n) => onPatch({ number: Math.round(n) })}
+          onCommit={(n, leaving) => onPatch({ number: Math.round(n) }, leaving)}
           testId="table-number"
         />
-        <label className="flex min-w-0 flex-col gap-1">
-          <span className="text-[12px] font-semibold text-muted">{i.label}</span>
-          <Input
-            defaultValue={table.label ?? ''}
-            key={`${table.id}-${table.label ?? ''}`}
-            maxLength={LIMITS.label}
-            placeholder={i.labelPlaceholder}
-            onBlur={(e) =>
-              e.target.value.trim() !== (table.label ?? '') && onPatch({ label: e.target.value })
-            }
-            className="h-9"
-          />
-        </label>
+        <LabelField
+          label={i.label}
+          value={table.label}
+          placeholder={i.labelPlaceholder}
+          onCommit={(label) => onPatch({ label })}
+          testId="table-label"
+          className="min-w-0"
+        />
       </div>
       {error ? (
         <p role="alert" className="mt-1.5 text-[12px] text-danger">
@@ -366,20 +444,13 @@ export function LandmarkInspector({
   const name = landmark.label || s.landmarks[landmark.kind];
   return (
     <Panel title={fmt(i.landmarkTitle, { label: name })} onClose={onClose} testId="landmark-inspector">
-      <label className="flex flex-col gap-1">
-        <span className="text-[12px] font-semibold text-muted">{i.landmarkLabel}</span>
-        <Input
-          defaultValue={landmark.label ?? ''}
-          key={`${landmark.id}-${landmark.label ?? ''}`}
-          maxLength={LIMITS.label}
-          placeholder={s.landmarks[landmark.kind]}
-          onBlur={(e) =>
-            e.target.value.trim() !== (landmark.label ?? '') &&
-            onPatch({ label: e.target.value.trim() || null })
-          }
-          className="h-9"
-        />
-      </label>
+      <LabelField
+        label={i.landmarkLabel}
+        value={landmark.label}
+        placeholder={s.landmarks[landmark.kind]}
+        onCommit={(label) => onPatch({ label: label.trim() || null })}
+        testId="landmark-label"
+      />
       <div className="mt-2 grid grid-cols-2 gap-2">
         <NumberField
           label={i.width}
