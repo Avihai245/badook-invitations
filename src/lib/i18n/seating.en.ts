@@ -595,6 +595,7 @@ export const seatingEn: SeatingDict = {
   },
   toasts: {
     removed: { one: 'Table {number} deleted', other: '{n} items deleted' },
+    removedLandmark: 'The “{name}” marker was deleted',
     undo: 'Undo',
     declinedFreed: { one: '1 seat freed', other: '{n} seats freed' },
     uploaded: 'The hall picture was updated',

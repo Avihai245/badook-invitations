@@ -577,6 +577,7 @@ export const seatingHe = {
   },
   toasts: {
     removed: { one: 'שולחן {number} נמחק', other: '{n} פריטים נמחקו' },
+    removedLandmark: 'הסימון „{name}” נמחק',
     undo: 'ביטול',
     declinedFreed: { one: 'פונה מקום אחד', other: 'פונו {n} מקומות' },
     uploaded: 'תמונת האולם עודכנה',

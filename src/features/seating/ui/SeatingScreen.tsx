@@ -243,7 +243,9 @@ export function SeatingScreen({
   }, []);
 
   // Esc steps back: out of calibrating, then the picked table's panel, then full screen (a dialog
-  // handles its own Esc)
+  // handles its own Esc). Heard first (capture), while the screen is still as the host saw it: a
+  // dialog or the map closing on the same key re-renders this listener before the key reaches it
+  // in the bubble, and one Esc would then also leave full screen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || dialog || isTyping(e.target)) return;
@@ -251,8 +253,8 @@ export function SeatingScreen({
       else if (selection.length) setSelection([]);
       else if (full) setFull(false);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [dialog, calibrating, selection.length, full]);
 
   // full screen: the page behind doesn't scroll
@@ -350,6 +352,7 @@ export function SeatingScreen({
   const removeSelected = (ids: readonly string[]) => {
     if (!ids.length) return;
     const first = plan.tables.find((x) => ids.includes(x.id));
+    const mark = ids.length === 1 ? plan.layout.landmarks.find((m) => m.id === ids[0]) : undefined;
     setSelection([]);
     edit(
       (p) => removeItems(p, new Set(ids)),
@@ -359,7 +362,9 @@ export function SeatingScreen({
           title:
             ids.length === 1 && first
               ? fmt(s.toasts.removed.one, { number: first.number })
-              : plural(s.toasts.removed, ids.length),
+              : mark
+                ? fmt(s.toasts.removedLandmark, { name: mark.label || s.landmarks[mark.kind] })
+                : plural(s.toasts.removed, ids.length),
           action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
         }),
     );

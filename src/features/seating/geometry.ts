@@ -173,6 +173,17 @@ export function planSize(
   return { w: b.width * s, h: b.height * s };
 }
 
+/**
+ * Where a new table or landmark goes: the hall (the plan, or the empty room) and the landmarks marked
+ * in it, even outside its walls. The tables don't widen it, so new ones never creep out of the hall.
+ */
+export function placeArea(plan: Pick<Plan, 'layout'>): Rect {
+  const size = planSize(plan.layout);
+  let box: Rect = { x: 0, y: 0, w: size?.w ?? LIMITS.roomW, h: size?.h ?? LIMITS.roomH };
+  for (const m of plan.layout.landmarks) box = union(box, bounds(m));
+  return box;
+}
+
 /** Everything there is to see: the plan (or an empty room), the tables and the landmarks. */
 export function contentBounds(plan: Pick<Plan, 'layout' | 'tables'>): Rect {
   const size = planSize(plan.layout);
@@ -324,14 +335,30 @@ export function freeSpot(
   size: { w: number; h: number },
   taken: readonly Rect[],
   grid: number,
+  /** the hall and what is in it: a spot inside it when there is one (too small for it: anywhere) */
+  within: Rect | null = null,
 ): Point {
   const step = Math.max(grid, 0.5);
   const fits = (p: Point) => {
     const r = { x: p.x - size.w / 2 - 0.6, y: p.y - size.h / 2 - 0.6, w: size.w + 1.2, h: size.h + 1.2 };
     return taken.every((t) => r.x + r.w <= t.x || t.x + t.w <= r.x || r.y + r.h <= t.y || t.y + t.h <= r.y);
   };
-  const start = snapPoint(near, grid);
-  if (fits(start)) return start;
+  const room = within && size.w <= within.w && size.h <= within.h ? within : null;
+  const inside = (p: Point) =>
+    !room ||
+    (p.x - size.w / 2 >= room.x - 1e-6 &&
+      p.y - size.h / 2 >= room.y - 1e-6 &&
+      p.x + size.w / 2 <= room.x + room.w + 1e-6 &&
+      p.y + size.h / 2 <= room.y + room.h + 1e-6);
+  // what the host is looking at, brought inside the walls
+  const from = room
+    ? {
+        x: Math.min(Math.max(near.x, room.x + size.w / 2), room.x + room.w - size.w / 2),
+        y: Math.min(Math.max(near.y, room.y + size.h / 2), room.y + room.h - size.h / 2),
+      }
+    : near;
+  const start = snapPoint(from, grid);
+  if (inside(start) && fits(start)) return start;
   for (let ring = 1; ring < 60; ring++) {
     for (let i = 0; i < ring * 8; i++) {
       const a = (2 * Math.PI * i) / (ring * 8);
@@ -339,8 +366,9 @@ export function freeSpot(
         { x: start.x + Math.cos(a) * ring * step * 2, y: start.y + Math.sin(a) * ring * step * 2 },
         grid,
       );
-      if (p.x >= 0 && p.y >= 0 && fits(p)) return p;
+      if (p.x >= 0 && p.y >= 0 && inside(p) && fits(p)) return p;
     }
   }
-  return start;
+  // the hall is full: the nearest free spot outside it
+  return room ? freeSpot(near, size, taken, grid, null) : start;
 }
