@@ -751,6 +751,18 @@ describe('Tranzila: the monthly charge', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('no clear answer: the later attempts of that month are not made either', async () => {
+    state.due = [due()];
+    tranzila.answers = [() => answer({}, 504)];
+    const { chargeRenewals } = await billing();
+    const day = 86_400_000;
+    expect(await chargeRenewals(NOW)).toEqual({ paid: 0, failed: 0 });
+    for (const days of [2, 5, 9, 13])
+      expect(await chargeRenewals(NOW + days * day)).toEqual({ paid: 0, failed: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(calls('billing_apply')).toEqual([]);
+  });
+
   it('the daily run makes the monthly charges', async () => {
     state.due = [due()];
     const { reportOverdue } = await billing();

@@ -370,10 +370,10 @@ describe('DECISION (pinned): the stored Tranzila token', () => {
   });
 });
 
-describe('DEFECT (low): the daily run trusts the list it read', () => {
-  it('a plan canceled after the due list was read is still charged in that run', async () => {
-    // billing_renewals_due is the guard (a canceled plan is not in it: tests/db/billing-cancel.test.ts);
-    // chargeRenewals does not look at the account again before it charges the token
+describe('the daily run looks at the account again before it charges', () => {
+  it('a plan canceled after the due list was read is not charged in that run', async () => {
+    // billing_renewals_due is the first guard (a canceled plan is not in it: tests/db/billing-cancel.test.ts);
+    // a run can take minutes, so chargeRenewals reads the account again before it charges the token
     state.account = account({ planStatus: 'canceled', planRenewsAt: at(-1) });
     state.due = [
       {
@@ -390,8 +390,8 @@ describe('DEFECT (low): the daily run trusts the list it read', () => {
       },
     ];
     const { chargeRenewals } = await billing();
-    expect(await chargeRenewals(NOW)).toEqual({ paid: 1, failed: 0 });
-    expect(providerCalls().filter((u) => u.endsWith('/v1/transaction/credit_card/create'))).toHaveLength(1);
-    expect(calls('account_get')).toEqual([]);
+    expect(await chargeRenewals(NOW)).toEqual({ paid: 0, failed: 0 });
+    expect(providerCalls().filter((u) => u.endsWith('/v1/transaction/credit_card/create'))).toHaveLength(0);
+    expect(calls('billing_apply')).toEqual([]);
   });
 });

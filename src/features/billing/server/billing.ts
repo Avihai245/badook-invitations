@@ -584,14 +584,27 @@ export async function tranzilaNotice(fields: Record<string, string>): Promise<{
         error: err instanceof Error ? err.message : String(err),
       }),
     );
-  await settle(checkout, 'paid', {
-    // our own key (a purchase is paid once); Tranzila's transaction id is in the payload
-    eventId: `tranzila:paid:${checkout.id}`,
-    // the purchase that started this monthly plan
-    subscriptionId: isPlan(checkout.product) ? `tranzila:${checkout.id}` : null,
-    customerId: null,
-    payload,
-  });
+  try {
+    await settle(checkout, 'paid', {
+      // our own key (a purchase is paid once); Tranzila's transaction id is in the payload
+      eventId: `tranzila:paid:${checkout.id}`,
+      // the purchase that started this monthly plan
+      subscriptionId: isPlan(checkout.product) ? `tranzila:${checkout.id}` : null,
+      customerId: null,
+      payload,
+    });
+  } catch (err) {
+    // charged, and nothing given: the claim keeps a second notice from charging, so a person settles it
+    await alertSupport('A Tranzila payment went through but the purchase was not completed', {
+      checkout: checkout.id,
+      userId: checkout.userId,
+      product: checkout.product,
+      amount: checkout.amount,
+      transactionId: charge.transactionId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return result('pending');
+  }
   return result('paid');
 }
 
@@ -612,6 +625,17 @@ export interface DueRenewal {
 /** When a declined monthly charge is tried again: days after the renewal date (within the grace days). */
 export const RENEWAL_ATTEMPT_DAYS = [0, 2, 5, 9] as const;
 
+const renewalKey = (due: Pick<DueRenewal, 'userId' | 'planRenewsAt'>, attempt: number) =>
+  `tranzila:renewal:${due.userId}:${due.planRenewsAt}:${attempt}`;
+
+/** This month's remaining attempts, taken: a charge that may have gone through is never made again. */
+async function holdRenewal(due: Pick<DueRenewal, 'userId' | 'planRenewsAt'>, attempt: number) {
+  for (let later = attempt + 1; later < RENEWAL_ATTEMPT_DAYS.length; later += 1)
+    await tranzilaDb
+      .claim(renewalKey(due, later))
+      .catch((err) => console.error('[billing] renewal hold', err));
+}
+
 /**
  * The daily run's monthly charges for Tranzila plans: each plan whose month is up is charged at its
  * price (the price it was bought at), once per attempt — on the day, and again 2, 5 and 9 days later
@@ -626,8 +650,11 @@ export async function chargeRenewals(now = Date.now()): Promise<{ paid: number; 
     const daysLate = Math.floor((now - dueAt) / 86_400_000);
     const attempt = RENEWAL_ATTEMPT_DAYS.filter((d) => d <= daysLate).length - 1;
     if (attempt < 0) continue;
-    const key = `tranzila:renewal:${due.userId}:${due.planRenewsAt}:${attempt}`;
+    const key = renewalKey(due, attempt);
     if (!(await tranzilaDb.claim(key))) continue;
+    // canceled since the list was read (a run can take minutes): no charge, and it stays canceled
+    const fresh = await accountDb.get(due.userId).catch(() => null);
+    if (fresh?.planStatus === 'canceled') continue;
     const amount = Number(due.planPrice ?? planPrices()[due.plan]);
     const charge = await chargeToken({
       token: due.token,
@@ -637,6 +664,8 @@ export async function chargeRenewals(now = Date.now()): Promise<{ paid: number; 
       itemName: productName(due.plan, 'he'),
     });
     if (charge.status === 'unknown') {
+      // it may have been charged: this month's later attempts are off until a person has looked
+      await holdRenewal(due, attempt);
       await alertSupport('A Tranzila monthly charge without a clear answer', {
         userId: due.userId,
         email: due.email,
@@ -644,23 +673,42 @@ export async function chargeRenewals(now = Date.now()): Promise<{ paid: number; 
         amount,
         renewsAt: due.planRenewsAt,
         error: charge.error,
+        note: 'No further attempts are made for this month. Check the charge in Tranzila and set the plan by hand.',
       });
       continue;
     }
     const ok = charge.status === 'approved';
-    await accountDb.billingApply({
-      // the attempt's own key (claimed once); Tranzila's transaction id is in the payload
-      id: key,
-      provider: 'tranzila',
-      type: ok ? 'renewal.paid' : 'renewal.failed',
-      userId: due.userId,
-      // the next month counts from the renewal date, so the plan keeps its day of the month
-      patch: ok ? { planStatus: 'active', planRenewsAt: nextRenewal(dueAt) } : { planStatus: 'past_due' },
-      credits: ok ? PLAN_LIMITS[due.plan].monthlyCredits : 0,
-      payload: chargePayload(charge, { attempt }),
-      product: due.plan,
-      amount,
-    });
+    try {
+      await accountDb.billingApply({
+        // the attempt's own key (claimed once); Tranzila's transaction id is in the payload
+        id: key,
+        provider: 'tranzila',
+        type: ok ? 'renewal.paid' : 'renewal.failed',
+        userId: due.userId,
+        // the next month counts from the renewal date, so the plan keeps its day of the month
+        patch: ok ? { planStatus: 'active', planRenewsAt: nextRenewal(dueAt) } : { planStatus: 'past_due' },
+        credits: ok ? PLAN_LIMITS[due.plan].monthlyCredits : 0,
+        payload: chargePayload(charge, { attempt }),
+        product: due.plan,
+        amount,
+      });
+    } catch (err) {
+      // charged, and the month was not written: a later attempt would charge the same month again
+      if (ok) {
+        await holdRenewal(due, attempt);
+        await alertSupport('A Tranzila monthly charge went through but was not recorded', {
+          userId: due.userId,
+          email: due.email,
+          plan: due.plan,
+          amount,
+          renewsAt: due.planRenewsAt,
+          transactionId: charge.transactionId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        continue;
+      }
+      throw err;
+    }
     if (ok) paid += 1;
     else failed += 1;
   }
