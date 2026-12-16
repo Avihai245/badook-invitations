@@ -876,12 +876,33 @@ async function reconcilePending(): Promise<number> {
  * support about paid plans whose renewal never arrived, to check in the provider's dashboard. Returns
  * how many plans are overdue.
  */
+/**
+ * Tranzila purchases still pending though a card was charged for them (the claim was taken over 15
+ * minutes ago, within the week): the charge may have gone through with nothing given — the instance
+ * stopped, or the database failed, after Tranzila answered. Support checks each in Tranzila's dashboard.
+ */
+export async function reportStuckTranzila(): Promise<number> {
+  const stuck = await rpc<
+    { id: string; userId: string; product: string; amount: number; createdAt: string; chargedAt: string }[]
+  >('billing_tranzila_stuck', { p_min_minutes: 15, p_max_days: 7 });
+  if (stuck.length)
+    await alertSupport(
+      `${stuck.length} Tranzila purchases charged but still pending`,
+      Object.fromEntries(
+        stuck.map((c) => [c.id, `${c.product}, ₪${c.amount}, user ${c.userId}, charged ${c.chargedAt}`]),
+      ),
+    );
+  return stuck.length;
+}
+
 export async function reportOverdue(): Promise<number> {
   if ((await billingMode()) === 'payplus')
     await reconcilePending().catch((err) => console.error('[billing] pending checkouts', err));
   // Tranzila's monthly charges are ours to make (also for plans bought before PayPlus took over again)
-  if (await tranzilaConfigured())
+  if (await tranzilaConfigured()) {
     await chargeRenewals().catch((err) => console.error('[billing] tranzila renewals', err));
+    await reportStuckTranzila().catch((err) => console.error('[billing] tranzila stuck', err));
+  }
   const overdue = await rpc<{ userId: string; email: string; plan: string; renewsAt: string }[]>(
     'billing_overdue',
     { p_days: 3 },

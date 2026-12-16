@@ -217,9 +217,18 @@ describe('/auth/callback', () => {
       'https://invitations.example.com/login?error=suspended&next=%2Fapp%2Fbilling',
     );
     auth.verifyOtp.mockResolvedValue({ data: {}, error: { code: 'user_banned' } });
-    expect(await callback('token_hash=t3&type=magiclink')).toBe(
+    expect(await callback('token_hash=t3&type=email')).toBe(
       'https://invitations.example.com/login?error=suspended',
     );
+  });
+
+  it('a one-time sign-in link (magiclink, invite) is not accepted on a plain GET: /auth/continue asks first', async () => {
+    auth.verifyOtp.mockClear();
+    for (const type of ['magiclink', 'invite'])
+      expect(await callback(`token_hash=t9&type=${type}`)).toBe(
+        'https://invitations.example.com/login?error=link_invalid',
+      );
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
   });
 });
 

@@ -28,6 +28,8 @@ const state = {
   account: null as Account | null,
   claims: new Set<string>(),
   due: [] as DueRenewal[],
+  /** billing_tranzila_stuck: purchases charged but still pending */
+  stuck: [] as Record<string, unknown>[],
   /** Supabase → Vault → Secrets */
   vault: {} as Record<string, string>,
   calls: [] as [string, Record<string, unknown>][],
@@ -73,6 +75,8 @@ const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
         k.status = args.p_status as Checkout['status'];
         return { settled: true, userId: k.userId, product: k.product };
       }
+      case 'billing_tranzila_stuck':
+        return state.stuck;
       case 'billing_overdue':
       case 'billing_pending_checkouts':
         return [];
@@ -213,6 +217,7 @@ beforeEach(() => {
   state.account = account();
   state.claims = new Set();
   state.due = [];
+  state.stuck = [];
   state.vault = {};
   state.calls = [];
   tranzila.answers = [];
@@ -763,6 +768,23 @@ describe('Tranzila: the monthly charge', () => {
     expect(calls('billing_apply')).toEqual([]);
   });
 
+  it('the daily run tells support about purchases charged but still pending', async () => {
+    state.stuck = [
+      {
+        id: CHECKOUT,
+        userId: USER,
+        product: 'pro',
+        amount: 39.2,
+        createdAt: '2026-10-01T09:00:00Z',
+        chargedAt: '2026-10-01T09:01:00Z',
+      },
+    ];
+    const { reportOverdue } = await billing();
+    await reportOverdue();
+    expect(calls('billing_tranzila_stuck')).toEqual([{ p_min_minutes: 15, p_max_days: 7 }]);
+    expect(alerts()).toEqual([expect.stringContaining('1 Tranzila purchases charged but still pending')]);
+  });
+
   it('the daily run makes the monthly charges', async () => {
     state.due = [due()];
     const { reportOverdue } = await billing();
@@ -809,6 +831,17 @@ describe('Tranzila: the iframe’s return page', () => {
         ),
       ),
     ).toBe(`/app/billing?status=failure&checkout=${CHECKOUT}`);
+  });
+
+  it('a GET never charges, even with a card’s fields in its address (they would sit in logs)', async () => {
+    const { GET } = await route();
+    const query = new URLSearchParams({ result: 'success', checkout: CHECKOUT, ...form() }).toString();
+    const res = await GET(
+      new Request(`https://invitations.example.com/api/billing/tranzila/return?${query}`),
+    );
+    expect(await target(res)).toBe(`/app/billing?status=success&checkout=${CHECKOUT}`);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(state.checkouts.get(CHECKOUT)!.status).toBe('pending');
   });
 
   it('without the card’s details (only the notify brings them): the screen waits for the payment', async () => {
