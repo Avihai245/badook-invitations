@@ -146,10 +146,18 @@ export async function POST(request: Request) {
           } | null
         )?.data ?? [];
       const has = new Set(held.map((t) => `${t.name}/${t.language}`));
+      // a part at a time (one call stays well within the request's time): only these names
+      const only = Array.isArray(b.only)
+        ? new Set(b.only.filter((n): n is string => typeof n === 'string'))
+        : null;
+      const wanted = (name: string) => !only || only.has(name);
       const results: { template: string; http: number; json: unknown }[] = [];
       // the picture's example: an invitation's own picture, uploaded to the app (Resumable Upload API)
       let handle: string | null = null;
-      if (!has.has('badook_invitation_v2/he') || !has.has('badook_invitation_v2/en')) {
+      if (
+        wanted('badook_invitation_v2') &&
+        (!has.has('badook_invitation_v2/he') || !has.has('badook_invitation_v2/en'))
+      ) {
         const slug = typeof b.from === 'string' && /^[a-z0-9-]{3,60}$/.test(b.from) ? b.from : 'romi-romi';
         const image = await fetch(`${env.INVITES_PUBLIC_BASE_URL}/i/${slug}/opengraph-image`, {
           cache: 'no-store',
@@ -185,7 +193,7 @@ export async function POST(request: Request) {
         }
       }
       for (const t of newTemplates(handle)) {
-        if (has.has(`${t.name}/${t.language}`)) continue;
+        if (has.has(`${t.name}/${t.language}`) || !wanted(t.name)) continue;
         if (t.name === 'badook_invitation_v2' && !handle) {
           results.push({
             template: `${t.name}/${t.language}`,
@@ -201,7 +209,7 @@ export async function POST(request: Request) {
       }
       for (const c of COPIED)
         for (const lang of ['he', 'en'] as const) {
-          if (has.has(`${c.to}/${lang}`)) continue;
+          if (has.has(`${c.to}/${lang}`) || !wanted(c.to)) continue;
           const src = held.find((t) => t.name === c.from && t.language === lang);
           if (!src) {
             results.push({ template: `${c.to}/${lang}`, http: 0, json: { skipped: `no ${c.from}` } });
