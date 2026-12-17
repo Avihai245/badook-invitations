@@ -148,7 +148,7 @@ const ServerEnvSchema = z.object({
   INVITES_GALLERY_AI_MODEL: z.string().trim().default(''),
 
   // ── WhatsApp Business Platform (Cloud API) — the system's official number ──
-  INVITES_WHATSAPP_TOKEN: z.string().default(''),
+  INVITES_WHATSAPP_TOKEN: z.string().trim().default(''),
   INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
   INVITES_WHATSAPP_APP_SECRET: z.string().default(''),
   INVITES_WHATSAPP_VERIFY_TOKEN: z.string().trim().default(''),
