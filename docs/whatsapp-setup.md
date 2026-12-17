@@ -469,8 +469,8 @@ Footer: `Enviado con Badook` · Button: `Ver el álbum` · דוגמאות: `Dana
 | הודעה | שם מומלץ | משתנה סביבה | Category | משתנים | כפתור |
 |---|---|---|---|---|---|
 | תזכורת לאישור הגעה | `badook_rsvp_reminder` | `INVITES_WHATSAPP_REMINDER_TEMPLATE` | Marketing | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 התאריך (כמו ההזמנה) | Dynamic `https://rsvp.badooks.com/i/{{1}}` — `לאישור הגעה` |
-| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Utility | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://rsvp.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
-| תודה בלי אלבום | `badook_thanks` | `INVITES_WHATSAPP_THANKS_TEMPLATE` | Utility | 1 מוזמן · 2 איפה חגגו (`בחתונה שלנו`) · 3 בעלי השמחה | ללא |
+| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Marketing (Meta סיווגה כך) | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://rsvp.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
+| תודה בלי אלבום | `badook_thanks` | `INVITES_WHATSAPP_THANKS_TEMPLATE` | Marketing (Meta סיווגה כך) | 1 מוזמן · 2 איפה חגגו (`בחתונה שלנו`) · 3 בעלי השמחה | ללא |
 
 הטקסטים בכל השפות: `REMINDER_TEMPLATE_TEXT`, `EVENT_TEMPLATE_TEXT`, `THANKS_TEMPLATE_TEXT` ב-`src/features/whatsapp/template-text.ts` (אותם טקסטים שהתצוגה המקדימה מציגה). מגישים כל אחד בכל שפה שב-`INVITES_WHATSAPP_TEMPLATE_LANGS`, Header ללא, Footer `נשלח באמצעות Badook`. התודה עם האלבום משתמשת בטמפלט מסעיף 10; אם האלבום לא זמין כשמגיע הזמן, נשלחת התודה בלי אלבום (אם אושרה), אחרת השלב לא נשלח.
 
@@ -557,3 +557,21 @@ Footer: `A system message from Badook` · Button: `Send it again` · דוגמא�
 הטקסטים בשאר השפות: `UPDATE_TEMPLATE_TEXT` ב-`src/features/whatsapp/template-text.ts`. כמו כל ההודעות: קרדיט אחד להודעה, החזר על מה שלא נמסר, לא נשלחת למי שביקש הסרה או למספר קווי.
 
 > **הדומיין:** כל כתובות הכפתורים בטמפלטים צריכות להיות הדומיין הציבורי של הפרודקשן — `https://rsvp.badooks.com` (אותו ערך כמו `INVITES_PUBLIC_BASE_URL`), לא `invitations.badooks.com` שמופיע בדוגמאות הישנות למעלה.
+
+## 16. מה הוגש ל-Meta (דצמבר 2026)
+
+החשבון: WhatsApp Business Account **Badook** (ID `2204233870105188`) בתיק העסקי **Sabatier Group** (מאומת), המספר **‎+972 3-382-3315** (Phone number ID `992369903963198`), האפליקציה **Badook** (App ID `1613900656940058`). כל הכפתורים מובילים ל-`https://rsvp.badooks.com` ומעקב הקליקים של Meta כבוי (הקישור האישי לא עובר דרך Meta).
+
+| טמפלט | קטגוריה ב-Meta | שפות |
+|---|---|---|
+| `badook_invitation` | Marketing | he |
+| `badook_rsvp_reminder` | Marketing | he |
+| `badook_event_reminder` | Marketing (Meta דחתה Utility) | he |
+| `badook_event_update` | Utility | he |
+| `badook_thanks` | Marketing (Meta דחתה Utility) | he |
+| `badook_album` | Marketing | he |
+| `badook_table` | Utility | he |
+| `badook_gallery` | Marketing (Meta דחתה Utility) | he |
+| `badook_host_alert` | Utility | he |
+
+Meta לא מקבלת גוף הודעה שמתחיל או מסתיים במשתנה — לכן התודה מסתיימת ב-`{{3}} 💛`, ובדיקת יחידה שומרת על זה בכל הטמפלטים.

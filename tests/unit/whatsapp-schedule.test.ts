@@ -341,6 +341,15 @@ describe('the messages', () => {
     expect(Object.values(STAGE_MESSAGES).some((m) => m.includes('event_update'))).toBe(false);
   });
 
+  it('no template starts or ends with a value (Meta refuses that)', () => {
+    for (const kind of MESSAGE_KINDS)
+      for (const l of LOCALES) {
+        const body = MESSAGE_TEXT[kind][l].body.trim();
+        expect(body).not.toMatch(/^\{\{\d\}\}/);
+        expect(body).not.toMatch(/\{\{\d\}\}$/);
+      }
+  });
+
   it('no template puts two values side by side (Meta refuses that)', () => {
     for (const kind of MESSAGE_KINDS)
       for (const l of LOCALES) expect(MESSAGE_TEXT[kind][l].body).not.toMatch(/\}\}\s*\{\{/);
