@@ -53,11 +53,11 @@ const TEXT = {
   },
   en: {
     what: {
-      invitation: 'The invitation',
-      followup: 'The RSVP reminder',
-      event_reminder: 'The reminder before the event',
-      thanks: 'The thank-you',
-      custom: 'The extra message',
+      invitation: 'the invitation',
+      followup: 'the RSVP reminder',
+      event_reminder: 'the reminder before the event',
+      thanks: 'the thank-you',
+      custom: 'the extra message',
     } as Record<StageKind, string>,
     why: {
       credits: 'not enough credits: {needed} needed, {balance} left',
@@ -137,7 +137,8 @@ export async function alertStage(stageId: string, deps: StageAlertDeps = default
     const x = TEXT[p.locale];
     const path = `${t.invitationId}/guests/whatsapp?tab=smart`;
     const url = `${deps.base}/app/invitations/${path}`;
-    const text = fill(x.body, { what: p.what, when: p.when, why: p.why });
+    const what = p.what.charAt(0).toUpperCase() + p.what.slice(1);
+    const text = fill(x.body, { what, when: p.when, why: p.why });
     if (t.email)
       await deps.email({
         to: t.email,

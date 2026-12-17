@@ -2,7 +2,8 @@ import 'server-only';
 import { migrateDocument } from '@/features/invitations/contracts/migrate';
 import type { InvitationDocument, Locale } from '@/features/invitations/contracts/types';
 import { EVENT_PHRASE } from '@/features/invitations/lib/event-phrases';
-import { formatDate } from '@/features/invitations/lib/dates';
+import { formatDate, formatTime } from '@/features/invitations/lib/dates';
+import { firstVenue } from '@/features/invitations/renderer/calendar-event';
 import { hostsLine } from '@/features/invitations/lib/text';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
@@ -58,13 +59,27 @@ export function templateValues(
   return {
     hosts: hostsLine(doc.hosts, valuesLocale(locale, doc)),
     event: EVENT_PHRASE[locale][doc.eventType],
-    date: formatDate(doc.event.date, locale, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }),
+    date: whenLine(doc, locale, true),
   };
+}
+
+/**
+ * When and where in one line — "יום שני, 2 במרץ 2026 · 19:30 · חוות אלנבי" (the year on the
+ * invitation; the reminder before the event leaves it out). Time and place only when the invitation
+ * has them.
+ */
+export function whenLine(doc: InvitationDocument, locale: Locale, year: boolean): string {
+  const values = valuesLocale(locale, doc);
+  const venue = firstVenue({ doc } as Parameters<typeof firstVenue>[0]);
+  const date = formatDate(venue?.date ?? doc.event.date, locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(year ? { year: 'numeric' as const } : {}),
+  });
+  const time = formatTime(venue?.startTime ?? doc.event.startTime, locale, doc.event.timeFormat);
+  const place = venue ? (venue.name[values] ?? venue.name[doc.defaultLocale] ?? '').trim() : '';
+  return [date, time, place].filter(Boolean).join(' · ');
 }
 
 /**

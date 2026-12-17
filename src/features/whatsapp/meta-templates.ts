@@ -3,6 +3,7 @@ import { serverEnv } from '@/lib/env';
 import {
   ALBUM_TEMPLATE_TEXT,
   DELIVERY_REPORT_TEMPLATE_TEXT,
+  HOST_ALERT_TEMPLATE_TEXT,
   EVENT_TEMPLATE_TEXT,
   GALLERY_TEMPLATE_TEXT,
   REMINDER_TEMPLATE_TEXT,
@@ -33,12 +34,12 @@ const LANGS: Lang[] = ['he', 'en'];
 /** Example values Meta reviews the template with (one per variable). */
 const EXAMPLES: Record<Lang, { invite: string[]; when: string[]; thanks: string[] }> = {
   he: {
-    invite: ['אביחי', 'נועה ואיתי', 'לחתונה', 'יום חמישי, 31 בדצמבר 2026'],
+    invite: ['אביחי', 'נועה ואיתי', 'לחתונה', 'יום חמישי, 31 בדצמבר 2026 · 19:30 · גן האירועים'],
     when: ['אביחי', 'נועה ואיתי', 'לחתונה', 'יום חמישי, 31 בדצמבר · 19:30 · גן האירועים'],
     thanks: ['אביחי', 'בחתונה שלנו', 'נועה ואיתי'],
   },
   en: {
-    invite: ['Avihai', 'Noa & Itay', 'to the wedding', 'Thursday, 31 December 2026'],
+    invite: ['Avihai', 'Noa & Itay', 'to the wedding', 'Thursday, 31 December 2026 · 7:30 PM · The Garden'],
     when: ['Avihai', 'Noa & Itay', 'to the wedding', 'Thursday, 31 December · 7:30 PM · The Garden'],
     thanks: ['Avihai', 'at our wedding', 'Noa & Itay'],
   },
@@ -119,6 +120,57 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
         },
       ],
     });
+    // the update: built from its text (no host's verb to agree with one host or two)
+    const update = UPDATE_TEMPLATE_TEXT[lang];
+    out.push({
+      name: 'badook_event_update_v2',
+      language: lang,
+      category: 'UTILITY',
+      components: [
+        body(update, ex.when),
+        footer(update),
+        {
+          type: 'BUTTONS',
+          buttons: [
+            {
+              type: 'URL',
+              text: update.button,
+              url: `${base}/i/{{1}}`,
+              example: [`${base}/i/noa-and-itay?g=AbCdEfGhIjKlMnOp`],
+            },
+          ],
+        },
+      ],
+    });
+    // the host's alert when a scheduled send didn't go out (its wording corrected: §20)
+    const alert = HOST_ALERT_TEMPLATE_TEXT[lang];
+    out.push({
+      name: 'badook_host_alert_v2',
+      language: lang,
+      category: 'UTILITY',
+      components: [
+        body(
+          alert,
+          lang === 'he'
+            ? ['התזכורת לאישור הגעה', 'יום ראשון, 20 בדצמבר 10:00', 'חסרו קרדיטים: נדרשו 12, היו 3']
+            : ['the RSVP reminder', 'Sunday, 20 December 10:00', 'not enough credits: 12 needed, 3 left'],
+        ),
+        footer(alert),
+        {
+          type: 'BUTTONS',
+          buttons: [
+            {
+              type: 'URL',
+              text: alert.button,
+              url: `${base}/app/invitations/{{1}}`,
+              example: [
+                `${base}/app/invitations/00000000-0000-4000-8000-000000000000/guests/whatsapp?tab=smart`,
+              ],
+            },
+          ],
+        },
+      ],
+    });
     const report = DELIVERY_REPORT_TEMPLATE_TEXT[lang];
     out.push({
       name: 'badook_delivery_report',
@@ -161,11 +213,6 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
 
 /** The approved templates copied as _v2 with the new footer (same body, buttons and category). */
 export const COPIED: { from: string; to: string; footer: Record<Lang, string> }[] = [
-  {
-    from: 'badook_event_update',
-    to: 'badook_event_update_v2',
-    footer: { he: UPDATE_TEMPLATE_TEXT.he.footer, en: UPDATE_TEMPLATE_TEXT.en.footer },
-  },
   {
     from: 'badook_thanks',
     to: 'badook_thanks_v2',

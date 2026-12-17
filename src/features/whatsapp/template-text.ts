@@ -9,16 +9,16 @@ import type { Locale } from '@/features/invitations/contracts/types';
  */
 export const TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}},\nבקשה לאישור הגעה {{3}} של {{2}} ב{{4}}.\nנא לסמן את תשובתך בכפתורים. פרטי האירוע בקישור.',
+    body: 'שלום {{1}},\nהנכם מוזמנים {{3}} של {{2}} 🤍\n📅 {{4}}\nנשמח מאוד לראותכם ולחגוג יחד!\n\nלאישור הגעה לחצו על אחד הכפתורים 👇',
     button: 'לצפייה בהזמנה',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
-    replies: ['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת'],
+    replies: ['כן, אגיע! 🎉', 'לצערי לא אוכל', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hello {{1}},\nPlease confirm whether you’re coming {{3}} of {{2}} on {{4}}.\nMark your answer with the buttons below. The event’s details are at the link.',
+    body: 'Hello {{1}},\nYou’re invited {{3}} of {{2}} 🤍\n📅 {{4}}\nWe’d love to see you and celebrate together!\n\nTo RSVP, tap one of the buttons 👇',
     button: 'View invitation',
     footer: 'Sent with Badook · Not for you? Reply WRONG',
-    replies: ["Yes, I'll come", "Can't make it", 'Not sure yet'],
+    replies: ['Yes, I’ll be there! 🎉', 'Sorry, I can’t', 'Not sure yet'],
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 👋\nВас приглашают {{3}}: {{2}}.\n📅 {{4}}\nВсе подробности и подтверждение участия — по кнопке ниже 👇',
@@ -160,16 +160,16 @@ export interface TemplateText {
  */
 export const REMINDER_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}},\nעוד לא התקבלה תשובתך לאישור ההגעה {{3}} של {{2}} ב{{4}}.\nנא לסמן את תשובתך בכפתורים.',
+    body: 'שלום {{1}},\nעוד לא קיבלנו את תשובתכם לגבי ההגעה {{3}} של {{2}} 🤍\n📅 {{4}}\nנשמח אם תעדכנו בלחיצה על אחד הכפתורים 👇',
     button: 'לצפייה בהזמנה',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
-    replies: ['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת'],
+    replies: ['כן, אגיע! 🎉', 'לצערי לא אוכל', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hello {{1}},\nWe haven’t received your answer yet: are you coming {{3}} of {{2}} on {{4}}?\nMark your answer with the buttons below.',
+    body: 'Hello {{1}},\nWe haven’t heard from you yet about coming {{3}} of {{2}} 🤍\n📅 {{4}}\nWe’d love your answer: just tap one of the buttons below 👇',
     button: 'View invitation',
     footer: 'Sent with Badook · Not for you? Reply WRONG',
-    replies: ["Yes, I'll come", "Can't make it", 'Not sure yet'],
+    replies: ['Yes, I’ll be there! 🎉', 'Sorry, I can’t', 'Not sure yet'],
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 👋\nНапоминаем: вас приглашают {{3}}: {{2}}.\n📅 {{4}}\nМы ещё не получили ваш ответ — подтвердите участие по кнопке ниже 👇',
@@ -211,7 +211,7 @@ export const REMINDER_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
  */
 export const EVENT_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}}, תזכורת: אישרת הגעה {{3}} של {{2}}.\nמועד ומקום: {{4}}\nלניווט למקום לחצו על הכפתור.',
+    body: 'שלום {{1}}, תזכורת: אישרתם הגעה {{3}} של {{2}}.\nמועד ומקום: {{4}}\nלניווט למקום לחצו על הכפתור.',
     button: 'ניווט לאירוע',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
   },
@@ -255,7 +255,7 @@ export const EVENT_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
  */
 export const UPDATE_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}} 📣\n{{2}} מעדכנים: חל שינוי בפרטי ההזמנה {{3}}.\n📅 {{4}}\nלכל הפרטים המעודכנים לחצו על הכפתור 👇',
+    body: 'שלום {{1}} 📣\nחל שינוי בפרטי ההזמנה {{3}} של {{2}}.\n📅 {{4}}\nלכל הפרטים המעודכנים לחצו על הכפתור 👇',
     button: 'לפרטים המעודכנים',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
   },
@@ -361,12 +361,12 @@ export const DELIVERY_REPORT_TEMPLATE_TEXT: Record<'he' | 'en', TemplateText> = 
 
 export const HOST_ALERT_TEMPLATE_TEXT: Record<'he' | 'en', TemplateText> = {
   he: {
-    body: '⚠️ השליחה המתוזמנת לא יצאה\n{{1}} שתוזמן ל־{{2}} לא נשלח לאורחים: {{3}}.\nאף אורח לא קיבל הודעה ולא ירדו קרדיטים. אפשר לשלוח שוב בכפתור למטה.',
+    body: '⚠️ שליחה מתוזמנת לא יצאה\nלא נשלחה לאורחים: {{1}}, שתוכננה ל־{{2}}.\nהסיבה: {{3}}.\nאף אורח לא קיבל אותה ולא ירדו קרדיטים. אפשר לשלוח שוב בכפתור למטה.',
     button: 'לשליחה מחדש',
     footer: 'הודעת מערכת מ־Badook',
   },
   en: {
-    body: '⚠️ Your scheduled send didn’t go out\n{{1}} scheduled for {{2}} wasn’t sent to your guests: {{3}}.\nNo guest got a message and no credits were used. Tap the button below to send it again.',
+    body: '⚠️ A scheduled send didn’t go out\nNot sent to your guests: {{1}}, planned for {{2}}.\nWhy: {{3}}.\nNo guest got it and no credits were used. Tap the button below to send it again.',
     button: 'Send it again',
     footer: 'A system message from Badook',
   },

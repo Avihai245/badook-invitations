@@ -383,13 +383,11 @@ describe('the messages', () => {
 
   it('fills the follow-up, the reminder and the thank-you like guests will see them', () => {
     const followup = renderMessage('reminder', 'he', 'דניאל', values);
-    expect(followup.body).toContain(
-      'עוד לא התקבלה תשובתך לאישור ההגעה לחתונה של דנה & איתי ביום רביעי, 18 בנובמבר 2026',
-    );
-    expect(followup.replies).toEqual(['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת']);
+    expect(followup.body).toContain('עוד לא קיבלנו את תשובתכם לגבי ההגעה לחתונה של דנה & איתי');
+    expect(followup.replies).toEqual(['כן, אגיע! 🎉', 'לצערי לא אוכל', 'עוד לא יודע/ת']);
     // the reminder before the event: a reminder of what the guest confirmed (Meta's Utility)
     const reminder = renderMessage('event_reminder', 'he', 'דניאל', values);
-    expect(reminder.body).toContain('תזכורת: אישרת הגעה לחתונה של דנה & איתי.');
+    expect(reminder.body).toContain('תזכורת: אישרתם הגעה לחתונה של דנה & איתי.');
     expect(reminder.body).toContain('מועד ומקום: יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
     expect(reminder.replies).toBeUndefined();
     expect(reminder.button).toBe('ניווט לאירוע');
@@ -402,7 +400,7 @@ describe('the messages', () => {
 
   it('fills the update with the new details and leads to the guest’s own invitation', () => {
     const update = renderMessage('event_update', 'he', 'דניאל', values);
-    expect(update.body).toContain('דנה & איתי מעדכנים: חל שינוי בפרטי ההזמנה לחתונה.');
+    expect(update.body).toContain('חל שינוי בפרטי ההזמנה לחתונה של דנה & איתי.');
     expect(update.body).toContain('📅 יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
     expect(update.button).toBe('לפרטים המעודכנים');
     expect(update.link).toBe('invitation');
