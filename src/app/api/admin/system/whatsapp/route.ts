@@ -19,8 +19,8 @@ export async function GET(request: Request) {
           cache: 'no-store',
         });
         return { http: res.status, json: (await res.json().catch(() => null)) as unknown };
-      } catch {
-        return { http: 0, json: null };
+      } catch (err) {
+        return { http: 0, json: { thrown: err instanceof Error ? err.message : 'error' } as unknown };
       }
     };
     const query = new URL(request.url).searchParams;
@@ -67,5 +67,71 @@ export async function GET(request: Request) {
         templates,
       },
     };
+  });
+}
+
+const ID = /^\d{5,25}$/;
+
+/**
+ * POST /api/admin/system/whatsapp (owners) — setting up a Messaging account of the system's own on its
+ * number: `{ action: 'copy_templates', from, to }` submits to `to` every template of `from` it doesn't
+ * hold yet (Meta reviews them again); `{ action: 'subscribe', account }` has the app hear that
+ * account's webhooks.
+ */
+export async function POST(request: Request) {
+  return adminRoute(request, 'staff.owners', async (_staff, body) => {
+    const env = serverEnv();
+    const token = env.INVITES_WHATSAPP_TOKEN.trim();
+    const base = `${env.INVITES_WHATSAPP_API_BASE}/${env.INVITES_WHATSAPP_API_VERSION}`;
+    const call = async (path: string, init?: { method: 'POST'; json: unknown }) => {
+      try {
+        const res = await fetch(`${base}/${path}`, {
+          method: init?.method ?? 'GET',
+          headers: {
+            authorization: `Bearer ${token}`,
+            ...(init ? { 'content-type': 'application/json' } : {}),
+          },
+          body: init ? JSON.stringify(init.json) : undefined,
+          signal: AbortSignal.timeout(20_000),
+          cache: 'no-store',
+        });
+        return { http: res.status, json: (await res.json().catch(() => null)) as unknown };
+      } catch (err) {
+        return { http: 0, json: { thrown: err instanceof Error ? err.message : 'error' } as unknown };
+      }
+    };
+    const b = (body ?? {}) as { action?: unknown; from?: unknown; to?: unknown; account?: unknown };
+    if (b.action === 'subscribe' && typeof b.account === 'string' && ID.test(b.account))
+      return {
+        status: 200,
+        body: { ok: true, ...(await call(`${b.account}/subscribed_apps`, { method: 'POST', json: {} })) },
+      };
+    if (
+      b.action === 'copy_templates' &&
+      typeof b.from === 'string' &&
+      typeof b.to === 'string' &&
+      ID.test(b.from) &&
+      ID.test(b.to)
+    ) {
+      type Template = { name: string; language: string; category: string; components: unknown };
+      const list = async (account: string) =>
+        (
+          (await call(`${account}/message_templates?fields=name,language,category,components&limit=200`))
+            .json as { data?: Template[] } | null
+        )?.data ?? [];
+      const [source, held] = await Promise.all([list(b.from), list(b.to)]);
+      const has = new Set(held.map((t) => `${t.name}/${t.language}`));
+      const results: { template: string; http: number; json: unknown }[] = [];
+      for (const t of source) {
+        if (has.has(`${t.name}/${t.language}`)) continue;
+        const r = await call(`${b.to}/message_templates`, {
+          method: 'POST',
+          json: { name: t.name, language: t.language, category: t.category, components: t.components },
+        });
+        results.push({ template: `${t.name}/${t.language}`, ...r });
+      }
+      return { status: 200, body: { ok: true, source: source.length, held: held.length, results } };
+    }
+    return { status: 400, body: { ok: false, code: 'invalid' } };
   });
 }
