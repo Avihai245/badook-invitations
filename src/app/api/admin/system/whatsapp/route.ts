@@ -75,6 +75,7 @@ const SYSTEM = new Set(
     'table',
     'gallery',
     'host_alert',
+    'delivery_report',
   ].flatMap((n) => [`badook_${n}`, `badook_${n}_v2`]),
 );
 

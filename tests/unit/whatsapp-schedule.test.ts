@@ -383,7 +383,9 @@ describe('the messages', () => {
 
   it('fills the follow-up, the reminder and the thank-you like guests will see them', () => {
     const followup = renderMessage('reminder', 'he', 'דניאל', values);
-    expect(followup.body).toContain('דנה & איתי עדיין מחכים לתשובה שלך לחתונה ביום רביעי, 18 בנובמבר 2026');
+    expect(followup.body).toContain(
+      'עוד לא התקבלה תשובתך לאישור ההגעה לחתונה של דנה & איתי ביום רביעי, 18 בנובמבר 2026',
+    );
     expect(followup.replies).toEqual(['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת']);
     // the reminder before the event: a reminder of what the guest confirmed (Meta's Utility)
     const reminder = renderMessage('event_reminder', 'he', 'דניאל', values);

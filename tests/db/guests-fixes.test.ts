@@ -385,12 +385,8 @@ describe('WhatsApp', () => {
   it('refunds what Meta reports as failed before delivery — once; 131050 goes on the do-not-send list', async () => {
     const [m] = (await c.query(`select id from whatsapp_messages where wa_message_id = 'wamid.FIX-B'`)).rows;
     const before = await credits();
-    expect(await commit('whatsapp_status', ['wamid.FIX-B', 'failed', '131049 · healthy ecosystem'])).toBe(
-      true,
-    );
-    expect(await commit('whatsapp_status', ['wamid.FIX-B', 'failed', '131049 · healthy ecosystem'])).toBe(
-      true,
-    );
+    expect(await commit('whatsapp_status', ['wamid.FIX-B', 'failed', '131026 · not on WhatsApp'])).toBe(true);
+    expect(await commit('whatsapp_status', ['wamid.FIX-B', 'failed', '131026 · not on WhatsApp'])).toBe(true);
     expect(await credits()).toBe(before + 1);
     expect(await refunds(m.id)).toBe(1);
 

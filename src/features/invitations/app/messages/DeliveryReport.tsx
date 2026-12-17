@@ -105,7 +105,12 @@ export function DeliveryReport({
   const v = values[locale] ?? Object.values(values)[0];
   if (!rows.length && !replies.length && !maybe.length) return null;
   return (
-    <Card padding="none" className="overflow-hidden" data-testid="delivery-report">
+    <Card
+      id="delivery-report"
+      padding="none"
+      className="scroll-mt-20 overflow-hidden"
+      data-testid="delivery-report"
+    >
       {rows.length ? (
         <section className="flex flex-col">
           <div className="flex flex-col gap-1 border-b border-line p-4">

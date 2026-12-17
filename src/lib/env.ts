@@ -187,6 +187,9 @@ const ServerEnvSchema = z.object({
   // the alert to a host whose scheduled send didn't go out (features/scheduler, docs/whatsapp-setup.md
   // §14), to the phone on their account, once Meta approved it; empty: the email only
   INVITES_WHATSAPP_HOST_ALERT_TEMPLATE: z.string().trim().default(''),
+  // the host's delivery report (docs/whatsapp-setup.md §20) on WhatsApp, once Meta approved it; empty:
+  // the email only
+  INVITES_WHATSAPP_DELIVERY_TEMPLATE: z.string().trim().default(''),
   INVITES_WHATSAPP_API_VERSION: z.string().trim().min(2).default('v26.0'),
   INVITES_WHATSAPP_API_BASE: z
     .url()

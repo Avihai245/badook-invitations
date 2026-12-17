@@ -61,6 +61,7 @@ beforeEach(async () => {
   await c.query(`delete from whatsapp_notices where invitation_id = $1`, [inv]);
   await c.query(`delete from whatsapp_messages where invitation_id = $1`, [inv]);
   await c.query(`delete from whatsapp_inbound`);
+  await c.query(`delete from whatsapp_delivery_reports where invitation_id = $1`, [inv]);
   await c.query(`delete from rsvp_responses where invitation_id = $1`, [inv]);
   await c.query(
     `update invitation_guests set send_status = 'none', send_channel = null, sent_at = null, opened_at = null,
@@ -376,6 +377,86 @@ describe('a stage that didn’t go out', () => {
   });
 });
 
+describe('the host’s delivery report', () => {
+  const due = async () => (await call<string[]>('whatsapp_delivery_report_due', [20])).includes(inv);
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+  it('two hours after a round: who got it, who goes again tomorrow, whose number isn’t on WhatsApp', async () => {
+    await sendInvitation('דנה', 'wamid.R1');
+    await sendInvitation('יוסי', 'wamid.R2');
+    await sendInvitation('רותי', 'wamid.R3');
+    await call('whatsapp_status', ['wamid.R1', 'delivered', null]);
+    await call('whatsapp_status', ['wamid.R2', 'failed', '131049 · held back']);
+    await call('whatsapp_status', ['wamid.R3', 'failed', '131026 · not on WhatsApp']);
+    // just sent: not yet
+    expect(await due()).toBe(false);
+    expect(await call('whatsapp_delivery_report_take', [inv])).toBeNull();
+    await c.query(`update whatsapp_messages set created_at = $2 where invitation_id = $1`, [inv, ago(3)]);
+    expect(await due()).toBe(true);
+    const r = await call<Record<string, unknown>>('whatsapp_delivery_report_take', [inv]);
+    expect(r).toMatchObject({
+      invitationId: inv,
+      email: 'wa-delivery@example.com',
+      retry: null,
+      round: {
+        total: 3,
+        delivered: 1,
+        pending: 0,
+        retrying: 1,
+        notOnWhatsApp: 1,
+        held: 0,
+        other: 0,
+        kinds: ['invitation'],
+      },
+    });
+    expect(r.document).toBeTruthy();
+    // taken once
+    expect(await call('whatsapp_delivery_report_take', [inv])).toBeNull();
+    expect(await due()).toBe(false);
+
+    // the next day: the held-back one went again and arrived — a second report, of the retry alone
+    await c.query(
+      `update whatsapp_messages set limit_retry_at = $2 where invitation_id = $1 and limit_retry_at is not null`,
+      [inv, ago(27)],
+    );
+    expect(await due()).toBe(false); // still queued
+    await c.query(
+      `update whatsapp_messages set status = 'delivered' where invitation_id = $1 and limit_retry_at is not null`,
+      [inv],
+    );
+    expect(await due()).toBe(true);
+    expect(await call('whatsapp_delivery_report_take', [inv])).toMatchObject({
+      round: null,
+      retry: { total: 1, delivered: 1, failed: 0 },
+    });
+    expect(await due()).toBe(false);
+  });
+
+  it('waits while any of the round is still on its way', async () => {
+    await sendInvitation('דנה', 'wamid.S1');
+    await call('whatsapp_queue', [inv, OWNER, [guest['יוסי']], PRICE, false]);
+    await c.query(`update whatsapp_messages set created_at = $2 where invitation_id = $1`, [inv, ago(3)]);
+    expect(await due()).toBe(false);
+    expect(await call('whatsapp_delivery_report_take', [inv])).toBeNull();
+    // a round reported, then a new one: only the new one counts
+    await c.query(
+      `update whatsapp_messages set status = 'failed', error = 'timeout' where invitation_id = $1 and status = 'queued'`,
+      [inv],
+    );
+    expect(await call('whatsapp_delivery_report_take', [inv])).toMatchObject({
+      round: { total: 2, other: 1 },
+    });
+    await sendInvitation('רותי', 'wamid.S3');
+    await call('whatsapp_status', ['wamid.S3', 'read', null]);
+    await c.query(`update whatsapp_messages set created_at = $1 where wa_message_id = 'wamid.S3'`, [
+      ago(2.5),
+    ]);
+    expect(await call('whatsapp_delivery_report_take', [inv])).toMatchObject({
+      round: { total: 1, delivered: 1 },
+    });
+  });
+});
+
 describe('privileges', () => {
   it('nothing for anon or authenticated', async () => {
     for (const role of ['anon', 'authenticated']) {
@@ -383,10 +464,12 @@ describe('privileges', () => {
         `select has_function_privilege($1, 'public.whatsapp_rsvp_button(uuid, text, text)', 'execute') as a,
                 has_function_privilege($1, 'public.whatsapp_inbound_record(text, text, text, text, text, text)', 'execute') as b,
                 has_table_privilege($1, 'public.whatsapp_inbound', 'select') as t,
-                has_function_privilege($1, 'public.whatsapp_stage_alert_target(uuid)', 'execute') as s`,
+                has_function_privilege($1, 'public.whatsapp_stage_alert_target(uuid)', 'execute') as s,
+                has_function_privilege($1, 'public.whatsapp_delivery_report_take(uuid)', 'execute') as d,
+                has_table_privilege($1, 'public.whatsapp_delivery_reports', 'select') as dt`,
         [role],
       );
-      expect(r.rows[0]).toEqual({ a: false, b: false, t: false, s: false });
+      expect(r.rows[0]).toEqual({ a: false, b: false, t: false, s: false, d: false, dt: false });
     }
   });
 });

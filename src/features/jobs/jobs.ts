@@ -27,6 +27,7 @@ import { alertFailedSends } from '@/features/scheduler/server/whatsapp';
 import { mailFailedSends } from '@/features/scheduler/server/email';
 import { processScheduledSends } from '@/features/scheduler/server/run';
 import { cloudApiConfigured } from '@/features/whatsapp/cloud-api';
+import { runDeliveryReports } from '@/features/whatsapp/delivery-reports';
 import { runDueStages } from '@/features/whatsapp/hub';
 import { processNotices } from '@/features/whatsapp/notices';
 import { processQueue } from '@/features/whatsapp/sender';
@@ -174,10 +175,13 @@ export async function runWhatsAppQueue(budgetMs: number) {
     }
     if (results.every((x) => x.sent + x.failed + x.retried === 0)) break;
   }
+  // two hours after a round: the host hears how many guests got it, and who didn't (never throws)
+  const reports = await runDeliveryReports();
   // messages left (or failed): the admin console's numbers and queues (it never throws)
   if (total.sent + total.failed > 0) await adminNudge('message');
   // the stages that ran this turn, when any did (the cron's answer says so)
-  return stages?.ran ? { ...total, stages } : total;
+  const out = reports.reported ? { ...total, reports: reports.reported } : total;
+  return stages?.ran ? { ...out, stages } : out;
 }
 
 /**

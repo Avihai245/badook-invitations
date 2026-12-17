@@ -9,13 +9,13 @@ import type { Locale } from '@/features/invitations/contracts/types';
  */
 export const TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}} 👋\n{{2}} מזמינים אותך {{3}} ב{{4}}.\nנשמח לדעת אם תגיעו, אפשר לענות בלחיצה 👇',
+    body: 'שלום {{1}},\nבקשה לאישור הגעה {{3}} של {{2}} ב{{4}}.\nנא לסמן את תשובתך בכפתורים. פרטי האירוע בקישור.',
     button: 'לצפייה בהזמנה',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
     replies: ['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hi {{1}} 👋\n{{2}} invite you {{3}} on {{4}}.\nLet us know if you can come, just tap a button 👇',
+    body: 'Hello {{1}},\nPlease confirm whether you’re coming {{3}} of {{2}} on {{4}}.\nMark your answer with the buttons below. The event’s details are at the link.',
     button: 'View invitation',
     footer: 'Sent with Badook · Not for you? Reply WRONG',
     replies: ["Yes, I'll come", "Can't make it", 'Not sure yet'],
@@ -160,13 +160,13 @@ export interface TemplateText {
  */
 export const REMINDER_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}},\n{{2}} עדיין מחכים לתשובה שלך {{3}} ב{{4}}.\nאפשר לענות בלחיצה אחת 👇',
+    body: 'שלום {{1}},\nעוד לא התקבלה תשובתך לאישור ההגעה {{3}} של {{2}} ב{{4}}.\nנא לסמן את תשובתך בכפתורים.',
     button: 'לצפייה בהזמנה',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
     replies: ['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hi {{1}},\n{{2}} are still waiting for your answer {{3}} on {{4}}.\nYou can answer with one tap 👇',
+    body: 'Hello {{1}},\nWe haven’t received your answer yet: are you coming {{3}} of {{2}} on {{4}}?\nMark your answer with the buttons below.',
     button: 'View invitation',
     footer: 'Sent with Badook · Not for you? Reply WRONG',
     replies: ["Yes, I'll come", "Can't make it", 'Not sure yet'],
@@ -341,6 +341,24 @@ export const THANKS_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
  * again (URL https://<site>/app/invitations/{{1}}: the suffix is "<id>/gallery"). Hebrew and English —
  * the host's language.
  */
+/**
+ * The host's delivery report (features/whatsapp/delivery-reports.ts): how many guests got the round
+ * that went out, what happened to the rest, and the list (with sending from their own WhatsApp) at
+ * the button. Utility: it reports on the host's own send. Its values carry no line breaks (Meta's rule).
+ */
+export const DELIVERY_REPORT_TEMPLATE_TEXT: Record<'he' | 'en', TemplateText> = {
+  he: {
+    body: '📬 דוח מסירה\n{{1}} מתוך {{2}} אורחים קיבלו את {{3}}.\n{{4}}\nלמי שלא קיבל אפשר לשלוח ידנית מהוואטסאפ שלך. הרשימה בכפתור למטה.',
+    button: 'לרשימה המלאה',
+    footer: 'הודעת מערכת מ־Badook',
+  },
+  en: {
+    body: '📬 Delivery report\n{{1}} of {{2}} guests got {{3}}.\n{{4}}\nYou can send it yourself, from your own WhatsApp, to whoever didn’t. The list is at the button below.',
+    button: 'See the list',
+    footer: 'A system message from Badook',
+  },
+};
+
 export const HOST_ALERT_TEMPLATE_TEXT: Record<'he' | 'en', TemplateText> = {
   he: {
     body: '⚠️ השליחה המתוזמנת לא יצאה\n{{1}} שתוזמן ל־{{2}} לא נשלח לאורחים: {{3}}.\nאף אורח לא קיבל הודעה ולא ירדו קרדיטים. אפשר לשלוח שוב בכפתור למטה.',

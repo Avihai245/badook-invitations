@@ -6,7 +6,7 @@ import { serverEnv } from '@/lib/env';
  * WhatsApp Business Platform — Cloud API (graph.facebook.com), from the system's official number.
  * One fixed, Meta-approved MARKETING template (INVITES_WHATSAPP_TEMPLATE, e.g. "badook_invitation"),
  * approved in each language of INVITES_WHATSAPP_TEMPLATE_LANGS (template-text.ts):
- *   body     שלום {{1}}! {{2}} מזמינים אותך {{3}} ב־{{4}}. …
+ *   body     שלום {{1}}, בקשה לאישור הגעה {{3}} של {{2}} ב{{4}}. … (the text: template-text.ts)
  *   button   URL  https://<public address>/i/{{1}}   ← "<slug>?g=<guest token>&lang=<language>"
  * The body is positional: 1 = the guest's name, 2 = the hosts, 3 = the event ("לחתונה"),
  * 4 = the date. See docs/whatsapp-setup.md for the template to submit.

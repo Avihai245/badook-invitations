@@ -2,6 +2,7 @@ import 'server-only';
 import { serverEnv } from '@/lib/env';
 import {
   ALBUM_TEMPLATE_TEXT,
+  DELIVERY_REPORT_TEMPLATE_TEXT,
   EVENT_TEMPLATE_TEXT,
   GALLERY_TEMPLATE_TEXT,
   REMINDER_TEMPLATE_TEXT,
@@ -14,8 +15,12 @@ import {
 /**
  * The system's templates as Meta takes them (docs/whatsapp-setup.md §19): the second generation, in
  * Hebrew and English —
- *   · badook_invitation_v2 — the event's picture, the invitation, three answer buttons and the link;
- *   · badook_rsvp_reminder_v2 — the follow-up, with the same buttons;
+ *   · badook_invitation_v2 — the event's picture, the request to confirm attendance, three answer
+ *     buttons and the link — submitted as Utility, its wording factual (no "you're invited", nothing
+ *     persuasive): when Meta agrees, no per-person cap. When it doesn't, Meta files it as Marketing by
+ *     itself (it doesn't reject it) and nothing else changes;
+ *   · badook_rsvp_reminder_v2 — the follow-up, with the same buttons, submitted the same way;
+ *   · badook_delivery_report — the host's delivery report (§20): Utility (their own send);
  *   · badook_event_reminder_v2 — a reminder of what the guest confirmed: Utility (no per-person cap);
  *   · the other guest messages again with "reply WRONG" in their footer (copied from the approved
  *     ones, the footer replaced).
@@ -50,6 +55,7 @@ const footer = (t: TemplateText) => ({ type: 'FOOTER', text: t.footer });
 export interface TemplateDefinition {
   name: string;
   language: Lang;
+  /** what we ask for; Meta decides (and says so in its answer) */
   category: 'MARKETING' | 'UTILITY';
   components: unknown[];
 }
@@ -71,7 +77,7 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
     out.push({
       name: 'badook_invitation_v2',
       language: lang,
-      category: 'MARKETING',
+      category: 'UTILITY',
       components: [
         ...(headerHandle
           ? [{ type: 'HEADER', format: 'IMAGE', example: { header_handle: [headerHandle] } }]
@@ -85,7 +91,7 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
     out.push({
       name: 'badook_rsvp_reminder_v2',
       language: lang,
-      category: 'MARKETING',
+      category: 'UTILITY',
       components: [
         body(reminder, ex.invite),
         footer(reminder),
@@ -108,6 +114,42 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
               text: event.button,
               url: `${base}/e/{{1}}`,
               example: [`${base}/e/noa-and-itay/way?g=AbCdEfGhIjKlMnOp`],
+            },
+          ],
+        },
+      ],
+    });
+    const report = DELIVERY_REPORT_TEMPLATE_TEXT[lang];
+    out.push({
+      name: 'badook_delivery_report',
+      language: lang,
+      category: 'UTILITY',
+      components: [
+        body(
+          report,
+          lang === 'he'
+            ? [
+                '85',
+                '100',
+                'ההזמנה',
+                '12 עוכבו על ידי וואטסאפ, וננסה לשלוח להם שוב מחר בלי חיוב נוסף · 3 מספרים לא רשומים בוואטסאפ',
+              ]
+            : [
+                '85',
+                '100',
+                'the invitation',
+                '12 were held back by WhatsApp; we’ll try them again tomorrow at no extra cost · 3 numbers aren’t on WhatsApp',
+              ],
+        ),
+        footer(report),
+        {
+          type: 'BUTTONS',
+          buttons: [
+            {
+              type: 'URL',
+              text: report.button,
+              url: `${base}/app/invitations/{{1}}`,
+              example: [`${base}/app/invitations/00000000-0000-4000-8000-000000000000/guests/whatsapp`],
             },
           ],
         },

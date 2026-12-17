@@ -327,3 +327,75 @@ describe('the second generation of templates', () => {
     ]);
   });
 });
+
+describe('the host’s delivery report', () => {
+  const round = (over: object = {}) => ({
+    total: 100,
+    delivered: 70,
+    pending: 3,
+    retrying: 20,
+    notOnWhatsApp: 5,
+    held: 0,
+    optedOut: 1,
+    other: 1,
+    kinds: ['invitation'],
+    ...over,
+  });
+
+  it('tells the host every round worth telling, and each reason in plain words', async () => {
+    const { worthReporting, reportParts } = await import('@/features/whatsapp/delivery-reports');
+    expect(worthReporting({ round: round(), retry: null })).toBe(true);
+    // a test send that arrived: nothing to say; one that didn't: said
+    const one = round({
+      total: 1,
+      delivered: 1,
+      pending: 0,
+      retrying: 0,
+      notOnWhatsApp: 0,
+      optedOut: 0,
+      other: 0,
+    });
+    expect(worthReporting({ round: one, retry: null })).toBe(false);
+    expect(worthReporting({ round: { ...one, delivered: 0, notOnWhatsApp: 1 }, retry: null })).toBe(true);
+    expect(
+      worthReporting({
+        round: null,
+        retry: { total: 2, delivered: 1, pending: 0, failed: 1, kinds: ['invitation'] },
+      }),
+    ).toBe(true);
+    const [p] = reportParts({ round: round(), retry: null }, 'he');
+    expect(p).toMatchObject({ got: 70, total: 100, what: 'ההזמנה', missing: 27 });
+    expect(p!.details).toHaveLength(5);
+    expect(p!.details.join(' ')).toContain('20 עוכבו על ידי וואטסאפ');
+    expect(p!.details.join(' ')).toContain('5 מספרים לא רשומים בוואטסאפ');
+  });
+
+  it('emails and messages the host with the numbers and the list’s link', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const { deliverReport } = await import('@/features/whatsapp/delivery-reports');
+    const email = vi.fn(async () => undefined);
+    const send = vi.fn(async () => ({ ok: true as const, id: 'wamid.D' }));
+    const target = {
+      invitationId: 'i1',
+      round: round(),
+      retry: null,
+      email: 'host@example.com',
+      phone: '+972507678172',
+      reach: 'ok' as const,
+      document: FIXTURES['wedding-he-en'],
+    };
+    const deps = { email, send, template: 'badook_delivery_report', base: 'https://x.test' };
+    expect(await deliverReport(target, deps)).toBe(true);
+    const mail = (email.mock.calls[0] as unknown as [{ text: string; subject: string }])[0];
+    expect(mail.text).toContain('70 מתוך 100');
+    expect(mail.text).toContain('https://x.test/app/invitations/i1/guests/whatsapp#delivery-report');
+    const wa = (send.mock.calls[0] as unknown as [{ body: string[]; button: string }])[0];
+    expect(wa.body.slice(0, 3)).toEqual(['70', '100', 'ההזמנה']);
+    expect(wa.body[3]).not.toMatch(/\n/);
+    expect(wa.button).toBe('i1/guests/whatsapp#delivery-report');
+    // no approved template yet: the email alone
+    send.mockClear();
+    await deliverReport(target, { ...deps, template: '' });
+    expect(send).not.toHaveBeenCalled();
+  });
+});
