@@ -151,7 +151,7 @@ const ServerEnvSchema = z.object({
   INVITES_WHATSAPP_TOKEN: z.string().default(''),
   INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
   INVITES_WHATSAPP_APP_SECRET: z.string().default(''),
-  INVITES_WHATSAPP_VERIFY_TOKEN: z.string().default(''),
+  INVITES_WHATSAPP_VERIFY_TOKEN: z.string().trim().default(''),
   INVITES_WHATSAPP_TEMPLATE: z.string().trim().min(1).default('badook_invitation'),
   // the languages the template is approved in, as Meta's codes ("he,en,ru,ar"; default he,en): each
   // guest gets theirs, else the invitation's (features/whatsapp/languages.ts) — the invitation's
