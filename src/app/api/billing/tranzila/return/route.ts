@@ -13,7 +13,10 @@ import { requestFields } from '@/features/billing/server/tranzila-fields';
 async function handle(request: Request) {
   const url = new URL(request.url);
   const requested = url.searchParams.get('result') === 'success' ? 'success' : 'failure';
-  const fields = (await tranzilaConfigured()) ? await requestFields(request) : null;
+  // the card's fields come in a POST (the form posts them, and the notify has them too): a GET only
+  // goes on to the billing screen — a token in a query string would sit in the CDN's and proxies' logs
+  const fields =
+    request.method === 'POST' && (await tranzilaConfigured()) ? await requestFields(request) : null;
   let outcome: TranzilaOutcome | null = null;
   let checkout = /^[0-9a-f-]{36}$/i.test(url.searchParams.get('checkout') ?? '')
     ? url.searchParams.get('checkout')

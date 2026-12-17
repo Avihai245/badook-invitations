@@ -255,3 +255,47 @@ describe('the plan’s limit on active invitations', () => {
     }
   });
 });
+
+describe('Tranzila purchases charged but still pending', () => {
+  it('lists a pending purchase with a charge claimed over the minutes given — not a fresh one, a paid one or another provider’s', async () => {
+    const make = async (provider: string, status: string, ageMinutes: number) => {
+      const id = (
+        await c.query(
+          `insert into billing_checkouts (user_id, product, amount, provider, status, created_at)
+           values ($1, 'pro', 39.2, $2, $3, now() - make_interval(mins => $4)) returning id`,
+          [OWNER, provider, status, ageMinutes],
+        )
+      ).rows[0].id as string;
+      await c.query(
+        `insert into billing_claims (id, created_at) values ($1, now() - make_interval(mins => $2))`,
+        [`tranzila:checkout:${id}:abc`, ageMinutes - 1],
+      );
+      return id;
+    };
+    const stuck = await make('tranzila', 'pending', 60);
+    await make('tranzila', 'pending', 5); // charged a few minutes ago: still being settled
+    await make('tranzila', 'paid', 60);
+    await make('payplus', 'pending', 60);
+    const unclaimed = (
+      await c.query(
+        `insert into billing_checkouts (user_id, product, amount, provider, status, created_at)
+         values ($1, 'pro', 39.2, 'tranzila', 'pending', now() - interval '1 hour') returning id`,
+        [OWNER],
+      )
+    ).rows[0].id;
+    const list = await as(
+      c,
+      'service_role',
+      null,
+      async () => (await c.query(`select public.billing_tranzila_stuck(15, 7) as r`)).rows[0].r,
+    );
+    expect(list.map((x: { id: string }) => x.id)).toEqual([stuck]);
+    expect(list[0]).toMatchObject({ userId: OWNER, product: 'pro' });
+    expect(list.map((x: { id: string }) => x.id)).not.toContain(unclaimed);
+    // the browser's roles can't call it
+    for (const role of ['anon', 'authenticated'] as const)
+      await expect(
+        as(c, role, null, async () => c.query(`select public.billing_tranzila_stuck(15, 7)`)),
+      ).rejects.toThrow(/permission denied/);
+  });
+});

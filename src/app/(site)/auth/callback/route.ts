@@ -5,14 +5,10 @@ import { requestBaseUrl } from '@/lib/request-url';
 import { callbackError, failedLinkPath, loginPath, RESET_PATH } from '@/lib/supabase/auth-paths';
 import { safeNext, sessionDb } from '@/lib/supabase/session';
 
-const OTP_TYPES: readonly EmailOtpType[] = [
-  'signup',
-  'invite',
-  'magiclink',
-  'recovery',
-  'email_change',
-  'email',
-];
+// Not 'magiclink' or 'invite': a link that signs a person in to an account that may not be theirs
+// goes through a page they click on (/auth/continue), so a link someone else sent can't sign them in
+// to the sender's account without their knowing (login CSRF).
+const OTP_TYPES: readonly EmailOtpType[] = ['signup', 'recovery', 'email_change', 'email'];
 
 /**
  * Landing URL of the Supabase Auth emails (sign-up confirmation, password recovery) and of "Continue
