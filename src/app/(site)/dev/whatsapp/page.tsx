@@ -146,17 +146,46 @@ export default async function DevWhatsAppPage({ searchParams }: Props) {
         ]
       : [],
     history: active
-      ? guests.slice(0, 5).map((g, i) => ({
+      ? guests.slice(0, 7).map((g, i) => ({
           id: `h${i}`,
           kind: 'invitation' as const,
           guestId: g.id,
           name: g.name,
-          status: i < 3 ? 'read' : 'delivered',
-          error: null,
+          // two that didn't arrive: a number without WhatsApp, and one Meta held back (tried again tomorrow)
+          status: i < 3 ? 'read' : i < 5 ? 'delivered' : i === 5 ? 'failed' : 'queued',
+          error: i === 5 ? '131026 · Message undeliverable' : i === 6 ? '131049 · held back' : null,
+          retryAt: i === 6 ? at(1) : null,
+          phone: g.phone ?? '+972501234567',
+          token: `devToken${i}xxxxxxxxx`,
           at: at(-3),
           stageId: 's1',
         }))
       : [],
+    replies: active
+      ? [
+          {
+            id: 'r1',
+            guestId: guests[0]!.id,
+            name: guests[0]!.name,
+            phone: '+972501234567',
+            kind: 'text' as const,
+            body: 'נגיע בשמחה! אפשר להביא את הילדים?',
+            at: at(-1),
+          },
+          {
+            id: 'r2',
+            guestId: guests[1]!.id,
+            name: guests[1]!.name,
+            phone: '+972501234568',
+            kind: 'button' as const,
+            body: 'כן, אגיע',
+            at: at(-2),
+          },
+        ]
+      : [],
+    maybe: active ? [guests[2]!.id] : [],
+    rsvpButtons: true,
+    slug: 'dana-and-itay',
     approved: ['invitation', 'reminder', 'event_reminder', 'thanks', 'album'],
     album: true,
     albumFeature: true,

@@ -1,0 +1,155 @@
+import 'server-only';
+import { serverEnv } from '@/lib/env';
+import {
+  ALBUM_TEMPLATE_TEXT,
+  EVENT_TEMPLATE_TEXT,
+  GALLERY_TEMPLATE_TEXT,
+  REMINDER_TEMPLATE_TEXT,
+  TEMPLATE_TEXT,
+  THANKS_TEMPLATE_TEXT,
+  UPDATE_TEMPLATE_TEXT,
+  type TemplateText,
+} from './template-text';
+
+/**
+ * The system's templates as Meta takes them (docs/whatsapp-setup.md §19): the second generation, in
+ * Hebrew and English —
+ *   · badook_invitation_v2 — the event's picture, the invitation, three answer buttons and the link;
+ *   · badook_rsvp_reminder_v2 — the follow-up, with the same buttons;
+ *   · badook_event_reminder_v2 — a reminder of what the guest confirmed: Utility (no per-person cap);
+ *   · the other guest messages again with "reply WRONG" in their footer (copied from the approved
+ *     ones, the footer replaced).
+ * Each template's text is template-text.ts's — the same words the screens preview.
+ */
+
+type Lang = 'he' | 'en';
+const LANGS: Lang[] = ['he', 'en'];
+
+/** Example values Meta reviews the template with (one per variable). */
+const EXAMPLES: Record<Lang, { invite: string[]; when: string[]; thanks: string[] }> = {
+  he: {
+    invite: ['אביחי', 'נועה ואיתי', 'לחתונה', 'יום חמישי, 31 בדצמבר 2026'],
+    when: ['אביחי', 'נועה ואיתי', 'לחתונה', 'יום חמישי, 31 בדצמבר · 19:30 · גן האירועים'],
+    thanks: ['אביחי', 'בחתונה שלנו', 'נועה ואיתי'],
+  },
+  en: {
+    invite: ['Avihai', 'Noa & Itay', 'to the wedding', 'Thursday, 31 December 2026'],
+    when: ['Avihai', 'Noa & Itay', 'to the wedding', 'Thursday, 31 December · 7:30 PM · The Garden'],
+    thanks: ['Avihai', 'at our wedding', 'Noa & Itay'],
+  },
+};
+
+/** Meta wants the variables as {{1}}… and the same text as the preview. */
+const body = (t: TemplateText, example: string[]) => ({
+  type: 'BODY',
+  text: t.body,
+  example: { body_text: [example] },
+});
+const footer = (t: TemplateText) => ({ type: 'FOOTER', text: t.footer });
+
+export interface TemplateDefinition {
+  name: string;
+  language: Lang;
+  category: 'MARKETING' | 'UTILITY';
+  components: unknown[];
+}
+
+/** The new templates, built here (the copied ones come from the account: copyWithFooter). */
+export function newTemplates(headerHandle: string | null): TemplateDefinition[] {
+  const base = serverEnv().INVITES_PUBLIC_BASE_URL;
+  const out: TemplateDefinition[] = [];
+  for (const lang of LANGS) {
+    const ex = EXAMPLES[lang];
+    const answers = (t: TemplateText, link: string) => ({
+      type: 'BUTTONS',
+      buttons: [
+        ...(t.replies ?? []).map((text) => ({ type: 'QUICK_REPLY', text })),
+        { type: 'URL', text: t.button, url: `${base}/i/{{1}}`, example: [`${base}/i/${link}`] },
+      ],
+    });
+    const invitation = TEMPLATE_TEXT[lang];
+    out.push({
+      name: 'badook_invitation_v2',
+      language: lang,
+      category: 'MARKETING',
+      components: [
+        ...(headerHandle
+          ? [{ type: 'HEADER', format: 'IMAGE', example: { header_handle: [headerHandle] } }]
+          : []),
+        body(invitation, ex.invite),
+        footer(invitation),
+        answers(invitation, 'noa-and-itay?g=AbCdEfGhIjKlMnOp'),
+      ],
+    });
+    const reminder = REMINDER_TEMPLATE_TEXT[lang];
+    out.push({
+      name: 'badook_rsvp_reminder_v2',
+      language: lang,
+      category: 'MARKETING',
+      components: [
+        body(reminder, ex.invite),
+        footer(reminder),
+        answers(reminder, 'noa-and-itay?g=AbCdEfGhIjKlMnOp'),
+      ],
+    });
+    const event = EVENT_TEMPLATE_TEXT[lang];
+    out.push({
+      name: 'badook_event_reminder_v2',
+      language: lang,
+      category: 'UTILITY',
+      components: [
+        body(event, ex.when),
+        footer(event),
+        {
+          type: 'BUTTONS',
+          buttons: [
+            {
+              type: 'URL',
+              text: event.button,
+              url: `${base}/e/{{1}}`,
+              example: [`${base}/e/noa-and-itay/way?g=AbCdEfGhIjKlMnOp`],
+            },
+          ],
+        },
+      ],
+    });
+  }
+  return out;
+}
+
+/** The approved templates copied as _v2 with the new footer (same body, buttons and category). */
+export const COPIED: { from: string; to: string; footer: Record<Lang, string> }[] = [
+  {
+    from: 'badook_event_update',
+    to: 'badook_event_update_v2',
+    footer: { he: UPDATE_TEMPLATE_TEXT.he.footer, en: UPDATE_TEMPLATE_TEXT.en.footer },
+  },
+  {
+    from: 'badook_thanks',
+    to: 'badook_thanks_v2',
+    footer: { he: THANKS_TEMPLATE_TEXT.he.footer, en: THANKS_TEMPLATE_TEXT.en.footer },
+  },
+  {
+    from: 'badook_album',
+    to: 'badook_album_v2',
+    footer: { he: ALBUM_TEMPLATE_TEXT.he.footer, en: ALBUM_TEMPLATE_TEXT.en.footer },
+  },
+  {
+    from: 'badook_gallery',
+    to: 'badook_gallery_v2',
+    footer: { he: GALLERY_TEMPLATE_TEXT.he.footer, en: GALLERY_TEMPLATE_TEXT.en.footer },
+  },
+  {
+    from: 'badook_table',
+    to: 'badook_table_v2',
+    footer: { he: THANKS_TEMPLATE_TEXT.he.footer, en: THANKS_TEMPLATE_TEXT.en.footer },
+  },
+];
+
+/** An approved template's components (as Meta lists them) with the footer replaced. */
+export function withFooter(components: unknown[], text: string): unknown[] {
+  const rest = components.filter((c) => (c as { type?: string }).type !== 'FOOTER');
+  const i = rest.findIndex((c) => (c as { type?: string }).type === 'BUTTONS');
+  const f = { type: 'FOOTER', text };
+  return i < 0 ? [...rest, f] : [...rest.slice(0, i), f, ...rest.slice(i)];
+}

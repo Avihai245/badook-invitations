@@ -149,6 +149,10 @@ const ServerEnvSchema = z.object({
 
   // ── WhatsApp Business Platform (Cloud API) — the system's official number ──
   INVITES_WHATSAPP_TOKEN: z.string().trim().default(''),
+  // the invitation and the RSVP follow-up carry quick-reply buttons (coming / not coming / not sure yet)
+  // and the invitation the event's picture: on together with the templates that have them
+  // (badook_invitation_v2, badook_rsvp_reminder_v2 — docs/whatsapp-setup.md §19)
+  INVITES_WHATSAPP_RSVP_BUTTONS: flag(false),
   INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().trim().default(''),
   // the Messaging account that pays for the sends, when the number carries more than one (a partner's too)
   INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID: z.string().trim().regex(/^\d*$/).default(''),

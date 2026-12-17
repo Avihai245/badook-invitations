@@ -8,6 +8,7 @@ import {
   MoreVertical,
   Paperclip,
   Phone,
+  Reply,
   Smile,
   Video,
 } from 'lucide-react';
@@ -162,7 +163,7 @@ export function WhatsAppChat({
             <div
               className={cn(
                 'bg-white px-2.5 pt-1.5 pb-1 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]',
-                message.button ? 'rounded-t-[7.5px]' : 'rounded-[7.5px]',
+                message.button || message.replies?.length ? 'rounded-t-[7.5px]' : 'rounded-[7.5px]',
                 dir === 'rtl' ? 'rounded-tr-none' : 'rounded-tl-none',
               )}
             >
@@ -179,6 +180,20 @@ export function WhatsAppChat({
                 {time}
               </p>
             </div>
+            {/* the answer buttons (a tap answers from the chat itself), above the link */}
+            {message.replies?.map((r, i) => (
+              <div
+                key={r}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 border-t border-[#e9edef] bg-white py-2.5 text-[14px] font-medium text-[#027eb5] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]',
+                  !message.button && i === message.replies!.length - 1 && 'rounded-b-[7.5px]',
+                )}
+                data-testid="whatsapp-reply"
+              >
+                <Reply aria-hidden className="size-4 shrink-0" />
+                <span className="truncate">{r}</span>
+              </div>
+            ))}
             {message.button ? (
               <div
                 className="flex items-center justify-center gap-1.5 rounded-b-[7.5px] border-t border-[#e9edef] bg-white py-2.5 text-[14px] font-medium text-[#027eb5] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]"

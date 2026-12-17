@@ -7,41 +7,48 @@ import type { Locale } from '@/features/invitations/contracts/types';
  * between its variables (Meta refuses templates with variables side by side) and never needs the
  * hosts' names declined or a verb to agree with them.
  */
-export const TEMPLATE_TEXT: Record<Locale, { body: string; button: string; footer: string }> = {
+export const TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}} 👋\n{{2}} מזמינים אותך {{3}} ב{{4}}.\nלכל הפרטים ולאישור הגעה לחצו על הכפתור 👇',
-    button: 'להזמנה ולאישור הגעה',
-    footer: 'נשלח באמצעות Badook',
+    body: 'שלום {{1}} 👋\n{{2}} מזמינים אותך {{3}} ב{{4}}.\nנשמח לדעת אם תגיעו, אפשר לענות בלחיצה 👇',
+    button: 'לצפייה בהזמנה',
+    footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
+    replies: ['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hi {{1}} 👋\n{{2}} invite you {{3}} on {{4}}.\nTap the button for all the details and to RSVP 👇',
-    button: 'Invitation & RSVP',
-    footer: 'Sent with Badook',
+    body: 'Hi {{1}} 👋\n{{2}} invite you {{3}} on {{4}}.\nLet us know if you can come, just tap a button 👇',
+    button: 'View invitation',
+    footer: 'Sent with Badook · Not for you? Reply WRONG',
+    replies: ["Yes, I'll come", "Can't make it", 'Not sure yet'],
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 👋\nВас приглашают {{3}}: {{2}}.\n📅 {{4}}\nВсе подробности и подтверждение участия — по кнопке ниже 👇',
-    button: 'Приглашение и ответ',
-    footer: 'Отправлено через Badook',
+    button: 'Открыть приглашение',
+    footer: 'Отправлено через Badook · Не вам? Ответьте ОШИБКА',
+    replies: ['Да, приду', 'Не смогу', 'Пока не знаю'],
   },
   ar: {
     body: 'مرحبًا {{1}} 👋\nيسرّ {{2}} دعوتكم {{3}} يوم {{4}}.\nلكل التفاصيل ولتأكيد الحضور اضغطوا على الزر 👇',
-    button: 'الدعوة وتأكيد الحضور',
-    footer: 'أُرسلت عبر Badook',
+    button: 'عرض الدعوة',
+    footer: 'أُرسلت عبر Badook · وصلتك بالخطأ؟ أرسل خطأ',
+    replies: ['نعم، سأحضر', 'لن أتمكن', 'لا أعرف بعد'],
   },
   fr: {
     body: 'Bonjour {{1}} 👋\nVous êtes invités {{3}} : {{2}}.\n📅 {{4}}\nTous les détails et la réponse en un clic ci-dessous 👇',
-    button: 'Invitation et réponse',
-    footer: 'Envoyé via Badook',
+    button: 'Voir l’invitation',
+    footer: 'Envoyé via Badook · Pas pour vous ? Répondez ERREUR',
+    replies: ['Oui, je viens', 'Je ne peux pas', 'Pas encore sûr(e)'],
   },
   es: {
     body: '¡Hola, {{1}}! 👋\nTienes una invitación {{3}} de {{2}}.\n📅 {{4}}\nToca el botón para ver todos los detalles y confirmar 👇',
-    button: 'Invitación y respuesta',
-    footer: 'Enviado con Badook',
+    button: 'Ver la invitación',
+    footer: 'Enviado con Badook · ¿No es para ti? Responde ERROR',
+    replies: ['Sí, iré', 'No podré', 'Aún no sé'],
   },
   am: {
     body: 'ሰላም {{1}} 👋\nግብዣ {{3}}፦ {{2}}።\n📅 {{4}}\nለሁሉም ዝርዝሮችና ለመገኘት ማረጋገጫ ከታች ያለውን ቁልፍ ይጫኑ 👇',
-    button: 'ግብዣና ምላሽ',
-    footer: 'በBadook የተላከ',
+    button: 'ግብዣውን ይመልከቱ',
+    footer: 'በBadook የተላከ · ስህተት ከሆነ ስህተት ብለው ይመልሱ',
+    replies: ['አዎ፣ እመጣለሁ', 'አልመጣም', 'ገና አላወቅኩም'],
   },
 };
 
@@ -55,37 +62,37 @@ export const GALLERY_TEMPLATE_TEXT: Record<Locale, { body: string; button: strin
   he: {
     body: 'שלום {{1}} 📸\nהגלריה של האירוע של {{2}} פתוחה: אפשר להעלות את התמונות והסרטונים שצילמתם ולראות את של כולם.\nלגלריה בכפתור 👇',
     button: 'לגלריה',
-    footer: 'נשלח באמצעות Badook',
+    footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
   },
   en: {
     body: 'Hi {{1}} 📸\nThe gallery of {{2}}’s event is open: upload the photos and videos you took and see everyone’s.\nTap the button for the gallery 👇',
     button: 'To the gallery',
-    footer: 'Sent with Badook',
+    footer: 'Sent with Badook · Not for you? Reply WRONG',
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 📸\nГалерея праздника «{{2}}» открыта: загрузите фото и видео, которые вы сняли, и посмотрите снимки всех гостей.\nГалерея — по кнопке ниже 👇',
     button: 'В галерею',
-    footer: 'Отправлено через Badook',
+    footer: 'Отправлено через Badook · Не вам? Ответьте ОШИБКА',
   },
   ar: {
     body: 'مرحبًا {{1}} 📸\nمعرض مناسبة {{2}} مفتوح الآن: ارفعوا الصور والفيديوهات التي التقطتموها وشاهدوا صور الجميع.\nللدخول إلى المعرض اضغطوا على الزر 👇',
     button: 'إلى المعرض',
-    footer: 'أُرسلت عبر Badook',
+    footer: 'أُرسلت عبر Badook · وصلتك بالخطأ؟ أرسل خطأ',
   },
   fr: {
     body: 'Bonjour {{1}} 📸\nLa galerie de l’événement de {{2}} est ouverte : envoyez les photos et vidéos que vous avez prises, et découvrez celles de tout le monde.\nLa galerie, c’est par le bouton ci-dessous 👇',
     button: 'Vers la galerie',
-    footer: 'Envoyé via Badook',
+    footer: 'Envoyé via Badook · Pas pour vous ? Répondez ERREUR',
   },
   es: {
     body: '¡Hola, {{1}}! 📸\nLa galería de la celebración de {{2}} ya está abierta: sube las fotos y vídeos que hiciste y mira los de todos.\nToca el botón para ir a la galería 👇',
     button: 'Ir a la galería',
-    footer: 'Enviado con Badook',
+    footer: 'Enviado con Badook · ¿No es para ti? Responde ERROR',
   },
   am: {
     body: 'ሰላም {{1}} 📸\nየ{{2}} ዝግጅት የፎቶ ማዕከል ተከፍቷል፦ ያነሷቸውን ፎቶዎችና ቪዲዮዎች ይስቀሉ፤ የሁሉንም ይመልከቱ።\nወደ ፎቶ ማዕከሉ ለመሄድ ከታች ያለውን ቁልፍ ይጫኑ 👇',
     button: 'ወደ ፎቶ ማዕከሉ',
-    footer: 'በBadook የተላከ',
+    footer: 'በBadook የተላከ · ስህተት ከሆነ ስህተት ብለው ይመልሱ',
   },
 };
 
@@ -98,37 +105,37 @@ export const ALBUM_TEMPLATE_TEXT: Record<Locale, { body: string; button: string;
   he: {
     body: 'היי {{1}} 💛\nתודה שחגגתם איתנו {{2}}!\nאספנו את הרגעים היפים שצילמתם לאלבום אחד — מוזמנים להיכנס, להיזכר ולשתף.\nבאהבה, {{3}}\nלאלבום בכפתור 👇',
     button: 'לאלבום',
-    footer: 'נשלח באמצעות Badook',
+    footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
   },
   en: {
     body: 'Hi {{1}} 💛\nThank you for celebrating with us {{2}}!\nWe gathered the beautiful moments you captured into one album — come relive them and share.\nWith love, {{3}}\nTap the button for the album 👇',
     button: 'To the album',
-    footer: 'Sent with Badook',
+    footer: 'Sent with Badook · Not for you? Reply WRONG',
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 💛\nСпасибо, что праздновали вместе с нами {{2}}!\nМы собрали красивые моменты, которые вы сняли, в один альбом — заходите вспомнить и поделиться.\nС любовью, {{3}}\nАльбом — по кнопке ниже 👇',
     button: 'К альбому',
-    footer: 'Отправлено через Badook',
+    footer: 'Отправлено через Badook · Не вам? Ответьте ОШИБКА',
   },
   ar: {
     body: 'مرحبًا {{1}} 💛\nشكرًا لأنكم احتفلتم معنا {{2}}!\nجمعنا اللحظات الجميلة التي التقطتموها في ألبوم واحد — ادخلوا لتستعيدوا الذكريات وتشاركوها.\nمع الحب، {{3}}\nللألبوم اضغطوا على الزر 👇',
     button: 'إلى الألبوم',
-    footer: 'أُرسلت عبر Badook',
+    footer: 'أُرسلت عبر Badook · وصلتك بالخطأ؟ أرسل خطأ',
   },
   fr: {
     body: 'Bonjour {{1}} 💛\nMerci d’avoir fêté avec nous {{2}} !\nNous avons réuni les beaux moments que vous avez capturés dans un seul album — venez les revivre et les partager.\nAvec amour, {{3}}\nL’album, c’est par le bouton ci-dessous 👇',
     button: 'Voir l’album',
-    footer: 'Envoyé via Badook',
+    footer: 'Envoyé via Badook · Pas pour vous ? Répondez ERREUR',
   },
   es: {
     body: '¡Hola, {{1}}! 💛\n¡Gracias por celebrar con nosotros {{2}}!\nReunimos en un solo álbum los momentos bonitos que capturaste: entra a revivirlos y compartirlos.\nCon cariño, {{3}}\nToca el botón para ver el álbum 👇',
     button: 'Ver el álbum',
-    footer: 'Enviado con Badook',
+    footer: 'Enviado con Badook · ¿No es para ti? Responde ERROR',
   },
   am: {
     body: 'ሰላም {{1}} 💛\nከእኛ ጋር {{2}} ስላከበሩ እናመሰግናለን!\nያነሷቸውን ውብ ጊዜያት በአንድ አልበም ሰብስበናል — ገብተው ያስታውሱ፤ ያጋሩም።\nበፍቅር፣ {{3}}\nወደ አልበሙ ለመሄድ ከታች ያለውን ቁልፍ ይጫኑ 👇',
     button: 'ወደ አልበሙ',
-    footer: 'በBadook የተላከ',
+    footer: 'በBadook የተላከ · ስህተት ከሆነ ስህተት ብለው ይመልሱ',
   },
 };
 
@@ -139,6 +146,8 @@ export function fillTemplate(body: string, values: readonly string[]): string {
 
 /** A template as the screens preview it: its body, its footer, and its button's label (null: none). */
 export interface TemplateText {
+  /** the quick-reply buttons' labels (coming · not coming · not sure yet), when the template has them */
+  replies?: readonly [string, string, string];
   body: string;
   button: string | null;
   footer: string;
@@ -151,39 +160,46 @@ export interface TemplateText {
  */
 export const REMINDER_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}} 👋\nרק מזכירים: {{2}} מזמינים אותך {{3}} ב{{4}}, ועוד לא קיבלנו ממך תשובה.\nנשמח לדעת אם תגיעו — זה לוקח רגע בכפתור 👇',
-    button: 'לאישור הגעה',
-    footer: 'נשלח באמצעות Badook',
+    body: 'שלום {{1}},\n{{2}} עדיין מחכים לתשובה שלך {{3}} ב{{4}}.\nאפשר לענות בלחיצה אחת 👇',
+    button: 'לצפייה בהזמנה',
+    footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
+    replies: ['כן, אגיע', 'לא אוכל להגיע', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hi {{1}} 👋\nJust a reminder: {{2}} invite you {{3}} on {{4}}, and we haven’t heard from you yet.\nLet us know if you’re coming — it takes a moment with the button 👇',
-    button: 'RSVP',
-    footer: 'Sent with Badook',
+    body: 'Hi {{1}},\n{{2}} are still waiting for your answer {{3}} on {{4}}.\nYou can answer with one tap 👇',
+    button: 'View invitation',
+    footer: 'Sent with Badook · Not for you? Reply WRONG',
+    replies: ["Yes, I'll come", "Can't make it", 'Not sure yet'],
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 👋\nНапоминаем: вас приглашают {{3}}: {{2}}.\n📅 {{4}}\nМы ещё не получили ваш ответ — подтвердите участие по кнопке ниже 👇',
-    button: 'Ответить',
-    footer: 'Отправлено через Badook',
+    button: 'Открыть приглашение',
+    footer: 'Отправлено через Badook · Не вам? Ответьте ОШИБКА',
+    replies: ['Да, приду', 'Не смогу', 'Пока не знаю'],
   },
   ar: {
     body: 'مرحبًا {{1}} 👋\nتذكير لطيف: يسرّ {{2}} دعوتكم {{3}} يوم {{4}}، ولم يصلنا ردّكم بعد.\nيسعدنا أن نعرف إن كنتم ستحضرون — اضغطوا على الزر 👇',
-    button: 'تأكيد الحضور',
-    footer: 'أُرسلت عبر Badook',
+    button: 'عرض الدعوة',
+    footer: 'أُرسلت عبر Badook · وصلتك بالخطأ؟ أرسل خطأ',
+    replies: ['نعم، سأحضر', 'لن أتمكن', 'لا أعرف بعد'],
   },
   fr: {
     body: 'Bonjour {{1}} 👋\nPetit rappel : vous êtes invités {{3}} : {{2}}.\n📅 {{4}}\nNous n’avons pas encore votre réponse — un clic sur le bouton ci-dessous suffit 👇',
-    button: 'Répondre',
-    footer: 'Envoyé via Badook',
+    button: 'Voir l’invitation',
+    footer: 'Envoyé via Badook · Pas pour vous ? Répondez ERREUR',
+    replies: ['Oui, je viens', 'Je ne peux pas', 'Pas encore sûr(e)'],
   },
   es: {
     body: '¡Hola, {{1}}! 👋\nTe recordamos que tienes una invitación {{3}} de {{2}}.\n📅 {{4}}\nAún no hemos recibido tu respuesta: confírmala con el botón de abajo 👇',
-    button: 'Confirmar',
-    footer: 'Enviado con Badook',
+    button: 'Ver la invitación',
+    footer: 'Enviado con Badook · ¿No es para ti? Responde ERROR',
+    replies: ['Sí, iré', 'No podré', 'Aún no sé'],
   },
   am: {
     body: 'ሰላም {{1}} 👋\nማስታወሻ፦ ግብዣ {{3}}፦ {{2}}።\n📅 {{4}}\nእስካሁን ምላሽዎ አልደረሰንም — ከታች ያለውን ቁልፍ በመጫን ያረጋግጡ 👇',
-    button: 'ምላሽ ይስጡ',
-    footer: 'በBadook የተላከ',
+    button: 'ግብዣውን ይመልከቱ',
+    footer: 'በBadook የተላከ · ስህተት ከሆነ ስህተት ብለው ይመልሱ',
+    replies: ['አዎ፣ እመጣለሁ', 'አልመጣም', 'ገና አላወቅኩም'],
   },
 };
 
@@ -195,39 +211,39 @@ export const REMINDER_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
  */
 export const EVENT_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}} 🎉\n{{2}} מחכים לראות אותך {{3}}!\n📅 {{4}}\nהדרך לאירוע, עם ניווט ב-Waze או ב-Google Maps, בכפתור 👇',
+    body: 'שלום {{1}}, תזכורת: אישרת הגעה {{3}} של {{2}}.\nמועד ומקום: {{4}}\nלניווט למקום לחצו על הכפתור.',
     button: 'ניווט לאירוע',
-    footer: 'נשלח באמצעות Badook',
+    footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
   },
   en: {
-    body: 'Hi {{1}} 🎉\nYou’re invited {{3}} — {{2}} can’t wait to see you!\n📅 {{4}}\nTap the button for the way there, with Waze or Google Maps 👇',
+    body: 'Hi {{1}}, a reminder: you confirmed you are coming {{3}}, hosted by {{2}}.\nDate and place: {{4}}\nTap the button for directions.',
     button: 'Directions',
-    footer: 'Sent with Badook',
+    footer: 'Sent with Badook · Not for you? Reply WRONG',
   },
   ru: {
-    body: 'Здравствуйте, {{1}}! 🎉\nЖдём вас {{3}}: {{2}}.\n📅 {{4}}\nМаршрут (Waze или Google Maps) — по кнопке ниже 👇',
+    body: 'Здравствуйте, {{1}}! Напоминание: вы подтвердили участие {{3}}: {{2}}.\nКогда и где: {{4}}\nМаршрут — по кнопке ниже.',
     button: 'Маршрут',
-    footer: 'Отправлено через Badook',
+    footer: 'Отправлено через Badook · Не вам? Ответьте ОШИБКА',
   },
   ar: {
-    body: 'مرحبًا {{1}} 🎉\nيتطلّع {{2}} لرؤيتكم {{3}}!\n📅 {{4}}\nللطريق إلى الحفل عبر Waze أو Google Maps اضغطوا على الزر 👇',
+    body: 'مرحبًا {{1}}، تذكير: أكدتم حضوركم {{3}} لدى {{2}}.\nالموعد والمكان: {{4}}\nللوصول إلى المكان اضغطوا على الزر.',
     button: 'الطريق إلى الحفل',
-    footer: 'أُرسلت عبر Badook',
+    footer: 'أُرسلت عبر Badook · وصلتك بالخطأ؟ أرسل خطأ',
   },
   fr: {
-    body: 'Bonjour {{1}} 🎉\nOn vous attend {{3}} : {{2}}.\n📅 {{4}}\nL’itinéraire (Waze ou Google Maps), c’est par le bouton ci-dessous 👇',
+    body: 'Bonjour {{1}}, rappel : vous avez confirmé votre venue {{3}} : {{2}}.\nDate et lieu : {{4}}\nL’itinéraire est accessible par le bouton ci-dessous.',
     button: 'Itinéraire',
-    footer: 'Envoyé via Badook',
+    footer: 'Envoyé via Badook · Pas pour vous ? Répondez ERREUR',
   },
   es: {
-    body: '¡Hola, {{1}}! 🎉\nTe esperamos {{3}} de {{2}}.\n📅 {{4}}\nToca el botón para ver cómo llegar con Waze o Google Maps 👇',
+    body: 'Hola, {{1}}. Recordatorio: confirmaste tu asistencia {{3}} de {{2}}.\nFecha y lugar: {{4}}\nToca el botón para ver cómo llegar.',
     button: 'Cómo llegar',
-    footer: 'Enviado con Badook',
+    footer: 'Enviado con Badook · ¿No es para ti? Responde ERROR',
   },
   am: {
-    body: 'ሰላም {{1}} 🎉\nእንጠብቅዎታለን {{3}}፦ {{2}}።\n📅 {{4}}\nአቅጣጫ (Waze ወይም Google Maps) ከታች ባለው ቁልፍ 👇',
+    body: 'ሰላም {{1}}፣ ማስታወሻ፦ {{3}} ለመገኘት አረጋግጠዋል፦ {{2}}።\nቀንና ቦታ፦ {{4}}\nአቅጣጫ ከታች ባለው ቁልፍ።',
     button: 'አቅጣጫ',
-    footer: 'በBadook የተላከ',
+    footer: 'በBadook የተላከ · ስህተት ከሆነ ስህተት ብለው ይመልሱ',
   },
 };
 
@@ -241,37 +257,37 @@ export const UPDATE_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
     body: 'שלום {{1}} 📣\n{{2}} מעדכנים: חל שינוי בפרטי ההזמנה {{3}}.\n📅 {{4}}\nלכל הפרטים המעודכנים לחצו על הכפתור 👇',
     button: 'לפרטים המעודכנים',
-    footer: 'נשלח באמצעות Badook',
+    footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
   },
   en: {
     body: 'Hello {{1}},\nThere is a change in the details of your invitation {{3}} from {{2}}.\nUpdated date, time and place: {{4}}\nTap the button to view the updated invitation 👇',
     button: 'View invitation',
-    footer: 'Sent with Badook',
+    footer: 'Sent with Badook · Not for you? Reply WRONG',
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 📣\nНовости от {{2}}: детали приглашения {{3}} изменились.\n📅 {{4}}\nАктуальные подробности — по кнопке ниже 👇',
     button: 'Подробности',
-    footer: 'Отправлено через Badook',
+    footer: 'Отправлено через Badook · Не вам? Ответьте ОШИБКА',
   },
   ar: {
     body: 'مرحبًا {{1}} 📣\nتحديث من {{2}}: تغيّرت تفاصيل الدعوة {{3}}.\n📅 {{4}}\nللتفاصيل المحدّثة اضغطوا على الزر 👇',
     button: 'التفاصيل المحدّثة',
-    footer: 'أُرسلت عبر Badook',
+    footer: 'أُرسلت عبر Badook · وصلتك بالخطأ؟ أرسل خطأ',
   },
   fr: {
     body: 'Bonjour {{1}} 📣\nDu nouveau de la part de {{2}} : les détails de l’invitation {{3}} ont changé.\n📅 {{4}}\nTous les détails à jour par le bouton ci-dessous 👇',
     button: 'Détails à jour',
-    footer: 'Envoyé via Badook',
+    footer: 'Envoyé via Badook · Pas pour vous ? Répondez ERREUR',
   },
   es: {
     body: '¡Hola, {{1}}! 📣\nNovedades de {{2}}: cambiaron los detalles de la invitación {{3}}.\n📅 {{4}}\nToca el botón para ver los detalles actualizados 👇',
     button: 'Detalles actualizados',
-    footer: 'Enviado con Badook',
+    footer: 'Enviado con Badook · ¿No es para ti? Responde ERROR',
   },
   am: {
     body: 'ሰላም {{1}} 📣\nከ{{2}} ማሻሻያ፦ የግብዣው ዝርዝሮች {{3}} ተቀይረዋል።\n📅 {{4}}\nየተሻሻሉትን ዝርዝሮች ከታች ባለው ቁልፍ ይመልከቱ 👇',
     button: 'የተሻሻሉ ዝርዝሮች',
-    footer: 'በBadook የተላከ',
+    footer: 'በBadook የተላከ · ስህተት ከሆነ ስህተት ብለው ይመልሱ',
   },
 };
 
@@ -284,37 +300,37 @@ export const THANKS_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
     body: 'היי {{1}} 💛\nתודה שחגגתם איתנו {{2}}!\nהיה מרגש לחגוג יחד, ושמחנו מאוד שהייתם חלק מהיום הזה.\nבאהבה, {{3}} 💛',
     button: null,
-    footer: 'נשלח באמצעות Badook',
+    footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
   },
   en: {
     body: 'Hi {{1}} 💛\nThank you for celebrating with us {{2}}!\nIt was so special to celebrate together, and we’re so glad you were part of the day.\nWith love, {{3}} 💛',
     button: null,
-    footer: 'Sent with Badook',
+    footer: 'Sent with Badook · Not for you? Reply WRONG',
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 💛\nСпасибо, что праздновали вместе с нами {{2}}!\nМы очень рады, что вы были с нами в этот день.\nС любовью, {{3}} 💛',
     button: null,
-    footer: 'Отправлено через Badook',
+    footer: 'Отправлено через Badook · Не вам? Ответьте ОШИБКА',
   },
   ar: {
     body: 'مرحبًا {{1}} 💛\nشكرًا لأنكم احتفلتم معنا {{2}}!\nسعدنا جدًا بوجودكم معنا في هذا اليوم.\nمع الحب، {{3}} 💛',
     button: null,
-    footer: 'أُرسلت عبر Badook',
+    footer: 'أُرسلت عبر Badook · وصلتك بالخطأ؟ أرسل خطأ',
   },
   fr: {
     body: 'Bonjour {{1}} 💛\nMerci d’avoir fêté avec nous {{2}} !\nNous sommes si heureux que vous ayez partagé cette journée avec nous.\nAvec amour, {{3}} 💛',
     button: null,
-    footer: 'Envoyé via Badook',
+    footer: 'Envoyé via Badook · Pas pour vous ? Répondez ERREUR',
   },
   es: {
     body: '¡Hola, {{1}}! 💛\n¡Gracias por celebrar con nosotros {{2}}!\nNos alegró muchísimo compartir este día contigo.\nCon cariño, {{3}} 💛',
     button: null,
-    footer: 'Enviado con Badook',
+    footer: 'Enviado con Badook · ¿No es para ti? Responde ERROR',
   },
   am: {
     body: 'ሰላም {{1}} 💛\nከእኛ ጋር {{2}} ስላከበሩ እናመሰግናለን!\nይህን ቀን ከእኛ ጋር ስላሳለፉ በጣም ደስ ብሎናል።\nበፍቅር፣ {{3}} 💛',
     button: null,
-    footer: 'በBadook የተላከ',
+    footer: 'በBadook የተላከ · ስህተት ከሆነ ስህተት ብለው ይመልሱ',
   },
 };
 

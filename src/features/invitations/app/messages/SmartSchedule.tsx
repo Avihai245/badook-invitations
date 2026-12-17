@@ -120,6 +120,7 @@ export function SmartSchedule({
       startTime: hub.startTime,
       rsvpDeadline: hub.rsvpDeadline,
       album: hub.album && hub.approved.includes('album'),
+      shabbat: tz === 'Asia/Jerusalem',
     };
   };
   /** A preset's stages: those that already ran stay, the rest suggested anew. */
@@ -495,6 +496,7 @@ export function SmartSchedule({
                       kind={x.message}
                       values={hub.values}
                       languages={languages}
+                      buttons={hub.rsvpButtons}
                       time={x.time}
                       day={date(stageInstant(x, tz), { day: 'numeric', month: 'long', timeZone: tz })}
                     />
@@ -529,6 +531,7 @@ export function SmartSchedule({
               kind={shownPreview.message}
               values={hub.values}
               languages={languages}
+              buttons={hub.rsvpButtons}
               time={shownPreview.time}
               day={date(stageInstant(shownPreview, tz), { day: 'numeric', month: 'long', timeZone: tz })}
             />
@@ -867,6 +870,7 @@ function StageEditor({
           kind={d.message}
           values={hub.values}
           languages={languages}
+          buttons={hub.rsvpButtons}
           time={d.time}
           day={date(stageInstant(d, hub.timeZone), { day: 'numeric', month: 'long', timeZone: hub.timeZone })}
           frame={false}

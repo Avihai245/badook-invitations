@@ -15,7 +15,14 @@ import {
   type TemplateSend,
 } from './cloud-api';
 import { guestLocale, templateChain, valuesLocale, type TemplateLanguage } from './languages';
-import { configuredTemplateLanguages, retryWait, templateValues, type ProcessResult } from './sender';
+import {
+  configuredTemplateLanguages,
+  retryWait,
+  rsvpButtons,
+  templateValues,
+  tooLate,
+  type ProcessResult,
+} from './sender';
 
 /**
  * The templates that had no queue of their own — the RSVP follow-up, the reminder before the event,
@@ -76,6 +83,8 @@ export interface ClaimedNotice {
   template: 'reminder' | 'event_reminder' | 'event_update' | 'thanks';
   toPhone: string;
   attempts?: number;
+  /** Meta held it back once (its per-person cap) and this is the try a day later */
+  retried?: boolean;
   guestName: string | null;
   guestToken: string | null;
   guestLanguage?: string | null;
@@ -130,6 +139,8 @@ export function noticeMessage(
         : m.template === 'event_reminder'
           ? waySuffix(m, doc)
           : invitationSuffix(m, doc),
+    // the RSVP follow-up: the guest answers with a tap, like on the invitation (no picture)
+    ...(m.template === 'reminder' ? rsvpButtons(m.slug, m.guestToken, false) : {}),
     ref: m.id,
   };
 }
@@ -174,6 +185,7 @@ export async function processNotices(
           const doc = migrateDocument(m.document);
           let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
           if (!templateName(m.template)) outcome = { ok: false, error: 'template', retryable: false };
+          else if (tooLate(m.retried, doc)) outcome = { ok: false, error: 'event_started', retryable: false };
           else
             for (const lang of templateChain(m.guestLanguage, doc, languages())) {
               outcome = await send(noticeMessage(m, doc, lang));

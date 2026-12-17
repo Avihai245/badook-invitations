@@ -1,0 +1,329 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc: vi.fn() }) }));
+
+const TOKEN = 'AbCdEfGhIjKlMnOp';
+
+describe('answer buttons', () => {
+  it('carry the answer and the guest token, and read back only their own shape', async () => {
+    const { replyPayloads, parseReplyPayload } = await import('@/features/whatsapp/rsvp-buttons');
+    expect(replyPayloads(TOKEN)).toEqual([`rsvp:yes:${TOKEN}`, `rsvp:no:${TOKEN}`, `rsvp:maybe:${TOKEN}`]);
+    expect(parseReplyPayload(`rsvp:maybe:${TOKEN}`)).toEqual({ answer: 'maybe', token: TOKEN });
+    for (const bad of [
+      null,
+      '',
+      'rsvp:yes:short',
+      `rsvp:later:${TOKEN}`,
+      `x rsvp:yes:${TOKEN}`,
+      `rsvp:yes:${TOKEN}!`,
+    ])
+      expect(parseReplyPayload(bad)).toBeNull();
+  });
+
+  it('go on the template in Meta’s order: picture, body, the answers, then the link at the next index', async () => {
+    const { templateComponents } = await import('@/features/whatsapp/cloud-api');
+    const c = templateComponents({
+      body: ['a', 'b'],
+      button: 'noa?g=x',
+      quickReplies: ['p0', 'p1', 'p2'],
+      headerImage: 'https://x.test/og.png',
+    }) as { type: string; sub_type?: string; index?: string; parameters: unknown[] }[];
+    expect(c.map((x) => `${x.type}${x.sub_type ? ':' + x.sub_type + ':' + x.index : ''}`)).toEqual([
+      'header',
+      'body',
+      'button:quick_reply:0',
+      'button:quick_reply:1',
+      'button:quick_reply:2',
+      'button:url:3',
+    ]);
+    expect(c[2]!.parameters).toEqual([{ type: 'payload', payload: 'p0' }]);
+    // without buttons: as before (the link at index 0, no picture)
+    const plain = templateComponents({ body: ['a'], button: 's' }) as { type: string; index?: string }[];
+    expect(plain.map((x) => x.type)).toEqual(['body', 'button']);
+    expect(plain[1]!.index).toBe('0');
+  });
+});
+
+describe('what guests send', () => {
+  const hook = (message: unknown) => ({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [{ field: 'messages', value: { metadata: { phone_number_id: '1' }, messages: [message] } }],
+      },
+    ],
+  });
+
+  it('reads a typed message, a tapped template button and an interactive reply', async () => {
+    const { inboundOf } = await import('@/features/whatsapp/cloud-api');
+    expect(inboundOf(hook({ id: 'w1', from: '972501234567', type: 'text', text: { body: 'שלום' } }))).toEqual(
+      [{ id: 'w1', from: '+972501234567', text: 'שלום', kind: 'text', payload: null, context: null }],
+    );
+    const [b] = inboundOf(
+      hook({
+        id: 'w2',
+        from: '972501234567',
+        type: 'button',
+        context: { id: 'wamid.SENT' },
+        button: { text: 'כן, אגיע', payload: `rsvp:yes:${TOKEN}` },
+      }),
+    );
+    expect(b).toMatchObject({
+      kind: 'button',
+      text: 'כן, אגיע',
+      payload: `rsvp:yes:${TOKEN}`,
+      context: 'wamid.SENT',
+    });
+    const [i] = inboundOf(
+      hook({
+        id: 'w3',
+        from: '972501234567',
+        type: 'interactive',
+        interactive: { type: 'button_reply', button_reply: { id: `rsvp:no:${TOKEN}`, title: 'לא' } },
+      }),
+    );
+    expect(i).toMatchObject({ kind: 'button', payload: `rsvp:no:${TOKEN}` });
+    const [p] = inboundOf(hook({ id: 'w4', from: '972501234567', type: 'image', image: {} }));
+    expect(p).toMatchObject({ kind: 'other', payload: null });
+  });
+
+  it('takes "wrong" in every language as a stop', async () => {
+    const { isStopRequest } = await import('@/features/whatsapp/opt-out');
+    for (const w of ['טעות', 'WRONG', 'ошибка', 'خطأ', 'erreur', 'error', 'הסר'])
+      expect(isStopRequest(w), w).toBe(true);
+    expect(isStopRequest('אולי נגיע, תודה')).toBe(false);
+  });
+});
+
+describe('handling a guest’s message', () => {
+  const setup = async (over: Partial<{ eventIn: number; recorded: unknown; button: unknown }> = {}) => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const base = FIXTURES['wedding-he-en'];
+    const start = new Date(Date.now() + (over.eventIn ?? 30) * 86_400_000);
+    const doc = {
+      ...base,
+      event: {
+        ...base.event,
+        date: start.toISOString().slice(0, 10),
+        startTime: '19:00',
+        endTime: '23:00',
+        rsvpDeadline: null,
+      },
+    };
+    const guest = {
+      guestId: 'g1',
+      invitationId: 'i1',
+      name: 'דנה לוי',
+      token: TOKEN,
+      slug: 'noa-and-itay',
+      language: null,
+      document: doc,
+      published: true,
+    };
+    const calls: { fn: string; args: unknown }[] = [];
+    const sent: { to: string; text: string; link?: { url: string } }[] = [];
+    const deps = {
+      rpc: vi.fn(async (fn: string, args: unknown) => {
+        calls.push({ fn, args });
+        if (fn === 'whatsapp_inbound_record')
+          return over.recorded ?? { new: true, invitationId: 'i1', guestId: 'g1', repliedToday: false };
+        if (fn === 'whatsapp_rsvp_guest' || fn === 'whatsapp_rsvp_guest_by_id') return guest;
+        if (fn === 'whatsapp_rsvp_button')
+          return over.button ?? { ok: true, answer: 'yes', attending: true, count: 2, replaced: false };
+        return null;
+      }) as never,
+      send: vi.fn(async (to: string, m: { text: string; link?: { url: string } }) => {
+        sent.push({ to, ...m });
+        return { ok: true as const, id: 'wamid.R' };
+      }),
+      optOut: vi.fn(async () => undefined),
+      notify: vi.fn(async () => undefined),
+      now: () => Date.now(),
+    };
+    const { handleInbound } = await import('@/features/whatsapp/replies');
+    return { deps, calls, sent, run: (m: unknown[]) => handleInbound(m as never, deps.optOut, deps) };
+  };
+  const msg = (over: object) => ({
+    id: 'w1',
+    from: '+972501234567',
+    text: '',
+    kind: 'text',
+    payload: null,
+    context: null,
+    ...over,
+  });
+
+  it('records a tap, confirms it to the guest with their link, and tells the host', async () => {
+    const s = await setup();
+    await s.run([msg({ kind: 'button', text: 'כן, אגיע', payload: `rsvp:yes:${TOKEN}` })]);
+    expect(s.calls.find((c) => c.fn === 'whatsapp_rsvp_button')?.args).toMatchObject({
+      p_guest_id: 'g1',
+      p_answer: 'yes',
+    });
+    expect(s.sent).toHaveLength(1);
+    expect(s.sent[0]!.link?.url).toContain(`g=${TOKEN}`);
+    expect(s.deps.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ reply: expect.objectContaining({ attending: true, adults: 2 }) }),
+    );
+  });
+
+  it('"not sure yet" is noted without telling the host', async () => {
+    const s = await setup({
+      button: { ok: true, answer: 'maybe', attending: null, count: null, replaced: false },
+    });
+    await s.run([msg({ kind: 'button', payload: `rsvp:maybe:${TOKEN}` })]);
+    expect(s.sent).toHaveLength(1);
+    expect(s.deps.notify).not.toHaveBeenCalled();
+  });
+
+  it('after the event no answer is recorded: the guest is told', async () => {
+    const s = await setup({ eventIn: -3 });
+    await s.run([msg({ kind: 'button', payload: `rsvp:yes:${TOKEN}` })]);
+    expect(s.calls.some((c) => c.fn === 'whatsapp_rsvp_button')).toBe(false);
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it('a message delivered twice is handled once', async () => {
+    const s = await setup({ recorded: { new: false } });
+    await s.run([msg({ kind: 'button', payload: `rsvp:yes:${TOKEN}` })]);
+    expect(s.calls.map((c) => c.fn)).toEqual(['whatsapp_inbound_record']);
+    expect(s.sent).toHaveLength(0);
+  });
+
+  it('"wrong" stops messages to that phone and confirms it', async () => {
+    const s = await setup();
+    await s.run([msg({ text: 'טעות' })]);
+    expect(s.deps.optOut).toHaveBeenCalledWith('+972501234567');
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it('a written message gets one automatic answer a day, with the personal link', async () => {
+    const s = await setup();
+    await s.run([msg({ text: 'מה הכתובת?' })]);
+    expect(s.sent).toHaveLength(1);
+    expect(s.sent[0]!.link?.url).toContain(`g=${TOKEN}`);
+    expect(s.calls.at(-1)?.fn).toBe('whatsapp_inbound_replied');
+    const again = await setup({ recorded: { new: true, guestId: 'g1', repliedToday: true } });
+    await again.run([msg({ text: 'עוד שאלה' })]);
+    expect(again.sent).toHaveLength(0);
+  });
+
+  it('one message failing doesn’t stop the rest', async () => {
+    const s = await setup();
+    s.deps.send.mockRejectedValueOnce(new Error('boom'));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await s.run([msg({ id: 'a', text: 'שלום' }), msg({ id: 'b', text: 'טעות' })]);
+    expect(s.deps.optOut).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+});
+
+describe('the delivery report', () => {
+  const row = (over: object) => ({
+    id: 'x',
+    kind: 'invitation',
+    guestId: 'g1',
+    name: 'דנה',
+    status: 'failed',
+    error: null,
+    at: '2026-12-01T10:00:00Z',
+    retryAt: null,
+    phone: '+972501234567',
+    token: TOKEN,
+    ...over,
+  });
+
+  it('names why a message didn’t arrive', async () => {
+    const { missReason } = await import('@/features/invitations/app/messages/DeliveryReport');
+    expect(missReason(row({ error: '131026 not on WhatsApp' }) as never)).toBe('notOnWhatsApp');
+    expect(missReason(row({ error: '131049 ecosystem' }) as never)).toBe('held');
+    expect(missReason(row({ status: 'queued', retryAt: '2026-12-02T10:00:00Z' }) as never)).toBe('retry');
+    expect(missReason(row({ error: 'event_started' }) as never)).toBe('late');
+    expect(missReason(row({ status: 'read' }) as never)).toBeNull();
+  });
+
+  it('lists only the latest message of each kind to each guest', async () => {
+    const { missed } = await import('@/features/invitations/app/messages/DeliveryReport');
+    const out = missed([
+      row({ id: 'old', error: '131049' }),
+      row({ id: 'new', status: 'delivered', at: '2026-12-03T10:00:00Z' }),
+      row({ id: 'other', guestId: 'g2', error: '131026' }),
+    ] as never);
+    expect(out.map((r) => r.id)).toEqual(['other']);
+  });
+
+  it('writes the message for the host’s own WhatsApp with the personal link', async () => {
+    const { ownMessage, waLink } = await import('@/features/invitations/app/messages/DeliveryReport');
+    const values = { hosts: 'נועה ואיתי', event: 'לחתונה', date: 'יום חמישי', place: 'הגן' };
+    const text = ownMessage(row({}) as never, 'he', values as never, 'https://rsvp.badooks.com', 'noa');
+    expect(text).toContain('דנה');
+    expect(text).toContain(`https://rsvp.badooks.com/i/noa?g=${TOKEN}`);
+    expect(waLink('+972 50-123-4567', 'שלום')).toBe(
+      `https://wa.me/972501234567?text=${encodeURIComponent('שלום')}`,
+    );
+  });
+});
+
+describe('a scheduled message that didn’t go out', () => {
+  it('reaches the host by email and WhatsApp, in their language, with why and where to fix it', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const { alertStage } = await import('@/features/whatsapp/stage-alerts');
+    const email = vi.fn(async () => undefined);
+    const send = vi.fn(async () => ({ ok: true as const, id: 'wamid.A' }));
+    const target = {
+      email: 'host@example.com',
+      phone: '+972507678172',
+      reach: 'ok' as const,
+      invitationId: 'i1',
+      key: 'followup1',
+      kind: 'followup' as const,
+      label: null,
+      sendAt: '2026-12-20T10:00:00Z',
+      status: 'failed',
+      outcome: { code: 'credits', needed: 12, balance: 3 },
+      document: FIXTURES['wedding-he-en'],
+    };
+    const deps = {
+      target: async () => target,
+      email,
+      send,
+      template: 'badook_host_alert',
+      base: 'https://x.test',
+    };
+    await alertStage('s1', deps);
+    const mail = (email.mock.calls[0] as unknown as [{ to: string; text: string }])[0];
+    expect(mail.to).toBe('host@example.com');
+    expect(mail.text).toContain('12');
+    expect(mail.text).toContain('https://x.test/app/invitations/i1/guests/whatsapp?tab=smart');
+    const wa = (send.mock.calls[0] as unknown as [{ to: string; body: string[]; button: string }])[0];
+    expect(wa).toMatchObject({ to: '+972507678172', button: 'i1/guests/whatsapp?tab=smart' });
+    expect(wa.body).toHaveLength(3);
+    // a stage that went out, or a phone that can't get WhatsApp: no WhatsApp alert
+    send.mockClear();
+    await alertStage('s1', { ...deps, target: async () => ({ ...target, reach: 'opted_out' as const }) });
+    expect(send).not.toHaveBeenCalled();
+    email.mockClear();
+    await alertStage('s1', { ...deps, target: async () => ({ ...target, status: 'done' }) });
+    expect(email).not.toHaveBeenCalled();
+  });
+});
+
+describe('the second generation of templates', () => {
+  it('puts the new footer before the buttons, keeping the rest', async () => {
+    const { withFooter } = await import('@/features/whatsapp/meta-templates');
+    const out = withFooter(
+      [
+        { type: 'BODY', text: 'b' },
+        { type: 'FOOTER', text: 'old' },
+        { type: 'BUTTONS', buttons: [] },
+      ],
+      'new',
+    );
+    expect(out).toEqual([
+      { type: 'BODY', text: 'b' },
+      { type: 'FOOTER', text: 'new' },
+      { type: 'BUTTONS', buttons: [] },
+    ]);
+  });
+});

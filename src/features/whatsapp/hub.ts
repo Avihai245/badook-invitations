@@ -33,6 +33,7 @@ import {
   type StageStatus,
 } from './schedule';
 import { configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import { alertStage } from './stage-alerts';
 
 /**
  * The guests' WhatsApp section on the server: its state (the sequence, its stages and what became of
@@ -89,6 +90,22 @@ export interface HistoryRow {
   error: string | null;
   at: string;
   stageId: string | null;
+  /** Meta held it back (its per-person cap): it goes again at this time */
+  retryAt?: string | null;
+  /** the guest's phone and personal token (the host sends it from their own WhatsApp) */
+  phone?: string | null;
+  token?: string | null;
+}
+
+/** A guest's message to the system's number (a typed message, a tapped answer, a photo…). */
+export interface ReplyRow {
+  id: string;
+  guestId: string | null;
+  name: string | null;
+  phone: string;
+  kind: 'text' | 'button' | 'other';
+  body: string | null;
+  at: string;
 }
 
 export type ScheduleStatus = 'draft' | 'active' | 'paused' | 'canceled';
@@ -105,6 +122,9 @@ interface HubState {
   album: boolean;
   checkins: boolean;
   history: HistoryRow[];
+  replies?: ReplyRow[];
+  /** guests who tapped "not sure yet" and haven't answered */
+  maybe?: string[];
 }
 
 export const hubDb = {
@@ -170,7 +190,9 @@ export const hubDb = {
       p_guest_ids: guestIds,
       p_price_usd: priceUsd,
       p_template: template,
-      p_audience: null,
+      // checked again right before it goes out, as a stage's: "you haven't answered" never reaches
+      // who answered meanwhile, "you confirmed" only who did
+      p_audience: template === 'reminder' ? 'unanswered' : template === 'event_reminder' ? 'attending' : null,
       p_stage_id: null,
     }),
 };
@@ -180,6 +202,14 @@ export interface HubData {
   schedule: HubState['schedule'];
   stages: StoredStage[];
   history: HistoryRow[];
+  /** what guests wrote to the system's number about this event, newest first */
+  replies: ReplyRow[];
+  /** guests who tapped "not sure yet" and haven't answered */
+  maybe: string[];
+  /** the invitation and the follow-up carry answer buttons (and the invitation its picture) */
+  rsvpButtons: boolean;
+  /** the invitation's address (the guests' personal links) */
+  slug: string;
   /** the messages the system's number can send here (approved templates) */
   approved: MessageKind[];
   /** the album can go with the thank-you: the plan has it and the album is on */
@@ -229,6 +259,10 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     schedule: state.schedule,
     stages: state.stages,
     history: state.history,
+    replies: state.replies ?? [],
+    maybe: state.maybe ?? [],
+    rsvpButtons: serverEnv().INVITES_WHATSAPP_RSVP_BUTTONS,
+    slug: inv.slug,
     approved: approvedKinds(),
     album: ctx.albumFeature && state.album,
     albumFeature: ctx.albumFeature,
@@ -490,7 +524,11 @@ export async function runDueStages(limit = 20): Promise<{ ran: number; failed: n
       const r = await hubDb.run(stage.id, approved, album, price, admin, planOk);
       if (!r) continue;
       out.ran++;
-      if (r.status !== 'done') out.failed++;
+      if (r.status !== 'done') {
+        out.failed++;
+        // the host hears of it right away (email, and WhatsApp on their account's phone)
+        await alertStage(r.id);
+      }
     } catch (err) {
       console.error('[whatsapp schedule] stage failed to run', stage.id, err);
     }

@@ -1,5 +1,6 @@
 import { adminRoute } from '@/features/admin/server/gate';
 import { serverEnv } from '@/lib/env';
+import { COPIED, newTemplates, withFooter } from '@/features/whatsapp/meta-templates';
 
 /**
  * GET /api/admin/system/whatsapp — what Meta says about the system's WhatsApp access (owners): which
@@ -38,7 +39,9 @@ export async function GET(request: Request) {
         : null,
       hasWaba ? ask(`${waba}/subscribed_apps`) : null,
       hasWaba ? ask(`${waba}/phone_numbers?fields=id,display_phone_number,status`) : null,
-      hasWaba ? ask(`${waba}/message_templates?fields=name,language,status&limit=3`) : null,
+      hasWaba
+        ? ask(`${waba}/message_templates?fields=name,language,status,category,rejected_reason&limit=200`)
+        : null,
     ]);
     return {
       status: 200,
@@ -59,6 +62,21 @@ export async function GET(request: Request) {
 }
 
 const ID = /^\d{5,25}$/;
+
+/** The system's own templates: never deleted from here. */
+const SYSTEM = new Set(
+  [
+    'invitation',
+    'rsvp_reminder',
+    'event_reminder',
+    'event_update',
+    'thanks',
+    'album',
+    'table',
+    'gallery',
+    'host_alert',
+  ].flatMap((n) => [`badook_${n}`, `badook_${n}_v2`]),
+);
 
 /**
  * POST /api/admin/system/whatsapp (owners) — setting up a Messaging account of the system's own on its
@@ -97,14 +115,14 @@ export async function POST(request: Request) {
       account?: unknown;
       names?: unknown;
     };
-    // templates that reached the account by mistake (never the system's own: badook_*)
+    // templates that reached the account by mistake (never the system's own)
     if (
       b.action === 'delete_templates' &&
       !!own &&
       b.account === own &&
       Array.isArray(b.names) &&
       b.names.length <= 30 &&
-      b.names.every((n) => typeof n === 'string' && /^[a-z0-9_]{1,100}$/.test(n) && !n.startsWith('badook_'))
+      b.names.every((n) => typeof n === 'string' && /^[a-z0-9_]{1,100}$/.test(n) && !SYSTEM.has(n))
     ) {
       const results: { template: string; http: number; json: unknown }[] = [];
       for (const name of b.names as string[])
@@ -112,6 +130,95 @@ export async function POST(request: Request) {
           template: name,
           ...(await call(`${b.account}/message_templates?name=${name}`, { method: 'DELETE' })),
         });
+      return { status: 200, body: { ok: true, results } };
+    }
+    // the second generation of the system's templates (features/whatsapp/meta-templates.ts): the new ones
+    // built from the code — the invitation's picture uploaded as Meta's example — and the approved
+    // ones copied with the new footer. What the account holds already is left alone.
+    if (b.action === 'submit_templates' && !!own) {
+      type Template = { name: string; language: string; category: string; components: unknown[] };
+      const held =
+        (
+          (await call(`${own}/message_templates?fields=name,language,category,components&limit=200`))
+            .json as {
+            data?: Template[];
+          } | null
+        )?.data ?? [];
+      const has = new Set(held.map((t) => `${t.name}/${t.language}`));
+      const results: { template: string; http: number; json: unknown }[] = [];
+      // the picture's example: an invitation's own picture, uploaded to the app (Resumable Upload API)
+      let handle: string | null = null;
+      if (!has.has('badook_invitation_v2/he') || !has.has('badook_invitation_v2/en')) {
+        const slug = typeof b.from === 'string' && /^[a-z0-9-]{3,60}$/.test(b.from) ? b.from : 'romi-romi';
+        const image = await fetch(`${env.INVITES_PUBLIC_BASE_URL}/i/${slug}/opengraph-image`, {
+          cache: 'no-store',
+        })
+          .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
+          .catch(() => null);
+        const debug = (await call(`debug_token?input_token=${encodeURIComponent(token)}`)).json as {
+          data?: { app_id?: string };
+        } | null;
+        const appId = debug?.data?.app_id;
+        if (image && appId) {
+          const start = await call(
+            `${appId}/uploads?file_name=invitation.png&file_length=${image.byteLength}&file_type=image/png`,
+            { method: 'POST', json: {} },
+          );
+          const session = (start.json as { id?: string } | null)?.id;
+          if (session) {
+            const up = await fetch(`${base}/${session}`, {
+              method: 'POST',
+              headers: { authorization: `OAuth ${token}`, file_offset: '0' },
+              body: image,
+              signal: AbortSignal.timeout(30_000),
+            })
+              .then((r) => r.json() as Promise<{ h?: string }>)
+              .catch(() => null);
+            handle = up?.h ?? null;
+          }
+          results.push({
+            template: 'upload',
+            http: handle ? 200 : 0,
+            json: { session: !!session, handle: !!handle },
+          });
+        }
+      }
+      for (const t of newTemplates(handle)) {
+        if (has.has(`${t.name}/${t.language}`)) continue;
+        if (t.name === 'badook_invitation_v2' && !handle) {
+          results.push({
+            template: `${t.name}/${t.language}`,
+            http: 0,
+            json: { skipped: 'no picture example' },
+          });
+          continue;
+        }
+        results.push({
+          template: `${t.name}/${t.language}`,
+          ...(await call(`${own}/message_templates`, { method: 'POST', json: t })),
+        });
+      }
+      for (const c of COPIED)
+        for (const lang of ['he', 'en'] as const) {
+          if (has.has(`${c.to}/${lang}`)) continue;
+          const src = held.find((t) => t.name === c.from && t.language === lang);
+          if (!src) {
+            results.push({ template: `${c.to}/${lang}`, http: 0, json: { skipped: `no ${c.from}` } });
+            continue;
+          }
+          results.push({
+            template: `${c.to}/${lang}`,
+            ...(await call(`${own}/message_templates`, {
+              method: 'POST',
+              json: {
+                name: c.to,
+                language: lang,
+                category: src.category,
+                components: withFooter(src.components, c.footer[lang]),
+              },
+            })),
+          });
+        }
       return { status: 200, body: { ok: true, results } };
     }
     if (b.action === 'subscribe' && !!own && b.account === own)

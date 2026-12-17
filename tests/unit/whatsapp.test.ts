@@ -164,9 +164,11 @@ describe('WhatsApp Cloud API client', () => {
         },
       ],
     };
-    expect(inboundOf(payload)).toEqual([
-      { from: '+972501234567', text: 'STOP' },
-      { from: '+972501234568', text: 'Stop promotions' },
+    // what the guest wrote or tapped, and (recorded, never answered) a photo
+    expect(inboundOf(payload).map(({ from, text, kind }) => ({ from, text, kind }))).toEqual([
+      { from: '+972501234567', text: 'STOP', kind: 'text' },
+      { from: '+972501234568', text: 'Stop promotions', kind: 'button' },
+      { from: '+972501234569', text: '', kind: 'other' },
     ]);
     expect(inboundOf(null)).toEqual([]);
     for (const text of ['STOP', 'stop!', 'Unsubscribe', 'הסר', 'הסרה', 'הסירו אותי', 'עצור', 'בטל', 'הפסק.'])
@@ -220,7 +222,9 @@ describe('WhatsApp Cloud API client', () => {
     });
     const payload = { entry: [{ changes: [change('111'), change('992369903963198')] }] };
     // a customer writing "הסר" to another business's number never reaches the do-not-send list
-    expect(inboundOf(payload, '992369903963198')).toEqual([{ from: '+972501234567', text: 'הסר' }]);
+    expect(inboundOf(payload, '992369903963198').map(({ from, text }) => ({ from, text }))).toEqual([
+      { from: '+972501234567', text: 'הסר' },
+    ]);
     expect(inboundOf({ entry: [{ changes: [change('111')] }] }, '992369903963198')).toEqual([]);
     expect(statusesOf(payload, '992369903963198')).toEqual([
       { id: 'wamid.992369903963198', status: 'delivered', error: null },

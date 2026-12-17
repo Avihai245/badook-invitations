@@ -14,6 +14,14 @@ const STOP_WORDS = new Set([
   'בטל',
   'הפסק',
   'הפסיקו',
+  // "it reached me by mistake" — the footer of every message offers it
+  'טעות',
+  'wrong',
+  'ошибка',
+  'خطأ',
+  'erreur',
+  'error',
+  'ስህተት',
 ]);
 
 export function isStopRequest(text: string): boolean {

@@ -5,8 +5,8 @@ import { eventDayDb } from '@/features/event-day/server/db';
 import { tick } from '@/features/jobs/jobs';
 import { galleryNoticesDb } from '@/features/live-gallery/server/notices-db';
 import { inboundOf, statusesOf, validSignature } from '@/features/whatsapp/cloud-api';
-import { isStopRequest } from '@/features/whatsapp/opt-out';
 import { noticesDb } from '@/features/whatsapp/notices';
+import { handleInbound } from '@/features/whatsapp/replies';
 import { whatsappDb } from '@/features/whatsapp/sender';
 import { serverEnv } from '@/lib/env';
 import { sameSecret } from '@/lib/secrets';
@@ -18,7 +18,8 @@ const NO_STORE = { 'cache-control': 'no-store' };
  * Meta's webhook for the WhatsApp Business Account (App Dashboard → WhatsApp → Configuration):
  * GET = the subscription handshake (hub.verify_token must equal INVITES_WHATSAPP_VERIFY_TOKEN);
  * POST = message statuses (sent / delivered / read / failed) and guests' messages to the system's
- * number ("STOP" / "הסר" → never sent to again), signed with the app secret.
+ * number — a tap on an answer button, "STOP" / "הסר" / "טעות" (never sent to again), anything else they
+ * write (kept for the host) — signed with the app secret.
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -59,7 +60,10 @@ export async function POST(request: Request) {
           if (!(await galleryNoticesDb.status(s.id, s.status, s.error)))
             if (!(await albumNoticesDb.status(s.id, s.status, s.error)))
               await noticesDb.status(s.id, s.status, s.error);
-    for (const m of inboundOf(payload)) if (isStopRequest(m.text)) await whatsappDb.optOut(m.from, 'reply');
+    // guests' answers from the buttons, stop words, and what they write (features/whatsapp/replies)
+    await handleInbound(inboundOf(payload), async (phone) => {
+      await whatsappDb.optOut(phone, 'reply');
+    });
   } catch (err) {
     // Meta retries a failed delivery for days: answer 500 so it comes back
     console.error('[whatsapp webhook]', err);

@@ -228,6 +228,7 @@ export function ManualSend({
                 values={hub.values}
                 languages={languages}
                 sampleName={sample}
+                buttons={hub.rsvpButtons}
               />
               <Button
                 variant="whatsapp"
@@ -247,7 +248,13 @@ export function ManualSend({
       <aside className="hidden lg:block">
         <div className="sticky top-4">
           <p className="mb-2 text-[13px] font-semibold">{w.preview.title}</p>
-          <MessagePreview kind={kind} values={hub.values} languages={languages} sampleName={sample} />
+          <MessagePreview
+            kind={kind}
+            values={hub.values}
+            languages={languages}
+            sampleName={sample}
+            buttons={hub.rsvpButtons}
+          />
         </div>
       </aside>
 

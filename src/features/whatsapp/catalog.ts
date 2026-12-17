@@ -97,6 +97,8 @@ export interface RenderedMessage {
   body: string;
   footer: string;
   button: string | null;
+  /** the quick-reply buttons above the link (the invitation and the RSVP follow-up) */
+  replies?: readonly [string, string, string];
   link: MessageLink | null;
 }
 
@@ -111,6 +113,7 @@ export function renderMessage(
     body: fillTemplate(t.body, messageParams(kind, guest, v)),
     footer: t.footer,
     button: t.button,
+    ...(t.replies ? { replies: t.replies } : {}),
     link: MESSAGE_LINK[kind],
   };
 }

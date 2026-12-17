@@ -8,6 +8,8 @@ import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { missingTemplate, sendTemplate, type SendResult, type TemplateMessage } from './cloud-api';
 import { templateChain, templateLanguages, valuesLocale, type TemplateLanguage } from './languages';
+import { replyPayloads } from './rsvp-buttons';
+import { eventRange } from '@/features/invitations/lib/dates';
 
 /**
  * Sends the queued WhatsApp invitations (supabase/migrations/*_guests_accounts_messaging.sql and
@@ -32,6 +34,8 @@ interface Claimed {
   toPhone: string;
   /** this try's number (1 = the first) */
   attempts?: number;
+  /** Meta held it back once (its per-person cap) and this is the try a day later */
+  retried?: boolean;
   guestName: string | null;
   guestToken: string | null;
   /** the language the host set for the guest (null: the invitation's default) */
@@ -85,8 +89,36 @@ export function templateMessage(
     guestName: m.guestName ?? '',
     ...templateValues(doc, lang.locale),
     linkSuffix: query ? `${m.slug}?${query}` : m.slug,
+    ...rsvpButtons(m.slug, m.guestToken),
     ref: m.id,
   };
+}
+
+/**
+ * With the templates that have them (INVITES_WHATSAPP_RSVP_BUTTONS): the guest's three answer buttons,
+ * and the invitation's picture at the top — the same picture a shared link shows.
+ */
+export function rsvpButtons(
+  slug: string,
+  token: string | null,
+  picture = true,
+): { quickReplies?: string[]; headerImage?: string } {
+  const env = serverEnv();
+  if (!env.INVITES_WHATSAPP_RSVP_BUTTONS || !token) return {};
+  return {
+    quickReplies: replyPayloads(token),
+    ...(picture ? { headerImage: `${env.INVITES_PUBLIC_BASE_URL}/i/${slug}/opengraph-image` } : {}),
+  };
+}
+
+/** A try a day after Meta held the message back is pointless once the event has started. */
+export function tooLate(retried: boolean | undefined, doc: InvitationDocument, now = Date.now()): boolean {
+  if (!retried) return false;
+  try {
+    return eventRange(doc).start.getTime() <= now;
+  } catch {
+    return false;
+  }
 }
 
 /**

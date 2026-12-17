@@ -121,6 +121,30 @@ export const waMessagesEn: WaMessagesDict = {
     },
     done: { one: 'The message was sent to one guest.', other: 'The message was sent to {n} guests.' },
   },
+  report: {
+    title: 'Didn’t reach your guests',
+    summary: { one: 'One message didn’t reach its guest.', other: '{n} messages didn’t reach their guests.' },
+    intro:
+      'Every message that didn’t arrive gives its credit back. You can send it from your own WhatsApp, with the guest’s personal link.',
+    reasons: {
+      retry: 'WhatsApp held it — trying again {at}',
+      notOnWhatsApp: 'Not a WhatsApp number',
+      held: 'WhatsApp didn’t deliver (per-person message limit)',
+      optedOut: 'Asked not to get messages',
+      late: 'Not sent — the event had started',
+      unknown: 'Unknown whether it arrived',
+      other: 'WhatsApp didn’t deliver it',
+    },
+    sendOwn: 'Send from my WhatsApp',
+    maybe: { one: 'One guest isn’t sure yet', other: '{n} guests aren’t sure yet' },
+    maybeHint: 'They tapped "Not sure yet" and keep getting the reminders until they answer.',
+    replies: 'Guests’ replies',
+    repliesHint:
+      'What guests wrote to the official number. They got an automatic answer with their personal link.',
+    tapped: 'Tapped a button',
+    attachment: 'Sent a photo, a file or a voice note',
+    answerOwn: 'Answer from my WhatsApp',
+  },
   history: {
     title: 'What was sent',
     intro: 'Every message from the official number, with its status: sent, delivered, read or failed.',
@@ -310,6 +334,8 @@ export const waMessagesEn: WaMessagesDict = {
     notConfigured: 'Sending from the official number isn’t connected yet.',
     night: 'A very late or early hour — guests prefer not to get messages then.',
     shabbat: 'It falls on Shabbat — some guests keep it.',
+    spacing:
+      'Less than 3 days after the previous message to the same guests — WhatsApp may hold back marketing messages sent this close.',
     noCheckins:
       'No arrivals were checked in yet. Without check-in at the entrance there’s nobody to send to.',
   },

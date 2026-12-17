@@ -57,10 +57,13 @@ export function MessagePreview({
   sampleName,
   time,
   day,
+  buttons = false,
   frame = true,
   className,
 }: {
   kind: MessageKind;
+  /** the answer buttons are on (the templates that have them are the ones in use) */
+  buttons?: boolean;
   values: Partial<Record<Locale, EventValues>>;
   languages: readonly Locale[];
   /** the guest the preview greets (a chosen guest, else a sample name) */
@@ -76,12 +79,14 @@ export function MessagePreview({
   const lang = chosen && languages.includes(chosen) ? chosen : (languages[0] ?? 'he');
   const v = values[lang] ?? Object.values(values)[0];
   const name = sampleName?.trim() || w.preview.sampleName;
-  const message = renderMessage(
+  const rendered = renderMessage(
     kind,
     lang,
     name,
     v ?? { hosts: '', event: '', date: '', when: '', phrase: '' },
   );
+  const { replies, ...plain } = rendered;
+  const message = buttons && replies ? rendered : plain;
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       {languages.length > 1 ? (

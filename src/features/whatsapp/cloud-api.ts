@@ -23,6 +23,10 @@ export interface TemplateMessage {
   date: string;
   /** appended to the template's URL button: "<slug>?g=<token>" */
   linkSuffix: string;
+  /** the quick-reply buttons' payloads (coming · not coming · not sure yet), when the template has them */
+  quickReplies?: string[];
+  /** the header's picture (a public https URL), when the template has one */
+  headerImage?: string;
   /** our message id, echoed back in the status webhooks */
   ref: string;
 }
@@ -75,6 +79,8 @@ export async function sendTemplate(m: TemplateMessage, fetchImpl: typeof fetch =
       lang: m.language,
       body: [m.guestName, m.hosts, m.event, m.date],
       button: m.linkSuffix,
+      ...(m.quickReplies ? { quickReplies: m.quickReplies } : {}),
+      ...(m.headerImage ? { headerImage: m.headerImage } : {}),
       ref: m.ref,
     },
     fetchImpl,
@@ -93,8 +99,41 @@ export interface TemplateSend {
   body: string[];
   /** appended to the template's URL button; null: the template has no button (the thank-you) */
   button: string | null;
+  /** the quick-reply buttons' payloads, in their order; the URL button comes after them */
+  quickReplies?: string[];
+  /** the header's picture (a public https URL) */
+  headerImage?: string;
   /** our message id, echoed back in the status webhooks */
   ref: string;
+}
+
+/** A template's components as the send needs them: header picture, body, quick replies, then the link. */
+export function templateComponents(
+  m: Pick<TemplateSend, 'body' | 'button' | 'quickReplies' | 'headerImage'>,
+) {
+  const replies = m.quickReplies ?? [];
+  return [
+    ...(m.headerImage
+      ? [{ type: 'header', parameters: [{ type: 'image', image: { link: m.headerImage } }] }]
+      : []),
+    { type: 'body', parameters: m.body.map(param) },
+    ...replies.map((payload, i) => ({
+      type: 'button',
+      sub_type: 'quick_reply',
+      index: String(i),
+      parameters: [{ type: 'payload', payload }],
+    })),
+    ...(m.button === null
+      ? []
+      : [
+          {
+            type: 'button',
+            sub_type: 'url',
+            index: String(replies.length),
+            parameters: [{ type: 'text', text: m.button }],
+          },
+        ]),
+  ];
 }
 
 export async function postTemplate(m: TemplateSend, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
@@ -112,14 +151,7 @@ export async function postTemplate(m: TemplateSend, fetchImpl: typeof fetch = fe
     template: {
       name: m.template,
       language: { code: m.lang },
-      components: [
-        { type: 'body', parameters: m.body.map(param) },
-        ...(m.button === null
-          ? []
-          : [
-              { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: m.button }] },
-            ]),
-      ],
+      components: templateComponents(m),
     },
   };
   let res: Response;
@@ -233,10 +265,18 @@ export function statusesOf(payload: unknown, phoneNumberId?: string): StatusUpda
 }
 
 export interface InboundMessage {
+  /** WhatsApp's id of the message (the same message delivered twice has the same id) */
+  id: string;
   /** the sender, E.164 */
   from: string;
   /** what they wrote, or the label of the button they tapped */
   text: string;
+  /** a typed message, a tapped button (its payload), or anything else (a photo, a voice note…) */
+  kind: 'text' | 'button' | 'other';
+  /** a quick-reply button's payload, as the system set it when sending */
+  payload: string | null;
+  /** the message it answers (WhatsApp's id of one of the system's messages) */
+  context: string | null;
 }
 
 /** Messages guests sent to the system's number (entry[].changes[].value.messages[]). */
@@ -247,20 +287,87 @@ export function inboundOf(payload: unknown, phoneNumberId?: string): InboundMess
     if (!Array.isArray(messages)) continue;
     for (const m of messages) {
       const msg = m as {
+        id?: unknown;
         from?: unknown;
+        type?: unknown;
+        context?: { id?: unknown };
         text?: { body?: unknown };
         button?: { text?: unknown; payload?: unknown };
-        interactive?: { button_reply?: { title?: unknown } };
+        interactive?: { button_reply?: { id?: unknown; title?: unknown } };
       };
       const from = typeof msg.from === 'string' ? msg.from.replace(/^\+/, '') : '';
-      const text = [
-        msg.text?.body,
-        msg.button?.text,
-        msg.button?.payload,
-        msg.interactive?.button_reply?.title,
-      ].find((v): v is string => typeof v === 'string');
-      if (/^[1-9]\d{6,14}$/.test(from) && text) out.push({ from: `+${from}`, text });
+      if (!/^[1-9]\d{6,14}$/.test(from)) continue;
+      const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+      const buttonPayload = str(msg.button?.payload) ?? str(msg.interactive?.button_reply?.id);
+      const buttonText = str(msg.button?.text) ?? str(msg.interactive?.button_reply?.title);
+      const typed = str(msg.text?.body);
+      const kind: InboundMessage['kind'] = typed ? 'text' : buttonPayload || buttonText ? 'button' : 'other';
+      out.push({
+        id: str(msg.id) ?? `${from}:${Date.now()}`,
+        from: `+${from}`,
+        text: typed ?? buttonText ?? buttonPayload ?? '',
+        kind,
+        payload: buttonPayload,
+        context: str(msg.context?.id),
+      });
     }
   }
   return out;
+}
+
+/**
+ * A free-form message inside the 24 hours a guest's own message opens (no template, nothing for Meta
+ * to approve): text, or text with one button that opens a link.
+ */
+export async function postSession(
+  to: string,
+  m: { text: string; link?: { label: string; url: string } },
+  fetchImpl: typeof fetch = fetch,
+): Promise<SendResult> {
+  const env = serverEnv();
+  const url = `${env.INVITES_WHATSAPP_API_BASE}/${env.INVITES_WHATSAPP_API_VERSION}/${env.INVITES_WHATSAPP_PHONE_NUMBER_ID}/messages`;
+  const content = m.link
+    ? {
+        type: 'interactive',
+        interactive: {
+          type: 'cta_url',
+          body: { text: m.text.slice(0, 1024) },
+          action: {
+            name: 'cta_url',
+            parameters: { display_text: m.link.label.slice(0, 20), url: m.link.url },
+          },
+        },
+      }
+    : { type: 'text', text: { body: m.text.slice(0, 4096), preview_url: false } };
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.INVITES_WHATSAPP_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        ...(env.INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID
+          ? { messaging_account_id: env.INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID }
+          : {}),
+        recipient_type: 'individual',
+        to: to.replace(/^\+/, ''),
+        ...content,
+      }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    const json = (await res.json().catch(() => null)) as {
+      messages?: { id?: string }[];
+      error?: { code?: number; message?: string; error_data?: { details?: string } };
+    } | null;
+    const id = json?.messages?.[0]?.id;
+    if (res.ok && id) return { ok: true, id };
+    const e = json?.error;
+    return {
+      ok: false,
+      error:
+        [e?.code, e?.error_data?.details ?? e?.message].filter(Boolean).join(' · ') || `HTTP ${res.status}`,
+      retryable: false,
+    };
+  } catch {
+    return { ok: false, error: 'timeout', retryable: false };
+  }
 }
