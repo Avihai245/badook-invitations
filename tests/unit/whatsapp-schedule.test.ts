@@ -8,6 +8,7 @@ import {
   presetAllowed,
   PRESET_STAGES,
   stageInstant,
+  STAGE_MESSAGES,
   validateSchedule,
   zonedParts,
   type EstimateGuest,
@@ -328,6 +329,25 @@ describe('the messages', () => {
     expect(thanks.body).toContain('תודה שחגגתם איתנו בחתונה שלנו!');
     expect(thanks.button).toBeNull();
     expect(renderMessage('album', 'he', 'דניאל', values).link).toBe('album');
+  });
+
+  it('fills the update with the new details and leads to the guest’s own invitation', () => {
+    const update = renderMessage('event_update', 'he', 'דניאל', values);
+    expect(update.body).toContain('דנה & איתי מעדכנים: חל שינוי בפרטי ההזמנה לחתונה.');
+    expect(update.body).toContain('📅 יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
+    expect(update.button).toBe('לפרטים המעודכנים');
+    expect(update.link).toBe('invitation');
+    // never a stage: a change isn't scheduled ahead
+    expect(Object.values(STAGE_MESSAGES).some((m) => m.includes('event_update'))).toBe(false);
+  });
+
+  it('no template starts or ends with a value (Meta refuses that)', () => {
+    for (const kind of MESSAGE_KINDS)
+      for (const l of LOCALES) {
+        const body = MESSAGE_TEXT[kind][l].body.trim();
+        expect(body).not.toMatch(/^\{\{\d\}\}/);
+        expect(body).not.toMatch(/\{\{\d\}\}$/);
+      }
   });
 
   it('no template puts two values side by side (Meta refuses that)', () => {

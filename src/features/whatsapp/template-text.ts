@@ -232,43 +232,87 @@ export const EVENT_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
 };
 
 /**
+ * The update when the event's details changed (badook_event_update, docs/whatsapp-setup.md §15), to
+ * everyone who has the invitation: the reminder's values — {{1}} guest · {{2}} hosts · {{3}} the event
+ * with its preposition · {{4}} when and where, as they are now — and a button to the guest's own
+ * invitation (after "/i/"), where the new details are and they can change their answer.
+ */
+export const UPDATE_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
+  he: {
+    body: 'שלום {{1}} 📣\n{{2}} מעדכנים: חל שינוי בפרטי ההזמנה {{3}}.\n📅 {{4}}\nלכל הפרטים המעודכנים לחצו על הכפתור 👇',
+    button: 'לפרטים המעודכנים',
+    footer: 'נשלח באמצעות Badook',
+  },
+  en: {
+    body: 'Hello {{1}},\nThere is a change in the details of your invitation {{3}} from {{2}}.\nUpdated date, time and place: {{4}}\nTap the button to view the updated invitation 👇',
+    button: 'View invitation',
+    footer: 'Sent with Badook',
+  },
+  ru: {
+    body: 'Здравствуйте, {{1}}! 📣\nНовости от {{2}}: детали приглашения {{3}} изменились.\n📅 {{4}}\nАктуальные подробности — по кнопке ниже 👇',
+    button: 'Подробности',
+    footer: 'Отправлено через Badook',
+  },
+  ar: {
+    body: 'مرحبًا {{1}} 📣\nتحديث من {{2}}: تغيّرت تفاصيل الدعوة {{3}}.\n📅 {{4}}\nللتفاصيل المحدّثة اضغطوا على الزر 👇',
+    button: 'التفاصيل المحدّثة',
+    footer: 'أُرسلت عبر Badook',
+  },
+  fr: {
+    body: 'Bonjour {{1}} 📣\nDu nouveau de la part de {{2}} : les détails de l’invitation {{3}} ont changé.\n📅 {{4}}\nTous les détails à jour par le bouton ci-dessous 👇',
+    button: 'Détails à jour',
+    footer: 'Envoyé via Badook',
+  },
+  es: {
+    body: '¡Hola, {{1}}! 📣\nNovedades de {{2}}: cambiaron los detalles de la invitación {{3}}.\n📅 {{4}}\nToca el botón para ver los detalles actualizados 👇',
+    button: 'Detalles actualizados',
+    footer: 'Enviado con Badook',
+  },
+  am: {
+    body: 'ሰላም {{1}} 📣\nከ{{2}} ማሻሻያ፦ የግብዣው ዝርዝሮች {{3}} ተቀይረዋል።\n📅 {{4}}\nየተሻሻሉትን ዝርዝሮች ከታች ባለው ቁልፍ ይመልከቱ 👇',
+    button: 'የተሻሻሉ ዝርዝሮች',
+    footer: 'በBadook የተላከ',
+  },
+};
+
+/**
  * The thank-you after the event without an album (badook_thanks, docs/whatsapp-setup.md §13): the
  * album thank-you's values — {{1}} guest · {{2}} where they celebrated (album/phrases.ts) · {{3}}
  * hosts — and no button.
  */
 export const THANKS_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'היי {{1}} 💛\nתודה שחגגתם איתנו {{2}}!\nהיה מרגש לחגוג יחד, ושמחנו מאוד שהייתם חלק מהיום הזה.\nבאהבה, {{3}}',
+    body: 'היי {{1}} 💛\nתודה שחגגתם איתנו {{2}}!\nהיה מרגש לחגוג יחד, ושמחנו מאוד שהייתם חלק מהיום הזה.\nבאהבה, {{3}} 💛',
     button: null,
     footer: 'נשלח באמצעות Badook',
   },
   en: {
-    body: 'Hi {{1}} 💛\nThank you for celebrating with us {{2}}!\nIt was so special to celebrate together, and we’re so glad you were part of the day.\nWith love, {{3}}',
+    body: 'Hi {{1}} 💛\nThank you for celebrating with us {{2}}!\nIt was so special to celebrate together, and we’re so glad you were part of the day.\nWith love, {{3}} 💛',
     button: null,
     footer: 'Sent with Badook',
   },
   ru: {
-    body: 'Здравствуйте, {{1}}! 💛\nСпасибо, что праздновали вместе с нами {{2}}!\nМы очень рады, что вы были с нами в этот день.\nС любовью, {{3}}',
+    body: 'Здравствуйте, {{1}}! 💛\nСпасибо, что праздновали вместе с нами {{2}}!\nМы очень рады, что вы были с нами в этот день.\nС любовью, {{3}} 💛',
     button: null,
     footer: 'Отправлено через Badook',
   },
   ar: {
-    body: 'مرحبًا {{1}} 💛\nشكرًا لأنكم احتفلتم معنا {{2}}!\nسعدنا جدًا بوجودكم معنا في هذا اليوم.\nمع الحب، {{3}}',
+    body: 'مرحبًا {{1}} 💛\nشكرًا لأنكم احتفلتم معنا {{2}}!\nسعدنا جدًا بوجودكم معنا في هذا اليوم.\nمع الحب، {{3}} 💛',
     button: null,
     footer: 'أُرسلت عبر Badook',
   },
   fr: {
-    body: 'Bonjour {{1}} 💛\nMerci d’avoir fêté avec nous {{2}} !\nNous sommes si heureux que vous ayez partagé cette journée avec nous.\nAvec amour, {{3}}',
+    body: 'Bonjour {{1}} 💛\nMerci d’avoir fêté avec nous {{2}} !\nNous sommes si heureux que vous ayez partagé cette journée avec nous.\nAvec amour, {{3}} 💛',
     button: null,
     footer: 'Envoyé via Badook',
   },
   es: {
-    body: '¡Hola, {{1}}! 💛\n¡Gracias por celebrar con nosotros {{2}}!\nNos alegró muchísimo compartir este día contigo.\nCon cariño, {{3}}',
+    body: '¡Hola, {{1}}! 💛\n¡Gracias por celebrar con nosotros {{2}}!\nNos alegró muchísimo compartir este día contigo.\nCon cariño, {{3}} 💛',
     button: null,
     footer: 'Enviado con Badook',
   },
   am: {
-    body: 'ሰላም {{1}} 💛\nከእኛ ጋር {{2}} ስላከበሩ እናመሰግናለን!\nይህን ቀን ከእኛ ጋር ስላሳለፉ በጣም ደስ ብሎናል።\nበፍቅር፣ {{3}}',
+    body: 'ሰላም {{1}} 💛\nከእኛ ጋር {{2}} ስላከበሩ እናመሰግናለን!\nይህን ቀን ከእኛ ጋር ስላሳለፉ በጣም ደስ ብሎናል።\nበፍቅር፣ {{3}} 💛',
     button: null,
     footer: 'በBadook የተላከ',
   },

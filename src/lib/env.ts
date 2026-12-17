@@ -148,10 +148,12 @@ const ServerEnvSchema = z.object({
   INVITES_GALLERY_AI_MODEL: z.string().trim().default(''),
 
   // ── WhatsApp Business Platform (Cloud API) — the system's official number ──
-  INVITES_WHATSAPP_TOKEN: z.string().default(''),
-  INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
-  INVITES_WHATSAPP_APP_SECRET: z.string().default(''),
-  INVITES_WHATSAPP_VERIFY_TOKEN: z.string().default(''),
+  INVITES_WHATSAPP_TOKEN: z.string().trim().default(''),
+  INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().trim().default(''),
+  // the Messaging account that pays for the sends, when the number carries more than one (a partner's too)
+  INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID: z.string().trim().regex(/^\d*$/).default(''),
+  INVITES_WHATSAPP_APP_SECRET: z.string().trim().default(''),
+  INVITES_WHATSAPP_VERIFY_TOKEN: z.string().trim().default(''),
   INVITES_WHATSAPP_TEMPLATE: z.string().trim().min(1).default('badook_invitation'),
   // the languages the template is approved in, as Meta's codes ("he,en,ru,ar"; default he,en): each
   // guest gets theirs, else the invitation's (features/whatsapp/languages.ts) — the invitation's
@@ -174,6 +176,8 @@ const ServerEnvSchema = z.object({
   INVITES_WHATSAPP_REMINDER_TEMPLATE: z.string().trim().default(''),
   // the reminder before the event (the date, time and place) to guests who are coming
   INVITES_WHATSAPP_EVENT_TEMPLATE: z.string().trim().default(''),
+  // the update when the event's details changed, to everyone who has the invitation (docs §15)
+  INVITES_WHATSAPP_UPDATE_TEMPLATE: z.string().trim().default(''),
   // the thank-you after the event, without an album
   INVITES_WHATSAPP_THANKS_TEMPLATE: z.string().trim().default(''),
   // the alert to a host whose scheduled send didn't go out (features/scheduler, docs/whatsapp-setup.md

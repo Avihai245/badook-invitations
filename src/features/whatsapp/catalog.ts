@@ -6,6 +6,7 @@ import {
   REMINDER_TEMPLATE_TEXT,
   TEMPLATE_TEXT,
   THANKS_TEMPLATE_TEXT,
+  UPDATE_TEMPLATE_TEXT,
   type TemplateText,
 } from './template-text';
 
@@ -16,16 +17,24 @@ import {
  * screen, the scheduled stages and their previews all read this table. Isomorphic.
  */
 
-export const MESSAGE_KINDS = ['invitation', 'reminder', 'event_reminder', 'thanks', 'album'] as const;
+export const MESSAGE_KINDS = [
+  'invitation',
+  'reminder',
+  'event_reminder',
+  'event_update',
+  'thanks',
+  'album',
+] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 export const isMessageKind = (v: unknown): v is MessageKind => MESSAGE_KINDS.includes(v as MessageKind);
 
 /** What a message is for: how the template picker groups them. */
-export type MessageCategory = 'invitations' | 'followups' | 'reminders' | 'thanks' | 'album';
+export type MessageCategory = 'invitations' | 'followups' | 'reminders' | 'updates' | 'thanks' | 'album';
 export const MESSAGE_CATEGORY: Record<MessageKind, MessageCategory> = {
   invitation: 'invitations',
   reminder: 'followups',
   event_reminder: 'reminders',
+  event_update: 'updates',
   thanks: 'thanks',
   album: 'album',
 };
@@ -35,6 +44,7 @@ export const MESSAGE_TEXT: Record<MessageKind, Record<Locale, TemplateText>> = {
   invitation: TEMPLATE_TEXT,
   reminder: REMINDER_TEMPLATE_TEXT,
   event_reminder: EVENT_TEMPLATE_TEXT,
+  event_update: UPDATE_TEMPLATE_TEXT,
   thanks: THANKS_TEMPLATE_TEXT,
   album: ALBUM_TEMPLATE_TEXT,
 };
@@ -48,6 +58,8 @@ export const MESSAGE_LINK: Record<MessageKind, MessageLink | null> = {
   invitation: 'invitation',
   reminder: 'invitation',
   event_reminder: 'way',
+  // the changed details are on the guest's own invitation, where they can also change their answer
+  event_update: 'invitation',
   thanks: null,
   album: 'album',
 };
@@ -72,6 +84,7 @@ export function messageParams(kind: MessageKind, guest: string, v: EventValues):
     case 'reminder':
       return [guest, v.hosts, v.event, v.date];
     case 'event_reminder':
+    case 'event_update':
       return [guest, v.hosts, v.event, v.when];
     case 'thanks':
     case 'album':

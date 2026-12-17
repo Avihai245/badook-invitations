@@ -24,6 +24,7 @@ export const waMessagesEn: WaMessagesDict = {
     invitation: 'The invitation',
     reminder: 'RSVP reminder',
     event_reminder: 'Reminder before the event',
+    event_update: 'Update to the event’s details',
     thanks: 'Thank-you after the event',
     album: 'Thank-you with the album',
   },
@@ -32,6 +33,8 @@ export const waMessagesEn: WaMessagesDict = {
     reminder: 'To who got the invitation and hasn’t answered — with an RSVP button',
     event_reminder:
       'To who’s coming: the date, time and place, with a button to navigate with Waze or Google Maps',
+    event_update:
+      'When something changed (date, time or place): the new details and a button to the guest’s invitation, where they can also change their answer. Update and publish the invitation first',
     thanks: '“Thank you for celebrating with us”, without a link',
     album:
       '“Thank you for celebrating with us” with a button to the event’s album — including the film made from the photos',
@@ -40,6 +43,7 @@ export const waMessagesEn: WaMessagesDict = {
     invitations: 'Invitations',
     followups: 'RSVP reminders',
     reminders: 'Event reminders',
+    updates: 'Updates',
     thanks: 'Thank-you',
     album: 'Album sharing',
   },

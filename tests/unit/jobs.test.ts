@@ -123,7 +123,7 @@ describe('the WhatsApp queue', () => {
       .mockResolvedValueOnce({ sent: 0, failed: 0, retried: 0 });
     expect(await runWhatsAppQueue(60_000)).toEqual({ sent: 53, failed: 1, retried: 1 });
     expect(processQueue).toHaveBeenCalledTimes(3);
-    expect(processQueue).toHaveBeenCalledWith(null, 50);
+    expect(processQueue).toHaveBeenCalledWith(null, 10);
   });
 
   it('sends the table numbers’ messages in the same rounds', async () => {
@@ -134,7 +134,7 @@ describe('the WhatsApp queue', () => {
       .mockResolvedValueOnce({ sent: 0, failed: 0, retried: 0 });
     expect(await runWhatsAppQueue(60_000)).toEqual({ sent: 4, failed: 0, retried: 1 });
     expect(processNoticeQueue).toHaveBeenCalledTimes(2);
-    expect(processNoticeQueue).toHaveBeenCalledWith(null, 50);
+    expect(processNoticeQueue).toHaveBeenCalledWith(null, 10);
   });
 });
 
@@ -155,7 +155,7 @@ describe('the scheduled messages', () => {
       stages: { ran: 2, failed: 1 },
     });
     expect(order).toEqual(['stages', 'queue']);
-    expect(processNotices).toHaveBeenCalledWith(null, 50);
+    expect(processNotices).toHaveBeenCalledWith(null, 10);
   });
 
   it('a stage run that throws never stops the queues', async () => {

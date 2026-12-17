@@ -5,7 +5,7 @@ export const DAILY_AT_UTC_HOUR = 6;
 export const LOCAL_EVERY_MS = 5 * 60_000;
 
 /** The WhatsApp queue is looked at every couple of minutes. */
-export const WHATSAPP_EVERY_MS = 2 * 60_000;
+export const WHATSAPP_EVERY_MS = 45_000;
 
 /**
  * The daily run's latest turn at `now`: today's 06:00 UTC once it has come, else yesterday's. The run

@@ -37,6 +37,8 @@ const FILTER_OF: Record<MessageKind, Filter> = {
   invitation: 'not_received',
   reminder: 'unanswered',
   event_reminder: 'attending',
+  // everyone who has the invitation: who's coming and who hasn't answered yet
+  event_update: 'all',
   thanks: 'attending',
   album: 'attending',
 };

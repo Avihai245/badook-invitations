@@ -469,8 +469,8 @@ Footer: `Enviado con Badook` · Button: `Ver el álbum` · דוגמאות: `Dana
 | הודעה | שם מומלץ | משתנה סביבה | Category | משתנים | כפתור |
 |---|---|---|---|---|---|
 | תזכורת לאישור הגעה | `badook_rsvp_reminder` | `INVITES_WHATSAPP_REMINDER_TEMPLATE` | Marketing | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 התאריך (כמו ההזמנה) | Dynamic `https://rsvp.badooks.com/i/{{1}}` — `לאישור הגעה` |
-| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Utility | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://rsvp.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
-| תודה בלי אלבום | `badook_thanks` | `INVITES_WHATSAPP_THANKS_TEMPLATE` | Utility | 1 מוזמן · 2 איפה חגגו (`בחתונה שלנו`) · 3 בעלי השמחה | ללא |
+| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Marketing (Meta סיווגה כך) | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://rsvp.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
+| תודה בלי אלבום | `badook_thanks` | `INVITES_WHATSAPP_THANKS_TEMPLATE` | Marketing (Meta סיווגה כך) | 1 מוזמן · 2 איפה חגגו (`בחתונה שלנו`) · 3 בעלי השמחה | ללא |
 
 הטקסטים בכל השפות: `REMINDER_TEMPLATE_TEXT`, `EVENT_TEMPLATE_TEXT`, `THANKS_TEMPLATE_TEXT` ב-`src/features/whatsapp/template-text.ts` (אותם טקסטים שהתצוגה המקדימה מציגה). מגישים כל אחד בכל שפה שב-`INVITES_WHATSAPP_TEMPLATE_LANGS`, Header ללא, Footer `נשלח באמצעות Badook`. התודה עם האלבום משתמשת בטמפלט מסעיף 10; אם האלבום לא זמין כשמגיע הזמן, נשלחת התודה בלי אלבום (אם אושרה), אחרת השלב לא נשלח.
 
@@ -523,3 +523,69 @@ Footer: `A system message from Badook` · Button: `Send it again` · דוגמא�
 
 השפה: של המארח (עברית, אחרת אנגלית — כמו המייל); אם Meta עוד לא אישרה בה, השפה האחרת. הטקסטים בקוד:
 `src/features/whatsapp/template-text.ts` — `HOST_ALERT_TEMPLATE_TEXT`.
+
+## 15. הטמפלט של עדכון בפרטי האירוע
+
+"עדכון בפרטי האירוע" (אזור "הודעות וואטסאפ" ← "שליחה ידנית") שולח לכל מי שקיבל את ההזמנה (ברירת המחדל: כל המוזמנים; אפשר לסנן למי שאישר או שעוד לא ענה) את התאריך, השעה והמקום כפי שהם עכשיו, וכפתור לקישור האישי של המוזמן — שם הפרטים המעודכנים, ושם אפשר גם לשנות את התשובה. קודם מעדכנים את ההזמנה ומפרסמים, ואז שולחים. זו לא הודעה מתוזמנת (שינוי לא מתוזמן מראש), ולא נכנסת לרצפים. **עד שהטמפלט מאושר ומוגדר ב-`INVITES_WHATSAPP_UPDATE_TEMPLATE`** ההודעה מוצגת "ממתינה לאישור של וואטסאפ".
+
+| שדה | ערך |
+|---|---|
+| Category | **Utility** (עדכון על אירוע שהמוזמן כבר הוזמן אליו) |
+| Name | `badook_event_update` |
+| Language | כל שפה שב-`INVITES_WHATSAPP_TEMPLATE_LANGS` |
+| Header | ללא |
+| Footer | `נשלח באמצעות Badook` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לפרטים המעודכנים`, URL: `https://rsvp.badooks.com/i/{{1}}` |
+
+**Body**:
+
+```
+שלום {{1}} 📣
+{{2}} מעדכנים: חל שינוי בפרטי ההזמנה {{3}}.
+📅 {{4}}
+לכל הפרטים המעודכנים לחצו על הכפתור 👇
+```
+
+| משתנה | משמעות | דוגמה |
+|---|---|---|
+| `{{1}}` | שם המוזמן | `דנה לוי` |
+| `{{2}}` | המארחים | `נועה & איתי` |
+| `{{3}}` | האירוע, עם מילת היחס | `לחתונה` |
+| `{{4}}` | מתי ואיפה, אחרי השינוי | `יום רביעי, 18 בנובמבר · 19:30 · גן האירועים` |
+| כפתור `{{1}}` | סוף הכתובת: ההזמנה והקישור האישי | `noa-and-itay?g=AbCdEfGhIjKlMnOp` |
+
+הטקסטים בשאר השפות: `UPDATE_TEMPLATE_TEXT` ב-`src/features/whatsapp/template-text.ts`. כמו כל ההודעות: קרדיט אחד להודעה, החזר על מה שלא נמסר, לא נשלחת למי שביקש הסרה או למספר קווי.
+
+> **הדומיין:** כל כתובות הכפתורים בטמפלטים צריכות להיות הדומיין הציבורי של הפרודקשן — `https://rsvp.badooks.com` (אותו ערך כמו `INVITES_PUBLIC_BASE_URL`), לא `invitations.badooks.com` שמופיע בדוגמאות הישנות למעלה.
+
+## 16. מה הוגש ל-Meta (דצמבר 2026)
+
+החשבון: WhatsApp Business Account **Badook** (ID `2204233870105188`) בתיק העסקי **Sabatier Group** (מאומת), המספר **‎+972 3-382-3315** (Phone number ID `992369903963198`), האפליקציה **Badook** (App ID `1613900656940058`). כל הכפתורים מובילים ל-`https://rsvp.badooks.com` ומעקב הקליקים של Meta כבוי (הקישור האישי לא עובר דרך Meta).
+
+| טמפלט | קטגוריה ב-Meta | שפות |
+|---|---|---|
+| `badook_invitation` | Marketing | he, en |
+| `badook_rsvp_reminder` | Marketing | he, en |
+| `badook_event_reminder` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_event_update` | Utility | he, en |
+| `badook_thanks` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_album` | Marketing | he, en |
+| `badook_table` | Utility | he, en |
+| `badook_gallery` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_host_alert` | Utility | he, en |
+
+Meta לא מקבלת גוף הודעה שמתחיל או מסתיים במשתנה — לכן התודה מסתיימת ב-`{{3}} 💛`, ובדיקת יחידה שומרת על זה בכל הטמפלטים.
+
+
+## 17. חשבון הודעות משלנו על המספר (Messaging account)
+
+המספר 03-382-3315 נושא שני חשבונות הודעות: `Badook` (2204233870105188), שנפתח דרך LeadConnector ומשולם מקו האשראי שלהם, ו-**`Badook RSVP` (2953494611715853)**, שבבעלות Sabatier Group ומשולם בכרטיס שלה. המערכת שולחת רק דרך השני: `INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID=2953494611715853` (נשלח כ-`messaging_account_id` בכל הודעה). בלי זה Meta מסרבת: שגיאה 10, תת-קוד 2593181.
+
+- **טמפלטים** שייכים לחשבון הודעות: כל טמפלט חדש או שינוי מגישים ב-`Badook RSVP`. שגיאה 132001 בכל השפות = הטמפלט חסר בחשבון הזה.
+- **Webhook**: האפליקציה רשומה לחשבון (`POST <account>/subscribed_apps`).
+- **טוקן**: של משתמש המערכת "בדוק קלוד", עם גישה מלאה ל-`Badook RSVP`. טוקן שפג (שגיאה 190) עוצר את כל השליחה, ונרשם בלוג כ-`ACCESS TOKEN INVALID OR EXPIRED`. יוצרים טוקן עם תוקף **Never**.
+- **בדיקה**: `GET /api/admin/system/whatsapp?waba=2953494611715853` (בעלי המערכת בלבד) מחזיר את מצב הטוקן (כולל `expires_at`), המספר והחשבון.
+
+## 18. השעון
+
+`INVITES_JOBS_FALLBACK=off` בפרודקשן: רק pg_cron מריץ את התורים (כל דקה). השעון שרץ על התנועה של האתר קפא באמצע שליחה ב-Lambda והשאיר הודעות "בשליחה" שנכשלו. התור לוקח 10 הודעות בכל פעם, כך שבקשה שנקטעת לא משאירה הודעות שנלקחו ולא נשלחו.

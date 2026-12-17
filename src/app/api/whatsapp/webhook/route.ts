@@ -23,7 +23,11 @@ const NO_STORE = { 'cache-control': 'no-store' };
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const token = serverEnv().INVITES_WHATSAPP_VERIFY_TOKEN;
-  if (params.get('hub.mode') === 'subscribe' && sameSecret(params.get('hub.verify_token') ?? '', token)) {
+  if (
+    params.get('hub.mode') === 'subscribe' &&
+    !!token &&
+    sameSecret((params.get('hub.verify_token') ?? '').trim(), token)
+  ) {
     return new Response(params.get('hub.challenge') ?? '', {
       headers: { ...NO_STORE, 'content-type': 'text/plain' },
     });
