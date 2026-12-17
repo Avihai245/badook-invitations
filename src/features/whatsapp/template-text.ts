@@ -244,8 +244,8 @@ export const UPDATE_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
     footer: 'נשלח באמצעות Badook',
   },
   en: {
-    body: 'Hi {{1}} 📣\nAn update from {{2}}: the details of the invitation {{3}} have changed.\n📅 {{4}}\nTap the button for the updated details 👇',
-    button: 'Updated details',
+    body: 'Hello {{1}},\nThere is a change in the details of your invitation {{3}} from {{2}}.\nUpdated date, time and place: {{4}}\nTap the button to view the updated invitation 👇',
+    button: 'View invitation',
     footer: 'Sent with Badook',
   },
   ru: {

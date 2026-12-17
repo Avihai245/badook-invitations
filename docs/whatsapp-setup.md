@@ -564,14 +564,14 @@ Footer: `A system message from Badook` · Button: `Send it again` · דוגמא�
 
 | טמפלט | קטגוריה ב-Meta | שפות |
 |---|---|---|
-| `badook_invitation` | Marketing | he |
-| `badook_rsvp_reminder` | Marketing | he |
-| `badook_event_reminder` | Marketing (Meta דחתה Utility) | he |
-| `badook_event_update` | Utility | he |
-| `badook_thanks` | Marketing (Meta דחתה Utility) | he |
-| `badook_album` | Marketing | he |
-| `badook_table` | Utility | he |
-| `badook_gallery` | Marketing (Meta דחתה Utility) | he |
-| `badook_host_alert` | Utility | he |
+| `badook_invitation` | Marketing | he, en |
+| `badook_rsvp_reminder` | Marketing | he, en |
+| `badook_event_reminder` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_event_update` | Utility | he, en |
+| `badook_thanks` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_album` | Marketing | he, en |
+| `badook_table` | Utility | he, en |
+| `badook_gallery` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_host_alert` | Utility | he, en |
 
 Meta לא מקבלת גוף הודעה שמתחיל או מסתיים במשתנה — לכן התודה מסתיימת ב-`{{3}} 💛`, ובדיקת יחידה שומרת על זה בכל הטמפלטים.
