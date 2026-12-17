@@ -174,6 +174,8 @@ const ServerEnvSchema = z.object({
   INVITES_WHATSAPP_REMINDER_TEMPLATE: z.string().trim().default(''),
   // the reminder before the event (the date, time and place) to guests who are coming
   INVITES_WHATSAPP_EVENT_TEMPLATE: z.string().trim().default(''),
+  // the update when the event's details changed, to everyone who has the invitation (docs §15)
+  INVITES_WHATSAPP_UPDATE_TEMPLATE: z.string().trim().default(''),
   // the thank-you after the event, without an album
   INVITES_WHATSAPP_THANKS_TEMPLATE: z.string().trim().default(''),
   // the alert to a host whose scheduled send didn't go out (features/scheduler, docs/whatsapp-setup.md

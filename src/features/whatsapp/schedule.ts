@@ -58,6 +58,8 @@ export const MESSAGE_AUDIENCE: Record<MessageKind, Audience> = {
   invitation: 'not_received',
   reminder: 'unanswered',
   event_reminder: 'attending',
+  // sent from the screen only (never a stage): a change isn't scheduled ahead
+  event_update: 'all',
   thanks: 'attending',
   album: 'attending',
 };

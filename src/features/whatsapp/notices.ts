@@ -18,8 +18,8 @@ import { guestLocale, templateChain, valuesLocale, type TemplateLanguage } from 
 import { configuredTemplateLanguages, retryWait, templateValues, type ProcessResult } from './sender';
 
 /**
- * The templates that had no queue of their own — the RSVP follow-up, the reminder before the event
- * and the thank-you without an album (supabase/migrations/*_whatsapp_schedule.sql, whatsapp_notices) —
+ * The templates that had no queue of their own — the RSVP follow-up, the reminder before the event,
+ * the update when the event's details changed and the thank-you without an album (supabase/migrations/*_whatsapp_schedule.sql, whatsapp_notices) —
  * sent like every other message of the system's number: claimed in batches, in the guest's language
  * when the template is approved in it (else the next of the chain), a temporary failure waits and
  * tries again (3 tries), a failure refunds its credit, nothing is sent twice. The claim checks each
@@ -33,6 +33,7 @@ export function templateName(kind: MessageKind): string {
     invitation: env.INVITES_WHATSAPP_TEMPLATE,
     reminder: env.INVITES_WHATSAPP_REMINDER_TEMPLATE,
     event_reminder: env.INVITES_WHATSAPP_EVENT_TEMPLATE,
+    event_update: env.INVITES_WHATSAPP_UPDATE_TEMPLATE,
     thanks: env.INVITES_WHATSAPP_THANKS_TEMPLATE,
     album: env.INVITES_WHATSAPP_ALBUM_TEMPLATE,
   }[kind];
@@ -41,7 +42,7 @@ export function templateName(kind: MessageKind): string {
 /** The messages the system's number can send here: WhatsApp is connected and the template approved. */
 export function approvedKinds(): MessageKind[] {
   if (!cloudApiConfigured()) return [];
-  return (['invitation', 'reminder', 'event_reminder', 'thanks', 'album'] as const).filter(
+  return (['invitation', 'reminder', 'event_reminder', 'event_update', 'thanks', 'album'] as const).filter(
     (k) => !!templateName(k),
   );
 }
@@ -72,7 +73,7 @@ export function eventValues(doc: InvitationDocument, locale: Locale): EventValue
 export interface ClaimedNotice {
   id: string;
   invitationId: string;
-  template: 'reminder' | 'event_reminder' | 'thanks';
+  template: 'reminder' | 'event_reminder' | 'event_update' | 'thanks';
   toPhone: string;
   attempts?: number;
   guestName: string | null;
@@ -122,7 +123,7 @@ export function noticeMessage(
     lang: lang.code,
     body: messageParams(m.template, m.guestName ?? '', values),
     // the thank-you has no button; the reminder before the event opens the way there (after the site's
-    // "/e/": navigation), the RSVP reminder the guest's invitation (after "/i/")
+    // "/e/": navigation), the RSVP reminder and the update the guest's invitation (after "/i/")
     button:
       m.template === 'thanks'
         ? null

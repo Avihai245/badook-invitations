@@ -232,6 +232,50 @@ export const EVENT_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
 };
 
 /**
+ * The update when the event's details changed (badook_event_update, docs/whatsapp-setup.md §15), to
+ * everyone who has the invitation: the reminder's values — {{1}} guest · {{2}} hosts · {{3}} the event
+ * with its preposition · {{4}} when and where, as they are now — and a button to the guest's own
+ * invitation (after "/i/"), where the new details are and they can change their answer.
+ */
+export const UPDATE_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
+  he: {
+    body: 'שלום {{1}} 📣\n{{2}} מעדכנים: חל שינוי בפרטי ההזמנה {{3}}.\n📅 {{4}}\nלכל הפרטים המעודכנים לחצו על הכפתור 👇',
+    button: 'לפרטים המעודכנים',
+    footer: 'נשלח באמצעות Badook',
+  },
+  en: {
+    body: 'Hi {{1}} 📣\nAn update from {{2}}: the details of the invitation {{3}} have changed.\n📅 {{4}}\nTap the button for the updated details 👇',
+    button: 'Updated details',
+    footer: 'Sent with Badook',
+  },
+  ru: {
+    body: 'Здравствуйте, {{1}}! 📣\nНовости от {{2}}: детали приглашения {{3}} изменились.\n📅 {{4}}\nАктуальные подробности — по кнопке ниже 👇',
+    button: 'Подробности',
+    footer: 'Отправлено через Badook',
+  },
+  ar: {
+    body: 'مرحبًا {{1}} 📣\nتحديث من {{2}}: تغيّرت تفاصيل الدعوة {{3}}.\n📅 {{4}}\nللتفاصيل المحدّثة اضغطوا على الزر 👇',
+    button: 'التفاصيل المحدّثة',
+    footer: 'أُرسلت عبر Badook',
+  },
+  fr: {
+    body: 'Bonjour {{1}} 📣\nDu nouveau de la part de {{2}} : les détails de l’invitation {{3}} ont changé.\n📅 {{4}}\nTous les détails à jour par le bouton ci-dessous 👇',
+    button: 'Détails à jour',
+    footer: 'Envoyé via Badook',
+  },
+  es: {
+    body: '¡Hola, {{1}}! 📣\nNovedades de {{2}}: cambiaron los detalles de la invitación {{3}}.\n📅 {{4}}\nToca el botón para ver los detalles actualizados 👇',
+    button: 'Detalles actualizados',
+    footer: 'Enviado con Badook',
+  },
+  am: {
+    body: 'ሰላም {{1}} 📣\nከ{{2}} ማሻሻያ፦ የግብዣው ዝርዝሮች {{3}} ተቀይረዋል።\n📅 {{4}}\nየተሻሻሉትን ዝርዝሮች ከታች ባለው ቁልፍ ይመልከቱ 👇',
+    button: 'የተሻሻሉ ዝርዝሮች',
+    footer: 'በBadook የተላከ',
+  },
+};
+
+/**
  * The thank-you after the event without an album (badook_thanks, docs/whatsapp-setup.md §13): the
  * album thank-you's values — {{1}} guest · {{2}} where they celebrated (album/phrases.ts) · {{3}}
  * hosts — and no button.
