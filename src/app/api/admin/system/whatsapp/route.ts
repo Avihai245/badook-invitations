@@ -23,7 +23,19 @@ export async function GET(request: Request) {
         return { http: 0, json: null };
       }
     };
-    const waba = new URL(request.url).searchParams.get('waba') ?? '';
+    const query = new URL(request.url).searchParams;
+    // one read of a numbered Graph object (or one of its lists), for looking further without a release
+    const path = query.get('path') ?? '';
+    const fields = query.get('fields') ?? '';
+    if (path) {
+      if (!/^\d{5,25}(\/[a-z_]{2,40})?$/.test(path) || !/^[a-z0-9_,.{}()]{0,400}$/.test(fields))
+        return { status: 400, body: { ok: false, code: 'invalid' } };
+      return {
+        status: 200,
+        body: { ok: true, ...(await ask(`${path}${fields ? `?fields=${fields}` : ''}`)) },
+      };
+    }
+    const waba = query.get('waba') ?? '';
     const hasWaba = /^\d{5,25}$/.test(waba);
     const [debug, phone, account, apps, numbers, templates] = await Promise.all([
       ask(`debug_token?input_token=${encodeURIComponent(token)}`),

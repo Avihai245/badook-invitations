@@ -102,6 +102,9 @@ export async function postTemplate(m: TemplateSend, fetchImpl: typeof fetch = fe
   const url = `${env.INVITES_WHATSAPP_API_BASE}/${env.INVITES_WHATSAPP_API_VERSION}/${env.INVITES_WHATSAPP_PHONE_NUMBER_ID}/messages`;
   const body = {
     messaging_product: 'whatsapp',
+    ...(env.INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID
+      ? { messaging_account_id: env.INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID }
+      : {}),
     recipient_type: 'individual',
     to: m.to.replace(/^\+/, ''),
     type: 'template',
