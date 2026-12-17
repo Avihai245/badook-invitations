@@ -139,13 +139,21 @@ export async function postTemplate(m: TemplateSend, fetchImpl: typeof fetch = fe
   }
   const json = (await res.json().catch(() => null)) as {
     messages?: { id?: string }[];
-    error?: { message?: string; code?: number; error_data?: { details?: string } };
+    error?: {
+      message?: string;
+      code?: number;
+      error_subcode?: number;
+      error_user_msg?: string;
+      error_data?: { details?: string };
+    };
   } | null;
   const id = json?.messages?.[0]?.id;
   if (res.ok && id) return { ok: true, id };
   const e = json?.error;
   const error =
-    [e?.code, e?.error_data?.details ?? e?.message].filter(Boolean).join(' · ') || `HTTP ${res.status}`;
+    [e?.code, e?.error_data?.details ?? e?.message, e?.error_subcode, e?.error_user_msg]
+      .filter(Boolean)
+      .join(' · ') || `HTTP ${res.status}`;
   // rate limits and Meta's own hiccups: try again later; the rest won't get better
   const retryable = res.status >= 500 || res.status === 429 || RETRY_LATER.has(Number(e?.code));
   return { ok: false, error, retryable };

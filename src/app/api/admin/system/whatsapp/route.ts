@@ -24,17 +24,20 @@ export async function GET(request: Request) {
       }
     };
     const waba = new URL(request.url).searchParams.get('waba') ?? '';
-    const [debug, phone, account, apps] = await Promise.all([
+    const hasWaba = /^\d{5,25}$/.test(waba);
+    const [debug, phone, account, apps, numbers, templates] = await Promise.all([
       ask(`debug_token?input_token=${encodeURIComponent(token)}`),
       ask(
-        `${env.INVITES_WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,name_status,quality_rating,code_verification_status,platform_type,status,account_mode,throughput`,
+        `${env.INVITES_WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,name_status,quality_rating,platform_type,status,account_mode,messaging_limit_tier,health_status`,
       ),
-      /^\d{5,25}$/.test(waba)
+      hasWaba
         ? ask(
-            `${waba}?fields=id,name,account_review_status,business_verification_status,ownership_type,on_behalf_of_business_info,primary_funding_id,purchase_order_number,health_status`,
+            `${waba}?fields=id,name,currency,account_review_status,business_verification_status,ownership_type,health_status`,
           )
         : null,
-      /^\d{5,25}$/.test(waba) ? ask(`${waba}/subscribed_apps`) : null,
+      hasWaba ? ask(`${waba}/subscribed_apps`) : null,
+      hasWaba ? ask(`${waba}/phone_numbers?fields=id,display_phone_number,status`) : null,
+      hasWaba ? ask(`${waba}/message_templates?fields=name,language,status&limit=3`) : null,
     ]);
     return {
       status: 200,
@@ -48,6 +51,8 @@ export async function GET(request: Request) {
         phone,
         account,
         apps,
+        numbers,
+        templates,
       },
     };
   });
