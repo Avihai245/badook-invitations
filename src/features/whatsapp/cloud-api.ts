@@ -161,8 +161,17 @@ export function validSignature(raw: string, header: string | null, secret: strin
   return timingSafeEqual(Buffer.from(given, 'hex'), expected);
 }
 
-/** The `value` of every change in a webhook delivery (entry[].changes[].value). */
-function changeValues(payload: unknown): Record<string, unknown>[] {
+/**
+ * The `value` of every change in a webhook delivery (entry[].changes[].value) that belongs to the
+ * system's number. One Meta app can be subscribed to several WhatsApp accounts and numbers (other
+ * businesses of the same portfolio): their customers' messages — a "STOP" to someone else's number —
+ * and statuses must never reach this system. A change names its number in value.metadata.phone_number_id;
+ * one that names another number is dropped (one that names none is kept, as Meta's test payloads).
+ */
+function changeValues(
+  payload: unknown,
+  phoneNumberId: string = serverEnv().INVITES_WHATSAPP_PHONE_NUMBER_ID,
+): Record<string, unknown>[] {
   const entries = (payload as { entry?: unknown[] } | null)?.entry;
   if (!Array.isArray(entries)) return [];
   return entries.flatMap((entry) => {
@@ -170,7 +179,11 @@ function changeValues(payload: unknown): Record<string, unknown>[] {
     if (!Array.isArray(changes)) return [];
     return changes.flatMap((change) => {
       const value = (change as { value?: unknown } | null)?.value;
-      return value && typeof value === 'object' ? [value as Record<string, unknown>] : [];
+      if (!value || typeof value !== 'object') return [];
+      const v = value as Record<string, unknown>;
+      const id = (v.metadata as { phone_number_id?: unknown } | undefined)?.phone_number_id;
+      if (phoneNumberId && id !== undefined && String(id) !== phoneNumberId) return [];
+      return [v];
     });
   });
 }
@@ -182,9 +195,9 @@ export interface StatusUpdate {
 }
 
 /** The message statuses in a webhook delivery (entry[].changes[].value.statuses[]). */
-export function statusesOf(payload: unknown): StatusUpdate[] {
+export function statusesOf(payload: unknown, phoneNumberId?: string): StatusUpdate[] {
   const out: StatusUpdate[] = [];
-  for (const value of changeValues(payload)) {
+  for (const value of changeValues(payload, phoneNumberId)) {
     const statuses = value.statuses;
     if (!Array.isArray(statuses)) continue;
     for (const s of statuses) {
@@ -214,9 +227,9 @@ export interface InboundMessage {
 }
 
 /** Messages guests sent to the system's number (entry[].changes[].value.messages[]). */
-export function inboundOf(payload: unknown): InboundMessage[] {
+export function inboundOf(payload: unknown, phoneNumberId?: string): InboundMessage[] {
   const out: InboundMessage[] = [];
-  for (const value of changeValues(payload)) {
+  for (const value of changeValues(payload, phoneNumberId)) {
     const messages = value.messages;
     if (!Array.isArray(messages)) continue;
     for (const m of messages) {
