@@ -77,8 +77,12 @@ export async function sendTemplate(m: TemplateMessage, fetchImpl: typeof fetch =
       template: env.INVITES_WHATSAPP_TEMPLATE,
       // the guest's language when the template is approved in it, else the invitation's (sender.ts)
       lang: m.language,
-      body: [m.guestName, m.hosts, m.event, m.date],
-      button: m.linkSuffix,
+      // with the answer buttons the link is in the text ({{5}}): three buttons show as they are, a
+      // fourth would fold them under "See all options"
+      body: m.quickReplies
+        ? [m.guestName, m.hosts, m.event, m.date, m.linkSuffix]
+        : [m.guestName, m.hosts, m.event, m.date],
+      button: m.quickReplies ? null : m.linkSuffix,
       ...(m.quickReplies ? { quickReplies: m.quickReplies } : {}),
       ...(m.headerImage ? { headerImage: m.headerImage } : {}),
       ref: m.ref,

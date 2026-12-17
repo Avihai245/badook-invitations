@@ -75,6 +75,8 @@ export interface EventValues {
   date: string;
   when: string;
   phrase: string;
+  /** the guest's link after "/i/" (the preview shows the invitation's own) */
+  link?: string;
 }
 
 /** A template's positional values ({{1}}, {{2}}…) for one guest. */
@@ -82,7 +84,8 @@ export function messageParams(kind: MessageKind, guest: string, v: EventValues):
   switch (kind) {
     case 'invitation':
     case 'reminder':
-      return [guest, v.hosts, v.event, v.date];
+      // {{5}}: the guest's own link, in the text of the templates with answer buttons (§19)
+      return [guest, v.hosts, v.event, v.date, v.link ?? ''];
     case 'event_reminder':
     case 'event_update':
       return [guest, v.hosts, v.event, v.when];

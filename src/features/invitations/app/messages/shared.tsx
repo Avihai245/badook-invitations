@@ -86,7 +86,8 @@ export function MessagePreview({
     v ?? { hosts: '', event: '', date: '', when: '', phrase: '' },
   );
   const { replies, ...plain } = rendered;
-  const message = buttons && replies ? rendered : plain;
+  // with the answer buttons the link is in the text: the three answers are the only buttons
+  const message = buttons && replies ? { ...rendered, button: null, link: null } : plain;
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       {languages.length > 1 ? (

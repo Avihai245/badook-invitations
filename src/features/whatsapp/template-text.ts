@@ -9,16 +9,16 @@ import type { Locale } from '@/features/invitations/contracts/types';
  */
 export const TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}},\nהנכם מוזמנים {{3}} של {{2}} 🤍\n📅 {{4}}\nנשמח מאוד לראותכם ולחגוג יחד!\n\nלאישור הגעה לחצו על אחד הכפתורים 👇',
+    body: 'שלום {{1}},\nהנכם מוזמנים {{3}} של {{2}} 🤍\n📅 {{4}}\nנשמח מאוד לראותכם ולחגוג יחד!\n\nלהזמנה המלאה: https://rsvp.badooks.com/i/{{5}}\nלאישור הגעה לחצו על אחד הכפתורים 👇',
     button: 'לצפייה בהזמנה',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
-    replies: ['כן, אגיע! 🎉', 'לצערי לא אוכל', 'עוד לא יודע/ת'],
+    replies: ['כן, אגיע!', 'לצערי לא אוכל', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hello {{1}},\nYou’re invited {{3}} of {{2}} 🤍\n📅 {{4}}\nWe’d love to see you and celebrate together!\n\nTo RSVP, tap one of the buttons 👇',
+    body: 'Hello {{1}},\nYou’re invited {{3}} of {{2}} 🤍\n📅 {{4}}\nWe’d love to see you and celebrate together!\n\nThe full invitation: https://rsvp.badooks.com/i/{{5}}\nTo RSVP, tap one of the buttons 👇',
     button: 'View invitation',
     footer: 'Sent with Badook · Not for you? Reply WRONG',
-    replies: ['Yes, I’ll be there! 🎉', 'Sorry, I can’t', 'Not sure yet'],
+    replies: ['Yes, I’ll be there!', 'Sorry, I can’t', 'Not sure yet'],
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 👋\nВас приглашают {{3}}: {{2}}.\n📅 {{4}}\nВсе подробности и подтверждение участия — по кнопке ниже 👇',
@@ -160,16 +160,16 @@ export interface TemplateText {
  */
 export const REMINDER_TEMPLATE_TEXT: Record<Locale, TemplateText> = {
   he: {
-    body: 'שלום {{1}},\nעוד לא קיבלנו את תשובתכם לגבי ההגעה {{3}} של {{2}} 🤍\n📅 {{4}}\nנשמח אם תעדכנו בלחיצה על אחד הכפתורים 👇',
+    body: 'שלום {{1}},\nעוד לא קיבלנו את תשובתכם לגבי ההגעה {{3}} של {{2}} 🤍\n📅 {{4}}\nלהזמנה המלאה: https://rsvp.badooks.com/i/{{5}}\nנשמח אם תעדכנו בלחיצה על אחד הכפתורים 👇',
     button: 'לצפייה בהזמנה',
     footer: 'נשלח באמצעות Badook · הגיע בטעות? השיבו טעות',
-    replies: ['כן, אגיע! 🎉', 'לצערי לא אוכל', 'עוד לא יודע/ת'],
+    replies: ['כן, אגיע!', 'לצערי לא אוכל', 'עוד לא יודע/ת'],
   },
   en: {
-    body: 'Hello {{1}},\nWe haven’t heard from you yet about coming {{3}} of {{2}} 🤍\n📅 {{4}}\nWe’d love your answer: just tap one of the buttons below 👇',
+    body: 'Hello {{1}},\nWe haven’t heard from you yet about coming {{3}} of {{2}} 🤍\n📅 {{4}}\nThe full invitation: https://rsvp.badooks.com/i/{{5}}\nWe’d love your answer: just tap one of the buttons below 👇',
     button: 'View invitation',
     footer: 'Sent with Badook · Not for you? Reply WRONG',
-    replies: ['Yes, I’ll be there! 🎉', 'Sorry, I can’t', 'Not sure yet'],
+    replies: ['Yes, I’ll be there!', 'Sorry, I can’t', 'Not sure yet'],
   },
   ru: {
     body: 'Здравствуйте, {{1}}! 👋\nНапоминаем: вас приглашают {{3}}: {{2}}.\n📅 {{4}}\nМы ещё не получили ваш ответ — подтвердите участие по кнопке ниже 👇',

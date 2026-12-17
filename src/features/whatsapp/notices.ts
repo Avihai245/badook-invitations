@@ -126,6 +126,8 @@ export function noticeMessage(
   lang: TemplateLanguage,
 ): TemplateSend {
   const values = eventValues(doc, lang.locale);
+  const answers = m.template === 'reminder' ? rsvpButtons(m.slug, m.guestToken, false) : {};
+  if (answers.quickReplies) values.link = invitationSuffix(m, doc);
   return {
     to: m.toPhone,
     template: templateName(m.template),
@@ -134,13 +136,13 @@ export function noticeMessage(
     // the thank-you has no button; the reminder before the event opens the way there (after the site's
     // "/e/": navigation), the RSVP reminder and the update the guest's invitation (after "/i/")
     button:
-      m.template === 'thanks'
+      m.template === 'thanks' || answers.quickReplies
         ? null
         : m.template === 'event_reminder'
           ? waySuffix(m, doc)
           : invitationSuffix(m, doc),
     // the RSVP follow-up: the guest answers with a tap, like on the invitation (no picture)
-    ...(m.template === 'reminder' ? rsvpButtons(m.slug, m.guestToken, false) : {}),
+    ...answers,
     ref: m.id,
   };
 }

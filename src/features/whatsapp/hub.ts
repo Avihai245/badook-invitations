@@ -267,7 +267,7 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     album: ctx.albumFeature && state.album,
     albumFeature: ctx.albumFeature,
     checkins: state.checkins,
-    values: Object.fromEntries([...locales].map((l) => [l, eventValues(doc, l)])),
+    values: Object.fromEntries([...locales].map((l) => [l, { ...eventValues(doc, l), link: inv.slug }])),
     timeZone: doc.timezone,
     eventDate: doc.event.date,
     startTime: doc.event.startTime,

@@ -399,3 +399,22 @@ describe('the host’s delivery report', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe('the answer buttons as Meta takes them', () => {
+  it('are the only buttons, plain words (no emoji), up to 25 characters', async () => {
+    const { TEMPLATE_TEXT, REMINDER_TEMPLATE_TEXT } = await import('@/features/whatsapp/template-text');
+    for (const t of [TEMPLATE_TEXT, REMINDER_TEMPLATE_TEXT])
+      for (const v of Object.values(t))
+        for (const r of v.replies ?? []) {
+          expect(r.length).toBeLessThanOrEqual(25);
+          expect(r).not.toMatch(/\p{Extended_Pictographic}/u);
+        }
+    const { templateComponents } = await import('@/features/whatsapp/cloud-api');
+    const c = templateComponents({
+      body: ['a', 'b', 'c', 'd', 'noa?g=x'],
+      button: null,
+      quickReplies: ['p0', 'p1', 'p2'],
+    });
+    expect(c.map((x) => (x as { type: string }).type)).toEqual(['body', 'button', 'button', 'button']);
+  });
+});

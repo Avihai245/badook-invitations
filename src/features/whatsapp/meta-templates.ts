@@ -67,13 +67,13 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
   const out: TemplateDefinition[] = [];
   for (const lang of LANGS) {
     const ex = EXAMPLES[lang];
-    const answers = (t: TemplateText, link: string) => ({
+    // the three answers are the only buttons (a fourth folds them under "See all options"); the
+    // guest's link is in the text ({{5}})
+    const answers = (t: TemplateText) => ({
       type: 'BUTTONS',
-      buttons: [
-        ...(t.replies ?? []).map((text) => ({ type: 'QUICK_REPLY', text })),
-        { type: 'URL', text: t.button, url: `${base}/i/{{1}}`, example: [`${base}/i/${link}`] },
-      ],
+      buttons: (t.replies ?? []).map((text) => ({ type: 'QUICK_REPLY', text })),
     });
+    const invite = [...ex.invite, 'noa-and-itay?g=AbCdEfGhIjKlMnOp'];
     const invitation = TEMPLATE_TEXT[lang];
     out.push({
       name: 'badook_invitation_v2',
@@ -83,9 +83,9 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
         ...(headerHandle
           ? [{ type: 'HEADER', format: 'IMAGE', example: { header_handle: [headerHandle] } }]
           : []),
-        body(invitation, ex.invite),
+        body(invitation, invite),
         footer(invitation),
-        answers(invitation, 'noa-and-itay?g=AbCdEfGhIjKlMnOp'),
+        answers(invitation),
       ],
     });
     const reminder = REMINDER_TEMPLATE_TEXT[lang];
@@ -93,11 +93,7 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
       name: 'badook_rsvp_reminder_v2',
       language: lang,
       category: 'UTILITY',
-      components: [
-        body(reminder, ex.invite),
-        footer(reminder),
-        answers(reminder, 'noa-and-itay?g=AbCdEfGhIjKlMnOp'),
-      ],
+      components: [body(reminder, invite), footer(reminder), answers(reminder)],
     });
     const event = EVENT_TEMPLATE_TEXT[lang];
     out.push({
