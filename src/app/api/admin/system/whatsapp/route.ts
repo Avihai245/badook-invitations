@@ -115,6 +115,7 @@ export async function POST(request: Request) {
       to?: unknown;
       account?: unknown;
       names?: unknown;
+      only?: unknown;
     };
     // templates that reached the account by mistake (never the system's own)
     if (
@@ -148,7 +149,7 @@ export async function POST(request: Request) {
       const has = new Set(held.map((t) => `${t.name}/${t.language}`));
       // a part at a time (one call stays well within the request's time): only these names
       const only = Array.isArray(b.only)
-        ? new Set(b.only.filter((n): n is string => typeof n === 'string'))
+        ? new Set(b.only.filter((n: unknown): n is string => typeof n === 'string'))
         : null;
       const wanted = (name: string) => !only || only.has(name);
       const results: { template: string; http: number; json: unknown }[] = [];
