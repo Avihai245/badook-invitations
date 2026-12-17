@@ -149,10 +149,10 @@ const ServerEnvSchema = z.object({
 
   // ── WhatsApp Business Platform (Cloud API) — the system's official number ──
   INVITES_WHATSAPP_TOKEN: z.string().trim().default(''),
-  INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
+  INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().trim().default(''),
   // the Messaging account that pays for the sends, when the number carries more than one (a partner's too)
   INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID: z.string().trim().regex(/^\d*$/).default(''),
-  INVITES_WHATSAPP_APP_SECRET: z.string().default(''),
+  INVITES_WHATSAPP_APP_SECRET: z.string().trim().default(''),
   INVITES_WHATSAPP_VERIFY_TOKEN: z.string().trim().default(''),
   INVITES_WHATSAPP_TEMPLATE: z.string().trim().min(1).default('badook_invitation'),
   // the languages the template is approved in, as Meta's codes ("he,en,ru,ar"; default he,en): each

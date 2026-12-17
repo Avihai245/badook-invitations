@@ -24,17 +24,6 @@ export async function GET(request: Request) {
       }
     };
     const query = new URL(request.url).searchParams;
-    // one read of a numbered Graph object (or one of its lists), for looking further without a release
-    const path = query.get('path') ?? '';
-    const fields = query.get('fields') ?? '';
-    if (path) {
-      if (!/^\d{5,25}(\/[a-z_]{2,40})?$/.test(path) || !/^[a-z0-9_,.{}()]{0,400}$/.test(fields))
-        return { status: 400, body: { ok: false, code: 'invalid' } };
-      return {
-        status: 200,
-        body: { ok: true, ...(await ask(`${path}${fields ? `?fields=${fields}` : ''}`)) },
-      };
-    }
     const waba = query.get('waba') ?? '';
     const hasWaba = /^\d{5,25}$/.test(waba);
     const [debug, phone, account, apps, numbers, templates] = await Promise.all([
@@ -56,7 +45,6 @@ export async function GET(request: Request) {
       body: {
         ok: true,
         tokenLength: token.length,
-        tokenHadSpaces: token !== env.INVITES_WHATSAPP_TOKEN,
         phoneNumberId: env.INVITES_WHATSAPP_PHONE_NUMBER_ID,
         apiVersion: env.INVITES_WHATSAPP_API_VERSION,
         debug,
@@ -83,15 +71,15 @@ export async function POST(request: Request) {
     const env = serverEnv();
     const token = env.INVITES_WHATSAPP_TOKEN.trim();
     const base = `${env.INVITES_WHATSAPP_API_BASE}/${env.INVITES_WHATSAPP_API_VERSION}`;
-    const call = async (path: string, init?: { method: 'POST'; json: unknown }) => {
+    const call = async (path: string, init?: { method: 'POST' | 'DELETE'; json?: unknown }) => {
       try {
         const res = await fetch(`${base}/${path}`, {
           method: init?.method ?? 'GET',
           headers: {
             authorization: `Bearer ${token}`,
-            ...(init ? { 'content-type': 'application/json' } : {}),
+            ...(init?.json !== undefined ? { 'content-type': 'application/json' } : {}),
           },
-          body: init ? JSON.stringify(init.json) : undefined,
+          body: init?.json !== undefined ? JSON.stringify(init.json) : undefined,
           signal: AbortSignal.timeout(20_000),
           cache: 'no-store',
         });
@@ -100,8 +88,33 @@ export async function POST(request: Request) {
         return { http: 0, json: { thrown: err instanceof Error ? err.message : 'error' } as unknown };
       }
     };
-    const b = (body ?? {}) as { action?: unknown; from?: unknown; to?: unknown; account?: unknown };
-    if (b.action === 'subscribe' && typeof b.account === 'string' && ID.test(b.account))
+    // changes only ever touch the system's own Messaging account
+    const own = env.INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID;
+    const b = (body ?? {}) as {
+      action?: unknown;
+      from?: unknown;
+      to?: unknown;
+      account?: unknown;
+      names?: unknown;
+    };
+    // templates that reached the account by mistake (never the system's own: badook_*)
+    if (
+      b.action === 'delete_templates' &&
+      !!own &&
+      b.account === own &&
+      Array.isArray(b.names) &&
+      b.names.length <= 30 &&
+      b.names.every((n) => typeof n === 'string' && /^[a-z0-9_]{1,100}$/.test(n) && !n.startsWith('badook_'))
+    ) {
+      const results: { template: string; http: number; json: unknown }[] = [];
+      for (const name of b.names as string[])
+        results.push({
+          template: name,
+          ...(await call(`${b.account}/message_templates?name=${name}`, { method: 'DELETE' })),
+        });
+      return { status: 200, body: { ok: true, results } };
+    }
+    if (b.action === 'subscribe' && !!own && b.account === own)
       return {
         status: 200,
         body: { ok: true, ...(await call(`${b.account}/subscribed_apps`, { method: 'POST', json: {} })) },
@@ -111,7 +124,8 @@ export async function POST(request: Request) {
       typeof b.from === 'string' &&
       typeof b.to === 'string' &&
       ID.test(b.from) &&
-      ID.test(b.to)
+      !!own &&
+      b.to === own
     ) {
       type Template = { name: string; language: string; category: string; components: unknown };
       const list = async (account: string) =>
@@ -123,6 +137,7 @@ export async function POST(request: Request) {
       const has = new Set(held.map((t) => `${t.name}/${t.language}`));
       const results: { template: string; http: number; json: unknown }[] = [];
       for (const t of source) {
+        if (!t.name.startsWith('badook_')) continue;
         if (has.has(`${t.name}/${t.language}`)) continue;
         const r = await call(`${b.to}/message_templates`, {
           method: 'POST',

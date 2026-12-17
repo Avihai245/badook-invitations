@@ -59,7 +59,7 @@ const param = (text: string) => ({
   type: 'text',
   text:
     text
-      .replace(/[\n\t]+/g, ' ')
+      .replace(/[\r\n\t\v\f\u2028\u2029]+/g, ' ')
       .replace(/ {4,}/g, '   ')
       .trim()
       .slice(0, 1000) || '-',
@@ -153,6 +153,8 @@ export async function postTemplate(m: TemplateSend, fetchImpl: typeof fetch = fe
   const id = json?.messages?.[0]?.id;
   if (res.ok && id) return { ok: true, id };
   const e = json?.error;
+  // the access token ended or was revoked: nothing goes out until it is replaced (Amplify's env)
+  if (Number(e?.code) === 190) console.error('[whatsapp] ACCESS TOKEN INVALID OR EXPIRED (190)');
   const error =
     [e?.code, e?.error_data?.details ?? e?.message, e?.error_subcode, e?.error_user_msg]
       .filter(Boolean)

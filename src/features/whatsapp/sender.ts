@@ -131,21 +131,27 @@ export async function processQueue(
   for (let i = 0; i < claimed.length; i += CONCURRENCY) {
     await Promise.all(
       claimed.slice(i, i + CONCURRENCY).map(async (m) => {
-        const doc = migrateDocument(m.document);
-        const outcome = await sendInLanguage(m, doc, send);
-        if (outcome.ok) {
-          await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: outcome.id, p_error: null });
-          result.sent++;
-        } else if (outcome.retryable) {
-          const again = await rpc<boolean>('whatsapp_requeue', {
-            p_message_id: m.id,
-            p_error: outcome.error,
-            p_wait_seconds: retryWait(m.attempts ?? 1),
-          });
-          if (again) result.retried++;
-          else result.failed++;
-        } else {
-          await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: null, p_error: outcome.error });
+        // one message that can't be handled leaves the rest of the batch be
+        try {
+          const doc = migrateDocument(m.document);
+          const outcome = await sendInLanguage(m, doc, send);
+          if (outcome.ok) {
+            await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: outcome.id, p_error: null });
+            result.sent++;
+          } else if (outcome.retryable) {
+            const again = await rpc<boolean>('whatsapp_requeue', {
+              p_message_id: m.id,
+              p_error: outcome.error,
+              p_wait_seconds: retryWait(m.attempts ?? 1),
+            });
+            if (again) result.retried++;
+            else result.failed++;
+          } else {
+            await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: null, p_error: outcome.error });
+            result.failed++;
+          }
+        } catch (err) {
+          console.error('[whatsapp] message failed to process', m.id, err);
           result.failed++;
         }
       }),

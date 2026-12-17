@@ -144,19 +144,29 @@ export async function runDaily(now: Date) {
  * (features/live-gallery), the album's thank-yous (features/album) and the other scheduled messages
  * (features/whatsapp/notices).
  */
+/** Messages taken from each queue at a time (see runWhatsAppQueue). */
+const CLAIM = 10;
+
 export async function runWhatsAppQueue(budgetMs: number) {
   const total = { sent: 0, failed: 0, retried: 0 };
   const until = Date.now() + budgetMs;
   const stages = await runDueStages().catch(
     (err) => (console.error('[jobs] whatsapp stages failed', err), null),
   );
-  for (let round = 0; round < 4 && Date.now() < until; round++) {
-    const r = await processQueue(null, 50);
-    const t = await processNoticeQueue(null, 50);
-    const g = await processGalleryNoticeQueue(null, 50);
-    const a = await processAlbumNoticeQueue(null, 50);
-    const n = await processNotices(null, 50);
-    const results = [r, t, g, a, n];
+  // small claims, until the time is up: a message taken from a queue is sent within seconds, so a
+  // request the platform ends early leaves next to nothing taken and unsent (those are failed, not
+  // sent again — a second try could reach the guest twice). A queue that fails leaves the others be.
+  const none = { sent: 0, failed: 0, retried: 0 };
+  const safe = (name: string, run: Promise<typeof none>) =>
+    run.catch((err) => (console.error(`[jobs] whatsapp ${name} failed`, err), none));
+  for (let round = 0; round < 200 && Date.now() < until; round++) {
+    const results = [
+      await safe('invitations', processQueue(null, CLAIM)),
+      await safe('tables', processNoticeQueue(null, CLAIM)),
+      await safe('gallery', processGalleryNoticeQueue(null, CLAIM)),
+      await safe('album', processAlbumNoticeQueue(null, CLAIM)),
+      await safe('notices', processNotices(null, CLAIM)),
+    ];
     for (const x of results) {
       total.sent += x.sent;
       total.failed += x.failed;
@@ -230,7 +240,7 @@ export async function runClock(now = Date.now()) {
   const failureAlerts = await alertFailedSends(failureAlertDeps());
   let whatsapp: { ran: boolean } = { ran: false };
   if (cloudApiConfigured())
-    whatsapp = await runJob('whatsapp', new Date(now - WHATSAPP_EVERY_MS), 120, () =>
+    whatsapp = await runJob('whatsapp', new Date(now - WHATSAPP_EVERY_MS), 50, () =>
       runWhatsAppQueue(15_000),
     ).catch((err) => (console.error('[jobs] whatsapp failed', err), { ran: false }));
   // the invitations read aloud: what publishes queued, and retries that are due (each language is

@@ -169,22 +169,28 @@ export async function processNotices(
   for (let i = 0; i < claimed.length; i += CONCURRENCY) {
     await Promise.all(
       claimed.slice(i, i + CONCURRENCY).map(async (m) => {
-        const doc = migrateDocument(m.document);
-        let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
-        if (!templateName(m.template)) outcome = { ok: false, error: 'template', retryable: false };
-        else
-          for (const lang of templateChain(m.guestLanguage, doc, languages())) {
-            outcome = await send(noticeMessage(m, doc, lang));
-            if (!missingTemplate(outcome)) break;
+        // one notice that can't be handled leaves the rest of the batch be
+        try {
+          const doc = migrateDocument(m.document);
+          let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
+          if (!templateName(m.template)) outcome = { ok: false, error: 'template', retryable: false };
+          else
+            for (const lang of templateChain(m.guestLanguage, doc, languages())) {
+              outcome = await send(noticeMessage(m, doc, lang));
+              if (!missingTemplate(outcome)) break;
+            }
+          if (outcome.ok) {
+            await db.result(m.id, outcome.id, null);
+            result.sent++;
+          } else if (outcome.retryable) {
+            if (await db.requeue(m.id, outcome.error, retryWait(m.attempts ?? 1))) result.retried++;
+            else result.failed++;
+          } else {
+            await db.result(m.id, null, outcome.error);
+            result.failed++;
           }
-        if (outcome.ok) {
-          await db.result(m.id, outcome.id, null);
-          result.sent++;
-        } else if (outcome.retryable) {
-          if (await db.requeue(m.id, outcome.error, retryWait(m.attempts ?? 1))) result.retried++;
-          else result.failed++;
-        } else {
-          await db.result(m.id, null, outcome.error);
+        } catch (err) {
+          console.error('[whatsapp] notice failed to process', m.id, err);
           result.failed++;
         }
       }),
