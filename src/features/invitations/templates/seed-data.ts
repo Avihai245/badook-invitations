@@ -38,9 +38,24 @@ export interface SeedInvitation {
 export const seedTemplates = (): SeedTemplate[] =>
   [...TEMPLATES.values()].map(({ manifest }, sort) => ({ id: manifest.id, manifest, sort }));
 
+/**
+ * The kit's baby shower example points its hero at uploads that were never in the bucket
+ * (upload:hero-watercolor.*). The video failing is harmless (the placeholder art stays under it), but
+ * its poster is a picture the image optimizer fetches: a broken request on every visit. The published
+ * copy goes without the poster; the fixture itself stays as the kit wrote it.
+ */
+function withoutMissingPoster(fixture: InvitationDocument): InvitationDocument {
+  const doc = structuredClone(fixture);
+  for (const section of doc.sections)
+    if (section.type === 'hero' && section.data.media?.poster?.startsWith('upload:hero-watercolor'))
+      section.data.media.poster = null;
+  return doc;
+}
+
 export function demoInvitations(): { slug: string; doc: InvitationDocument }[] {
   const out: { slug: string; doc: InvitationDocument }[] = [];
-  for (const doc of Object.values(FIXTURES)) out.push({ slug: doc.share.slug, doc: structuredClone(doc) });
+  for (const doc of Object.values(FIXTURES))
+    out.push({ slug: doc.share.slug, doc: withoutMissingPoster(doc) });
   // the home page's second sample: the wedding example with a YouTube video behind the opening
   out.push({ slug: SAMPLES.classic, doc: classicSampleDocument() });
   out.push({ slug: SAMPLES.video, doc: videoSampleDocument() });
