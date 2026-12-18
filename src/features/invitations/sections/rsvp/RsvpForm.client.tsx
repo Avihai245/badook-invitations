@@ -2,7 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useGuest } from '../../renderer/guest.client';
-import type { DietaryKey, Locale, RsvpResult, RsvpSubmission } from '../../contracts/types';
+import {
+  RSVP_UNCAPPED_MAX,
+  type DietaryKey,
+  type Locale,
+  type RsvpResult,
+  type RsvpSubmission,
+} from '../../contracts/types';
 import { burstFrom } from '../../renderer/fx/burst';
 import { motionAllowed } from '../../renderer/fx/motion';
 import type { BurstKind } from '../../renderer/fx/theme';
@@ -28,6 +34,8 @@ export interface RsvpFormConfig {
   askChildren: boolean;
   maxAdults: number;
   maxChildren: number;
+  /** the hosts don't limit the count: up to RSVP_UNCAPPED_MAX of each, a personal link too */
+  allowMoreGuests?: boolean;
   requirePhone: boolean;
   requireEmail: boolean;
   /** the host's form options: an email field at all, one full-name field, the message */
@@ -236,14 +244,22 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   }, [known, kept, config.askChildren]);
 
   // a personal link counts as many as the guest was invited with — whatever the section's maximum —
-  // and no more: anyone beyond it is a request the hosts approve (submit_rsvp keeps it apart)
-  const party = guest?.partySize ?? null;
-  const maxAdults = party !== null ? Math.max(1, party - children.length) : config.maxAdults;
+  // and no more: anyone beyond it is a request the hosts approve (submit_rsvp keeps it apart). When
+  // the hosts don't limit it, the guest counts whoever comes (the whole family), on any link.
+  const uncapped = !!config.allowMoreGuests;
+  const party = uncapped ? null : (guest?.partySize ?? null);
+  const maxAdults = uncapped
+    ? RSVP_UNCAPPED_MAX
+    : party !== null
+      ? Math.max(1, party - children.length)
+      : config.maxAdults;
   const maxChildren = !config.askChildren
     ? 0
-    : party !== null
-      ? Math.max(0, party - adults.length)
-      : config.maxChildren;
+    : uncapped
+      ? RSVP_UNCAPPED_MAX
+      : party !== null
+        ? Math.max(0, party - adults.length)
+        : config.maxChildren;
   const [extra, setExtra] = useState(0);
   const full = party !== null && adults.length + children.length >= party;
   useEffect(() => {

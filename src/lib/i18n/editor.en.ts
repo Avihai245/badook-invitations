@@ -676,6 +676,9 @@ export const editorEn: EditorDict = {
     },
     rsvp: {
       askChildren: 'Ask about children',
+      allowMore: 'Don’t limit how many come',
+      allowMoreHelp:
+        'On: every guest can confirm as many as are coming, more than invited too (the whole family), and all count as coming. Off: up to the number you set for each guest, and anyone bringing more sends a request you approve.',
       maxAdults: 'Max adults per reply',
       maxChildren: 'Max children',
       requirePhone: 'Phone is required',

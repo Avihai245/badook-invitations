@@ -628,14 +628,18 @@ function RsvpForm({ base, section }: { base: string; section: SectionOf<'rsvp'> 
         <RsvpDeadlineField />
       </PanelCard>
       <PanelCard title={cards.options}>
-        <SelectField
-          path={`${base}.maxAdults`}
-          label={r.maxAdults}
-          options={range(1, 10).map((n) => ({ value: n, label: n }))}
-          toValue={Number}
-        />
+        <BoolField path={`${base}.allowMoreGuests`} label={r.allowMore} help={r.allowMoreHelp} />
+        {/* no limit: the maximums don't apply (the guest counts whoever comes) */}
+        {d.allowMoreGuests ? null : (
+          <SelectField
+            path={`${base}.maxAdults`}
+            label={r.maxAdults}
+            options={range(1, 10).map((n) => ({ value: n, label: n }))}
+            toValue={Number}
+          />
+        )}
         <BoolField path={`${base}.askChildren`} label={r.askChildren} />
-        {d.askChildren ? (
+        {d.askChildren && !d.allowMoreGuests ? (
           <SelectField
             path={`${base}.maxChildren`}
             label={r.maxChildren}
