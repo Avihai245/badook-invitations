@@ -348,11 +348,18 @@ export function SmartSchedule({
                 <Card
                   padding="md"
                   className={cn(
-                    'flex flex-col gap-2',
-                    previewKey === x.key && 'ring-2 ring-brand',
+                    'flex flex-col gap-2 transition-shadow lg:cursor-pointer lg:hover:shadow-md',
+                    shownPreview?.key === x.key && 'lg:ring-2 lg:ring-brand',
                     !x.enabled && 'opacity-70',
                   )}
                   data-stage={x.key}
+                  aria-current={shownPreview?.key === x.key ? 'true' : undefined}
+                  // a click anywhere on the message (not on its buttons or switch) shows it in the preview beside
+                  onClick={(ev) => {
+                    if ((ev.target as HTMLElement).closest('button, a, input, label, [role="switch"]'))
+                      return;
+                    setPreviewKey(x.key);
+                  }}
                 >
                   <div className="flex items-start gap-3">
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-[13px] font-bold text-brand-deep">
