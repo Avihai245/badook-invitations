@@ -93,8 +93,8 @@ describe('a personal link opened again in the same tab', () => {
     expect(fetch).toHaveBeenCalledOnce();
     await waitFor(() => expect(greeting()).toBe('מיכל אברהם-לוי'));
     expect([value('rsvp.firstName'), value('rsvp.lastName')]).toEqual(['מיכל', 'אברהם-לוי']);
-    expect(screen.getByTestId('rsvp-invited-for').textContent).toBe(t('he', 'rsvp.invitedFor', { n: 4 }));
-    expect(JSON.parse(stored('renamed')!)).toMatchObject({ name: 'מיכל אברהם-לוי' });
+    // the guest never sees the invited count (it only caps the steppers); the tab keeps the fresh one
+    expect(JSON.parse(stored('renamed')!)).toMatchObject({ name: 'מיכל אברהם-לוי', partySize: 4 });
   });
 
   it('the hosts deleted the guest (404): no greeting, no prefill, no party size — and nothing kept', async () => {
@@ -104,7 +104,6 @@ describe('a personal link opened again in the same tab', () => {
     expect(greeting()).toBe('מיכל אברהם');
     await waitFor(() => expect(greeting()).toBeNull());
     expect([value('rsvp.firstName'), value('rsvp.lastName'), value('rsvp.phone')]).toEqual(['', '', '']);
-    expect(screen.queryByTestId('rsvp-invited-for')).toBeNull();
     expect(stored('deleted')).toBeNull();
   });
 
@@ -117,7 +116,6 @@ describe('a personal link opened again in the same tab', () => {
       await act(async () => {});
       expect(greeting()).toBe('מיכל אברהם');
       expect([value('rsvp.firstName'), value('rsvp.lastName')]).toEqual(['מיכל', 'אברהם']);
-      expect(screen.getByTestId('rsvp-invited-for')).toBeTruthy();
       expect(JSON.parse(stored(slug)!)).toEqual(kept);
       cleanup();
     }

@@ -539,13 +539,33 @@ const previewMessageText = defineTool({
       };
     }
     const m = asSent(hub, input.kind, locale, guest, values);
+    // the answer buttons go only to a guest invited alone (rsvp-buttons.ts withAnswerButtons): a guest
+    // invited with more than one person gets the same message without them, the count theirs to give
+    // at the link
+    const withoutButtons =
+      'replies' in m && m.replies && (input.kind === 'invitation' || input.kind === 'reminder')
+        ? renderMessage(input.kind, locale, guest, values, true, true).body
+        : null;
     const approved =
       input.kind === 'album'
         ? hub.approved.includes('album') && hub.album
         : hub.approved.includes(input.kind);
     return {
       ok: true,
-      data: { kind: input.kind, locale, languages, approved, ...m },
+      data: {
+        kind: input.kind,
+        locale,
+        languages,
+        approved,
+        ...m,
+        ...(withoutButtons
+          ? {
+              answerButtonsOnlyFor:
+                'guests whose invited count is set to exactly 1, when the hosts do not allow more guests (no count set: no buttons)',
+              bodyForGuestsOfMoreThanOne: withoutButtons,
+            }
+          : {}),
+      },
       card: {
         title: `${KIND_HE[input.kind]}: כך תיראה ההודעה`,
         lines: [

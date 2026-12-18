@@ -135,5 +135,6 @@
   },
   "rsvp.bringMore": "Vous souhaitez venir avec plus de personnes ?",
   "rsvp.bringMoreHint": "Nous transmettrons la demande aux hôtes pour accord.",
-  "rsvp.more": "En plus"
+  "rsvp.more": "En plus",
+  "rsvp.error.count": "Indiquez combien d’adultes viennent"
 }

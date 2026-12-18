@@ -56,6 +56,8 @@ async function send(answer: Record<string, unknown> | 'offline') {
     }),
   );
   fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+  // how many come starts at 0: the first "+" on the adults is the guest's answer
+  fireEvent.click(screen.getAllByRole('button', { name: t('he', 'rsvp.increase') })[0]!);
   fireEvent.change(screen.getByLabelText(new RegExp(t('he', 'rsvp.fullName'))), {
     target: { value: 'דנה לוי' },
   });

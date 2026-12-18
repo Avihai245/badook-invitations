@@ -4,7 +4,7 @@
   "timeline.tapToReveal": "(לחצו לגילוי)",
   "map.label": "מפה: {name}",
   "rsvp.closed": "מועד אישורי ההגעה הסתיים",
-  "rsvp.alreadyReplied": "כבר עניתם — אפשר לעדכן",
+  "rsvp.alreadyReplied": "כבר עניתם, אפשר לעדכן",
   "reveal.comingSoon": "התאריך יתגלה כאן",
   "share.message": "היי! 💌\n{title}\n{date}\nכל הפרטים ואישור ההגעה בקישור:\n{url}",
   "gallery.label": "גלריית תמונות",
@@ -60,5 +60,6 @@
   "rsvp.bringMoreHint": "נעביר את הבקשה לבעלי האירוע, והם יאשרו.",
   "rsvp.more": "עוד",
   "rsvp.choose": "בחרו תשובה",
-  "rsvp.error.changed": "לא הצלחנו לשמור את התשובה — ייתכן שהמארחים עדכנו את הטופס בינתיים. רעננו את הדף ושלחו שוב."
+  "rsvp.error.changed": "לא הצלחנו לשמור את התשובה — ייתכן שהמארחים עדכנו את הטופס בינתיים. רעננו את הדף ושלחו שוב.",
+  "rsvp.error.count": "בחרו כמה מבוגרים מגיעים"
 }

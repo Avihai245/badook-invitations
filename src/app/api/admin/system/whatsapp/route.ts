@@ -1,6 +1,7 @@
 import { adminRoute } from '@/features/admin/server/gate';
 import { serverEnv } from '@/lib/env';
 import { COPIED, newTemplates, withFooter } from '@/features/whatsapp/meta-templates';
+import { askCount } from '@/features/whatsapp/replies';
 
 /**
  * GET /api/admin/system/whatsapp — what Meta says about the system's WhatsApp access (owners): which
@@ -67,7 +68,9 @@ const ID = /^\d{5,25}$/;
 const SYSTEM = new Set(
   [
     'invitation',
+    'invitation_link',
     'rsvp_reminder',
+    'rsvp_reminder_link',
     'event_reminder',
     'event_update',
     'thanks',
@@ -116,7 +119,18 @@ export async function POST(request: Request) {
       account?: unknown;
       names?: unknown;
       only?: unknown;
+      guests?: unknown;
     };
+    // temporary: guests who tapped "yes" on the old invitation with buttons, invited with more than
+    // one person, asked in WhatsApp how many are coming (features/whatsapp/replies.ts askCount)
+    if (
+      b.action === 'ask_count' &&
+      Array.isArray(b.guests) &&
+      b.guests.length > 0 &&
+      b.guests.length <= 20 &&
+      b.guests.every((g) => typeof g === 'string' && /^[0-9a-f-]{36}$/.test(g))
+    )
+      return { status: 200, body: { ok: true, results: await askCount(b.guests as string[]) } };
     // templates that reached the account by mistake (never the system's own)
     if (
       b.action === 'delete_templates' &&

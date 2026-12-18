@@ -55,6 +55,8 @@ function answer(body: Record<string, unknown>) {
 /** Coming, with the name typed (or prefilled), sent well after the form appeared. */
 async function replyYes(name?: string) {
   fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+  // how many adults: the guest's own choice (the form starts at 0)
+  fireEvent.click(screen.getAllByRole('button', { name: t('he', 'rsvp.increase') })[0]!);
   if (name)
     fireEvent.change(screen.getByLabelText(new RegExp(t('he', 'rsvp.fullName'))), {
       target: { value: name },
@@ -492,6 +494,8 @@ describe('RSVP form: a personal link', () => {
     const he = render(<RsvpForm config={config('lang-switch')} />);
     fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
     const more = within(screen.getAllByRole('group', { name: t('he', 'rsvp.adults') })[0]!);
+    // the count starts at 0: the first "+" is the one answering, the second brings the party to 2
+    fireEvent.click(more.getByRole('button', { name: t('he', 'rsvp.increase') }));
     fireEvent.click(more.getByRole('button', { name: t('he', 'rsvp.increase') }));
     fireEvent.change(field('rsvp.fullName'), { target: { value: 'מיכל ודני' } });
     const plus = within(bringMore()).getByRole('button', { name: t('he', 'rsvp.increase') });
@@ -565,19 +569,23 @@ describe('RSVP form: a personal link', () => {
     act(() => setGuest(michal));
     render(<RsvpForm config={config('deleted-guest')} />);
     fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
-    expect(screen.getByTestId('rsvp-invited-for')).toBeTruthy();
+    // the guest never sees the invited count; it shows only as the point "bring more" opens at
+    const more = within(screen.getAllByRole('group', { name: t('he', 'rsvp.adults') })[0]!);
+    fireEvent.click(more.getByRole('button', { name: t('he', 'rsvp.increase') }));
+    fireEvent.click(more.getByRole('button', { name: t('he', 'rsvp.increase') }));
+    expect(bringMore()).toBeTruthy();
     fireEvent.change(field('rsvp.phone'), { target: { value: '0549999999' } });
     act(() => setGuest(null));
     expect(field('rsvp.fullName').value).toBe('');
     expect(field('rsvp.phone').value).toBe('0549999999');
-    expect(screen.queryByTestId('rsvp-invited-for')).toBeNull();
+    expect(screen.queryByTestId('rsvp-bring-more')).toBeNull();
   });
 });
 
 describe('RSVP form: how many come', () => {
   const guest = (partySize: number) =>
     act(() => setGuest({ token: 'GuestTokenCCCCCCCC', name: 'רות לוי', phone: '+972521234567', partySize }));
-  const count = (i: number) => Number(screen.getAllByRole('status')[i]?.textContent ?? 'NaN');
+  const count = (i: number) => Number(document.querySelectorAll('.stepper output')[i]?.textContent ?? 'NaN');
   const withKids = (slug: string, allowMoreGuests: boolean): RsvpFormConfig => ({
     ...config(slug),
     askChildren: true,
@@ -590,12 +598,13 @@ describe('RSVP form: how many come', () => {
       fireEvent.click(screen.getAllByRole('button', { name: t('he', 'rsvp.increase') })[which]!);
   };
 
-  it('limited (as so far): a guest invited for 2 stops at 2, and asks to bring more', () => {
+  it('limited (as so far): a guest invited for 2 stops at 2, and asks to bring more; the number is never shown', () => {
     guest(2);
     render(<RsvpForm config={withKids('limited', false)} />);
     fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
-    expect(screen.getByTestId('rsvp-invited-for')).toBeTruthy();
-    press(0, 5);
+    expect(screen.queryByTestId('rsvp-invited-for')).toBeNull();
+    expect(document.body.textContent).not.toContain('ההזמנה היא');
+    press(0, 6);
     expect(count(0)).toBe(2);
     expect(screen.getByTestId('rsvp-bring-more')).toBeTruthy();
   });
@@ -606,7 +615,7 @@ describe('RSVP form: how many come', () => {
     render(<RsvpForm config={withKids('open', true)} />);
     fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
     expect(screen.queryByTestId('rsvp-invited-for')).toBeNull();
-    press(0, 5); // 6 adults
+    press(0, 6); // 6 adults (from 0)
     press(1, 3); // 3 children
     expect([count(0), count(1)]).toEqual([6, 3]);
     expect(screen.queryByTestId('rsvp-bring-more')).toBeNull();
@@ -623,10 +632,46 @@ describe('RSVP form: how many come', () => {
     expect(sent[0]).not.toHaveProperty('extraRequested');
   });
 
+  it('starts at 0: never the number the guest was invited with, and asks them to choose', async () => {
+    guest(4);
+    answer({ ok: true, responseId: 'r-x', editToken: 'x-token-0123456789abcdef' });
+    render(<RsvpForm config={withKids('zero', false)} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect([count(0), count(1)]).toEqual([0, 0]);
+    fireEvent.change(screen.getByLabelText(new RegExp(t('he', 'rsvp.fullName'))), {
+      target: { value: 'רות לוי' },
+    });
+    now += 10_000;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: t('he', 'rsvp.submit') }));
+    });
+    // not sent: they are asked how many
+    expect(sent).toEqual([]);
+    expect(screen.getByTestId('rsvp-count-error').textContent).toBe(t('he', 'rsvp.error.count'));
+    press(0, 1);
+    expect(count(0)).toBe(1);
+    expect(screen.queryByTestId('rsvp-count-error')).toBeNull();
+  });
+
+  it('a "yes" from a WhatsApp button keeps "coming" chosen, but not the count it assumed', () => {
+    act(() =>
+      setGuest({
+        token: 'GuestTokenDDDDDDDD',
+        name: 'נטע רוסמן',
+        phone: '+972521234567',
+        partySize: 5,
+        answer: { attending: true, adults: 5, children: 0 },
+      }),
+    );
+    render(<RsvpForm config={withKids('whatsapp-yes', false)} />);
+    expect((screen.getByLabelText(t('he', 'rsvp.yes')) as HTMLInputElement).checked).toBe(true);
+    expect([count(0), count(1)]).toEqual([0, 0]);
+  });
+
   it('no limit on the general link: past the section’s maximum', () => {
     render(<RsvpForm config={withKids('open-general', true)} />);
     fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
-    press(0, 9);
+    press(0, 10);
     expect(count(0)).toBe(10);
   });
 });

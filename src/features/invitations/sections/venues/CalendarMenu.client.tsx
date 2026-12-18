@@ -15,6 +15,8 @@ export interface CalendarLinks {
 const TAP_SLOP = 10;
 /** The menu's distance from its button (invitation.css: .dd-menu top / bottom). */
 const GAP = 6;
+/** Above the sections around the menu (.sec: 2), below the page's fixed controls (40 and up). */
+const MENU_LAYER = 30;
 
 /**
  * The part of the screen the menu can show in: the window, narrowed by any box around it that scrolls
@@ -30,6 +32,16 @@ function visibleBand(el: HTMLElement): { top: number; bottom: number } {
     bottom = Math.min(bottom, r.bottom);
   }
   return { top, bottom };
+}
+
+/** The nearest box around the menu that only clips (a cinematic section's .cine), not one that scrolls. */
+function clippingFrame(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if (o === 'auto' || o === 'scroll') return null;
+    if (o === 'hidden' || o === 'clip') return p;
+  }
+  return null;
 }
 
 /** "Add to Calendar" dropdown: Google / Apple (.ics) / Outlook (§2.2.5, §9A.4 calendar dropdown). */
@@ -51,20 +63,46 @@ export function CalendarMenu({
   const menuId = useId();
 
   // Where it opens, before it is painted: below its button, or above it when it fits only there; and
-  // when it fits neither way, below and scrolled into view.
+  // when it fits neither way, below: a frame that only clips (a cinematic section) lets it show while it
+  // is open, and the page scrolls it into view.
+  // Open, it hangs over the next part of the page. Every section is its own layer (.sec has a z-index, a
+  // cinematic design wraps each section in an isolated .cine), so the footer or the next section covered
+  // the menu: a tap on "Apple" or "Outlook" landed on them. While it is open, the positioned layers it
+  // sits in are lifted above their neighbours (never lowered: a modal above stays above).
   useLayoutEffect(() => {
+    const root = ref.current;
     const button = buttonRef.current;
     const menu = menuRef.current;
-    if (!open || !button || !menu) return;
+    if (!open || !root || !button || !menu) return;
+    const lifted: { el: HTMLElement; z: string }[] = [];
+    for (let el = root.parentElement; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      // z-index only applies to a positioned element; one without a z-index of its own is lifted too
+      if (style.position === 'static') continue;
+      const z = Number.parseInt(style.zIndex, 10);
+      if (!Number.isNaN(z) && z >= MENU_LAYER) continue;
+      lifted.push({ el, z: el.style.zIndex });
+      el.style.zIndex = String(MENU_LAYER);
+    }
     const need = menu.offsetHeight + GAP;
     const r = button.getBoundingClientRect();
     const band = visibleBand(button);
     const flip = need > band.bottom - r.bottom && need <= r.top - band.top;
     setUp(flip);
+    let unclipped: { el: HTMLElement; overflow: string } | null = null;
     if (!flip && need > band.bottom - r.bottom) {
+      const frame = clippingFrame(button);
+      if (frame && frame.getBoundingClientRect().bottom < r.bottom + need) {
+        unclipped = { el: frame, overflow: frame.style.overflow };
+        frame.style.overflow = 'visible';
+      }
       // (after React has applied the placement)
       requestAnimationFrame(() => menuRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
     }
+    return () => {
+      for (const { el, z } of lifted) el.style.zIndex = z;
+      if (unclipped) unclipped.el.style.overflow = unclipped.overflow;
+    };
   }, [open]);
 
   useEffect(() => {
@@ -129,7 +167,15 @@ export function CalendarMenu({
           <CoreIcon name="calendar-plus" size={18} />
           {labels.google}
         </a>
-        <a href={links.ics} download={links.icsFileName} role="menuitem" data-insight="calendar">
+        {/* The file is served to open, not to save: on an iPhone Safari (and WhatsApp's browser) then
+            offers "Add to Calendar"; told to download it, it only saved a file. A data: link (the kitchen
+            sink, no server) needs the download attribute to get its file name. */}
+        <a
+          href={links.ics}
+          download={links.ics.startsWith('data:') ? links.icsFileName : undefined}
+          role="menuitem"
+          data-insight="calendar"
+        >
           <CoreIcon name="calendar-plus" size={18} />
           {labels.apple}
         </a>

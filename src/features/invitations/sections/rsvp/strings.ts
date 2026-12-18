@@ -38,6 +38,7 @@ export const RSVP_KEYS = [
   'rsvp.editResponse',
   'rsvp.alreadyReplied',
   'rsvp.error.required',
+  'rsvp.error.count',
   'rsvp.error.phone',
   'rsvp.error.email',
   'rsvp.error.contact',

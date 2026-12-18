@@ -12,8 +12,12 @@
 export const WHATSAPP_TEMPLATES = {
   /** INVITES_WHATSAPP_TEMPLATE — the invitation: the words, the guest's link, three answers, no picture */
   INVITES_WHATSAPP_TEMPLATE: 'badook_invitation_text_v2',
+  /** the invitation to a guest invited with more than one person: the same words and link, no answers */
+  INVITES_WHATSAPP_LINK_TEMPLATE: 'badook_invitation_link',
   /** the RSVP reminder to who hasn't answered: the guest's link and three answers */
   INVITES_WHATSAPP_REMINDER_TEMPLATE: 'badook_rsvp_reminder_v2',
+  /** the RSVP reminder to a guest invited with more than one person: the guest's link, no answers */
+  INVITES_WHATSAPP_REMINDER_LINK_TEMPLATE: 'badook_rsvp_reminder_link',
   /** the reminder before the event, to who's coming */
   INVITES_WHATSAPP_EVENT_TEMPLATE: 'badook_event_reminder_v2',
   /** the event's details changed */

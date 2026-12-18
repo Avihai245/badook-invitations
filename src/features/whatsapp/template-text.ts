@@ -359,6 +359,46 @@ export const DELIVERY_REPORT_TEMPLATE_TEXT: Record<'he' | 'en', TemplateText> = 
   },
 };
 
+/** A template's text without its answer buttons, its last line replaced (and checked to be there). */
+function withoutAnswers(t: TemplateText, line: string, instead: string): TemplateText {
+  if (!t.body.includes(line)) throw new Error(`template text: "${line}" not found`);
+  return { body: t.body.replace(line, instead), button: t.button, footer: t.footer };
+}
+
+/**
+ * The invitation and the RSVP reminder for a guest invited with more than one person
+ * (badook_invitation_link, badook_rsvp_reminder_link): the same words as the templates with the answer
+ * buttons, and no buttons. Their last line sends the guest to their personal link, where they say how
+ * many of them are coming (a tap on "yes" can't say it). The guest invited alone keeps the buttons
+ * (rsvp-buttons.ts withAnswerButtons). Hebrew and English: the languages Meta reviews them in.
+ */
+export const LINK_TEXT: Record<'invitation' | 'reminder', Partial<Record<Locale, TemplateText>>> = {
+  invitation: {
+    he: withoutAnswers(
+      TEMPLATE_TEXT.he,
+      'לאישור הגעה לחצו על אחד הכפתורים 👇',
+      'לאישור הגעה ועדכון מספר המגיעים, היכנסו להזמנה בקישור 👆',
+    ),
+    en: withoutAnswers(
+      TEMPLATE_TEXT.en,
+      'To RSVP, tap one of the buttons 👇',
+      'To RSVP and tell us how many are coming, open the invitation at the link 👆',
+    ),
+  },
+  reminder: {
+    he: withoutAnswers(
+      REMINDER_TEMPLATE_TEXT.he,
+      'נשמח אם תעדכנו בלחיצה על אחד הכפתורים 👇',
+      'נשמח אם תאשרו הגעה ותעדכנו את מספר המגיעים בקישור 👆',
+    ),
+    en: withoutAnswers(
+      REMINDER_TEMPLATE_TEXT.en,
+      'We’d love your answer: just tap one of the buttons below 👇',
+      'We’d love your answer, and how many are coming, at the link 👆',
+    ),
+  },
+};
+
 /**
  * The first templates of the invitation and the RSVP reminder (badook_invitation,
  * badook_rsvp_reminder: a link button, no answer buttons), as the screens preview them while those are
