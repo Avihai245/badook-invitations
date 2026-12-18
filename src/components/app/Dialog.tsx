@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, type ReactElement, type ReactNode, type RefObj
 import { useDir, type Dir } from './direction';
 import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
+import { focusMovedOn, focusOpener } from './opener';
 import { cn } from './utils';
 
 export type DialogProps = {
@@ -18,7 +19,8 @@ export type DialogProps = {
    * A dialog opened from outside (`open`, no `trigger`): the button that opened it. Radix gives the
    * focus back only to its own trigger, so without one it would land on <body> when the dialog closes
    * and a keyboard or screen-reader user would start again from the top of the page. Left out, the
-   * element that had the focus as the dialog opened gets it back (when it is still on the page).
+   * element that had the focus as the dialog opened gets it back (when it is still on the page) — a
+   * menu's item, which is gone by then, hands over to the menu's button (opener.ts).
    */
   returnFocus?: RefObject<HTMLElement | null>;
   title: ReactNode;
@@ -68,10 +70,10 @@ export function Dialog({
   const opener = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!open || trigger || returnFocus) return;
-    const el = document.activeElement;
-    opener.current = el instanceof HTMLElement && el !== document.body ? el : null;
+    opener.current = focusOpener();
   }, [open, trigger, returnFocus]);
   const back = returnFocus ?? (trigger ? undefined : opener);
+  const content = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -88,17 +90,16 @@ export function Dialog({
           >
             <RadixDialog.Content
               onPointerDownOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
-              onCloseAutoFocus={
-                back
-                  ? (event) => {
-                      const el = back.current;
-                      // gone meanwhile (a menu's item, a row that was deleted): Radix's own way
-                      if (!el?.isConnected) return;
-                      event.preventDefault();
-                      el.focus();
-                    }
-                  : undefined
-              }
+              ref={content}
+              onCloseAutoFocus={(event) => {
+                // closing took the focus somewhere on purpose (a row that jumps to its field): it stays
+                if (focusMovedOn(content.current)) return event.preventDefault();
+                const el = back?.current;
+                // none, or gone meanwhile (a row that was deleted): Radix's own way
+                if (!el?.isConnected) return;
+                event.preventDefault();
+                el.focus();
+              }}
               className={cn(
                 // min-w-0: a grid item may not grow past the screen because of a wide child
                 'relative w-full max-w-[560px] min-w-0 rounded-dialog bg-surface p-5 shadow-lg outline-none sm:p-6',

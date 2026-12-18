@@ -25,6 +25,7 @@ import {
   type ReactNode,
 } from 'react';
 import { cn, Hint } from '@/components/app';
+import { focusOpener } from '@/components/app/opener';
 import { NoteAnchor } from '@/features/legal/notices/CollectionNote';
 import { useLegalNotices } from '@/features/legal/notices/flag.client';
 import { useUi } from '@/lib/i18n/client';
@@ -399,8 +400,9 @@ export function SupportChat() {
   useEffect(() => {
     const onOpen = (e: Event) => {
       const detail = (e as CustomEvent<SupportOpenDetail>).detail ?? {};
-      if (!returnTo.current && document.activeElement instanceof HTMLElement)
-        returnTo.current = document.activeElement;
+      // what had the focus — the account menu's item "ask the assistant" is gone once the menu
+      // closes: its button, then (components/app/opener.ts)
+      if (!returnTo.current) returnTo.current = focusOpener();
       setOpen(true);
       setUnread(detail.unread ?? 0);
       setTab(detail.question ? 'assistant' : (detail.tab ?? 'assistant'));

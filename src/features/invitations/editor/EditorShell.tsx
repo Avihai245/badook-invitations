@@ -16,6 +16,7 @@ import { AssistDialog } from './AssistDialog';
 import { Canvas, type Device } from './Canvas';
 import { OPEN_ASSIST_EVENT, OPEN_PUBLISH_EVENT } from './events';
 import { PreviewControlsProvider } from './fields/fields';
+import { EDITOR_FORM_ID } from './form-focus';
 import { FormPanel } from './FormPanel';
 import { usePreviewChannel } from './preview/usePreviewChannel';
 import { PublishDialog } from './PublishDialog';
@@ -237,7 +238,9 @@ export function EditorShell({
     if (url.searchParams.get('publish') !== '1') return;
     setPublishing(true);
     url.searchParams.delete('publish');
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    // null, not window.history.state: Next's patched history takes its own state for an internal call and
+    // keeps the old address, so a refresh would bring ?publish=1 back and the window with it (dfcdd24)
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
   // Undo/redo from the keyboard (the document history, also inside text fields).
@@ -301,6 +304,13 @@ export function EditorShell({
       <PreviewControlsProvider value={controls}>
         {designFonts ? <style dangerouslySetInnerHTML={{ __html: designFonts }} /> : null}
         <div className="flex h-dvh flex-col bg-canvas">
+          {/* the keyboard's way past the top bar and the rail, straight to the form (its main landmark) */}
+          <a
+            href={`#${EDITOR_FORM_ID}`}
+            className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-3 focus:z-50 focus:rounded-btn focus:bg-surface focus:px-3 focus:py-2 focus:shadow-md"
+          >
+            {t.shell.skipToContent}
+          </a>
           <Topbar
             status={autosave.status}
             device={device}

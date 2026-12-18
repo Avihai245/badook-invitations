@@ -1,14 +1,15 @@
 'use client';
 
 import { ArrowDown, ArrowUp, Copy, EyeOff, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
-import { Button, Card, IconButton, Menu, Switch, useMedia, useToast } from '@/components/app';
+import { useEffect, useId, useRef } from 'react';
+import { Button, Card, cn, IconButton, Menu, Switch, useMedia, useToast } from '@/components/app';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { borrowedCopy } from '../templates/seed-document';
 import { LOCKED_TYPES } from './catalog';
 import { AssistBar } from './AssistBar';
 import { sectionName, useFocusRequest } from './fields/fields';
+import { EDITOR_FORM_ID } from './form-focus';
 import { GlobalPanel } from './panels/GlobalPanels';
 import { ReviewTextsNote, SectionForm } from './panels/SectionForms';
 import { insertAt, moveAt, uniqueId } from './paths';
@@ -25,8 +26,11 @@ export function FormPanel({ className }: { className?: string }) {
   const { t, locale } = useUi();
   const { toast } = useToast();
   const e = t.editor;
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
+  const titleId = useId();
   useFocusRequest(ref);
+  // the editor's main landmark (one per page): the skip link's and a keyboard-chosen rail row's target
+  const landmark = { id: EDITOR_FORM_ID, tabIndex: -1, 'data-testid': 'form-panel' } as const;
 
   const index = selection.kind === 'section' ? doc.sections.findIndex((s) => s.id === selection.id) : -1;
   const section = index >= 0 ? doc.sections[index] : undefined;
@@ -129,7 +133,7 @@ export function FormPanel({ className }: { className?: string }) {
       );
     }
   } else {
-    return <div ref={ref} className={className} data-testid="form-panel" />;
+    return <main ref={ref} className={cn(className, 'outline-none')} {...landmark} />;
   }
 
   const reviewTexts = section?.type === 'hero' && borrowedCopy(defaults, doc.eventType);
@@ -144,7 +148,7 @@ export function FormPanel({ className }: { className?: string }) {
     );
 
   return (
-    <div ref={ref} className={className} data-testid="form-panel">
+    <main ref={ref} className={cn(className, 'outline-none')} aria-labelledby={titleId} {...landmark}>
       {features.assist && desktop ? (
         // "write what to change": stays in reach while the form scrolls (a phone has it under the top bar)
         <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-3 bg-canvas px-5 pb-2 pt-4">
@@ -154,7 +158,9 @@ export function FormPanel({ className }: { className?: string }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1">
-            <h2 className="text-[18px] font-bold">{title}</h2>
+            <h2 id={titleId} className="text-[18px] font-bold">
+              {title}
+            </h2>
             {selection.kind === 'panel' ? (
               selection.panel === 'cover' ? (
                 <>
@@ -206,6 +212,6 @@ export function FormPanel({ className }: { className?: string }) {
           <p className="flex-1 text-[12px] text-info-strong">{e.tip}</p>
         </div>
       </Card>
-    </div>
+    </main>
   );
 }

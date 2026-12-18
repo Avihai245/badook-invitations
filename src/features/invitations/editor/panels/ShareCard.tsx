@@ -169,7 +169,7 @@ export function ShareCardPreview() {
           <div className="px-2.5 py-2" lang={locale}>
             <div className="truncate text-[13px] font-semibold text-[#111]">{title}</div>
             <div className="line-clamp-2 text-[12px] text-[#555]">{description}</div>
-            <div className="truncate text-[11px] text-[#777]" dir="ltr">
+            <div className="truncate text-[11px] text-[#666]" dir="ltr">
               {publicBaseUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}
             </div>
           </div>

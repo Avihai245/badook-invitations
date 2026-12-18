@@ -33,7 +33,7 @@ vi.mock('@/app/(site)/(auth)/actions', () => ({ signOut: vi.fn() }));
 vi.mock('@/app/(site)/ui-locale', () => ({ setUiLocale: vi.fn() }));
 vi.mock('@/features/agent/client/store', () => ({ purgeThreads: vi.fn() }));
 
-const { MobileTabBar } = await import('@/app/(site)/app/(shell)/ShellNav.client');
+const { MobileTabBar, UserMenu } = await import('@/app/(site)/app/(shell)/ShellNav.client');
 
 const t = dictFor('he');
 const s = t.support;
@@ -282,4 +282,35 @@ describe('the phone’s bottom bar "Help"', () => {
     fireEvent.click(tab);
     expect(screen.getByTestId('help-my-tickets').textContent).toBe(t.helpCenter.contact.myTickets);
   });
+});
+
+describe('opened from the account menu’s "ask the assistant" (m89-d0)', () => {
+  it.each(['Escape', 'the close button'])(
+    'closing it (%s) gives the focus back to the menu’s button',
+    async (how) => {
+      globalThis.ResizeObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      show(
+        <>
+          <UserMenu email="host@example.com" />
+          <SupportChat />
+        </>,
+      );
+      const menu = screen.getByTestId('user-menu');
+      menu.focus();
+      fireEvent.pointerDown(menu, { button: 0 });
+      const item = await screen.findByRole('menuitem', { name: t.shell.nav.assistant });
+      // the item has the focus as it is chosen (Radix focuses the item under the pointer, or the arrow keys')
+      item.focus();
+      fireEvent.click(item);
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+      await act(() => new Promise((r) => setTimeout(r, 60)));
+      if (how === 'Escape') fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+      else fireEvent.click(screen.getByTestId('support-close'));
+      await waitFor(() => expect(document.activeElement).toBe(menu));
+    },
+  );
 });

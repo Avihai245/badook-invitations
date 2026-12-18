@@ -323,7 +323,7 @@ describe('Drawer: returnFocus', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
-  it('without it (no trigger either), the focus is lost: what returnFocus is for', async () => {
+  it('without it (no trigger either), what had the focus as it opened gets it back, as with a Dialog', async () => {
     render(
       <Providers>
         <Opened withReturn={false} />
@@ -335,8 +335,7 @@ describe('Drawer: returnFocus', () => {
     await screen.findByRole('dialog', { name: 'Drawer' });
     fireEvent.click(screen.getByRole('button', { name: 'close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await new Promise((r) => setTimeout(r, 20));
-    expect(document.activeElement).not.toBe(opener);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });
 

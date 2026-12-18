@@ -1684,13 +1684,22 @@ html[data-framed] body::-webkit-scrollbar {
   align-items: center;
   text-decoration: none;
 }
+/* the keyboard's ring: the accent as text is drawn (≥ 4.5:1 on the page, so ≥ 3:1 as WCAG 1.4.11 asks
+   of a focus indicator) — the 35% tint was about 2:1. An answer's box: the soft tint while a pointer
+   picks it, the full ring when the keyboard is on its radio (a separate rule: :has() unknown keeps it). */
 .fab:focus-visible,
 .btn:focus-visible,
 .chip input:focus-visible + span,
-.field input:focus-visible,
+.field input:focus-visible {
+  outline: 3px solid var(--inv-accent-text);
+  outline-offset: 2px;
+}
 .opt:focus-within {
   outline: 3px solid var(--accent-35);
   outline-offset: 2px;
+}
+.opt:has(input:focus-visible) {
+  outline-color: var(--inv-accent-text);
 }
 [data-mode='preview'] .fab-lang,
 [data-mode='editor'] .fab-lang,

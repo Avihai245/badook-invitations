@@ -97,6 +97,17 @@ describe('a "?" card and an ⓘ bubble, to a screen reader', () => {
     }
   });
 
+  it('its list, which scrolls when long, is reached by the keyboard: focusable, named by the title (m99-d1)', async () => {
+    show(<HelpFor area="list" />);
+    fireEvent.click(screen.getByRole('button', { name: he.help.list.title }));
+    const card = screen.getByRole('dialog', { name: he.help.list.title });
+    const list = within(card).getByRole('list', { name: he.help.list.title });
+    expect(list.tabIndex).toBe(0);
+    // the card opens on it: the arrow keys and Page Down scroll it from the first moment
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(document.activeElement).toBe(list);
+  });
+
   it('a card whose title isn’t plain text is named by its label; its intro describes it', () => {
     show(
       <AreaHelp

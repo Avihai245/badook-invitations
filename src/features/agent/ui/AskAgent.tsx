@@ -35,7 +35,7 @@ export function AskAgent({ eventId }: { eventId: string }) {
       <label htmlFor="ask-agent-input" className="flex items-center gap-2 text-[14px] font-bold">
         <AgentMark size={24} />
         {E.askLabel}
-        <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
+        <span className="rounded-full bg-brand-strong px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
           {E.badge}
         </span>
       </label>

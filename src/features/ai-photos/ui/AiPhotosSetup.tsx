@@ -412,7 +412,7 @@ function PersonEditor({
   onSaved(view: HostAiView): void;
   onRemoved(view: HostAiView | null): void;
 }) {
-  const { t, fmt } = useUi();
+  const { t, fmt, locale: ui } = useUi();
   const P = t.aiPhotos.people;
   const { toast } = useToast();
   const saved = draft.person;
@@ -430,7 +430,9 @@ function PersonEditor({
     role !== saved.role ||
     (description || null) !== (saved.description || null) ||
     JSON.stringify(name) !== JSON.stringify(saved.name);
-  const label = nameIn(name, locales[0]!) || P.name;
+  // the card's title in the screen's language when the invitation has it (the header and the sidebar
+  // say "Noa & Itay" in English too), else in the invitation's first language
+  const label = nameIn(name, locales.includes(ui) ? ui : locales[0]!) || P.name;
 
   const pick = async (f: File | undefined) => {
     if (!f) return;

@@ -43,7 +43,14 @@ export function KpiCard({ label, value, sub, icon, loading = false, className }:
               {icon}
             </span>
           )}
-          <span className="truncate">{label}</span>
+          {/* two lines before it is cut (an English label is longer than its Hebrew on a phone's
+              half-width card); the whole label in its tooltip */}
+          <span
+            className="line-clamp-2 min-w-0 break-words"
+            title={typeof label === 'string' ? label : undefined}
+          >
+            {label}
+          </span>
         </dt>
         {loading ? (
           <>

@@ -15,6 +15,8 @@ export type SegmentedOption<V extends string> = {
   ariaLabel?: string;
   /** A tooltip (an option shown as an icon only). */
   title?: string;
+  /** The option's language, when it isn't the page's (a language's own name: "עברית" on an English screen). */
+  lang?: string;
 };
 
 export type SegmentedProps<V extends string> = {
@@ -71,6 +73,7 @@ export function Segmented<V extends string>({
             role="radio"
             aria-checked={checked}
             aria-label={option.ariaLabel}
+            lang={option.lang}
             title={option.title}
             disabled={off}
             tabIndex={option.value === tabStop ? 0 : -1}

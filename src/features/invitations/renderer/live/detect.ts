@@ -5,7 +5,8 @@ import type { Locale } from '../../contracts/types';
  * page is cached (ISR, one copy per language), so it can't vary by request headers. A visit without
  * `?lang=` gets the default language; the browser then picks, in order:
  *   1. the guest's own choice in this visit (the language menu — sessionStorage);
- *   2. the link's language (`?lang=`: a personal link sent in the guest's language);
+ *   2. the link's language (`?lang=`: a personal link sent in the guest's language; or the address's
+ *      own `/i/<slug>/<lang>`, the page that `?lang=` is served from);
  *   3. the first of the browser's languages (navigator.languages) the invitation has.
  * A personal link's preference comes later, from the server (GuestLink → `invitation:guest-language`).
  */
@@ -31,6 +32,11 @@ export function chooseLocale(c: LocaleChoice): string | null {
     if (has(base)) return base;
   }
   return null;
+}
+
+/** The language an address names in its path — `/i/<slug>/en` — or null (`/i/<slug>`, `…/default`). */
+export function pathLocale(pathname: string): string | null {
+  return /^\/i\/[^/]+\/([a-z]{2,3})\/?$/.exec(pathname)?.[1] ?? null;
 }
 
 export const explicitKey = (slug: string) => `badook:lang:${slug}`;
@@ -84,7 +90,9 @@ export function bootLocale(cfg: BootConfig) {
     } catch {
       explicit = null;
     }
-    const link = q.get('lang');
+    // `?lang=en`, or the same page by its own address (/i/<slug>/en): pathLocale(), inlined
+    const inPath = /^\/i\/[^/]+\/([a-z]{2,3})\/?$/.exec(location.pathname);
+    const link = q.get('lang') || (inPath ? inPath[1] : null);
     let pick: string | null = null;
     if (explicit && cfg.l.indexOf(explicit) >= 0) pick = explicit;
     else if (link && cfg.l.indexOf(link) >= 0) pick = link;

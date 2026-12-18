@@ -99,8 +99,9 @@ export const enCore: SiteDict = {
     },
   },
   demoVideo: {
-    label: 'Badook in 45 seconds',
-    watch: 'Watch with sound',
+    // the demo and the tour are in Hebrew (one video for both languages): said where they show
+    label: 'Badook in 45 seconds (in Hebrew)',
+    watch: 'Watch with sound (in Hebrew)',
     tour: {
       title: 'A full tour of the system',
       body: 'Everything Badook does, step by step — from a new event to the film after it (in Hebrew).',

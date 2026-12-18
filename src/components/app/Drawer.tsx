@@ -2,10 +2,11 @@
 
 import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import type { ReactElement, ReactNode, RefObject } from 'react';
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { useDir, type Dir } from './direction';
 import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
+import { focusMovedOn, focusOpener } from './opener';
 import { cn } from './utils';
 
 export type DrawerProps = {
@@ -17,7 +18,9 @@ export type DrawerProps = {
   /**
    * A drawer opened from outside (`open`, no `trigger`): the button that opened it. Radix gives the
    * focus back only to its own trigger, so without this it lands on <body> when the drawer closes
-   * and a keyboard or screen-reader user starts again from the top of the page.
+   * and a keyboard or screen-reader user starts again from the top of the page. Left out, the element
+   * that had the focus as the drawer opened gets it back, as in Dialog (a menu's item: the menu's
+   * button).
    */
   returnFocus?: RefObject<HTMLElement | null>;
   title: ReactNode;
@@ -59,6 +62,14 @@ export function Drawer({
   className,
 }: DrawerProps) {
   const dir = useDir(dirProp);
+  // who had the focus as the drawer opened (before Radix moves it in), as in Dialog
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open || trigger || returnFocus) return;
+    opener.current = focusOpener();
+  }, [open, trigger, returnFocus]);
+  const back = returnFocus ?? (trigger ? undefined : opener);
+  const content = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -74,14 +85,16 @@ export function Drawer({
             )}
           >
             <RadixDialog.Content
-              onCloseAutoFocus={
-                returnFocus
-                  ? (event) => {
-                      event.preventDefault();
-                      returnFocus.current?.focus();
-                    }
-                  : undefined
-              }
+              ref={content}
+              onCloseAutoFocus={(event) => {
+                // closing took the focus somewhere on purpose: it stays
+                if (focusMovedOn(content.current)) return event.preventDefault();
+                const el = back?.current;
+                // none, or gone meanwhile: Radix's own way
+                if (!el?.isConnected) return;
+                event.preventDefault();
+                el.focus();
+              }}
               className={cn(
                 'slide-from-end absolute inset-y-0 end-0 flex w-full max-w-[480px] flex-col bg-surface shadow-lg outline-none',
                 'motion-safe:data-[state=open]:animate-app-drawer-in motion-safe:data-[state=closed]:animate-app-drawer-out',

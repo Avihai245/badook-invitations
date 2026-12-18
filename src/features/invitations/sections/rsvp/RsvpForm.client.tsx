@@ -274,6 +274,24 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   const [fresh, setFresh] = useState(false);
   const badge = useRef<HTMLSpanElement>(null);
   const hpRef = useRef<HTMLInputElement>(null);
+  // The form changes face under the guest's hand: after Send the thank-you takes the focus (it is read
+  // out, and "add to calendar" is the next Tab), after "edit my answer" the form's first choice does —
+  // not <body>, from where a keyboard starts again at the top of the invitation.
+  const thanks = useRef<HTMLHeadingElement>(null);
+  const focusNext = useRef<'thanks' | 'form' | null>(null);
+  useEffect(() => {
+    const to = focusNext.current;
+    if (!to || status === 'sending') return;
+    focusNext.current = null;
+    if (to === 'thanks' && status === 'sent') thanks.current?.focus();
+    else if (to === 'form' && status === 'idle') {
+      const form = formRef.current;
+      (
+        form?.querySelector<HTMLElement>('.choice input:checked') ??
+        form?.querySelector<HTMLElement>('.choice input')
+      )?.focus();
+    }
+  }, [status]);
   // A personal link (?g=): the guest's name and phone fill whatever is still empty — and follow the
   // hosts' fresh details while a field still holds what the link filled in: a reload shows the guest
   // kept for the visit first, then the server's (renamed since?), and a guest the hosts deleted takes
@@ -562,6 +580,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
       setFocusFirstError((n) => n + 1);
       return;
     }
+    focusNext.current = 'thanks';
     setStatus('sending');
     if (config.submitMode === 'simulate' || config.submitMode === 'review') {
       await new Promise((r) => setTimeout(r, 700));
@@ -645,7 +664,9 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
             <path className="draw" d="m7.5 12.5 3 3 6-6.5" />
           </svg>
         </span>
-        <h3>{attending ? config.successMessage : config.declineMessage}</h3>
+        <h3 ref={thanks} tabIndex={-1}>
+          {attending ? config.successMessage : config.declineMessage}
+        </h3>
         {demo ? (
           <p className="demo-note" style={NOTE_STYLE}>
             {config.submitMode === 'review' ? config.notes.draft : config.notes.demo}
@@ -665,6 +686,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
           type="button"
           onClick={() => {
             setFresh(false);
+            focusNext.current = 'form';
             setStatus('idle');
           }}
         >

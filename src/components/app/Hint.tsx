@@ -271,7 +271,13 @@ export function AreaHelp({ label, title, items, intro, footer = true, className 
               {intro}
             </p>
           ) : null}
-          <ul className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
+          {/* a long list scrolls: focusable and named, so the keyboard reaches every line of it */}
+          <ul
+            tabIndex={0}
+            aria-labelledby={`${id}-title`}
+            data-testid="area-help-list"
+            className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain rounded-[6px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand"
+          >
             {items.map((item, i) => (
               <li key={i} className="flex items-start gap-3">
                 {item.icon ? (

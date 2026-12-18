@@ -15,7 +15,7 @@ import type { ListenProps } from '@/features/voice/ui/Listen.client';
 import { nativeName } from '../../lib/locales';
 import { FloatingControls, type MusicProps } from '../FloatingControls.client';
 import type { MotionLabels } from '../MotionPause.client';
-import { rememberChoice, storedChoice } from './detect';
+import { pathLocale, rememberChoice, storedChoice } from './detect';
 import type { LiveBody, LivePayload } from './payload';
 
 type Sections = ComponentType<{ body: LiveBody; locale: Locale; hebrewDate: string | null }>;
@@ -296,7 +296,9 @@ export function LiveLocale({
     const onGuestLanguage = (e: Event) => {
       const l = (e as CustomEvent<{ language?: string | null }>).detail?.language as Locale | undefined;
       if (!l || !locales.includes(l) || storedChoice(slug)) return;
-      if (new URLSearchParams(window.location.search).get('lang')) return;
+      // the link names a language (?lang=en, /i/<slug>/en): it holds
+      if (new URLSearchParams(window.location.search).get('lang') || pathLocale(window.location.pathname))
+        return;
       void switchTo(l, 'auto');
     };
     window.addEventListener('invitation:guest-language', onGuestLanguage);

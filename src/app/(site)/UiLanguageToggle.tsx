@@ -17,8 +17,9 @@ export function UiLanguageToggle({ className }: { className?: string }) {
       value={locale}
       disabled={pending}
       options={[
-        { value: 'he', label: 'עב', ariaLabel: t.common.hebrew },
-        { value: 'en', label: 'EN', ariaLabel: t.common.english },
+        // each language's name in that language, said by a screen reader in its own voice
+        { value: 'he', label: 'עב', ariaLabel: t.common.hebrew, lang: 'he' },
+        { value: 'en', label: 'EN', ariaLabel: t.common.english, lang: 'en' },
       ]}
       onValueChange={(value) =>
         start(async () => {

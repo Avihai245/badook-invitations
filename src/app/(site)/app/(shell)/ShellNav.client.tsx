@@ -333,8 +333,9 @@ export function UserMenu({
             label: t.shell.uiLanguage,
             value: locale,
             options: [
-              { value: 'he', label: t.common.hebrew },
-              { value: 'en', label: t.common.english },
+              // each language's name in that language (a screen reader says it in its own voice)
+              { value: 'he', label: <span lang="he">{t.common.hebrew}</span> },
+              { value: 'en', label: <span lang="en">{t.common.english}</span> },
             ],
             onValueChange: (value: string) => {
               // a full load, as in UiLanguageToggle: the other language's dictionary is its own chunk

@@ -225,6 +225,36 @@ describe('a row of the publish window on a phone, from the preview tab (m34-d0)'
   });
 });
 
+describe('a missing translation in the publish window (m13-d0, m99-d6)', () => {
+  /** the venue's name in Hebrew only: "missing the English translation of the venue's name" */
+  function hebrewOnly(): InvitationDocument {
+    const d = fixture();
+    const venues = d.sections.find((s) => s.type === 'venues')!;
+    const items = (venues.data as { items: { name: Record<string, string> }[] }).items;
+    items[0]!.name = { he: 'אחוזת הגפן', en: '' };
+    return d;
+  }
+
+  it.each([true, false])(
+    'opens the field in that language and keeps it in hand (desktop: %s)',
+    async (desktop) => {
+      editor(hebrewOnly(), {}, { desktop });
+      fireEvent.click(desktop ? topbarPublish(he.editor.publish) : tab(he.editor.mobileTabs.publish));
+      const dialog = await screen.findByRole('dialog', { name: p.title });
+      fireEvent.click(within(dialog).getByRole('button', { name: /חסר תרגום לאנגלית ב"שם המקום"/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const field = () => within(form()).getByRole('textbox', { name: 'שם המקום' }) as HTMLInputElement;
+      // the English text box, empty — not the Hebrew one, whose text typing would overwrite
+      await waitFor(() => expect(document.activeElement).toBe(field()));
+      expect(field().getAttribute('lang')).toBe('en');
+      expect(field().value).toBe('');
+      // the window's opener doesn't take the focus back a moment later
+      await act(() => new Promise((r) => setTimeout(r, 100)));
+      expect(document.activeElement).toBe(field());
+    },
+  );
+});
+
 describe('useFocusRequest: a field asked for while the form is hidden (m34-d0)', () => {
   function Panel() {
     const ref = useRef<HTMLDivElement>(null);

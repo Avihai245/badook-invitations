@@ -8,12 +8,14 @@ import { Button } from '@/components/app/Button';
 import { cn } from '@/components/app/utils';
 import { UiLanguageToggle } from '@/app/(site)/UiLanguageToggle';
 import { useUi } from '@/lib/i18n/client';
+import { HOME_PATH, SIGNED_IN_COOKIE } from '@/lib/supabase/auth-paths';
 
 const SECTIONS = ['sample', 'how', 'designs', 'pricing', 'faq'] as const;
+const SIGNED_IN = new RegExp(`(?:^|; )${SIGNED_IN_COOKIE}=1(?:;|$)`);
 
 /**
  * The public site's header: the brand, links to the home page's sections, the UI language, sign-in
- * and "create". Over the home page's video it starts transparent with light text and turns solid once
+ * and "create" (a signed-in host: "my events"). Over the home page's video it starts transparent with light text and turns solid once
  * the page scrolls; elsewhere it is solid. On phones the links fold into a menu.
  */
 export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
@@ -26,6 +28,10 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  // a signed-in host (the middleware's readable marker): the way back to their events, not "sign in"
+  // and "create an invitation" — read once the page is in the browser (the pages are static)
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => setSignedIn(SIGNED_IN.test(document.cookie)), []);
 
   useEffect(() => {
     if (!overHero) return;
@@ -106,18 +112,26 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
           <UiLanguageToggle />
-          <Link
-            href="/login"
-            className={cn(
-              'rounded-btn px-3 py-2 text-[14px] font-semibold max-sm:hidden',
-              light ? 'hover:bg-white/10' : 'hover:bg-subtle',
-            )}
-          >
-            {t.home.login}
-          </Link>
-          <Button asChild size="sm" className="max-sm:hidden">
-            <Link href="/signup">{t.home.start}</Link>
-          </Button>
+          {signedIn ? (
+            <Button asChild size="sm" className="max-sm:hidden">
+              <Link href={HOME_PATH}>{t.shell.nav.invitations}</Link>
+            </Button>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className={cn(
+                  'rounded-btn px-3 py-2 text-[14px] font-semibold max-sm:hidden',
+                  light ? 'hover:bg-white/10' : 'hover:bg-subtle',
+                )}
+              >
+                {t.home.login}
+              </Link>
+              <Button asChild size="sm" className="max-sm:hidden">
+                <Link href="/signup">{t.home.start}</Link>
+              </Button>
+            </>
+          )}
           <button
             ref={toggle}
             type="button"
@@ -158,14 +172,20 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
               ))}
             </ul>
           </nav>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button asChild variant="secondary">
-              <Link href="/login">{t.home.login}</Link>
+          {signedIn ? (
+            <Button asChild className="mt-3 w-full">
+              <Link href={HOME_PATH}>{t.shell.nav.invitations}</Link>
             </Button>
-            <Button asChild>
-              <Link href="/signup">{t.home.start}</Link>
-            </Button>
-          </div>
+          ) : (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button asChild variant="secondary">
+                <Link href="/login">{t.home.login}</Link>
+              </Button>
+              <Button asChild>
+                <Link href="/signup">{t.home.start}</Link>
+              </Button>
+            </div>
+          )}
         </div>
       ) : null}
     </header>

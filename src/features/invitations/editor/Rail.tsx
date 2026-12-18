@@ -72,6 +72,7 @@ import type { Section, V2_SECTION_TYPES } from '../contracts/types';
 import { validateDocument } from '../contracts/validate';
 import { availableEntries, insertionIndex, LOCKED_TYPES, newSection, type CatalogKey } from './catalog';
 import { sectionName } from './fields/fields';
+import { focusEditorForm } from './form-focus';
 import { insertAt, moveAt } from './paths';
 import { withoutPresentation } from './presentation';
 import {
@@ -280,7 +281,12 @@ function RowButton({
     <button
       type="button"
       aria-current={selected || undefined}
-      onClick={onClick}
+      onClick={(ev) => {
+        onClick();
+        // chosen with Enter or Space (no pointer): the keyboard goes on to the form it opened — not in
+        // the phone's sheet, which closes and hands the focus back by itself
+        if (ev.detail === 0 && !ev.currentTarget.closest('[role="dialog"]')) focusEditorForm();
+      }}
       // the dot's meaning, as the row's description (its name stays the section's name)
       title={[name, flagged && (flagged === 'error' ? r.issueError : r.issueWarning), commentsText]
         .filter(Boolean)
