@@ -1,0 +1,358 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { AgentEvent, Card, Risk } from '../types';
+import type { ModelCall, ModelMessage, ModelTool } from './model';
+import { contextLine } from './prompt';
+import type { ToolContext, ToolDef, ToolOutcome } from './registry';
+import type { ActionRecord, AgentStore } from './store';
+
+/**
+ * One turn of the agent: the host's message → model steps → tools → the answer, as a stream of
+ * events (types.ts). The rules the plan sets (docs/chat-agent/PLAN.md, phase 1):
+ *   • one turn per thread at a time (a lease);
+ *   • a time budget: past it the turn stops between steps and the chat asks to continue — the
+ *     conversation is saved after every step, so nothing is lost;
+ *   • every tool call is checked here, not by the model: the input against its schema, the event
+ *     against the session's account (central ownership), the risk level (R2/R3 → a proposal the host
+ *     confirms; a staff member acting as the host gets reads and R1 only);
+ *   • a tool_use_id runs once: a retried step finds the action recorded before;
+ *   • taint: after a tool whose output carries other people's text, R1 writes in the same turn wait
+ *     for the host's confirmation too.
+ */
+
+export interface TurnDeps {
+  store: AgentStore;
+  model: ModelCall;
+  system: string;
+  tools: readonly ToolDef[];
+  modelTools: ModelTool[];
+  /** the request's tool context without the per-thread parts */
+  ctx: Omit<ToolContext, 'invitationId' | 'upload'>;
+  /** who acts: the host, or the staff member acting as them */
+  actorId: string;
+  /** ms this request may spend on model steps before asking the chat to continue */
+  budgetMs: number;
+  /** how long a proposal stays valid (ms) */
+  proposalTtlMs?: number;
+  /** the time zone for "today" */
+  timeZone?: string;
+}
+
+export interface TurnInput {
+  threadId: string | null;
+  invitationId: string | null;
+  text?: string;
+  page?: string | null;
+  uploadId?: string | null;
+  /** go on after a `continue` event */
+  continue?: boolean;
+}
+
+const MAX_STEPS = 12;
+const HISTORY = 400;
+const PROPOSAL_TTL = 30 * 60_000;
+/** a model step's own allowance: the next one doesn't start with less than this left */
+const STEP_RESERVE_MS = 9_000;
+
+export const riskRank = (r: Risk) => Number(r.slice(1));
+
+/** A stable hash of a tool's input (sorted keys), bound to the tool's name. */
+export function inputHash(tool: string, input: unknown): string {
+  const stable = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(stable)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v as object)
+              .sort()
+              .map((k) => [k, stable((v as Record<string, unknown>)[k])]),
+          )
+        : v;
+  return createHash('sha256')
+    .update(`${tool}\n${JSON.stringify(stable(input) ?? null)}`)
+    .digest('hex');
+}
+
+type Block = { type: string; [k: string]: unknown };
+const blocksOf = (m: { content: unknown }): Block[] =>
+  Array.isArray(m.content) ? (m.content as Block[]) : [{ type: 'text', text: String(m.content) }];
+
+/**
+ * Whether the current turn (since the host's last typed message) already read other people's text —
+ * from the conversation itself, so it holds across a `continue`.
+ */
+export function tainted(
+  history: ReadonlyArray<{ role: string; content: unknown }>,
+  tools: readonly ToolDef[],
+): boolean {
+  const untrusted = new Set(tools.filter((t) => t.untrusted).map((t) => t.name));
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i]!;
+    const blocks = blocksOf(m);
+    if (m.role === 'user' && blocks.some((b) => b.type === 'text')) return false;
+    if (m.role === 'assistant' && blocks.some((b) => b.type === 'tool_use' && untrusted.has(String(b.name))))
+      return true;
+  }
+  return false;
+}
+
+const toolResult = (id: string, value: unknown, isError = false) => ({
+  type: 'tool_result' as const,
+  tool_use_id: id,
+  content: JSON.stringify(value).slice(0, 60_000),
+  ...(isError ? { is_error: true } : {}),
+});
+
+/** Runs a tool's input check + the central ownership check; the parsed input, or an error outcome. */
+export async function checkCall(
+  tool: ToolDef,
+  raw: unknown,
+  ctx: ToolContext,
+): Promise<{ input: unknown; invitationId: string | null } | { error: Extract<ToolOutcome, { ok: false }> }> {
+  const parsed = tool.input.safeParse(raw ?? {});
+  if (!parsed.success)
+    return {
+      error: {
+        ok: false,
+        error: 'invalid_input',
+        details: parsed.error.issues
+          .slice(0, 12)
+          .map((i) => ({ path: i.path.join('.'), message: i.message })),
+      },
+    };
+  const input = parsed.data as Record<string, unknown>;
+  const invitationId = typeof input?.invitationId === 'string' ? input.invitationId : null;
+  if (tool.event) {
+    if (!invitationId)
+      return { error: { ok: false, error: 'invalid_input', message: 'invitationId is required' } };
+    // the one ownership check: another account's event is "not found", like one that doesn't exist
+    const own = await ctx.deps.db.get(invitationId, ctx.userId).catch(() => null);
+    if (!own) return { error: { ok: false, error: 'not_found', message: 'No such event in this account.' } };
+  }
+  return { input: parsed.data, invitationId };
+}
+
+/** Runs a tool and never throws: a failure is an error outcome the model reads. */
+export async function safeRun(tool: ToolDef, ctx: ToolContext, input: unknown): Promise<ToolOutcome> {
+  try {
+    return await tool.run(ctx, input);
+  } catch (err) {
+    console.error('[agent tool]', tool.name, err);
+    return {
+      ok: false,
+      error: 'server_error',
+      message: 'The action failed on the server. Nothing more is known.',
+    };
+  }
+}
+
+export async function runTurn(
+  input: TurnInput,
+  deps: TurnDeps,
+  emit: (e: AgentEvent) => void,
+): Promise<void> {
+  const started = Date.now();
+  const { store } = deps;
+  const owner = deps.ctx.userId;
+  const thread = await store.openThread(owner, input.threadId, input.invitationId);
+  if (!thread) {
+    emit({ type: 'error', code: 'not_found', message: 'השיחה לא נמצאה.' });
+    emit({ type: 'done' });
+    return;
+  }
+  emit({ type: 'thread', threadId: thread.id, invitationId: thread.invitationId });
+  const token = randomUUID();
+  if (!(await store.lease(owner, thread.id, token, 90))) {
+    emit({ type: 'error', code: 'busy', message: 'אני עדיין עובד על הבקשה הקודמת. רגע אחד.' });
+    emit({ type: 'done' });
+    return;
+  }
+  const ctx: ToolContext = {
+    ...deps.ctx,
+    invitationId: thread.invitationId,
+    upload: (id) => store.getUpload(owner, id),
+  };
+  try {
+    if (input.text) {
+      const upload = input.uploadId ? await store.getUpload(owner, input.uploadId) : null;
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: deps.timeZone ?? 'Asia/Jerusalem' }).format(
+        new Date(deps.ctx.now()),
+      );
+      const line = contextLine({
+        today,
+        invitationId: thread.invitationId,
+        page: input.page ?? null,
+        upload: upload
+          ? { id: upload.id, name: upload.name, rows: upload.rows.length, headers: upload.headers }
+          : null,
+      });
+      await store.addMessage(owner, thread.id, 'user', [{ type: 'text', text: `${line}\n${input.text}` }]);
+    }
+
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const history = await store.messages(owner, thread.id, HISTORY);
+      const last = history.at(-1);
+      // nothing to answer: the conversation ends with the assistant's reply
+      if (!last || last.role !== 'user') break;
+      const left = deps.budgetMs - (Date.now() - started);
+      if (step > 0 && left < STEP_RESERVE_MS) {
+        emit({ type: 'continue' });
+        return;
+      }
+      const response = await deps.model({
+        system: deps.system,
+        tools: deps.modelTools,
+        messages: history.map((m) => ({ role: m.role, content: m.content }) as ModelMessage),
+        timeoutMs: Math.max(left, STEP_RESERVE_MS) + 6_000,
+      });
+      await store.addMessage(owner, thread.id, 'assistant', response.content);
+      for (const b of response.content)
+        if (b.type === 'text' && b.text.trim()) emit({ type: 'text', text: b.text });
+
+      if (response.stop_reason === 'refusal') {
+        emit({ type: 'text', text: 'אני לא יכול לעזור בזה. אפשר לעזור במשהו אחר באירוע?' });
+        break;
+      }
+      if (response.stop_reason === 'max_tokens') {
+        emit({ type: 'error', code: 'too_long', message: 'התשובה נקטעה. נסו לבקש חלק קטן יותר.' });
+        break;
+      }
+      const calls = response.content.filter((b) => b.type === 'tool_use');
+      if (response.stop_reason !== 'tool_use' || !calls.length) break;
+
+      const results = [];
+      for (const call of calls) {
+        if (call.type !== 'tool_use') continue;
+        const history2 = [...history, { role: 'assistant', content: response.content }];
+        results.push(
+          await handleCall(
+            call.id,
+            call.name,
+            call.input,
+            ctx,
+            deps,
+            thread.id,
+            tainted(history2, deps.tools),
+            emit,
+          ),
+        );
+      }
+      await store.addMessage(owner, thread.id, 'user', results);
+      if (step === MAX_STEPS - 1) emit({ type: 'continue' });
+    }
+  } catch (err) {
+    console.error('[agent turn]', err);
+    emit({ type: 'error', code: 'server_error', message: 'משהו השתבש. נסו שוב בעוד רגע.' });
+  } finally {
+    await store.release(owner, thread.id, token).catch(() => undefined);
+  }
+  emit({ type: 'done' });
+}
+
+/** One tool call: checks, then a read, a reversible write, or a proposal. Returns its tool_result. */
+async function handleCall(
+  toolUseId: string,
+  name: string,
+  raw: unknown,
+  ctx: ToolContext,
+  deps: TurnDeps,
+  threadId: string,
+  isTainted: boolean,
+  emit: (e: AgentEvent) => void,
+) {
+  const tool = deps.tools.find((t) => t.name === name && !t.hidden);
+  if (!tool) return toolResult(toolUseId, { error: 'unknown_tool' }, true);
+  const checked = await checkCall(tool, raw, ctx);
+  if ('error' in checked) return toolResult(toolUseId, checked.error, true);
+  const { input, invitationId } = checked;
+  emit({ type: 'tool', name: tool.name, label: tool.label });
+
+  // a write after reading other people's text waits for the host
+  const risk: Risk = tool.risk === 'R1' && isTainted ? 'R2' : tool.risk;
+  if (ctx.actingAs && riskRank(risk) >= 2)
+    return toolResult(
+      toolUseId,
+      {
+        error: 'staff_restricted',
+        message: 'Acting as the host, only reads and reversible changes are allowed.',
+      },
+      true,
+    );
+
+  if (risk === 'R0') {
+    const out = await safeRun(tool, ctx, input);
+    if (out.ok && out.card) emit({ type: 'card', card: out.card });
+    return toolResult(toolUseId, out.ok ? out.data : out, !out.ok);
+  }
+
+  const owner = ctx.userId;
+  const hash = inputHash(tool.name, input);
+  if (risk === 'R1') {
+    const rec = await deps.store.createAction(owner, {
+      threadId,
+      actorId: deps.actorId,
+      invitationId,
+      tool: tool.name,
+      input,
+      inputHash: hash,
+      risk,
+      toolUseId,
+      status: 'running',
+      card: null,
+      expiresAt: null,
+    });
+    if (!rec) return toolResult(toolUseId, { error: 'server_error' }, true);
+    // the same model step again: the action ran already
+    if (rec.existing) return toolResult(toolUseId, rec.result ?? { status: rec.status });
+    const out = await safeRun(tool, ctx, input);
+    await finish(deps.store, owner, rec, out);
+    if (out.ok) {
+      if (out.card)
+        emit({
+          type: 'card',
+          card: out.card,
+          ...(out.undo ? { undo: { actionId: rec.id, label: out.undo.label } } : {}),
+        });
+      for (const what of out.changed ?? []) emit({ type: 'changed', what });
+    }
+    return toolResult(toolUseId, out.ok ? out.data : out, !out.ok);
+  }
+
+  // R2/R3: a proposal with the exact card the host confirms
+  const card = tool.preview
+    ? await tool.preview(ctx, input).catch(() => ({ error: 'server_error' }))
+    : defaultCard(tool);
+  if ('error' in card) return toolResult(toolUseId, card, true);
+  const expiresAt = new Date(ctx.now() + (deps.proposalTtlMs ?? PROPOSAL_TTL)).toISOString();
+  const rec = await deps.store.createAction(owner, {
+    threadId,
+    actorId: deps.actorId,
+    invitationId,
+    tool: tool.name,
+    input,
+    inputHash: hash,
+    risk,
+    toolUseId,
+    status: 'pending',
+    card,
+    expiresAt,
+  });
+  if (!rec) return toolResult(toolUseId, { error: 'server_error' }, true);
+  if (!rec.existing)
+    emit({ type: 'proposal', proposal: { actionId: rec.id, risk, tool: tool.name, card, expiresAt } });
+  return toolResult(toolUseId, {
+    status: 'awaiting_confirmation',
+    actionId: rec.id,
+    note: 'Nothing was done yet. The host sees a confirmation card with these details; tell them briefly what will happen and that they can confirm it on the card.',
+    card,
+  });
+}
+
+const defaultCard = (tool: ToolDef): Card => ({ title: tool.label });
+
+async function finish(store: AgentStore, owner: string, rec: ActionRecord, out: ToolOutcome) {
+  await store.finishAction(owner, rec.id, ['running'], out.ok ? 'done' : 'failed', {
+    result: out.ok ? out.data : out,
+    undo: out.ok ? (out.undo ?? null) : null,
+    error: out.ok ? null : out.error,
+  });
+}

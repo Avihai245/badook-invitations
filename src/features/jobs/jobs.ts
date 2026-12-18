@@ -4,6 +4,7 @@ import { processAiPhotos } from '@/features/ai-photos/server/worker';
 import { readyDeps } from '@/features/album/server/deps';
 import { processAlbumNoticeQueue } from '@/features/album/server/notify';
 import { sendAlbumReadyEmails } from '@/features/album/server/ready';
+import { agentMode } from '@/features/agent/server/access';
 import { reportOverdue } from '@/features/billing/server/billing';
 import { consoleLogsHousekeeping } from '@/features/admin/messages/server';
 import { adminDb } from '@/features/admin/server/db';
@@ -96,6 +97,14 @@ export async function runDaily(now: Date) {
   const planning = await sendPlanReminders(now).catch(
     (err) => (console.error('planning reminders failed', err), null),
   );
+  // the agent chat's: attached files after 7 days, conversations 90 days after their last message
+  const agent =
+    agentMode() === 'off'
+      ? null
+      : await Promise.resolve(serviceDb().rpc('agent_purge')).then(
+          (r) => (r.error ? (console.error('agent purge failed', r.error.message), null) : r.data),
+          (err) => (console.error('agent purge failed', err), null),
+        );
   // the AI photos' promise: erased 30 days after the event (features/ai-photos)
   const aiPhotos = await aiPhotosHousekeeping().catch(
     (err) => (console.error('ai photos housekeeping failed', err), null),
@@ -106,6 +115,7 @@ export async function runDaily(now: Date) {
   return {
     ...digests,
     planning,
+    agent,
     aiPhotos,
     hostEvents: (hostEvents as number | null) ?? null,
     purged: (purged as number | null) ?? null,

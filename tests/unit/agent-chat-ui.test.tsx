@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AgentChat } from '@/features/agent/client/AgentChat.client';
+import { tableOf } from '@/features/agent/client/table';
+import type { AgentEvent } from '@/features/agent/types';
+import { UiProvider } from '@/lib/i18n/provider';
+
+// The agent chat panel: the host's message goes to /api/agent/turn, the NDJSON events become text,
+// cards and proposals; confirming a proposal posts to /api/agent/actions/:id and the assistant goes on.
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/app/invitations/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/guests',
+  useRouter: () => ({ refresh }),
+}));
+
+const ndjson = (events: AgentEvent[]) =>
+  new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', {
+    status: 200,
+    headers: { 'content-type': 'application/x-ndjson' },
+  });
+
+const THREAD = '33333333-3333-4333-8333-333333333333';
+const ACTION = '44444444-4444-4444-8444-444444444444';
+
+describe('AgentChat', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    sessionStorage.clear();
+    fetchMock.mockReset();
+    refresh.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    Element.prototype.scrollTo = () => undefined;
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const mount = () =>
+    render(
+      <UiProvider locale="he">
+        <AgentChat />
+      </UiProvider>,
+    );
+
+  it('sends the message with the event in view, and shows the answer and a proposal', async () => {
+    fetchMock.mockResolvedValueOnce(
+      ndjson([
+        { type: 'thread', threadId: THREAD, invitationId: null },
+        { type: 'tool', name: 'list_guests', label: 'בודק את רשימת האורחים' },
+        {
+          type: 'text',
+          text: 'מצאתי 40 אורחים שעוד לא קיבלו. אפשר [לראות אותם](/app/invitations/x/guests).',
+        },
+        {
+          type: 'proposal',
+          proposal: {
+            actionId: ACTION,
+            risk: 'R3',
+            tool: 'send_invitations',
+            card: { title: 'שליחת ההזמנה ב־WhatsApp', lines: [{ label: 'נמענים', value: '40' }] },
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          },
+        },
+        { type: 'done' },
+      ]),
+    );
+    mount();
+    fireEvent.click(screen.getByTestId('agent-launcher'));
+    fireEvent.change(screen.getByTestId('agent-input'), { target: { value: 'תשלח הזמנה לכל מי שלא קיבל' } });
+    fireEvent.keyDown(screen.getByTestId('agent-input'), { key: 'Enter' });
+
+    await screen.findByText('שליחת ההזמנה ב־WhatsApp');
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/agent/turn');
+    const body = JSON.parse(init.body as string);
+    expect(body).toMatchObject({
+      text: 'תשלח הזמנה לכל מי שלא קיבל',
+      invitationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      threadId: null,
+    });
+    expect(screen.getByText('לראות אותם').getAttribute('href')).toBe('/app/invitations/x/guests');
+    expect(screen.getByText('40')).toBeTruthy();
+
+    // confirm → the action route, then the assistant continues the same thread
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          status: 'done',
+          card: { title: 'נשלח ל־40 אורחים' },
+          changed: ['guests'],
+        }),
+        {
+          status: 200,
+        },
+      ),
+    );
+    fetchMock.mockResolvedValueOnce(ndjson([{ type: 'text', text: 'שלחתי.' }, { type: 'done' }]));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('agent-confirm'));
+    });
+    await screen.findByText('שלחתי.');
+    expect(fetchMock.mock.calls[1]![0]).toBe(`/api/agent/actions/${ACTION}`);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ op: 'confirm' });
+    expect(JSON.parse(fetchMock.mock.calls[2]![1].body as string)).toEqual({
+      threadId: THREAD,
+      continue: true,
+    });
+    expect(screen.getByText('נשלח ל־40 אורחים')).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByTestId('agent-confirm')).toBeNull();
+  });
+
+  it('continues by itself when a turn stops at its time budget', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        ndjson([{ type: 'thread', threadId: THREAD, invitationId: null }, { type: 'continue' }]),
+      )
+      .mockResolvedValueOnce(ndjson([{ type: 'text', text: 'סיימתי לסדר.' }, { type: 'done' }]));
+    mount();
+    fireEvent.click(screen.getByTestId('agent-launcher'));
+    fireEvent.change(screen.getByTestId('agent-input'), { target: { value: 'תסדר שולחנות' } });
+    fireEvent.keyDown(screen.getByTestId('agent-input'), { key: 'Enter' });
+    await screen.findByText('סיימתי לסדר.');
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({
+      threadId: THREAD,
+      continue: true,
+    });
+  });
+
+  it('shows a plain error when the server refuses', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429 }));
+    mount();
+    fireEvent.click(screen.getByTestId('agent-launcher'));
+    fireEvent.change(screen.getByTestId('agent-input'), { target: { value: 'היי' } });
+    fireEvent.keyDown(screen.getByTestId('agent-input'), { key: 'Enter' });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('מספר הבקשות'));
+  });
+});
+
+describe('attached tables', () => {
+  it('the first non-empty row is the header; empty rows go; short rows are padded', () => {
+    expect(
+      tableOf([[null, null], ['שם', 'טלפון', null], ['דנה', '0501234567'], [null, ''], ['יואב']]),
+    ).toEqual({
+      headers: ['שם', 'טלפון', 'עמודה 3'],
+      rows: [
+        ['דנה', '0501234567', ''],
+        ['יואב', '', ''],
+      ],
+    });
+  });
+});

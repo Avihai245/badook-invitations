@@ -1,0 +1,573 @@
+import 'server-only';
+import { z } from 'zod';
+import { rethemeDocument } from '@/features/art-direction/apply';
+import { CATALOG, LOCKED_TYPES, newSection, type CatalogKey } from '@/features/invitations/editor/catalog';
+import { getAt, insertAt, moveAt, removeAt, setAt } from '@/features/invitations/editor/paths';
+import {
+  EVENT_TYPES,
+  LOCALES,
+  type InvitationDocument,
+  type L10n,
+} from '@/features/invitations/contracts/types';
+import { validateDocument } from '@/features/invitations/contracts/validate';
+import {
+  createInvitation,
+  duplicate,
+  publish,
+  saveDraft,
+  setArchived,
+} from '@/features/invitations/server/host-api';
+import { isPremiumTemplate } from '@/features/invitations/templates/tier';
+import { TEMPLATES } from '@/features/invitations/templates/registry';
+import type { Card } from '../types';
+import {
+  defineTool,
+  fromApi,
+  InvitationIdSchema,
+  toolError,
+  type ToolContext,
+  type ToolDef,
+} from '../server/registry';
+
+/**
+ * The events and the invitation itself: the host's events, the template gallery, a new invitation,
+ * any change to the draft (every field the editor has, by its path), another design, publishing.
+ * Every write goes through the host API's own functions (saveDraft, publish…) with the same checks.
+ */
+
+const L10nInput = z
+  .record(z.enum(LOCALES), z.string().max(400))
+  .describe('Text per language code, e.g. {"he": "דנה ויואב", "en": "Dana & Yoav"}');
+
+const editorHref = (id: string) => `/app/invitations/${id}/edit`;
+const pick = (v: L10n | null | undefined) =>
+  v ? (v.he ?? v.en ?? Object.values(v).find(Boolean) ?? '') : '';
+
+// ─── events ──────────────────────────────────────────────────────────────────────────────────────
+
+const listEvents = defineTool({
+  name: 'list_events',
+  group: 'core',
+  label: 'בודק את האירועים שלך',
+  description:
+    "Lists the host's events (invitations) with their id, names, type, date, status, link and guest/reply counts. Call it first when you don't know which event the host means.",
+  risk: 'R0',
+  input: z.strictObject({
+    includeArchived: z.boolean().optional().describe('Also archived events (default false)'),
+  }),
+  run: async (ctx, input) => {
+    const list = await ctx.deps.db.list(ctx.userId);
+    const events = list
+      .filter((e) => input.includeArchived || e.status !== 'archived')
+      .map((e) => ({
+        id: e.id,
+        hosts: [pick(e.hosts.primary), pick(e.hosts.secondary ?? null)].filter(Boolean).join(' & '),
+        eventType: e.eventType,
+        date: e.date,
+        status: e.status,
+        templateId: e.templateId,
+        link: e.status === 'published' ? `${ctx.base}/i/${e.slug}` : null,
+        unpublishedChanges: e.unpublishedChanges,
+        guests: e.guests,
+        sent: e.sent,
+        responses: e.responses,
+        attending: e.attending,
+        current: e.id === ctx.invitationId,
+      }));
+    return { ok: true, data: { events } };
+  },
+});
+
+// ─── templates ───────────────────────────────────────────────────────────────────────────────────
+
+const listTemplates = defineTool({
+  name: 'list_templates',
+  group: 'invitation',
+  label: 'מחפש עיצובים',
+  description:
+    'Lists invitation designs (templates) from the gallery: id, name, premium or not, event types, languages and colour presets. Filter by event type and/or a word from the name. Show the host a few that fit and let them choose.',
+  risk: 'R0',
+  input: z.strictObject({
+    eventType: z.enum(EVENT_TYPES).optional().describe('Only designs made for this event type'),
+    search: z.string().max(60).optional().describe('A word from the design name (Hebrew or English)'),
+    limit: z.number().int().min(1).max(63).optional().describe('Default 12'),
+  }),
+  run: async (ctx, input) => {
+    const q = input.search?.trim().toLowerCase();
+    const rows = [...TEMPLATES.values()]
+      .filter((t) => t.manifest.listed || ctx.deps.admin === true)
+      .filter((t) => !input.eventType || t.manifest.categories.includes(input.eventType))
+      .filter(
+        (t) =>
+          !q ||
+          Object.values(t.manifest.name).some((n) => n?.toLowerCase().includes(q)) ||
+          t.manifest.id.includes(q),
+      )
+      .slice(0, input.limit ?? 12)
+      .map((t) => ({
+        id: t.manifest.id,
+        name: t.manifest.name,
+        premium: isPremiumTemplate(t.manifest),
+        eventTypes: t.manifest.categories,
+        languages: t.manifest.supportsLocales,
+        palettes: t.manifest.palettePresets.map((p) => ({ id: p.id, name: pick(p.name) })),
+      }));
+    const card: Card = {
+      title: 'עיצובים מתאימים',
+      items: rows.map((r) => `${pick(r.name)}${r.premium ? ' (פרימיום)' : ''}`),
+    };
+    return { ok: true, data: { templates: rows }, card };
+  },
+});
+
+const getTemplateDetails = defineTool({
+  name: 'get_template',
+  group: 'invitation',
+  label: 'קורא את פרטי העיצוב',
+  description:
+    "One design's details: its colour presets with their palettes, the palette keys a host may change, font pairs, seal colours and languages. Use before changing colours or fonts.",
+  risk: 'R0',
+  input: z.strictObject({ templateId: z.string().min(1).max(60) }),
+  run: async (ctx, { templateId }) => {
+    const t = TEMPLATES.get(templateId);
+    if (!t || (!t.manifest.listed && ctx.deps.admin !== true))
+      return toolError('not_found', 'No such design.');
+    const m = t.manifest;
+    return {
+      ok: true,
+      data: {
+        id: m.id,
+        name: m.name,
+        premium: isPremiumTemplate(m),
+        eventTypes: m.categories,
+        languages: m.supportsLocales,
+        palettePresets: m.palettePresets,
+        editablePaletteKeys: m.tokens.editablePaletteKeys,
+        fontPairs: m.fontPairs.map((f) => ({ id: f.id })),
+        sealColors: m.cover.sealColors,
+      },
+    };
+  },
+});
+
+// ─── a new invitation ────────────────────────────────────────────────────────────────────────────
+
+const createInvitationTool = defineTool({
+  name: 'create_invitation',
+  group: 'invitation',
+  label: 'יוצר הזמנה חדשה',
+  description:
+    "Creates a new invitation draft on a design: event type, languages, the hosts' names in every chosen language, date, start time, time zone, and optionally the venue and a personal line. Weddings and other couple events need hosts.secondary. Ask the host for what is missing instead of inventing names or dates. The draft is private until published.",
+  risk: 'R1',
+  input: z.strictObject({
+    templateId: z.string().min(1).max(60).describe('From list_templates'),
+    eventType: z.enum(EVENT_TYPES),
+    locales: z
+      .array(z.enum(LOCALES))
+      .min(1)
+      .max(LOCALES.length)
+      .describe('Languages, e.g. ["he"] or ["he","en"]'),
+    defaultLocale: z.enum(LOCALES),
+    hosts: z.strictObject({
+      primary: L10nInput,
+      secondary: L10nInput.optional().describe('The second name (couple events)'),
+      parents: L10nInput.optional(),
+    }),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe('YYYY-MM-DD'),
+    startTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .describe('HH:mm'),
+    endTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(),
+    timezone: z.string().max(64).optional().describe('IANA time zone, default Asia/Jerusalem'),
+    age: z.number().int().min(1).max(120).optional().describe('Birthday: the age shown on the cover'),
+    paletteId: z.string().max(60).optional().describe("One of the design's colour presets"),
+    venue: z.strictObject({ name: L10nInput, address: L10nInput }).optional(),
+    story: L10nInput.optional().describe('A personal line for the story section'),
+  }),
+  run: async (ctx, input) => {
+    const res = await createInvitation(
+      ctx.userId,
+      { ...input, timezone: input.timezone ?? 'Asia/Jerusalem' },
+      ctx.deps,
+    );
+    return fromApi(res, (body) => {
+      const id = String(body.id);
+      return {
+        data: { id, slug: body.slug, editor: editorHref(id) },
+        card: {
+          title: 'נוצרה טיוטת הזמנה',
+          lines: [
+            {
+              label: 'עיצוב',
+              value: pick(TEMPLATES.get(input.templateId)?.manifest.name) || input.templateId,
+            },
+            { label: 'תאריך', value: input.date },
+          ],
+          link: { href: editorHref(id), label: 'פתיחה בעורך' },
+        },
+        undo: { tool: 'set_archived', input: { invitationId: id, archived: true }, label: 'העברה לארכיון' },
+        changed: ['events'],
+      };
+    });
+  },
+});
+
+// ─── reading the draft ───────────────────────────────────────────────────────────────────────────
+
+const getInvitation = defineTool({
+  name: 'get_invitation',
+  group: 'invitation',
+  label: 'קורא את ההזמנה',
+  description:
+    "Reads an invitation's draft document (the JSON the editor edits): theme (palette, fonts), cover, hosts, event (date, times), locales, and sections — each with its index, id, type, enabled flag and data. Use it before edit_invitation to find the exact paths, e.g. sections.3.data.items.0.name.he. `section` narrows to one section by id to keep it short.",
+  risk: 'R0',
+  event: true,
+  input: z.strictObject({
+    invitationId: InvitationIdSchema,
+    section: z.string().max(60).optional().describe('A section id: return only that section'),
+  }),
+  run: async (ctx, { invitationId, section }) => {
+    const inv = await ctx.deps.db.get(invitationId, ctx.userId);
+    if (!inv) return toolError('not_found');
+    const doc = inv.draft;
+    if (section) {
+      const index = doc.sections.findIndex((s) => s.id === section);
+      if (index < 0) return toolError('not_found', 'No section with that id.', { sections: outline(doc) });
+      return { ok: true, data: { index, path: `sections.${index}`, section: doc.sections[index] } };
+    }
+    return {
+      ok: true,
+      data: {
+        status: inv.status,
+        slug: inv.slug,
+        link: inv.status === 'published' ? `${ctx.base}/i/${inv.slug}` : null,
+        updatedAt: inv.updatedAt,
+        outline: outline(doc),
+        document: doc,
+      },
+    };
+  },
+});
+
+const outline = (doc: InvitationDocument) =>
+  doc.sections.map((s, i) => ({ index: i, id: s.id, type: s.type, enabled: s.enabled }));
+
+// ─── editing the draft ───────────────────────────────────────────────────────────────────────────
+
+const OpSchema = z.discriminatedUnion('op', [
+  z.strictObject({
+    op: z.literal('set'),
+    path: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe('Dotted path in the document, e.g. "hosts.primary.he" or "sections.2.data.title.en"'),
+    value: z.unknown().describe('The new value (any JSON)'),
+  }),
+  z.strictObject({
+    op: z.literal('insert'),
+    path: z.string().min(1).max(200).describe('Path of an array, e.g. "sections.4.data.items"'),
+    value: z.unknown(),
+    index: z.number().int().min(0).optional().describe('Position; default the end'),
+  }),
+  z.strictObject({
+    op: z.literal('remove'),
+    path: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe('Path of the array item to remove, e.g. "sections.4.data.items.2"'),
+  }),
+  z.strictObject({
+    op: z.literal('move'),
+    path: z.string().min(1).max(200).describe('Path of an array'),
+    from: z.number().int().min(0),
+    to: z.number().int().min(0),
+  }),
+  z.strictObject({
+    op: z.literal('add_section'),
+    kind: z
+      .enum(CATALOG.map((c) => c.key) as [CatalogKey, ...CatalogKey[]])
+      .describe('Which kind of section to add'),
+    index: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Position among sections; default before the RSVP/footer'),
+  }),
+]);
+type Op = z.infer<typeof OpSchema>;
+
+/** The ops on the document; a locked section (hero, footer) can't be removed or moved. */
+export function applyOps(
+  doc: InvitationDocument,
+  ops: readonly Op[],
+): InvitationDocument | { error: string; op: number } {
+  let next = doc;
+  for (const [i, op] of ops.entries()) {
+    if (op.op === 'add_section') {
+      const entry = CATALOG.find((c) => c.key === op.kind)!;
+      const t = TEMPLATES.get(next.templateId);
+      if (!t) return { error: 'template_missing', op: i };
+      const section = newSection(entry, next, t.manifest, t.defaults);
+      const footer = next.sections.findIndex((s) => s.type === 'footer');
+      const end = footer >= 0 ? footer : next.sections.length;
+      const at = Math.min(Math.max(op.index ?? end, 1), end);
+      next = insertAt(next, 'sections', section, at);
+      continue;
+    }
+    const target = op.op === 'move' || op.op === 'insert' ? getAt(next, op.path) : undefined;
+    if ((op.op === 'move' || op.op === 'insert') && !Array.isArray(target))
+      return { error: 'not_an_array', op: i };
+    const top = /^sections\.(\d+)$/.exec(op.path);
+    if (op.op === 'remove' && top) {
+      const s = next.sections[Number(top[1])];
+      if (s && LOCKED_TYPES.includes(s.type)) return { error: 'locked_section', op: i };
+    }
+    if (op.op === 'move' && op.path === 'sections') {
+      const moving = next.sections[op.from];
+      if (!moving || LOCKED_TYPES.includes(moving.type)) return { error: 'locked_section', op: i };
+      const last = next.sections.length - 1;
+      if (op.to < 1 || (next.sections[last]?.type === 'footer' && op.to >= last))
+        return { error: 'locked_section', op: i };
+    }
+    if (op.op !== 'insert' && op.op !== 'move' && getAt(next, op.path) === undefined && op.op === 'remove')
+      return { error: 'no_such_path', op: i };
+    next =
+      op.op === 'set'
+        ? setAt(next, op.path, op.value)
+        : op.op === 'insert'
+          ? insertAt(next, op.path, op.value, op.index)
+          : op.op === 'remove'
+            ? removeAt(next, op.path)
+            : moveAt(next, op.path, op.from, op.to);
+  }
+  return next;
+}
+
+/** Saves a new draft over the stored one: once more on a conflict, from the fresh copy. */
+async function saveFrom(
+  ctx: ToolContext,
+  invitationId: string,
+  make: (current: InvitationDocument) => InvitationDocument | { error: string; op?: number },
+) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const inv = await ctx.deps.db.get(invitationId, ctx.userId);
+    if (!inv) return { error: toolError('not_found') };
+    const next = make(inv.draft);
+    if ('error' in next) return { error: toolError(next.error, undefined, { op: next.op }) };
+    const res = await saveDraft(
+      ctx.userId,
+      invitationId,
+      { draft: next, updatedAt: inv.updatedAt },
+      ctx.deps,
+    );
+    if (res.status === 409 && attempt === 0) continue;
+    return { res, previous: inv.draft, next };
+  }
+  return { error: toolError('conflict') };
+}
+
+const draftSaved = (
+  invitationId: string,
+  previous: InvitationDocument,
+  title: string,
+  lines?: Card['lines'],
+) => ({
+  card: { title, lines, link: { href: editorHref(invitationId), label: 'צפייה בעורך' } },
+  undo: { tool: 'restore_draft', input: { invitationId, draft: previous }, label: 'ביטול השינוי' },
+  changed: ['draft' as const],
+});
+
+const editInvitation = defineTool({
+  name: 'edit_invitation',
+  group: 'invitation',
+  label: 'מעדכן את ההזמנה',
+  description:
+    'Changes the invitation draft: any field the editor has, by its dotted path (texts per language, dates and times, venues, timeline items, FAQ, colours under theme.palette, fonts under theme.fontPairId, section enabled flags, layouts, media refs), plus inserting/removing/moving array items and adding a section. Read the document with get_invitation first to get exact paths and the current values; keep every language the invitation has in sync. All ops are applied together and saved once; the server validates the result and refuses an invalid document (the error lists the issue paths). Changes go to the draft; publishing is separate.',
+  risk: 'R1',
+  event: true,
+  input: z.strictObject({
+    invitationId: InvitationIdSchema,
+    ops: z.array(OpSchema).min(1).max(40),
+    summary: z
+      .string()
+      .max(200)
+      .optional()
+      .describe('One line in Hebrew describing the change, for the host'),
+  }),
+  run: async (ctx, { invitationId, ops, summary }) => {
+    const saved = await saveFrom(ctx, invitationId, (doc) => applyOps(doc, ops));
+    if ('error' in saved) return saved.error!;
+    return fromApi(saved.res, (body) => ({
+      data: { updatedAt: body.updatedAt, ops: ops.length },
+      ...draftSaved(invitationId, saved.previous, summary || 'ההזמנה עודכנה'),
+    }));
+  },
+});
+
+const restoreDraft = defineTool({
+  name: 'restore_draft',
+  group: 'invitation',
+  label: 'מחזיר את הגרסה הקודמת',
+  description: 'Puts back a previous draft (undo of an edit).',
+  risk: 'R1',
+  event: true,
+  hidden: true,
+  input: z.strictObject({ invitationId: InvitationIdSchema, draft: z.unknown() }),
+  run: async (ctx, { invitationId, draft }) => {
+    const saved = await saveFrom(ctx, invitationId, () => draft as InvitationDocument);
+    if ('error' in saved) return saved.error!;
+    return fromApi(saved.res, () => ({
+      data: { restored: true },
+      card: { title: 'השינוי בוטל', link: { href: editorHref(invitationId), label: 'צפייה בעורך' } },
+      changed: ['draft'],
+    }));
+  },
+});
+
+const changeTemplate = defineTool({
+  name: 'change_template',
+  group: 'invitation',
+  label: 'מחליף עיצוב',
+  description:
+    "Moves the invitation to another design. The host's content stays; colours, fonts and the design's own pictures follow the new design. Premium designs need a paid plan to publish.",
+  risk: 'R1',
+  event: true,
+  input: z.strictObject({ invitationId: InvitationIdSchema, templateId: z.string().min(1).max(60) }),
+  run: async (ctx, { invitationId, templateId }) => {
+    const to = TEMPLATES.get(templateId);
+    if (!to || (!to.manifest.listed && ctx.deps.admin !== true))
+      return toolError('not_found', 'No such design.');
+    const saved = await saveFrom(ctx, invitationId, (doc) => {
+      const from = TEMPLATES.get(doc.templateId);
+      if (!from) return { error: 'template_missing' };
+      if (!to.manifest.categories.includes(doc.eventType)) return { error: 'wrong_event_type' };
+      return rethemeDocument(doc, from, to);
+    });
+    if ('error' in saved) return saved.error!;
+    return fromApi(saved.res, () => ({
+      data: { templateId, premium: isPremiumTemplate(to.manifest) },
+      ...draftSaved(invitationId, saved.previous, 'העיצוב הוחלף', [
+        { label: 'עיצוב חדש', value: pick(to.manifest.name) || templateId },
+      ]),
+    }));
+  },
+});
+
+// ─── publish, archive, duplicate ─────────────────────────────────────────────────────────────────
+
+const publishTool = defineTool({
+  name: 'publish_invitation',
+  group: 'invitation',
+  label: 'מפרסם את ההזמנה',
+  description:
+    'Publishes the draft so guests see it at its link (optionally with a new link slug). This only proposes: the host confirms on a card. If the draft has errors, the card lists them instead; fix them with edit_invitation first.',
+  risk: 'R2',
+  event: true,
+  input: z.strictObject({
+    invitationId: InvitationIdSchema,
+    slug: z.string().min(3).max(60).optional().describe('A new link slug (latin letters, digits, dashes)'),
+  }),
+  preview: async (ctx, { invitationId, slug }) => {
+    const inv = await ctx.deps.db.get(invitationId, ctx.userId);
+    if (!inv) return { error: 'not_found' };
+    const t = TEMPLATES.get(inv.templateId);
+    if (!t) return { error: 'template_missing' };
+    const finalSlug = slug?.trim() || inv.slug;
+    const draft = { ...inv.draft, share: { ...inv.draft.share, slug: finalSlug } };
+    const { errors } = validateDocument(draft, t.manifest, { mode: 'publish', now: ctx.now() });
+    if (errors.length)
+      return {
+        error: 'invalid',
+        message: `The draft has ${errors.length} issue(s): ${JSON.stringify(errors.slice(0, 8))}`,
+      };
+    return {
+      title: inv.status === 'published' ? 'פרסום השינויים בהזמנה' : 'פרסום ההזמנה',
+      lines: [
+        { label: 'קישור', value: `${ctx.base}/i/${finalSlug}` },
+        { label: 'מה יקרה', value: 'האורחים יראו את הגרסה הנוכחית של הטיוטה' },
+      ],
+    };
+  },
+  run: async (ctx, { invitationId, slug }) => {
+    const res = await publish(ctx.userId, invitationId, slug ? { slug } : {}, ctx.deps);
+    return fromApi(res, (body) => ({
+      data: { slug: body.slug, link: `${ctx.base}/i/${String(body.slug)}`, warnings: body.warnings },
+      card: {
+        title: 'ההזמנה פורסמה',
+        lines: [{ label: 'קישור', value: `${ctx.base}/i/${String(body.slug)}` }],
+        link: { href: `/i/${String(body.slug)}`, label: 'פתיחת ההזמנה' },
+      },
+      changed: ['events', 'draft'],
+    }));
+  },
+});
+
+const setArchivedTool = defineTool({
+  name: 'set_archived',
+  group: 'invitation',
+  label: 'מעדכן ארכיון',
+  description:
+    'Moves an event to the archive or back. An archived invitation stays as it is; nothing is deleted.',
+  risk: 'R1',
+  event: true,
+  input: z.strictObject({ invitationId: InvitationIdSchema, archived: z.boolean() }),
+  run: async (ctx, { invitationId, archived }) => {
+    const res = await setArchived(ctx.userId, invitationId, { archived }, ctx.deps);
+    return fromApi(res, () => ({
+      data: { archived },
+      card: { title: archived ? 'האירוע הועבר לארכיון' : 'האירוע הוחזר מהארכיון' },
+      undo: { tool: 'set_archived', input: { invitationId, archived: !archived }, label: 'ביטול' },
+      changed: ['events'],
+    }));
+  },
+});
+
+const duplicateTool = defineTool({
+  name: 'duplicate_invitation',
+  group: 'invitation',
+  label: 'משכפל את ההזמנה',
+  description: 'Makes a copy of an invitation as a new draft (the guest list and replies are not copied).',
+  risk: 'R1',
+  event: true,
+  input: z.strictObject({ invitationId: InvitationIdSchema }),
+  run: async (ctx, { invitationId }) => {
+    const res = await duplicate(ctx.userId, invitationId, ctx.deps);
+    return fromApi(res, (body) => {
+      const id = String(body.id);
+      return {
+        data: { id, slug: body.slug },
+        card: { title: 'נוצר עותק של ההזמנה', link: { href: editorHref(id), label: 'פתיחת העותק' } },
+        undo: {
+          tool: 'set_archived',
+          input: { invitationId: id, archived: true },
+          label: 'העברת העותק לארכיון',
+        },
+        changed: ['events'],
+      };
+    });
+  },
+});
+
+export const invitationTools: ToolDef[] = [
+  listEvents,
+  listTemplates,
+  getTemplateDetails,
+  createInvitationTool,
+  getInvitation,
+  editInvitation,
+  restoreDraft,
+  changeTemplate,
+  publishTool,
+  setArchivedTool,
+  duplicateTool,
+];
