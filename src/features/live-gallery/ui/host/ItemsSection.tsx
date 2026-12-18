@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- guests' photos come from short-lived signed URLs of private storage (or the phone itself): nothing for the image optimizer to cache */
 
-import { Check, EyeOff, Trash2, X } from 'lucide-react';
+import { Check, EyeOff, ImageOff, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Dialog, Hint, Segmented } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -40,7 +40,8 @@ export function ItemsSection({
   initialNext: Cursor;
   /** changes when something happened in the gallery (a live hint, an action) */
   version: number;
-  onModerate(ids: string[], action: HostAction): Promise<boolean>;
+  /** the ids the action changed (a report's hold keeps an item as it is); null: refused */
+  onModerate(ids: string[], action: HostAction): Promise<string[] | null>;
 }) {
   const { t, plural, fmt, date, dir } = useUi();
   const g = t.liveGallery.items;
@@ -110,10 +111,11 @@ export function ItemsSection({
     setNext(p.next);
   };
 
-  /** Runs an action and shows its outcome at once (the next refresh confirms it). */
-  const act = async (ids: string[], action: HostAction) => {
-    if (action === 'delete') return setConfirmDelete(ids);
-    if (!(await onModerate(ids, action))) return;
+  /** Runs an action and shows its outcome on what it changed at once (the next refresh confirms it). */
+  const act = async (asked: string[], action: HostAction) => {
+    if (action === 'delete') return setConfirmDelete(asked);
+    const ids = await onModerate(asked, action);
+    if (!ids) return;
     const status: HostItem['status'] =
       action === 'publish' ? 'published' : action === 'hide' ? 'hidden' : 'rejected';
     const change = (list: HostItem[]) =>
@@ -200,7 +202,13 @@ export function ItemsSection({
                 >
                   {item.thumb ? (
                     <img src={item.thumb} alt="" loading="lazy" className="size-full object-cover" />
-                  ) : null}
+                  ) : (
+                    // a format no browser here could show (a HEIC from a phone): said, as on the tiles
+                    <span className="grid size-full place-items-center gap-1 text-[12px] text-muted">
+                      <ImageOff aria-hidden className="size-5" />
+                      {g.noPreview}
+                    </span>
+                  )}
                 </button>
                 <div className="p-2.5">
                   <p className="truncate text-[12.5px] text-muted">
@@ -275,8 +283,10 @@ export function ItemsSection({
       </section>
 
       {selected.size ? (
+        // above a phone's bottom bar (the height app-screens.css gives the toasts while one is on the
+        // page), not under it; on two rows when the phone is narrow, so rounded, not a pill
         <div
-          className="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 shadow-lg"
+          className="sticky bottom-[calc(var(--app-toast-bottom,0px)+1rem)] z-20 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-[26px] border border-line bg-surface px-3 py-2 shadow-lg"
           role="toolbar"
           aria-label={plural(g.selected, selected.size)}
         >

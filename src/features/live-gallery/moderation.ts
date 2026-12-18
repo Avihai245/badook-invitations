@@ -114,7 +114,9 @@ export function decide(input: ModerationInput, t: Thresholds = GALLERY.moderatio
       aiHold = 'nsfw';
       checks.push({ check: 'ai', result: 'flag', score: null, detail: { refused: true }, decidedBy: 'ai' });
     } else {
-      if (t.aiUnavailable === 'hold') aiHold = 'unchecked';
+      // nothing to look at (a format the phone couldn't open) is not a failed check: the host is told why
+      const noPreview = ai.status === 'skipped' && ai.why === 'no_preview';
+      if (t.aiUnavailable === 'hold') aiHold = noPreview ? 'no_preview' : 'unchecked';
       checks.push({
         check: 'ai',
         result: ai.status === 'error' ? 'error' : 'skipped',

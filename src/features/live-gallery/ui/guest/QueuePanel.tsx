@@ -50,9 +50,14 @@ export function QueuePanel({
   const p = progress(items);
   const busy = items.some((i) => i.stage !== 'done' && i.stage !== 'failed' && i.stage !== 'skipped');
   const failed = items.some((i) => i.stage === 'failed');
-  const retrying = items.some(
+  const waiting = items.filter(
     (i) => i.attempts > 0 && i.error && !isPermanent(i.error) && i.stage !== 'failed',
   );
+  const retrying = waiting.length > 0;
+  // what holds them: too many uploads just now (the server's limit), or the connection
+  const limited = waiting.some((i) => i.error === 'rate');
+  // the pill: the dialog has no trigger, so its focus goes back here by hand
+  const pill = useRef<HTMLButtonElement>(null);
   const percent = p.bytesTotal ? Math.round((p.bytesSent / p.bytesTotal) * 100) : 0;
   const allDone = !busy && p.total > 0 && p.done === p.total;
 
@@ -67,7 +72,8 @@ export function QueuePanel({
   else if (snapshot.blocked === 'code')
     status = { icon: <CircleAlert />, text: t.progress.codeNeeded, tone: 'warn' };
   else if (snapshot.passive) status = { icon: <Clock3 />, text: t.progress.passive, tone: 'info' };
-  else if (retrying && busy) status = { icon: <RotateCcw />, text: t.progress.retrying, tone: 'warn' };
+  else if (retrying && busy)
+    status = { icon: <RotateCcw />, text: limited ? t.progress.rate : t.progress.retrying, tone: 'warn' };
   else if (allDone) status = { icon: <CircleCheck />, text: t.progress.done, tone: 'ok' };
 
   // all up and nothing to fix: it says so, then leaves
@@ -111,6 +117,7 @@ export function QueuePanel({
         }`}
       >
         <button
+          ref={pill}
           type="button"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
@@ -176,6 +183,11 @@ export function QueuePanel({
           >
             <RadixDialog.Content
               data-testid="upload-details"
+              // closed: back to the pill that opened it (Radix returns focus to a trigger only)
+              onCloseAutoFocus={(e) => {
+                e.preventDefault();
+                pill.current?.focus();
+              }}
               className="relative max-h-[80svh] w-full max-w-[440px] overflow-y-auto rounded-t-[26px] bg-surface px-5 pt-2.5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl outline-none motion-safe:data-[state=open]:animate-app-dialog-in sm:rounded-[26px] sm:px-6 sm:pt-6"
             >
               <span

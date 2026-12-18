@@ -473,7 +473,15 @@ function GalleryBody({
     if (asked.current) pick(to);
     else setNameSheet({ mode: 'first', to });
   };
+  // the button that started a share or the name change: the name sheet gives the focus back to it (it
+  // may open after the notice, when the focus is nowhere)
+  const sheetOpener = useRef<HTMLElement | null>(null);
+  const rememberOpener = () => {
+    const el = document.activeElement;
+    sheetOpener.current = el instanceof HTMLElement && el !== document.body ? el : null;
+  };
   const share = (to: Placement) => {
+    rememberOpener();
     if (seenNotice()) {
       // a lost acknowledgement is sent once more at the next share; the upload doesn't wait for it
       if (unsent.current) {
@@ -637,7 +645,10 @@ function GalleryBody({
           {canUpload && asked.current ? (
             <button
               type="button"
-              onClick={() => setNameSheet({ mode: 'edit', to: 'feed' })}
+              onClick={() => {
+                rememberOpener();
+                setNameSheet({ mode: 'edit', to: 'feed' });
+              }}
               aria-label={`${name.trim() ? fmt(t.name.as, { name: name.trim() }) : t.name.anonymous}. ${t.name.edit}`}
               title={t.name.edit}
               data-testid="name-edit"
@@ -1117,6 +1128,7 @@ function GalleryBody({
         onClose={() => setNameSheet(null)}
         onDone={onNameDone}
         style={accent}
+        returnFocus={sheetOpener}
       />
 
       {legal ? (

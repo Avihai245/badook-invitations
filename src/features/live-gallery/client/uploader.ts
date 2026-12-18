@@ -405,13 +405,21 @@ export class Uploader {
     const now = Date.now();
     if (status === 401 && code === 'access_code') return this.block('code');
     if (status === 403) return this.block(((body?.state as Blocked) ?? code ?? 'off') || 'off');
+    const full = status === 409 && code === 'full';
     for (const item of items) {
-      if (status === 409 && code === 'full') await this.save({ ...item, stage: 'failed', error: 'full' });
+      if (full) await this.save({ ...item, stage: 'failed', error: 'full' });
       else if (status === 404) await this.save({ ...item, stage: 'failed', error: 'gone' });
       else if (status === 400) await this.save({ ...item, stage: 'failed', error: 'invalid' });
       else if (status === 413) await this.save({ ...item, stage: 'failed', error: 'too_large' });
-      else await this.save(failed(item, status === 0 ? 'network' : 'busy', now) as StoredItem);
+      // too many uploads from here just now: it goes on by itself once the limit's window passes — not
+      // "the connection is weak"
+      else
+        await this.save(
+          failed(item, status === 0 ? 'network' : status === 429 ? 'rate' : 'busy', now) as StoredItem,
+        );
     }
+    // no room left at all: the guest is told why (a batch bigger than the room left fails alone)
+    if (full && !(Number(body?.left) > 0)) this.block('full');
   }
 
   private tickets(item: StoredItem, parts: ReservedItem['parts']): StoredItem['parts'] {

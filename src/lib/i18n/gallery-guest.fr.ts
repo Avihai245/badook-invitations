@@ -53,6 +53,7 @@ export const galleryGuestFr: GalleryGuestDict = {
     offline:
       'Pas de connexion Internet. Tout est gardé sur le téléphone et l’envoi reprendra tout seul au retour du réseau.',
     retrying: 'Connexion faible — nouvel essai…',
+    rate: 'Beaucoup d’envois en ce moment. L’envoi reprendra tout seul dans quelques minutes.',
     passive: 'L’envoi continue dans une autre fenêtre de ce navigateur.',
     paused: 'Les hôtes ont mis les envois en pause. Vos fichiers attendent et partiront à la reprise.',
     closed: 'Les envois sont fermés ; ce qui n’est pas parti reste sur votre téléphone.',

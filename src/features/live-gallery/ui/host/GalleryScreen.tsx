@@ -110,7 +110,12 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
   const go = (v: Section) => {
     setTab(v);
     try {
-      window.history.replaceState(window.history.state, '', v === 'share' ? '?' : `?view=${v}`);
+      const url = new URL(window.location.href);
+      if (v === 'share') url.searchParams.delete('view');
+      else url.searchParams.set('view', v);
+      // null, not history.state: Next copies its own state in and learns the new address — with its
+      // state passed through it takes the call for its own, keeps the old ?view, and a refresh brings it back
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     } catch {
       /* the view just isn't in the address */
     }
@@ -185,15 +190,21 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
       toast({ title: L.settings.saved, variant: 'success' });
     }
   };
+  /** The ids the action changed (null: refused). Items a report holds stay as they are, and it says so. */
   const moderate = async (ids: string[], action: HostAction) => {
-    const body = await call<{ count: number }>(`/api/invitations/${id}/gallery/items`, 'POST', {
-      action,
-      ids,
-    });
-    if (!body) return false;
-    toast({ title: plural(L.items.done[action], body.count), variant: 'success' });
+    const body = await call<{ count: number; ids?: string[]; held?: string[] }>(
+      `/api/invitations/${id}/gallery/items`,
+      'POST',
+      { action, ids },
+    );
+    if (!body) return null;
+    const held = body.held?.length ?? 0;
+    const heldLine = held ? plural(L.items.held, held) : undefined;
+    if (body.count) {
+      toast({ title: plural(L.items.done[action], body.count), description: heldLine, variant: 'success' });
+    } else if (heldLine) toast({ title: heldLine });
     void reload();
-    return true;
+    return body.ids ?? ids.filter((i) => !body.held?.includes(i));
   };
   const deleteGallery = async () => {
     setBusy(true);
@@ -403,7 +414,10 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
             value: 'photos',
             icon: Images,
             title: L.sections.photos.title,
-            body: fmt(L.sections.photos.body, { n: number(counts.total) }),
+            // everything the part holds (hidden and rejected too): "in the gallery" is what guests see
+            body: counts.total
+              ? fmt(L.sections.photos.body, { n: number(counts.total) })
+              : L.sections.photos.empty,
             alert: counts.pending ? fmt(L.sections.photos.pending, { n: number(counts.pending) }) : null,
           },
           { value: 'extras', icon: Sparkles, title: L.sections.extras.title, body: L.sections.extras.body },
@@ -499,7 +513,11 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={L.danger.confirmTitle}
-        description={fmt(L.danger.confirmBody, { n: number(counts.total) })}
+        description={
+          counts.total
+            ? plural(L.danger.confirmBody, counts.total, { n: number(counts.total) })
+            : L.danger.confirmEmpty
+        }
         closeLabel={t.common.close}
         footer={
           <>
@@ -752,6 +770,9 @@ function SectionNav({
             aria-controls={`gallery-panel-${v}`}
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(v)}
+            // what rovingKeyDown moves between: without it the arrows find no tab, and Tab skips the
+            // other three (tabIndex -1)
+            data-roving-item=""
             data-section={v}
             className={cn(
               'group relative flex min-h-[92px] items-start gap-3 rounded-[16px] border p-3.5 text-start transition-[background-color,border-color,box-shadow] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-4',

@@ -5,7 +5,13 @@ export const liveGalleryHe = {
   sections: {
     label: 'חלקי הגלריה',
     share: { title: 'שיתוף עם האורחים', body: 'קישור, QR, שליחה בוואטסאפ ומסך באולם' },
-    photos: { title: 'התמונות והסרטונים', body: '{n} בגלריה', pending: '{n} מחכות לאישור שלכם' },
+    photos: {
+      title: 'התמונות והסרטונים',
+      // all of them, hidden and rejected too ("בגלריה" is only what guests see)
+      body: '{n} בסך הכל',
+      empty: 'עוד לא הועלה כלום',
+      pending: '{n} מחכות לאישור שלכם',
+    },
     extras: { title: 'אלבום, סרטון ו־AI', body: 'האלבום שאחרי, סרט רגעים, צילומי AI וזיהוי פנים' },
     settings: { title: 'הגדרות', body: 'מי מאשר, קוד גישה, מתי פתוח, הורדה ומחיקה' },
   },
@@ -190,6 +196,11 @@ export const liveGalleryHe = {
       reject: { one: 'פריט אחד נדחה', other: '{n} פריטים נדחו' },
       delete: { one: 'פריט אחד נמחק', other: '{n} פריטים נמחקו' },
     },
+    /** items a report hid: only the site's team brings them back; the host may delete them */
+    held: {
+      one: 'פריט אחד הוסתר בעקבות דיווח ונשאר מוסתר. אפשר רק למחוק אותו.',
+      other: '{n} פריטים הוסתרו בעקבות דיווח ונשארו מוסתרים. אפשר רק למחוק אותם.',
+    },
     status: {
       pending: 'ממתין לאישור',
       published: 'בגלריה',
@@ -279,7 +290,12 @@ export const liveGalleryHe = {
     body: 'מוחק את כל התמונות והסרטונים — גם את קובצי המקור — ואת הקישורים. אי אפשר לשחזר.',
     button: 'מחיקת הגלריה',
     confirmTitle: 'למחוק את כל הגלריה?',
-    confirmBody: 'כל {n} התמונות והסרטונים יימחקו לצמיתות, גם מהאחסון. האורחים והמסך יראו שהגלריה סגורה.',
+    confirmBody: {
+      one: 'הפריט שבגלריה יימחק לצמיתות, גם מהאחסון. האורחים והמסך יראו שהגלריה סגורה.',
+      other: 'כל {n} התמונות והסרטונים יימחקו לצמיתות, גם מהאחסון. האורחים והמסך יראו שהגלריה סגורה.',
+    },
+    /** a gallery with nothing in it */
+    confirmEmpty: 'הגלריה והקישורים שלה יימחקו. האורחים והמסך יראו שהגלריה סגורה.',
     confirm: 'מחיקה לצמיתות',
     deleted: 'הגלריה נמחקה',
   },

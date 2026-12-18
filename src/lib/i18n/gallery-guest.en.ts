@@ -47,6 +47,7 @@ export const galleryGuestEn: GalleryGuestDict = {
     preparing: { one: 'Preparing 1 file…', other: 'Preparing {n} files…' },
     offline: 'No internet connection. Everything is saved on your phone and uploading resumes by itself.',
     retrying: 'Weak connection — trying again…',
+    rate: 'Lots of uploads right now. It will go on by itself in a few minutes.',
     passive: 'Uploading continues in another window of this browser.',
     paused: 'The hosts paused uploads. Your files wait in line and go up when they resume.',
     closed: 'Uploads to the gallery have closed; what didn’t go up stays on your phone.',

@@ -53,6 +53,7 @@ export const galleryGuestEs: GalleryGuestDict = {
     offline:
       'No hay conexión a internet. Todo está guardado en el móvil y la subida seguirá sola cuando vuelva la conexión.',
     retrying: 'Conexión débil: lo intentamos de nuevo…',
+    rate: 'Hay muchas subidas en este momento. Seguirá sola en unos minutos.',
     passive: 'La subida continúa en otra ventana de este navegador.',
     paused:
       'Los anfitriones han pausado la subida. Tus archivos esperan en la cola y se subirán al reanudarse.',

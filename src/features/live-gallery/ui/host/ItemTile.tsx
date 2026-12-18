@@ -15,8 +15,13 @@ const length = (ms: number | null) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** The actions that make sense for an item in its status (the menu, the viewer). */
-export function actionsFor(item: HostItem): HostAction[] {
+/**
+ * The actions that make sense for an item in its status (the menu, the viewer). One a report hid stays
+ * hidden until the site's team decides (gallery_owner_moderate leaves it as it is): the host may only
+ * delete it.
+ */
+export function actionsFor(item: Pick<HostItem, 'status' | 'reason'>): HostAction[] {
+  if (item.status === 'hidden' && item.reason === 'report') return ['delete'];
   switch (item.status) {
     case 'pending':
       return ['publish', 'reject', 'delete'];

@@ -8,7 +8,8 @@ export const liveGalleryEn: LiveGalleryDict = {
     share: { title: 'Share with guests', body: 'Link, QR code, WhatsApp and the venue screen' },
     photos: {
       title: 'Photos & videos',
-      body: '{n} in the gallery',
+      body: '{n} in all',
+      empty: 'Nothing uploaded yet',
       pending: '{n} waiting for your approval',
     },
     extras: { title: 'Album, film & AI', body: 'The album after, a moments film, AI photos and face search' },
@@ -199,6 +200,10 @@ export const liveGalleryEn: LiveGalleryDict = {
       reject: { one: '1 item rejected', other: '{n} items rejected' },
       delete: { one: '1 item deleted', other: '{n} items deleted' },
     },
+    held: {
+      one: '1 item was hidden after a report and stays hidden. You can only delete it.',
+      other: '{n} items were hidden after a report and stay hidden. You can only delete them.',
+    },
     status: {
       pending: 'Awaiting approval',
       published: 'In the gallery',
@@ -286,8 +291,13 @@ export const liveGalleryEn: LiveGalleryDict = {
     body: 'Deletes every photo and video — the originals too — and the links. This can’t be undone.',
     button: 'Delete the gallery',
     confirmTitle: 'Delete the whole gallery?',
-    confirmBody:
-      'All {n} photos and videos will be deleted for good, from storage too. Guests and the screen will see the gallery is closed.',
+    confirmBody: {
+      one: 'The one item in it will be deleted for good, from storage too. Guests and the screen will see the gallery is closed.',
+      other:
+        'All {n} photos and videos will be deleted for good, from storage too. Guests and the screen will see the gallery is closed.',
+    },
+    confirmEmpty:
+      'The gallery and its links will be deleted. Guests and the screen will see the gallery is closed.',
     confirm: 'Delete for good',
     deleted: 'Gallery deleted',
   },
