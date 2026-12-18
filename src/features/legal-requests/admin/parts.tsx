@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card } from '@/components/app';
 import { useAdminUi } from '@/features/admin/ui/AdminUi.client';
+import { Ago, fmtNode } from '@/features/admin/ui/charts/parts.client';
 import type { LegalEvent } from '../types';
 import type { AdminStrings } from './shared';
 
@@ -33,7 +34,6 @@ export type NoticeState = { kind: 'sent'; at: string } | { kind: 'notSent' } | {
 
 /** The delivery state of the notices: sent, or NOT sent (shown unmistakably, so staff can follow up by hand). */
 export function Notices({ s, rows }: { s: AdminStrings; rows: { label: string; state: NoticeState }[] }) {
-  const { fmt, relative } = useAdminUi();
   return (
     <Card padding="md" asChild>
       <section aria-labelledby="notices-title" data-testid="notices">
@@ -48,7 +48,8 @@ export function Notices({ s, rows }: { s: AdminStrings; rows: { label: string; s
               {state.kind === 'sent' ? (
                 <span className="inline-flex items-center gap-1 text-success" data-state="sent">
                   <CheckCircle2 aria-hidden className="size-4" />
-                  {fmt(s.notices.sent, { when: relative(state.at) })}
+                  {/* how long ago, counted in the browser (the server's clock and ICU differ) */}
+                  <span>{fmtNode(s.notices.sent, { when: <Ago at={state.at} /> })}</span>
                 </span>
               ) : state.kind === 'notSent' ? (
                 <span className="inline-flex items-center gap-1 font-bold text-danger" data-state="not-sent">

@@ -58,6 +58,22 @@ describe('acting as a customer: starting', () => {
     expect(readActAs(SECRET, token!, d.now)?.targetId).toBe(CUSTOMER);
   });
 
+  it('while already acting as another customer: that session’s end is recorded before the new start', async () => {
+    const { startActingAs } = await import('@/features/admin/server/act-as');
+    const PREVIOUS = '44444444-4444-4444-8444-444444444444';
+    const d = deps({ running: PREVIOUS });
+    const { token } = await startActingAs({ userId: STAFF }, CUSTOMER, { reason: 'עזרה בסידור' }, d);
+    expect(token).not.toBeNull();
+    expect(d.audit.mock.calls).toEqual([
+      [STAFF, 'users.act_as_end', 'user', PREVIOUS, {}],
+      [STAFF, 'users.act_as', 'user', CUSTOMER, { reason: 'עזרה בסידור' }],
+    ]);
+    // a refused start leaves the running session alone (nothing recorded)
+    const refused = deps({ running: PREVIOUS, isStaff: vi.fn(async () => true) });
+    await startActingAs({ userId: STAFF }, CUSTOMER, { reason: 'עזרה' }, refused);
+    expect(refused.audit).not.toHaveBeenCalled();
+  });
+
   it('never oneself, another staff member, a suspended or unknown account, or without a reason', async () => {
     const { startActingAs } = await import('@/features/admin/server/act-as');
     const reason = { reason: 'עזרה' };

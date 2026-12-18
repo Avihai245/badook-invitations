@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Badge, Card, EmptyState, cn } from '@/components/app';
 import { AdminPageHeader } from '@/features/admin/ui/AdminShell.client';
 import { useAdminUi } from '@/features/admin/ui/AdminUi.client';
+import { Ago, fmtNode } from '@/features/admin/ui/charts/parts.client';
 import type { AdminReport, AdminRequest } from '../types';
 import { ReportDetail } from './ReportDetail.client';
 import { RequestDetail } from './RequestDetail.client';
@@ -143,7 +144,7 @@ function ReportList({
   items: AdminReport[];
   selected: string | null;
 }) {
-  const { fmt, relative } = useAdminUi();
+  const { fmt } = useAdminUi();
   if (!items.length) return <EmptyState title={s.list.emptyReports} />;
   return (
     <ul aria-label={s.list.caption.reports} className="flex flex-col gap-2" data-testid="report-list">
@@ -171,7 +172,7 @@ function ReportList({
               {s.category[r.category]} · {r.itemId ? s.surface[r.surface] : s.list.noItem}
             </span>
             <span className="mt-0.5 block text-[12px] text-muted">
-              {fmt(s.list.created, { when: relative(r.createdAt) })}
+              {fmtNode(s.list.created, { when: <Ago at={r.createdAt} /> })}
             </span>
           </Link>
         </li>
@@ -191,7 +192,7 @@ function RequestList({
   items: AdminRequest[];
   selected: string | null;
 }) {
-  const { fmt, date, relative } = useAdminUi();
+  const { fmt, date } = useAdminUi();
   if (!items.length) return <EmptyState title={s.list.emptyRequests} />;
   return (
     <ul aria-label={s.list.caption.requests} className="flex flex-col gap-2" data-testid="request-list">
@@ -214,7 +215,7 @@ function RequestList({
             </span>
             <span className="mt-1 block text-muted">{s.kind[r.kind]}</span>
             <span className="mt-0.5 block text-[12px] text-muted">
-              {fmt(s.list.created, { when: relative(r.createdAt) })}
+              {fmtNode(s.list.created, { when: <Ago at={r.createdAt} /> })}
               {OPEN_REQUEST.includes(r.status) ? ` · ${fmt(s.list.dueOn, { date: date(r.dueAt) })}` : ''}
             </span>
           </Link>

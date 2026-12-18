@@ -12,7 +12,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Button, DataTable, Hint, Segmented, type DataTableColumn } from '@/components/app';
+import { Badge, Button, DataTable, Hint, InfoTip, Select, type DataTableColumn } from '@/components/app';
 import { AdminPageHeader } from '../../ui/AdminShell.client';
 import { useAdminUi } from '../../ui/AdminUi.client';
 import {
@@ -23,7 +23,6 @@ import {
   PersonCell,
   ScrollRegion,
   Section,
-  SWITCH_CONTRAST,
   useReportFormat,
   type Tile,
 } from '../../ui/charts/parts.client';
@@ -57,9 +56,9 @@ const WA_COLORS = {
 const EMAIL_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'] as const;
 
 /**
- * The console's messages area (/app/admin/messages, messages.view): WhatsApp's three kinds over 30 days
- * — per day, rates, cost — the queues now, the failures, the numbers that asked to stop, and the
- * emails. Refreshes by itself when messages go out.
+ * The console's messages area (/app/admin/messages, messages.view): every kind of WhatsApp message the
+ * system's number sends, over 30 days — per day, rates, cost — the queues now, the failures, the numbers
+ * that asked to stop, and the emails. Refreshes by itself when messages go out.
  */
 export function MessagesScreen({ data }: { data: MessagesPageData }) {
   const { t, fmt } = useAdminUi();
@@ -91,7 +90,8 @@ function Kpis({ data }: { data: MessagesPageData }) {
   const f = useReportFormat();
   const K = t.messages.kpi;
   const all = waTotals(data.totals);
-  const kind = (k: WaKind) => f.count(waTotals(data.totals, k).total);
+  // the kinds that sent anything, as the table "by kind" orders them
+  const kinds = WA_KINDS.map((k) => ({ k, n: waTotals(data.totals, k).total })).filter((x) => x.n > 0);
   const pending = data.queue.reduce((a, q) => a + q.queued + q.sending, 0);
   const oldest = data.queue
     .map((q) => q.oldestAt)
@@ -104,11 +104,11 @@ function Kpis({ data }: { data: MessagesPageData }) {
       icon: <MessageCircle />,
       label: K.total,
       value: f.count(all.total),
-      sub: fmt(K.totalSub, {
-        invitation: kind('invitation'),
-        table: kind('table'),
-        gallery: kind('gallery'),
-      }),
+      sub: kinds.length
+        ? kinds
+            .map(({ k, n }) => fmt(K.totalSubKind, { n: f.count(n), kind: t.messages.kinds[k] }))
+            .join(' · ')
+        : K.none,
     },
     {
       id: 'delivered',
@@ -172,13 +172,21 @@ function Daily({ data }: { data: MessagesPageData }) {
       title={M.daily.title}
       intro={M.period}
       actions={
-        <Segmented
-          className={SWITCH_CONTRAST}
-          label={M.kindsLabel}
+        // (seven kinds and "all": a list, where a switch wouldn't fit a phone)
+        <Select
+          aria-label={M.kindsLabel}
           value={kind}
-          onValueChange={setKind}
-          options={(['all', ...WA_KINDS] as const).map((k) => ({ value: k, label: M.kinds[k] }))}
-        />
+          onChange={(e) => setKind(e.target.value as WaKind | 'all')}
+          name="kind"
+          wrapperClassName="w-[min(100%,240px)]"
+          data-testid="messages-kind"
+        >
+          {(['all', ...WA_KINDS] as const).map((k) => (
+            <option key={k} value={k}>
+              {M.kinds[k]}
+            </option>
+          ))}
+        </Select>
       }
     >
       <StackedColumns
@@ -237,7 +245,7 @@ function ByKind({ data }: { data: MessagesPageData }) {
 }
 
 function Queues({ queue }: { queue: QueueRow[] }) {
-  const { t } = useAdminUi();
+  const { t, fmt } = useAdminUi();
   const f = useReportFormat();
   const Q = t.messages.queue;
   const columns: DataTableColumn<QueueRow>[] = [
@@ -247,12 +255,16 @@ function Queues({ queue }: { queue: QueueRow[] }) {
     { key: 'sending', header: Q.sending, numeric: true, cell: (r) => f.count(r.sending) },
     {
       key: 'stuck',
+      // (an ⓘ that opens with a tap too: a tooltip shows on hover and focus only)
       header: (
-        <Hint text={Q.stuckHelp}>
-          <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-4">
-            {Q.stuck}
-          </span>
-        </Hint>
+        <span className="inline-flex items-center gap-1">
+          {Q.stuck}
+          <InfoTip
+            text={Q.stuckHelp}
+            label={fmt(t.messages.explain, { name: Q.stuck })}
+            testId="stuck-info"
+          />
+        </span>
       ),
       numeric: true,
       cell: (r) => (r.stuck ? <Badge variant="danger">{f.count(r.stuck)}</Badge> : f.count(0)),
@@ -306,8 +318,8 @@ function Errors({ data }: { data: MessagesPageData }) {
                 <span className="h-full rounded-full bg-ink" style={{ width: `${(e.n / top) * 100}%` }} />
               </span>
               <span className="text-[12px] text-muted">
-                {WA_KINDS.filter((k) => e[k] > 0)
-                  .map((k) => `${t.messages.kinds[k]} ${f.count(e[k])}`)
+                {WA_KINDS.filter((k) => (e[k] ?? 0) > 0)
+                  .map((k) => `${t.messages.kinds[k]} ${f.count(e[k] ?? 0)}`)
                   .join(' · ')}
               </span>
             </li>
@@ -420,7 +432,7 @@ function Failures({ rows: all }: { rows: FailureRow[] }) {
 }
 
 function Emails({ data }: { data: MessagesPageData }) {
-  const { t } = useAdminUi();
+  const { t, fmt } = useAdminUi();
   const f = useReportFormat();
   const E = t.messages.emails;
   const rows = emailDays(data);
@@ -438,11 +450,14 @@ function Emails({ data }: { data: MessagesPageData }) {
     {
       key: 'skipped',
       header: (
-        <Hint text={E.skippedHelp}>
-          <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-4">
-            {E.skipped}
-          </span>
-        </Hint>
+        <span className="inline-flex items-center gap-1">
+          {E.skipped}
+          <InfoTip
+            text={E.skippedHelp}
+            label={fmt(t.messages.explain, { name: E.skipped })}
+            testId="skipped-info"
+          />
+        </span>
       ),
       numeric: true,
       cell: (r) => f.count(r.skipped),

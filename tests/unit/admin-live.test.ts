@@ -40,6 +40,23 @@ describe('the console’s live hints', () => {
     expect(sent.mock.calls.map(([, kind]) => kind)).toEqual(['invitation', 'rsvp', 'message']);
   });
 
+  it('go to a renamed channel within seconds, though another part of the server renamed it', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(Date.UTC(2026, 11, 13, 12));
+      const { adminNudge } = await import('@/features/admin/server/live');
+      peek.mockResolvedValue('chan-old');
+      await adminNudge('user');
+      // an owner renamed it ("a new name", system page): pages opened before listen on the old name
+      peek.mockResolvedValue('chan-new');
+      vi.setSystemTime(Date.UTC(2026, 11, 13, 12, 0, 10));
+      await adminNudge('user');
+      expect(sent.mock.calls.map(([channel]) => channel)).toEqual(['chan-old', 'chan-new']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('never throw: a failed read is only logged', async () => {
     const { adminNudge } = await import('@/features/admin/server/live');
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -45,6 +45,8 @@ export async function POST(request: Request) {
   } catch {
     return new Response('Bad request', { status: 400, headers: NO_STORE });
   }
+  // a guest asked to stop (a new one on the list): the console's "asked to stop" follows
+  let optedOut = false;
   try {
     for (const s of statusesOf(payload))
       if (!(await whatsappDb.status(s.id, s.status, s.error)))
@@ -55,7 +57,8 @@ export async function POST(request: Request) {
           if (!(await galleryNoticesDb.status(s.id, s.status, s.error)))
             if (!(await albumNoticesDb.status(s.id, s.status, s.error)))
               await noticesDb.status(s.id, s.status, s.error);
-    for (const m of inboundOf(payload)) if (isStopRequest(m.text)) await whatsappDb.optOut(m.from, 'reply');
+    for (const m of inboundOf(payload))
+      if (isStopRequest(m.text) && (await whatsappDb.optOut(m.from, 'reply'))) optedOut = true;
   } catch (err) {
     // Meta retries a failed delivery for days: answer 500 so it comes back
     console.error('[whatsapp webhook]', err);
@@ -63,7 +66,8 @@ export async function POST(request: Request) {
   }
   // WhatsApp's notices come while messages go out: a good moment for the queue's retries (features/jobs)
   after(() => tick());
-  // the admin console's delivery numbers: one hint per notice, however many statuses it carried
-  if (statusesOf(payload).length) nudgeAfter('message');
+  // the admin console's delivery numbers and its opt-outs: one hint per notice, however many statuses
+  // it carried
+  if (statusesOf(payload).length || optedOut) nudgeAfter('message');
   return new Response('OK', { headers: NO_STORE });
 }

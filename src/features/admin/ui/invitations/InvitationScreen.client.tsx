@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, ExternalLink, Lock, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { Badge, Button, Card, DataTable, Hint, type DataTableColumn } from '@/components/app';
+import { AreaHelp, Badge, Button, Card, DataTable, Hint, type DataTableColumn } from '@/components/app';
 import type { Feature, Package } from '@/features/flags/features';
 import { useUi } from '@/lib/i18n/client';
 import type { InvitationDetail } from '../../server/core-db';
@@ -46,7 +46,7 @@ export function InvitationScreen({
   features: FeatureItem[] | null;
   templateName: string;
 }) {
-  const { t, fmt, number, date, dateTime, can, dir } = useAdminUi();
+  const { t, fmt, plural, number, date, dateTime, can, dir } = useAdminUi();
   const { t: app } = useUi();
   const I = t.invitations;
   const P = I.page;
@@ -236,10 +236,11 @@ export function InvitationScreen({
                   })}${inv.counts.gallery.enabled ? '' : ` · ${P.galleryPaused}`}`}
             </Row>
             <Row label={P.versions}>
-              {fmt(P.versionsLine, {
-                publishes: number(inv.counts.versions.publishes),
-                saves: number(inv.counts.versions.saves),
-              })}
+              {`${plural(P.versionsPublishes, inv.counts.versions.publishes, {
+                count: number(inv.counts.versions.publishes),
+              })} · ${plural(P.versionsSaves, inv.counts.versions.saves, {
+                count: number(inv.counts.versions.saves),
+              })}`}
             </Row>
             <Row label={P.visits}>
               {fmt(P.visitsLine, {
@@ -262,7 +263,24 @@ export function InvitationScreen({
 
       {features ? (
         <Card padding="md" className="mt-4 min-w-0" data-testid="admin-invitation-features">
-          <h2 className="text-[15px] font-bold">{F.title}</h2>
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-[15px] font-bold">{F.title}</h2>
+            {/* a phone has no tooltips: what the buttons do, and why they are off, are here too */}
+            <AreaHelp
+              label={t.kit.actionsHelpLabel}
+              title={t.kit.actionsHelpTitle}
+              intro={allowed ? undefined : F.noPermission}
+              footer={false}
+              className="-mt-1 -me-1"
+              items={[
+                { label: F.grant, text: F.grantHelp },
+                { label: F.revoke, text: F.revokeHelp },
+                ...(features.some((f) => f.why === 'unavailable' && !f.granted)
+                  ? [{ label: F.why.unavailable, text: F.unavailable }]
+                  : []),
+              ]}
+            />
+          </div>
           <p className="mb-3 text-[13px] text-muted">{F.intro}</p>
           <ScrollArea label={F.title} className="-mx-[18px]">
             <DataTable
@@ -295,7 +313,7 @@ export function InvitationScreen({
               })
             : ''
         }
-        confirmLabel={pending?.granted ? F.revoke : F.grant}
+        confirmLabel={pending?.granted ? F.revokeConfirm : F.grantConfirm}
         confirmHelp={pending?.granted ? F.revokeHelp : F.grantHelp}
         confirmVariant={pending?.granted ? 'danger' : 'primary'}
         errors={I.errors}

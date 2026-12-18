@@ -115,6 +115,8 @@ export const partnersHe = {
   },
   activity: 'נפתח דרך Badook Events',
   masked: 'פרטי הקשר מוסתרים לתפקיד שלך.',
+  /** an ⓘ's name (a tap opens it) */
+  explain: 'הסבר: {name}',
   definitions: {
     title: 'איך המספרים מחושבים',
     lines: [

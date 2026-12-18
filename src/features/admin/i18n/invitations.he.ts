@@ -63,6 +63,8 @@ export const invitationsHe = {
   } as Record<string, string>,
   page: {
     back: 'לכל ההזמנות',
+    notFound: 'ההזמנה לא נמצאה.',
+    notFoundBody: 'אולי הקישור ישן, או שההזמנה נמחקה.',
     openPublic: 'עמוד ההזמנה',
     openPublicHelp: 'פותח את ההזמנה כמו שהאורחים רואים אותה, בלשונית חדשה',
     notPublished: 'ההזמנה לא באוויר, אז אין לה עמוד פומבי.',
@@ -91,7 +93,8 @@ export const invitationsHe = {
     galleryOff: 'אין גלריה',
     galleryPaused: 'הגלריה כבויה',
     versions: 'גרסאות',
-    versionsLine: '{publishes} פרסומים · {saves} שמירות ביניים',
+    versionsPublishes: { one: 'פרסום אחד', other: '{count} פרסומים' },
+    versionsSaves: { one: 'שמירת ביניים אחת', other: '{count} שמירות ביניים' },
     visits: 'כניסות להזמנה',
     visitsLine: '{total} בסך הכול · {d30} ב־30 הימים האחרונים',
     kinds: { invitation: 'הזמנות', table: 'מספרי שולחן', gallery: 'קישורי גלריה' },
@@ -119,6 +122,9 @@ export const invitationsHe = {
     grant: 'פתיחה',
     grantHelp: 'פותח את היכולת להזמנה הזו מעבר לחבילה של הבעלים. נשמר ביומן הפעולות.',
     revoke: 'סגירה',
+    /** the dialog's buttons (its ✕ is "סגירה" too) */
+    grantConfirm: 'פתיחת היכולת',
+    revokeConfirm: 'סגירת היכולת',
     revokeHelp: 'מחזיר את היכולת למה שהחבילה נותנת. נשמר ביומן הפעולות.',
     noPermission: 'רק בעלים ואדמין יכולים לפתוח יכולות להזמנה.',
     unavailable: 'היכולת הזו לא מוצעת באתר כרגע, אז אין מה לפתוח.',

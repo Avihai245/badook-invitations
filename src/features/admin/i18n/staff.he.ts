@@ -36,6 +36,8 @@ export const staffHe = {
   changeHelp: 'משנה את התפקיד, וכך את מה שמותר לו בניהול.',
   remove: 'הסרה',
   removeHelp: 'מוציא אותו מהצוות: הוא לא ייכנס יותר לניהול.',
+  /** the ? card's line on a row's actions that are off (a phone has no tooltips) */
+  whyOff: 'כש"שינוי תפקיד" ו"הסרה" כבויים בשורה',
   why: {
     self: 'אי אפשר לשנות את התפקיד של עצמך.',
     env: 'מבעלי הפלטפורמה: משנים אותם בהגדרות השרת.',
@@ -105,6 +107,7 @@ export const staffHe = {
     invalid_note: 'ההערה ארוכה מדי.',
     invalid_reason: 'כתבו סיבה של 3 עד 200 תווים.',
     not_found: 'חבר הצוות לא נמצא.',
+    already_staff: 'המייל הזה כבר בצוות. כדי לשנות את התפקיד שלו, לחצו על "שינוי תפקיד" בשורה שלו.',
     forbidden: 'לתפקיד שלך אין הרשאה לנהל את התפקיד הזה.',
   } as Record<string, string>,
 };

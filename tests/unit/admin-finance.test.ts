@@ -13,6 +13,7 @@ import {
   paymentsFileName,
   splitVat,
   usdToIls,
+  withNoticeCosts,
   type FinanceOverviewRaw,
   type PaymentRow,
 } from '@/features/admin/finance/model';
@@ -26,6 +27,12 @@ vi.mock('server-only', () => ({}));
 const summary = vi.fn();
 vi.mock('@/features/admin/finance/server', () => ({ financeDb: { summary: (a: string) => summary(a) } }));
 vi.mock('@/lib/env', () => ({ serverEnv: () => ({ INVITES_USD_TO_ILS: 3.7 }) }));
+const noticeRows = vi.fn(
+  async (_since: string, _opts: unknown) => [] as { createdAt: string; priceUsd: number }[],
+);
+vi.mock('@/features/admin/server/notices', () => ({
+  noticeRows: (since: string, opts: unknown) => noticeRows(since, opts),
+}));
 
 const { financeSummary } = await import('@/features/admin/server/summaries/finance');
 
@@ -178,6 +185,25 @@ describe('the money worked out', () => {
     expect(v.credits[0]!.net).toBe(400 + 400 + 25 + 1 - 10 - 7);
     // nobody paid: no ARPU
     expect(financeView({ ...RAW, thisMonth: { ...RAW.thisMonth, customers: 0 } }, 3.7).kpis.arpu).toBeNull();
+  });
+});
+
+describe('the reminders and thank-yous the database function doesn’t count', () => {
+  it('add their cost to the month (Israel) they were queued in, and to this month’s', () => {
+    const raw = withNoticeCosts(RAW, [
+      { createdAt: '2026-09-14T09:00:00Z', priceUsd: 0.0353 },
+      // the 1st of September in Israel
+      { createdAt: '2026-08-31T21:30:00Z', priceUsd: 0.0353 },
+      { createdAt: '2026-08-10T09:00:00Z', priceUsd: 0.03 },
+      // before the 12 months: nowhere
+      { createdAt: '2025-01-10T09:00:00Z', priceUsd: 5 },
+    ]);
+    expect(raw.whatsappUsdMonth).toBeCloseTo(0.2471 + 0.0706, 6);
+    expect(raw.months.at(-1)!.whatsappUsd).toBeCloseTo(0.2471 + 0.0706, 6);
+    expect(raw.months.at(-2)!.whatsappUsd).toBeCloseTo(0.0353 + 0.03, 6);
+    expect(financeView(raw, 3.7).kpis.whatsappIls).toBe(usdToIls(0.2471 + 0.0706, 3.7));
+    // none: as the database said
+    expect(withNoticeCosts(RAW, [])).toBe(RAW);
   });
 });
 
@@ -335,7 +361,10 @@ describe('the overview’s money', () => {
     role,
     permissions: [],
   });
-  beforeEach(() => summary.mockReset());
+  beforeEach(() => {
+    summary.mockReset();
+    noticeRows.mockClear();
+  });
 
   it('this month and last, MRR, subscriptions and WhatsApp in shekels; null for a role without finance.view', async () => {
     summary.mockResolvedValue({
@@ -359,5 +388,29 @@ describe('the overview’s money', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await financeSummary(staff('owner'))).toBeNull();
     log.mockRestore();
+  });
+
+  it('WhatsApp with the reminders and thank-yous of this month (Israel), as on the cash-flow page', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-09-15T09:00:00Z'), toFake: ['Date'] });
+    summary.mockResolvedValue({
+      revenueMonth: 0,
+      revenuePrevMonth: 0,
+      mrr: 0,
+      activeSubscriptions: 0,
+      whatsappUsdMonth: 0.2471,
+    });
+    noticeRows.mockResolvedValueOnce([
+      { createdAt: '2026-09-14T09:00:00Z', priceUsd: 0.0353 },
+      // still August in Israel
+      { createdAt: '2026-08-31T20:30:00Z', priceUsd: 0.0353 },
+    ]);
+    expect((await financeSummary(staff('owner')))!.whatsappCostMonth).toBe(usdToIls(0.2471 + 0.0353, 3.7));
+    expect(noticeRows).toHaveBeenCalledWith('2026-08-31T00:00:00.000Z', { charged: true });
+    // they couldn't be read: the database's own (logged)
+    noticeRows.mockRejectedValueOnce(new Error('down'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await financeSummary(staff('owner')))!.whatsappCostMonth).toBe(usdToIls(0.2471, 3.7));
+    log.mockRestore();
+    vi.useRealTimers();
   });
 });

@@ -12,6 +12,13 @@ import { Fact, Notices, Timeline, Typed, type NoticeState } from './parts';
 import { useLegalAction, type AdminStrings } from './shared';
 
 const WITH_DIALOG: readonly ReportAction[] = ['hide', 'restore', 'remove', 'keep', 'dismiss', 'close'];
+
+/** The item's state in words — "Hidden (because of a report)"; a value without words as it is. */
+export function itemState(s: AdminStrings, status: string, reason: string | null): string {
+  const state = s.detail.itemStates[status] ?? status;
+  const why = reason ? (s.detail.itemReasons[reason] ?? reason) : '';
+  return why ? `${state} (${why})` : state;
+}
 const RESOLVED = ['actioned', 'dismissed', 'closed'];
 
 /**
@@ -157,9 +164,7 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
             <p className="mt-1 text-[14px]">
               {item.deleted
                 ? s.detail.itemDeleted
-                : fmt(s.detail.itemStatus, {
-                    status: `${item.status}${item.reason ? ` (${item.reason})` : ''}`,
-                  })}
+                : fmt(s.detail.itemStatus, { status: itemState(s, item.status, item.reason) })}
             </p>
           ) : (
             <p className="mt-1 text-[14px] text-muted">{s.detail.itemNone}</p>

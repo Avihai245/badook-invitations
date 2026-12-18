@@ -9,6 +9,7 @@ import {
   DataTable,
   Field,
   Hint,
+  InfoTip,
   Input,
   type BadgeVariant,
   type DataTableColumn,
@@ -97,20 +98,23 @@ function Kpis({ overview }: { overview: PartnersRaw }) {
   return <KpiGrid tiles={tiles} label={t.partners.title} />;
 }
 
-/** "Ronit Cohen (manager)", with the venue-owner note when the call didn't say. */
+/** "Ronit Cohen (manager)", with the venue-owner note when the call didn't say (an ⓘ: a tap opens it). */
 function OpenerName({ opener }: { opener: Pick<Opener, 'id' | 'name' | 'role' | 'via'> }) {
-  const { t } = useAdminUi();
+  const { t, fmt } = useAdminUi();
   const O = t.partners.openers;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
       <span className="font-medium">{opener.name ?? opener.id}</span>
       {opener.role ? <span className="text-muted">({opener.role})</span> : null}
       {opener.via === 'venue' ? (
-        <Hint text={O.viaVenueHelp}>
-          <span tabIndex={0} className="inline-flex">
-            <Badge variant="neutral">{O.viaVenue}</Badge>
-          </span>
-        </Hint>
+        <span className="inline-flex items-center">
+          <Badge variant="neutral">{O.viaVenue}</Badge>
+          <InfoTip
+            text={O.viaVenueHelp}
+            label={fmt(t.partners.explain, { name: O.viaVenue })}
+            testId="via-venue-info"
+          />
+        </span>
       ) : null}
     </span>
   );
@@ -170,12 +174,13 @@ function Openers({ overview }: { overview: PartnersRaw }) {
           />
         </ScrollRegion>
         {overview.accounts.unknownOpener > 0 ? (
-          <p className="mt-3 text-[12.5px] text-muted" data-testid="unknown-openers">
-            <Hint text={O.unknownHelp}>
-              <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-4">
-                {plural(O.unknown, overview.accounts.unknownOpener)}
-              </span>
-            </Hint>
+          <p className="mt-3 flex items-center text-[12.5px] text-muted" data-testid="unknown-openers">
+            {plural(O.unknown, overview.accounts.unknownOpener)}
+            <InfoTip
+              text={O.unknownHelp}
+              label={fmt(t.partners.explain, { name: plural(O.unknown, overview.accounts.unknownOpener) })}
+              testId="unknown-openers-info"
+            />
           </p>
         ) : null}
       </div>
@@ -328,7 +333,7 @@ function AccountsSearch({ query }: { query: string }) {
 }
 
 function AccountsList({ rows }: { rows: PartnerAccountRow[] }) {
-  const { t, date } = useAdminUi();
+  const { t, fmt, date } = useAdminUi();
   const f = useReportFormat();
   const A = t.partners.accounts;
   const person = (r: PartnerAccountRow) => (
@@ -347,11 +352,14 @@ function AccountsList({ rows }: { rows: PartnerAccountRow[] }) {
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge variant={r.paidPlan ? PLAN_BADGE[r.plan] : 'neutral'}>{t.partners.plans[r.plan]}</Badge>
       {r.userManaged ? (
-        <Hint text={A.selfManagedHelp}>
-          <span tabIndex={0} className="inline-flex">
-            <Badge variant="neutral">{A.selfManaged}</Badge>
-          </span>
-        </Hint>
+        <span className="inline-flex items-center">
+          <Badge variant="neutral">{A.selfManaged}</Badge>
+          <InfoTip
+            text={A.selfManagedHelp}
+            label={fmt(t.partners.explain, { name: A.selfManaged })}
+            testId="self-managed-info"
+          />
+        </span>
       ) : null}
     </span>
   );

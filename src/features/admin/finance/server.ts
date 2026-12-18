@@ -1,11 +1,14 @@
 import 'server-only';
 import { planPrices } from '@/features/billing/server/account';
 import { serverEnv } from '@/lib/env';
+import { israelDay } from '../messages/model';
 import { adminRpc } from '../server/db';
 import type { Staff } from '../server/gate';
+import { noticeRows } from '../server/notices';
 import { paymentsCsvLabels, type ExportDeps } from './api';
 import {
   financeView,
+  withNoticeCosts,
   PAYMENTS_PAGE_SIZE,
   type FinanceOverviewRaw,
   type FinanceView,
@@ -50,6 +53,13 @@ export const financeDb = {
     adminRpc<FinanceSummaryRaw>('admin_finance_summary', { p_actor: actor, p_prices: listPrices() }),
 };
 
+/** The first day of the month 11 months before this one (Israel), a day early (UTC). */
+function twelveMonthsSince(now: number): string {
+  const [y, m] = israelDay(now).split('-').map(Number) as [number, number];
+  const first = new Date(Date.UTC(y, m - 1 - 11, 1));
+  return new Date(first.getTime() - 86_400_000).toISOString();
+}
+
 export interface FinancePageData {
   view: FinanceView;
   payments: PaymentsPage & { page: number; pageSize: number };
@@ -62,12 +72,16 @@ export async function loadFinance(
   filters: PaymentFilters,
   page: number,
 ): Promise<FinancePageData> {
-  const [raw, payments] = await Promise.all([
+  const [raw, payments, notices] = await Promise.all([
     financeDb.overview(staff.userId),
     financeDb.payments(staff.userId, filters, PAYMENTS_PAGE_SIZE, (page - 1) * PAYMENTS_PAGE_SIZE),
+    // the reminders' and thank-yous' cost, which the database function doesn't count (its 12 months)
+    noticeRows(twelveMonthsSince(Date.now()), { charged: true }).catch(
+      (err) => (console.error('[admin] finance: the notices could not be read', err), []),
+    ),
   ]);
   return {
-    view: financeView(raw, serverEnv().INVITES_USD_TO_ILS),
+    view: financeView(withNoticeCosts(raw, notices), serverEnv().INVITES_USD_TO_ILS),
     payments: { ...payments, page, pageSize: PAYMENTS_PAGE_SIZE },
     filters,
   };

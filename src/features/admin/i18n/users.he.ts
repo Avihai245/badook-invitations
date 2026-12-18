@@ -139,6 +139,7 @@ export const usersHe = {
     auditEmpty: 'הצוות עוד לא עשה כלום בחשבון הזה.',
     auditAll: 'לכל היומן',
     notFound: 'המשתמש לא נמצא.',
+    notFoundBody: 'אולי הקישור ישן, או שהחשבון נמחק.',
   },
   actions: {
     actAs: 'כניסה לחשבון הלקוח',

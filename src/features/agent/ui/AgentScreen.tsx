@@ -45,7 +45,8 @@ function useVisibleHeight(ref: React.RefObject<HTMLElement | null>) {
     const el = ref.current;
     if (!view || !el) return;
     const fit = () => {
-      el.style.height = `${view.height}px`;
+      // from where the screen starts (below the remote-support bar while staff act as the host)
+      el.style.height = `${view.height - (el.getBoundingClientRect().top + window.scrollY)}px`;
       // the browser may have scrolled the page to bring the field into view: the screen is the page
       if (window.scrollY) window.scrollTo(0, 0);
     };

@@ -3,6 +3,7 @@
 import { Check, Lock, Minus, Pencil, UserMinus, UserPlus } from 'lucide-react';
 import { useId, useState } from 'react';
 import {
+  AreaHelp,
   Badge,
   Button,
   Card,
@@ -24,6 +25,9 @@ import { ScrollArea } from '../core/ScrollArea.client';
 import { TimeAgo } from '../core/TimeAgo.client';
 
 type State = 'active' | 'pending' | 'unconfirmed' | 'partner' | 'suspended';
+
+/** A member's note, at most (the server's limit too). */
+const NOTE_MAX = 200;
 
 /** Whether a member's account can use the console now, and if not, why. */
 export function memberState(m: StaffMember): State {
@@ -66,6 +70,8 @@ export function StaffScreen({ members }: { members: StaffMember[] }) {
   const roleId = useId();
 
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) && email.trim().length <= 254;
+  // (the counter turns red past it; the server refuses it too)
+  const noteOk = note.trim().length <= NOTE_MAX;
   const why = (m: StaffMember): string | null =>
     !allowed
       ? S.why.noPermission
@@ -219,8 +225,13 @@ export function StaffScreen({ members }: { members: StaffMember[] }) {
     </Field>
   );
   const noteField = (
-    <Field label={S.dialog.note} help={S.dialog.noteHelp} counter={{ value: note.trim().length, max: 200 }}>
-      <Input name="note" value={note} maxLength={220} onChange={(e) => setNote(e.target.value)} />
+    <Field
+      label={S.dialog.note}
+      help={S.dialog.noteHelp}
+      counter={{ value: note.trim().length, max: NOTE_MAX }}
+      error={noteOk ? undefined : S.errors.invalid_note}
+    >
+      <Input name="note" value={note} maxLength={NOTE_MAX + 20} onChange={(e) => setNote(e.target.value)} />
     </Field>
   );
   const current = dialog && dialog.kind !== 'add' ? dialog.member : null;
@@ -231,11 +242,37 @@ export function StaffScreen({ members }: { members: StaffMember[] }) {
         title={S.title}
         intro={S.intro}
         actions={
-          <Hint text={S.addHelp} disabledText={allowed ? null : S.why.noPermission}>
-            <Button icon={<UserPlus />} disabled={!allowed} onClick={openAdd} data-testid="admin-staff-add">
-              {S.add}
-            </Button>
-          </Hint>
+          <>
+            {/* a phone has no tooltips: what each action does, and why one is off, are here too */}
+            <AreaHelp
+              label={t.kit.actionsHelpLabel}
+              title={t.kit.actionsHelpTitle}
+              footer={false}
+              items={[
+                {
+                  icon: <UserPlus />,
+                  label: S.add,
+                  text: allowed ? S.addHelp : fmt(t.kit.offNow, { why: S.why.noPermission }),
+                },
+                { icon: <Pencil />, label: S.change, text: S.changeHelp },
+                { icon: <UserMinus />, label: S.remove, text: S.removeHelp },
+                {
+                  icon: <Lock />,
+                  label: S.whyOff,
+                  text: (allowed ? [S.why.self, S.why.env, S.why.rank] : [S.why.noPermission]).map((w) => (
+                    <span key={w} className="block">
+                      {w}
+                    </span>
+                  )),
+                },
+              ]}
+            />
+            <Hint text={S.addHelp} disabledText={allowed ? null : S.why.noPermission}>
+              <Button icon={<UserPlus />} disabled={!allowed} onClick={openAdd} data-testid="admin-staff-add">
+                {S.add}
+              </Button>
+            </Hint>
+          </>
         }
       />
       <p className="mb-3 text-[13px] text-muted tabular-nums">
@@ -323,7 +360,7 @@ export function StaffScreen({ members }: { members: StaffMember[] }) {
         testId="admin-staff-add-dialog"
         title={S.dialog.addTitle}
         description={S.dialog.addDescription}
-        valid={emailOk && manageable.includes(role)}
+        valid={emailOk && noteOk && manageable.includes(role)}
         summary={
           emailOk
             ? fmt(S.dialog.addSummary, {
@@ -338,7 +375,13 @@ export function StaffScreen({ members }: { members: StaffMember[] }) {
         errors={S.errors}
         success={fmt(S.dialog.added, { email: email.trim().toLowerCase() })}
         onConfirm={(reason) =>
-          adminCall('/api/admin/staff', { email: email.trim(), role, note: note.trim() || null, reason })
+          adminCall('/api/admin/staff', {
+            email: email.trim(),
+            role,
+            note: note.trim() || null,
+            reason,
+            mode: 'add',
+          })
         }
       >
         <Field label={S.dialog.email} required help={S.dialog.emailHelp}>
@@ -362,14 +405,20 @@ export function StaffScreen({ members }: { members: StaffMember[] }) {
         testId="admin-staff-change-dialog"
         title={current ? fmt(S.dialog.changeTitle, { email: current.email }) : ''}
         description={S.dialog.changeDescription}
-        valid={manageable.includes(role)}
+        valid={noteOk && manageable.includes(role)}
         summary={fmt(S.dialog.changeSummary, { role: t.roles[role], help: t.roleHelp[role] })}
         confirmLabel={S.dialog.changeConfirm}
         confirmHelp={S.dialog.changeConfirmHelp}
         errors={S.errors}
         success={current ? fmt(S.dialog.changed, { email: current.email }) : ''}
         onConfirm={(reason) =>
-          adminCall('/api/admin/staff', { email: current!.email, role, note: note.trim() || null, reason })
+          adminCall('/api/admin/staff', {
+            email: current!.email,
+            role,
+            note: note.trim() || null,
+            reason,
+            mode: 'change',
+          })
         }
       >
         {roleField}

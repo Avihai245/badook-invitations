@@ -2,7 +2,7 @@
 
 import { Ban, Coins, Gift, LogIn, Percent, RotateCcw, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Button, Card, Field, Hint, Input, Segmented } from '@/components/app';
+import { AreaHelp, Button, Card, Field, Hint, Input, Segmented } from '@/components/app';
 import { CREDIT_CAPS, STAFF_RANK } from '../../lists';
 import type { UserDetail } from '../../server/core-db';
 import { useAdminUi } from '../AdminUi.client';
@@ -13,16 +13,7 @@ import { adminCall } from '../core/post';
 type Dialog =
   'actAs' | 'credits' | 'gift' | 'ungift' | 'discount' | 'undiscount' | 'suspend' | 'restore' | null;
 
-/** One action's button: what it does on hover and focus, and why it can't be used when it can't. */
-function ActionButton({
-  label,
-  help,
-  why,
-  icon,
-  onClick,
-  variant = 'secondary',
-  testId,
-}: {
+interface ActionProps {
   label: string;
   help: string;
   /** why it's off (null: it's on) */
@@ -31,7 +22,13 @@ function ActionButton({
   onClick(): void;
   variant?: 'secondary' | 'danger';
   testId: string;
-}) {
+}
+
+/**
+ * One action's button: what it does on hover and focus, and why it can't be used when it can't (on a
+ * phone, the card's ? says both).
+ */
+function ActionButton({ label, help, why, icon, onClick, variant = 'secondary', testId }: ActionProps) {
   return (
     <Hint text={help} disabledText={why} className="w-full">
       <Button
@@ -103,82 +100,112 @@ export function UserActions({ user, self, today }: { user: UserDetail; self: boo
   const replacing =
     user.plan.plan !== 'free' && !user.plan.gift && !user.plan.running && user.plan.effective !== 'free';
 
+  const actions: (ActionProps & { key: string })[] = [
+    {
+      key: 'actAs',
+      label: u.actions.actAs,
+      help: u.actions.actAsHelp,
+      why: actAsWhy,
+      icon: <LogIn className="icon-dir" />,
+      onClick: () => setOpen('actAs'),
+      testId: 'admin-action-act-as',
+    },
+    {
+      key: 'credits',
+      label: u.actions.credits,
+      help: u.actions.creditsHelp,
+      why: can('users.credits') ? null : noPermission,
+      icon: <Coins />,
+      onClick: () => setOpen('credits'),
+      testId: 'admin-action-credits',
+    },
+    ...(user.plan.gift && user.plan.effective !== 'free'
+      ? [
+          {
+            key: 'ungift',
+            label: u.giftDialog.remove,
+            help: u.giftDialog.removeConfirmHelp,
+            why: can('users.plan') ? null : noPermission,
+            icon: <Undo2 />,
+            onClick: () => setOpen('ungift'),
+            testId: 'admin-action-ungift',
+          },
+        ]
+      : []),
+    {
+      key: 'gift',
+      label: u.actions.gift,
+      help: u.actions.giftHelp,
+      why: !can('users.plan') ? noPermission : user.plan.running ? u.giftDialog.subscribed : null,
+      icon: <Gift />,
+      onClick: () => setOpen('gift'),
+      testId: 'admin-action-gift',
+    },
+    {
+      key: 'discount',
+      label: u.actions.discount,
+      help: u.actions.discountHelp,
+      why: can('users.plan') ? null : noPermission,
+      icon: <Percent />,
+      onClick: () => setOpen('discount'),
+      testId: 'admin-action-discount',
+    },
+    ...(user.discount
+      ? [
+          {
+            key: 'undiscount',
+            label: u.discountDialog.remove,
+            help: u.discountDialog.removeConfirmHelp,
+            why: can('users.plan') ? null : noPermission,
+            icon: <Undo2 />,
+            onClick: () => setOpen('undiscount'),
+            testId: 'admin-action-undiscount',
+          },
+        ]
+      : []),
+    user.suspended
+      ? {
+          key: 'restore',
+          label: u.actions.restore,
+          help: u.actions.restoreHelp,
+          why: suspendWhy,
+          icon: <RotateCcw />,
+          onClick: () => setOpen('restore'),
+          testId: 'admin-action-restore',
+        }
+      : {
+          key: 'suspend',
+          label: u.actions.suspend,
+          help: u.actions.suspendHelp,
+          why: suspendWhy,
+          icon: <Ban />,
+          variant: 'danger' as const,
+          onClick: () => setOpen('suspend'),
+          testId: 'admin-action-suspend',
+        },
+  ];
+
   return (
     <Card padding="md" data-testid="admin-user-actions">
-      <h2 className="mb-3 text-[15px] font-bold">{u.actions.title}</h2>
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <h2 className="text-[15px] font-bold">{u.actions.title}</h2>
+        {/* a phone has no tooltips: what each action does, and why one is off, are here too */}
+        <AreaHelp
+          label={t.kit.actionsHelpLabel}
+          title={t.kit.actionsHelpTitle}
+          footer={false}
+          className="-mt-1 -me-1"
+          items={actions.map((a) => ({
+            icon: a.icon,
+            label: a.label,
+            text: a.why ? fmt(t.kit.offNow, { why: a.why }) : a.help,
+          }))}
+        />
+      </div>
       <div className="flex flex-col gap-2">
-        <ActionButton
-          label={u.actions.actAs}
-          help={u.actions.actAsHelp}
-          why={actAsWhy}
-          icon={<LogIn className="icon-dir" />}
-          onClick={() => setOpen('actAs')}
-          testId="admin-action-act-as"
-        />
-        <ActionButton
-          label={u.actions.credits}
-          help={u.actions.creditsHelp}
-          why={can('users.credits') ? null : noPermission}
-          icon={<Coins />}
-          onClick={() => setOpen('credits')}
-          testId="admin-action-credits"
-        />
-        {user.plan.gift && user.plan.effective !== 'free' ? (
-          <ActionButton
-            label={u.giftDialog.remove}
-            help={u.giftDialog.removeConfirmHelp}
-            why={can('users.plan') ? null : noPermission}
-            icon={<Undo2 />}
-            onClick={() => setOpen('ungift')}
-            testId="admin-action-ungift"
-          />
-        ) : null}
-        <ActionButton
-          label={u.actions.gift}
-          help={u.actions.giftHelp}
-          why={!can('users.plan') ? noPermission : user.plan.running ? u.giftDialog.subscribed : null}
-          icon={<Gift />}
-          onClick={() => setOpen('gift')}
-          testId="admin-action-gift"
-        />
-        <ActionButton
-          label={u.actions.discount}
-          help={u.actions.discountHelp}
-          why={can('users.plan') ? null : noPermission}
-          icon={<Percent />}
-          onClick={() => setOpen('discount')}
-          testId="admin-action-discount"
-        />
-        {user.discount ? (
-          <ActionButton
-            label={u.discountDialog.remove}
-            help={u.discountDialog.removeConfirmHelp}
-            why={can('users.plan') ? null : noPermission}
-            icon={<Undo2 />}
-            onClick={() => setOpen('undiscount')}
-            testId="admin-action-undiscount"
-          />
-        ) : null}
-        {user.suspended ? (
-          <ActionButton
-            label={u.actions.restore}
-            help={u.actions.restoreHelp}
-            why={suspendWhy}
-            icon={<RotateCcw />}
-            onClick={() => setOpen('restore')}
-            testId="admin-action-restore"
-          />
-        ) : (
-          <ActionButton
-            label={u.actions.suspend}
-            help={u.actions.suspendHelp}
-            why={suspendWhy}
-            icon={<Ban />}
-            variant="danger"
-            onClick={() => setOpen('suspend')}
-            testId="admin-action-suspend"
-          />
-        )}
+        {actions.map(({ key, ...action }) => (
+          <ActionButton key={key} {...action} />
+        ))}
       </div>
 
       <ActionDialog

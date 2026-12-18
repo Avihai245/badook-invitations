@@ -126,7 +126,7 @@ test.describe('the messages', () => {
       await expect(page.getByTestId('admin-messages')).toBeVisible();
       await audit(page, `messages-${lang}`);
       // another kind, the chart's table, every failure
-      await page.getByRole('radio', { name: lang === 'he' ? 'מספרי שולחן' : 'Table numbers' }).click();
+      await page.getByTestId('messages-kind').selectOption('table');
       await page.locator('#daily summary').click();
       const more = page.getByTestId('failures-more');
       if (await more.count()) await more.click();

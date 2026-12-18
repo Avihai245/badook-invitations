@@ -27,6 +27,8 @@ export function actionDeps(staff: Staff): ActionDeps {
     feature: coreDb.feature,
     staffSet: coreDb.staffChange,
     staffRemove: coreDb.staffDrop,
+    staffMember: async (actor, email) =>
+      (await adminDb.staffList(actor)).find((m) => m.email === email) ?? null,
     async renameChannel() {
       await rotateAdminChannel(staff);
     },

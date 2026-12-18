@@ -193,7 +193,7 @@ export function SupportInbox({
           <>
             <InboxTable items={list.items} />
             <ul
-              className="flex flex-col gap-3 lg:hidden"
+              className="flex flex-col gap-3 xl:hidden"
               aria-label={s.list.caption}
               data-testid="inbox-cards"
             >
@@ -348,7 +348,9 @@ function InboxTable({ items }: { items: AdminTicketItem[] }) {
   const s = t.support;
   const router = useRouter();
   return (
-    <div className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-sm lg:block">
+    // seven columns fit from 1280px (the cards below it); the long ones share what's left and cut
+    // their text (max-w-0 lets a column keep its share instead of growing to its longest text)
+    <div className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-sm xl:block">
       <table className="w-full border-collapse text-[13.5px]" data-testid="inbox-table">
         <caption className="sr-only">{s.list.caption}</caption>
         <thead>
@@ -385,7 +387,7 @@ function InboxTable({ items }: { items: AdminTicketItem[] }) {
                 }}
                 className="cursor-pointer transition-colors hover:bg-row-hover has-[:focus-visible]:bg-row-hover"
               >
-                <td className="max-w-[340px] border-b border-line px-3 py-3 align-middle">
+                <td className="w-[34%] max-w-0 border-b border-line px-3 py-3 align-middle">
                   <Link href={href} className="block truncate font-semibold text-ink hover:underline">
                     <bdi>{item.subject}</bdi>
                   </Link>
@@ -393,19 +395,19 @@ function InboxTable({ items }: { items: AdminTicketItem[] }) {
                     {fmt(s.list.number, { n: item.number })} · {s.sources[item.source]}
                   </span>
                 </td>
-                <td className="max-w-[220px] border-b border-line px-3 py-3 align-middle">
+                <td className="w-[24%] max-w-0 border-b border-line px-3 py-3 align-middle">
                   <Customer item={item} />
                 </td>
                 <td className="border-b border-line px-3 py-3 align-middle whitespace-nowrap">
                   {s.categories[item.category]}
                 </td>
-                <td className="max-w-[180px] border-b border-line px-3 py-3 align-middle">
+                <td className="w-[16%] max-w-0 border-b border-line px-3 py-3 align-middle">
                   {item.assignee ? (
                     <span dir="ltr" className="block truncate text-start">
                       {item.assignee.email}
                     </span>
                   ) : (
-                    <span className="text-muted">{s.list.unassigned}</span>
+                    <span className="block truncate text-muted">{s.list.unassigned}</span>
                   )}
                 </td>
                 <td className="border-b border-line px-3 py-3 align-middle">

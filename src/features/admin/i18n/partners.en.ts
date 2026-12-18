@@ -120,6 +120,7 @@ export const partnersEn: typeof partnersHe = {
   },
   activity: 'Opened through Badook Events',
   masked: 'Contact details are hidden for your role.',
+  explain: 'Explanation: {name}',
   definitions: {
     title: 'How the numbers are counted',
     lines: [

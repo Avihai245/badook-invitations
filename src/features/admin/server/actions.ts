@@ -70,6 +70,8 @@ export interface ActionDeps {
     reason: string,
   ): Promise<StaffMember>;
   staffRemove(actor: string, email: string, reason: string): Promise<boolean>;
+  /** a member of the staff now (null: not on it, or removed) */
+  staffMember(actor: string, email: string): Promise<StaffMember | null>;
   /** a new name for the console's live channel (owners) */
   renameChannel(): Promise<void>;
   /** tells the console's open pages, after the answer */
@@ -226,19 +228,29 @@ const StaffSetSchema = z.strictObject({
   role: z.enum(STAFF_ROLES),
   note: z.string().trim().max(200).nullable().optional(),
   reason: Reason,
+  /** what the dialog meant: a new member, or another role for one on the staff (absent: either) */
+  mode: z.enum(['add', 'change']).optional(),
 });
 
 /**
- * POST /api/admin/staff { email, role, note, reason } — adds a member or changes their role (who may
- * open the console and do what: a reason, like every change of access).
+ * POST /api/admin/staff { email, role, note, reason, mode } — adds a member or changes their role (who
+ * may open the console and do what: a reason, like every change of access). The database does both
+ * alike, so the mode is checked here: an add for someone already on the staff would change their role
+ * and wipe their note (409 already_staff), a change for someone removed meanwhile would bring them
+ * back (404).
  */
 export async function setStaff(staff: ActionStaff, raw: unknown, deps: ActionDeps): Promise<ApiResult> {
   const parsed = StaffSetSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error);
-  const { email, role, note, reason } = parsed.data;
+  const { email, role, note, reason, mode } = parsed.data;
   // (the database decides; this only answers early)
   if (!manageableRoles(staff.role).includes(role)) return fail(403, 'forbidden');
   if (email === staff.email) return fail(409, 'self');
+  if (mode) {
+    const member = await deps.staffMember(staff.userId, email);
+    if (mode === 'add' && member) return fail(409, 'already_staff');
+    if (mode === 'change' && !member) return notFound;
+  }
   const member = await deps.staffSet(staff.userId, email, role, note || null, reason);
   deps.nudge('staff');
   return ok({ ok: true, member });

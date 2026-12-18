@@ -173,6 +173,29 @@ export interface FinanceView {
   usdRate: number;
 }
 
+/**
+ * The database's WhatsApp cost with what it doesn't count added (the reminders and thank-yous of
+ * whatsapp_notices and album_notices, admin/server/notices.ts): each message Meta charges for, in the
+ * month (Israel) it was queued — as admin_finance_overview counts its own.
+ */
+export function withNoticeCosts(
+  raw: FinanceOverviewRaw,
+  notices: readonly { createdAt: string; priceUsd: number }[],
+): FinanceOverviewRaw {
+  const byMonth = new Map<string, number>();
+  const monthOf = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' });
+  for (const n of notices) {
+    const month = monthOf.format(new Date(n.createdAt)).slice(0, 7);
+    byMonth.set(month, (byMonth.get(month) ?? 0) + n.priceUsd);
+  }
+  if (!byMonth.size) return raw;
+  return {
+    ...raw,
+    months: raw.months.map((m) => ({ ...m, whatsappUsd: m.whatsappUsd + (byMonth.get(m.month) ?? 0) })),
+    whatsappUsdMonth: raw.whatsappUsdMonth + (byMonth.get(raw.month) ?? 0),
+  };
+}
+
 /** The cash-flow screen's numbers from the database's sums, the dollar rate and VAT. */
 export function financeView(raw: FinanceOverviewRaw, usdRate: number): FinanceView {
   const { net: incomeNet, vat: incomeVat } = splitVat(raw.thisMonth.total);
