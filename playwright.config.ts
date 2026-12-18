@@ -102,6 +102,8 @@ export default defineConfig({
             SUPABASE_SECRET_KEY: 'local-secret',
             // WhatsApp: the stand-in above; these two accounts send without buying credits
             INVITES_WHATSAPP_TOKEN: 'e2e-whatsapp-token',
+            // the end-to-end checks name their own templates (the variables, not the code's names)
+            INVITES_WHATSAPP_TEMPLATES_FROM_ENV: 'on',
             INVITES_WHATSAPP_PHONE_NUMBER_ID: '100000000000001',
             INVITES_WHATSAPP_API_BASE: `http://127.0.0.1:${whatsappPort}`,
             INVITES_WHATSAPP_APP_SECRET: 'e2e-whatsapp-app-secret',

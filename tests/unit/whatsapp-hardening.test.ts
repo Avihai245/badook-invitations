@@ -43,6 +43,7 @@ describe('a stage that can no longer run', () => {
 
 describe('the templates with the answer buttons', () => {
   it('are known by their names (…_v2), whatever else is set', async () => {
+    vi.stubEnv('INVITES_WHATSAPP_TEMPLATES_FROM_ENV', 'on');
     vi.stubEnv('INVITES_WHATSAPP_TEMPLATE', 'badook_invitation');
     vi.stubEnv('INVITES_WHATSAPP_REMINDER_TEMPLATE', 'badook_rsvp_reminder_v2');
     vi.stubEnv('INVITES_WHATSAPP_RSVP_BUTTONS', 'off');
@@ -112,6 +113,7 @@ describe('the invitation without the picture (badook_invitation_text_v2)', () =>
   });
 
   it('sends the answer buttons and no picture; the picture template keeps its picture', async () => {
+    vi.stubEnv('INVITES_WHATSAPP_TEMPLATES_FROM_ENV', 'on');
     vi.stubEnv('INVITES_WHATSAPP_TEMPLATE', 'badook_invitation_text_v2');
     const a = await import('@/features/whatsapp/sender');
     expect(a.buttonKinds()).toContain('invitation');

@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { WHATSAPP_TEMPLATES } from './whatsapp-templates';
 
 const flag = (fallback: boolean) =>
   z
@@ -163,6 +164,9 @@ const ServerEnvSchema = z.object({
   // and the invitation the event's picture: on together with the templates that have them
   // (badook_invitation_v2, badook_rsvp_reminder_v2 — docs/whatsapp-setup.md §19)
   INVITES_WHATSAPP_RSVP_BUTTONS: flag(false),
+  // the templates' names come from the code (lib/whatsapp-templates.ts); on: from the per-message
+  // variables below instead (an override for an emergency, and the end-to-end tests' own names)
+  INVITES_WHATSAPP_TEMPLATES_FROM_ENV: flag(false),
   INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().trim().default(''),
   // the Messaging account that pays for the sends, when the number carries more than one (a partner's too)
   INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID: z.string().trim().regex(/^\d*$/).default(''),
@@ -277,12 +281,17 @@ export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 
 let cached: ServerEnv | undefined;
 
+/** The WhatsApp templates' names as the code has them (unless the override says the variables). */
+export function withCodeTemplates(env: ServerEnv): ServerEnv {
+  return env.INVITES_WHATSAPP_TEMPLATES_FROM_ENV ? env : { ...env, ...WHATSAPP_TEMPLATES };
+}
+
 export function serverEnv(): ServerEnv {
   if (!cached) {
     const blankToUndefined = Object.fromEntries(
       Object.entries(process.env).map(([k, v]) => [k, v === '' ? undefined : v]),
     );
-    cached = ServerEnvSchema.parse(blankToUndefined);
+    cached = withCodeTemplates(ServerEnvSchema.parse(blankToUndefined));
   }
   return cached;
 }

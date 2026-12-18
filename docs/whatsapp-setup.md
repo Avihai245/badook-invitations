@@ -676,3 +676,26 @@ Meta לא מקבלת גוף הודעה שמתחיל או מסתיים במשתנ
 - **חזרה לאחור:** revert של הקומיט, `alter table whatsapp_stages drop constraint whatsapp_stages_message_audience`, ולהריץ מחדש את ההגדרות הקודמות של `whatsapp_scheduled_claim` (מ־`20261218000100_whatsapp_scheduled_sends.sql`) ושל `whatsapp_inbound_record` (מ־`20261217000300_whatsapp_delivery.sql`), כי הקוד הישן לא קורא ל־`whatsapp_scheduled_expire` ול־`whatsapp_inbound_done`. שאר הפונקציות תואמות לאחור (פרמטרים חדשים עם ברירת מחדל).
 
 - **הזמנה בלי תמונה (`badook_invitation_text_v2`):** אותו נוסח, אותו קישור אישי ואותם שלושה כפתורים, בלי תמונה בראש ההודעה. מפעילים בהגדרת `INVITES_WHATSAPP_TEMPLATE=badook_invitation_text_v2`: השליחה לא מצרפת תמונה (`invitationPicture` ב־sender.ts) והתצוגה המקדימה לא מציגה אותה. חזרה להזמנה עם התמונה: `badook_invitation_v2`.
+
+## 23. שמות הטמפלטים בקוד (`src/lib/whatsapp-templates.ts`)
+
+שם הטמפלט של כל הודעה נקבע בקוד, ליד הקוד שממלא אותו, ולא במשתני Amplify:
+
+| הודעה | טמפלט |
+|---|---|
+| הזמנה ראשונה | `badook_invitation_text_v2` (בלי תמונה, קישור אישי ושלושה כפתורים) |
+| תזכורת לאישור הגעה | `badook_rsvp_reminder_v2` |
+| תזכורת לפני האירוע | `badook_event_reminder_v2` |
+| עדכון פרטי האירוע | `badook_event_update_v2` |
+| תודה | `badook_thanks_v2` |
+| תודה עם אלבום | `badook_album_v2` |
+| מספר שולחן | `badook_table_v2` |
+| קישור לגלריה | `badook_gallery_v2` |
+| התראה למארח | `badook_host_alert_v2` |
+| דוח מסירה | `badook_delivery_report` |
+
+- `serverEnv()` מחזיר את השמות האלה גם כשמשתני השמות הישנים מוגדרים (`INVITES_WHATSAPP_TEMPLATE`, `…_REMINDER_TEMPLATE`, `…_EVENT_TEMPLATE`, `…_UPDATE_TEMPLATE`, `…_THANKS_TEMPLATE`, `…_ALBUM_TEMPLATE`, `…_TABLE_TEMPLATE`, `…_GALLERY_TEMPLATE`, `…_HOST_ALERT_TEMPLATE`, `…_DELIVERY_TEMPLATE`, וגם `INVITES_WHATSAPP_RSVP_BUTTONS`): אפשר למחוק אותם מ-Amplify.
+- עקיפה לשעת חירום: `INVITES_WHATSAPP_TEMPLATES_FROM_ENV=on` — השמות נקראים שוב מהמשתנים (כך גם בדיקות הקצה, playwright.config.ts).
+- החלפת טמפלט: משנים את השם בקובץ; `tests/unit/whatsapp-templates.test.ts` בודק שכל שם הוא טמפלט שהמערכת מגישה ל-Meta, בצורה שהקוד ממלא.
+- נשארים ב-Amplify: הטוקן, מזהה המספר, חשבון ההודעות, הסודות והשפות (`INVITES_WHATSAPP_TEMPLATE_LANGS`).
+- חזרה אחורה: revert לקומיט, או העקיפה למעלה.

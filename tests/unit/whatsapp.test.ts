@@ -6,6 +6,8 @@ vi.mock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc: vi.fn() }) })
 
 beforeAll(() => {
   vi.stubEnv('INVITES_WHATSAPP_TOKEN', 'test-token');
+  // the client's own checks name their template (the variable, not the code's names)
+  vi.stubEnv('INVITES_WHATSAPP_TEMPLATES_FROM_ENV', 'on');
   vi.stubEnv('INVITES_WHATSAPP_PHONE_NUMBER_ID', '1234567890');
   vi.stubEnv('INVITES_WHATSAPP_API_BASE', 'https://wa.test');
 });
