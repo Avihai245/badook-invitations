@@ -24,6 +24,7 @@ import {
   clearDraft,
   parseWhole,
   planInit,
+  readAnswers,
   readDraft,
   saveAnswers,
   saveDraft,
@@ -153,16 +154,37 @@ export function StartWizard({
   });
 
   /** On to the designs: the button shows it's on its way, and a navigation that never lands (seen on a
-   *  busy server) is made a full page load, so the host is never left on a button that did nothing. */
+   *  busy server) is made a full page load, so the host is never left on a button that did nothing. Once
+   *  the address has left this screen the navigation landed: a Back to it later (within the 8 seconds
+   *  too) is the host's own, and the screen stays. */
+  const fallback = useRef<number | null>(null);
+  const stopFallback = () => {
+    if (fallback.current !== null) window.clearInterval(fallback.current);
+    fallback.current = null;
+  };
+  useEffect(() => stopFallback, []);
   function toGallery(eventType: string) {
     const href = `/app/invitations/new?gallery=1&type=${eventType}`;
     const from = window.location.href;
+    const since = Date.now();
     setBusy(true);
     router.push(href);
-    window.setTimeout(() => {
-      if (window.location.href === from) window.location.assign(href);
-    }, 8000);
+    stopFallback();
+    fallback.current = window.setInterval(() => {
+      if (window.location.href !== from) return stopFallback();
+      if (Date.now() - since < 8000) return;
+      stopFallback();
+      window.location.assign(href);
+    }, 150);
   }
+  // Back from the gallery and corrected: the gallery (Forward, or the button again) carries the
+  // corrections, not the answers it was first given
+  useEffect(() => {
+    if (!type || !tools.includes('invite') || !detailsValid || !readAnswers()) return;
+    saveAnswers(answers());
+    // answers() reads exactly these
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, tools, names, date, guests, budget, detailsValid]);
 
   async function finish() {
     const a = answers();

@@ -199,3 +199,41 @@ test('a new host who wants a digital invitation goes on to the designs, with onl
   const answers = await page.evaluate(() => JSON.parse(sessionStorage.getItem('badook:start') ?? '{}'));
   expect(answers.tools).toEqual(['invite']);
 });
+
+// s17-n0: Back from the designs within a few seconds of "let's go" leaves the host on the wizard — the
+// fallback that makes a stuck move a full load stops once the move landed — and the corrections made
+// there are what the designs get
+test('Back from the designs right away stays on the wizard, and its corrections go on', async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = `start-back-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  await page.goto('/signup');
+  await page.fill('input[name=email]', email);
+  await page.fill('input[name=password]', 'a-good-password');
+  await page.click('form:has(input[name=password]) button[type=submit]');
+  await page.waitForURL(/\/app\/invitations$/);
+  await open(page, '/app/invitations/new');
+  const wizard = page.getByTestId('start-wizard');
+  await wizard.locator('[data-type="wedding"]').click();
+  await wizard.getByRole('button', { name: 'המשך' }).click();
+  await expect(wizard.getByRole('heading', { name: 'ספרו לנו קצת' })).toBeVisible();
+  await wizard.getByLabel('שם 1').fill('רון');
+  await wizard.getByLabel('שם 2').fill('דנה');
+  await wizard.getByLabel('תאריך האירוע').fill(inDays(60));
+  await wizard.getByRole('button', { name: 'יוצאים לדרך' }).click();
+  await page.waitForURL(/\/app\/invitations\/new\?gallery=1&type=wedding/, { waitUntil: 'commit' });
+  const pressed = Date.now();
+
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(page).toHaveURL(/[?&]step=3/);
+  await expect(wizard.getByRole('heading', { name: 'ספרו לנו קצת' })).toBeVisible();
+  await expect(wizard.getByLabel('שם 1')).toHaveValue('רון');
+  await wizard.getByLabel('שם 1').fill('רוני');
+  await wizard.getByLabel('תאריך האירוע').fill(inDays(90));
+
+  // past the 8 seconds of the fallback: still here, with what was typed
+  await page.waitForTimeout(Math.max(0, pressed + 9_500 - Date.now()));
+  await expect(page).toHaveURL(/[?&]step=3/);
+  await expect(wizard.getByLabel('שם 1')).toHaveValue('רוני');
+  const answers = await page.evaluate(() => JSON.parse(sessionStorage.getItem('badook:start') ?? '{}'));
+  expect([answers.names?.primary, answers.date]).toEqual(['רוני', inDays(90)]);
+});
