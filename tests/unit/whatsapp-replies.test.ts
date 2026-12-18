@@ -58,7 +58,17 @@ describe('what guests send', () => {
   it('reads a typed message, a tapped template button and an interactive reply', async () => {
     const { inboundOf } = await import('@/features/whatsapp/cloud-api');
     expect(inboundOf(hook({ id: 'w1', from: '972501234567', type: 'text', text: { body: 'שלום' } }))).toEqual(
-      [{ id: 'w1', from: '+972501234567', text: 'שלום', kind: 'text', payload: null, context: null }],
+      [
+        {
+          id: 'w1',
+          from: '+972501234567',
+          text: 'שלום',
+          kind: 'text',
+          payload: null,
+          context: null,
+          at: null,
+        },
+      ],
     );
     const [b] = inboundOf(
       hook({
@@ -66,10 +76,12 @@ describe('what guests send', () => {
         from: '972501234567',
         type: 'button',
         context: { id: 'wamid.SENT' },
+        timestamp: '1797480000',
         button: { text: 'כן, אגיע', payload: `rsvp:yes:${TOKEN}` },
       }),
     );
     expect(b).toMatchObject({
+      at: new Date(1797480000 * 1000).toISOString(),
       kind: 'button',
       text: 'כן, אגיע',
       payload: `rsvp:yes:${TOKEN}`,
@@ -221,7 +233,23 @@ describe('handling a guest’s message', () => {
       .filter((c) => c.fn === 'whatsapp_inbound_done')
       .map((c) => (c.args as { p_wa_id: string }).p_wa_id);
     expect(done).toEqual(['b']);
+    // let go at once, so Meta's next delivery of it is handled
+    const released = s.calls
+      .filter((c) => c.fn === 'whatsapp_inbound_release')
+      .map((c) => (c.args as { p_wa_id: string }).p_wa_id);
+    expect(released).toEqual(['a']);
     spy.mockRestore();
+  });
+
+  it('an old tap delivered again after a newer answer is left be: no message, no note to the host', async () => {
+    const s = await setup({
+      button: { ok: true, stale: true, answer: 'yes', attending: false, count: null, replaced: false },
+    });
+    const at = new Date(Date.now() - 86_400_000).toISOString();
+    await s.run([msg({ kind: 'button', payload: `rsvp:yes:${TOKEN}`, at })]);
+    expect(s.calls.find((c) => c.fn === 'whatsapp_rsvp_button')?.args).toMatchObject({ p_at: at });
+    expect(s.sent).toHaveLength(0);
+    expect(s.deps.notify).not.toHaveBeenCalled();
   });
 
   it('a tap whose invitation no longer takes answers is told so, not left in silence', async () => {
@@ -521,5 +549,74 @@ describe('manual sends set for later', () => {
     const mail = (email.mock.calls[0] as unknown as [{ text: string }])[0];
     expect(mail.text).toContain('חסרו קרדיטים');
     expect(mail.text).toContain('https://x.test/app/invitations/i1/guests/whatsapp');
+  });
+
+  it('one for before the event that waited out Shabbat past its start isn’t sent (nor charged)', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const { runScheduledSends } = await import('@/features/whatsapp/scheduled-sends');
+    const started = {
+      ...FIXTURES['wedding-he-en'],
+      event: {
+        ...FIXTURES['wedding-he-en'].event,
+        date: new Date(Date.now() - 3_600_000).toISOString().slice(0, 10),
+        startTime: '00:00',
+      },
+    };
+    const c = {
+      id: 'a',
+      invitationId: 'i1',
+      ownerId: 'u1',
+      ownerEmail: null,
+      kind: 'event_reminder',
+      guestIds: ['g1'],
+      resend: false,
+      sendAt: '',
+      document: started,
+    };
+    const send = vi.fn();
+    const done = vi.fn(async () => null);
+    await runScheduledSends({
+      claim: async () => [c] as never[],
+      send,
+      done,
+      email: vi.fn(),
+      base: 'https://x.test',
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledWith('a', 'failed', { code: 'event_started' });
+  });
+
+  it('one stuck going isn’t reported as "not sent" (some of it may have gone)', async () => {
+    const { runScheduledSends } = await import('@/features/whatsapp/scheduled-sends');
+    const email = vi.fn(async () => undefined);
+    // the database returns only the late ones to tell (whatsapp_scheduled_expire)
+    await runScheduledSends({
+      claim: async () => [],
+      expire: async () => [],
+      send: vi.fn(),
+      done: vi.fn(),
+      email,
+      base: 'https://x.test',
+    });
+    expect(email).not.toHaveBeenCalled();
+  });
+});
+
+describe('statuses kept for later', () => {
+  it('only a failure is kept', async () => {
+    vi.resetModules();
+    const rpc = vi.fn(async () => ({ data: null, error: null }));
+    vi.doMock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc }) }));
+    const { keepOrphan } = await import('@/features/whatsapp/statuses');
+    await keepOrphan('w1', 'sent', null);
+    await keepOrphan('w2', 'read', null);
+    expect(rpc).not.toHaveBeenCalled();
+    await keepOrphan('w3', 'failed', '131026');
+    expect(rpc).toHaveBeenCalledWith('whatsapp_status_orphan_add', {
+      p_wa_id: 'w3',
+      p_status: 'failed',
+      p_error: '131026',
+    });
+    vi.doUnmock('@/lib/supabase/server');
   });
 });

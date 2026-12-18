@@ -38,7 +38,7 @@ begin
   for i in 1..3 loop
     l := p_at at time zone tz;
     d := extract(isodow from l)::int;
-    if tz = 'Asia/Jerusalem' and ((d = 5 and l::time >= time '16:00') or (d = 6 and l::time < time '20:00')) then
+    if tz in ('Asia/Jerusalem', 'Israel', 'Asia/Tel_Aviv') and ((d = 5 and l::time >= time '16:00') or (d = 6 and l::time < time '20:00')) then
       -- Shabbat: Saturday evening, after it ends
       p_at := ((date_trunc('day', l) + case when d = 5 then interval '1 day' else interval '0' end)
                + time '20:30') at time zone tz;
@@ -206,12 +206,16 @@ begin
     update public.whatsapp_messages set status = 'failed', error = 'not_needed', next_attempt_at = null
     where id = v_msg;
     perform public.whatsapp_refund(v_msg);
-    update public.invitation_guests set send_status = 'failed' where id = v_guest and send_status = 'queued';
+    -- they have it (they opened it, or answered): not "not reached"
+    update public.invitation_guests set send_status = 'sent', send_error = null
+    where id = v_guest and send_status in ('queued', 'failed');
   end loop;
-  -- a try a day later that falls at night or on Shabbat: when it's over
+  -- a try a day later, or a sequence's message still going, that falls at night or on Shabbat: when
+  -- it's over
   for v_msg, v_inv in
     select m.id, m.invitation_id from public.whatsapp_messages m
-    where (p_id is null or m.invitation_id = p_id) and m.status = 'queued' and m.limit_retry_at is not null
+    where (p_id is null or m.invitation_id = p_id) and m.status = 'queued'
+      and (m.limit_retry_at is not null or m.stage_id is not null)
       and (m.next_attempt_at is null or m.next_attempt_at <= now())
     for update skip locked
   loop
@@ -298,20 +302,23 @@ begin
       and (n.next_attempt_at is null or n.next_attempt_at <= now())
       and (
         exists (select 1 from public.whatsapp_messages m where m.guest_id = n.guest_id
-                and m.status in ('sent', 'delivered', 'read') and m.created_at > now() - interval '60 hours')
+                and m.status in ('sent', 'delivered', 'read')
+                and greatest(m.created_at, m.claimed_at) > now() - interval '60 hours')
         or exists (select 1 from public.whatsapp_notices o where o.guest_id = n.guest_id and o.id <> n.id
                 and o.template = 'reminder' and o.status in ('sent', 'delivered', 'read')
-                and o.created_at > now() - interval '60 hours'))
+                and greatest(o.created_at, o.claimed_at) > now() - interval '60 hours'))
     for update of n skip locked
   loop
     update public.whatsapp_notices set status = 'skipped', error = 'spacing', next_attempt_at = null
     where id = v_msg;
     perform public.whatsapp_notice_refund(v_msg);
   end loop;
-  -- a try a day later (or a sequence's message) that falls at night or on Shabbat: when it's over
+  -- a try a day later, or a sequence's message still going, that falls at night or on Shabbat: when
+  -- it's over
   for v_msg, v_inv in
     select n.id, n.invitation_id from public.whatsapp_notices n
-    where (p_id is null or n.invitation_id = p_id) and n.status = 'queued' and n.limit_retry_at is not null
+    where (p_id is null or n.invitation_id = p_id) and n.status = 'queued'
+      and (n.limit_retry_at is not null or n.stage_id is not null)
       and (n.next_attempt_at is null or n.next_attempt_at <= now())
     for update skip locked
   loop
@@ -386,6 +393,8 @@ declare
   v_balance int;
   v_skipped jsonb := '{}'::jsonb;
   v_ids jsonb;
+  v_guests uuid[];
+  v_phones text[];
 begin
   if not exists (select 1 from public.invitations where id = p_id and owner_id = p_owner) then
     return null;
@@ -395,7 +404,9 @@ begin
   end if;
   perform public.account_get(p_owner);
   perform 1 from public.invitation_guests where invitation_id = p_id and id = any(p_guest_ids) for update;
-  select count(*) filter (where c.reason is null),
+  -- worked out once: the guests charged are the guests queued
+  select coalesce(array_agg(c.guest_id) filter (where c.reason is null), '{}'),
+         coalesce(array_agg(c.phone) filter (where c.reason is null), '{}'),
          case when count(*) filter (where c.reason is not null) = 0 then '{}'::jsonb
               else jsonb_build_object('skipped', jsonb_build_object(
                 'noPhone', count(*) filter (where c.reason = 'noPhone'),
@@ -403,8 +414,9 @@ begin
                 'optedOut', count(*) filter (where c.reason = 'optedOut'),
                 'audience', count(*) filter (where c.reason = 'audience'),
                 'queued', count(*) filter (where c.reason = 'queued'))) end
-  into n, v_skipped
+  into v_guests, v_phones, v_skipped
   from public.whatsapp_notice_candidates(p_id, p_guest_ids, p_template, p_stage_id, p_audience) c;
+  n := cardinality(v_guests);
   if n = 0 then
     return jsonb_build_object('ok', false, 'code', 'nobody') || v_skipped;
   end if;
@@ -421,9 +433,8 @@ begin
   with ins as (
     insert into public.whatsapp_notices
       (invitation_id, guest_id, owner_id, stage_id, template, audience, status, to_phone, price_usd)
-    select p_id, c.guest_id, p_owner, p_stage_id, p_template, p_audience, 'queued', c.phone, p_price_usd
-    from public.whatsapp_notice_candidates(p_id, p_guest_ids, p_template, p_stage_id, p_audience) c
-    where c.reason is null
+    select p_id, x.guest_id, p_owner, p_stage_id, p_template, p_audience, 'queued', x.phone, p_price_usd
+    from unnest(v_guests, v_phones) as x(guest_id, phone)
     returning id
   )
   select coalesce(jsonb_agg(id), '[]'::jsonb) into v_ids from ins;
@@ -582,6 +593,7 @@ begin
       v_status := 'failed';
       v_outcome := jsonb_build_object('ok', false, 'code', 'not_published');
     elsif (v_result->>'ok')::boolean or v_result->>'code' = 'nobody' then
+      v_result := v_result - 'ids';
       -- the stage's own messages went: it ran (its extra invitations say how they went, and the host
       -- hears when they couldn't go)
       v_status := 'done';
@@ -631,12 +643,18 @@ language sql security definer set search_path = '' as $$
   where invitation_id = p_id
 $$;
 
--- The event moved: every stage still to come moves with it (as many hours as the event did). Returns
--- how many moved.
+-- The event moved: every stage still to come moves with it (as many hours as the event did), then is
+-- made sendable again — one now in the past goes soon; the marketing messages keep 60 hours from the one
+-- before (the ones that ran included); one before the event that now falls after its start can't go
+-- (failed, 'event_moved': the host is told). Returns how many moved.
 create or replace function public.whatsapp_schedule_shift(p_id uuid, p_start timestamptz) returns int
 language plpgsql security definer set search_path = '' as $$
 declare
   v_old timestamptz;
+  v_tz text;
+  v_last timestamptz;
+  v_at timestamptz;
+  r record;
   n int := 0;
 begin
   select event_start into v_old from public.whatsapp_schedules where invitation_id = p_id for update;
@@ -644,13 +662,42 @@ begin
     return 0;
   end if;
   if v_old is not null and v_old <> p_start then
+    v_tz := public.whatsapp_invitation_tz(p_id);
     update public.whatsapp_stages set send_at = send_at + (p_start - v_old)
     where invitation_id = p_id and status = 'scheduled';
     get diagnostics n = row_count;
+    update public.whatsapp_stages
+    set send_at = public.whatsapp_quiet_until(now() + interval '10 minutes', v_tz)
+    where invitation_id = p_id and status = 'scheduled' and send_at < now() + interval '10 minutes';
+    select max(coalesce(ran_at, send_at)) into v_last from public.whatsapp_stages
+    where invitation_id = p_id and status = 'done' and message in ('invitation', 'reminder');
+    for r in
+      select id, send_at from public.whatsapp_stages
+      where invitation_id = p_id and status = 'scheduled' and enabled and message in ('invitation', 'reminder')
+      order by send_at, (kind <> 'invitation'), key
+    loop
+      v_at := r.send_at;
+      if v_last is not null and v_at < v_last + interval '60 hours' then
+        v_at := public.whatsapp_quiet_until(v_last + interval '60 hours', v_tz);
+        update public.whatsapp_stages set send_at = v_at where id = r.id;
+      end if;
+      v_last := v_at;
+    end loop;
+    update public.whatsapp_stages
+    set status = 'failed', ran_at = now(), outcome = jsonb_build_object('ok', false, 'code', 'event_moved')
+    where invitation_id = p_id and status = 'scheduled' and enabled
+      and message in ('invitation', 'reminder', 'event_reminder') and send_at >= p_start;
   end if;
   update public.whatsapp_schedules set event_start = p_start, event_checked_at = now() where invitation_id = p_id;
   return n;
 end $$;
+
+-- A stage that can't run yet (a thank-you before the event ended): it waits until `p_at`.
+create or replace function public.whatsapp_stage_defer(p_id uuid, p_at timestamptz) returns void
+language sql security definer set search_path = '' as $$
+  update public.whatsapp_stages set send_at = greatest(p_at, now() + interval '1 minute')
+  where id = p_id and status = 'scheduled'
+$$;
 
 -- ─── scheduled sends: quiet hours, and the ones that expired reported ───────────────────────────
 
@@ -685,15 +732,18 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', c.id, 'invitationId', c.invitation_id, 'ownerId', c.owner_id, 'ownerEmail', u.email,
-      'kind', c.kind, 'guestIds', to_jsonb(c.guest_ids), 'resend', c.resend, 'sendAt', c.send_at)), '[]'::jsonb)
+      'kind', c.kind, 'guestIds', to_jsonb(c.guest_ids), 'resend', c.resend, 'sendAt', c.send_at,
+      'document', i.published)), '[]'::jsonb)
     into v
   from claimed c
+  join public.invitations i on i.id = c.invitation_id
   left join auth.users u on u.id = c.owner_id;
   return v;
 end $$;
 
--- The sends that won't go anymore: more than 12 hours late (the scheduler was down), or stuck going
--- for 15 minutes. Marked failed, and returned for the host to be told.
+-- The sends that won't go anymore: more than 12 hours late (the scheduler was down) — marked failed and
+-- returned for the host to be told (nothing went, nothing was charged); or stuck going for 15 minutes —
+-- marked failed only: some of it may well have gone (the host isn't told to send it again).
 create or replace function public.whatsapp_scheduled_expire() returns jsonb
 language sql security definer set search_path = '' as $$
   with x as (
@@ -705,7 +755,7 @@ language sql security definer set search_path = '' as $$
   )
   select coalesce(jsonb_agg(jsonb_build_object('code', x.outcome->>'code', 'email', u.email,
       'invitationId', x.invitation_id, 'kind', x.kind, 'guests', cardinality(x.guest_ids), 'sendAt', x.send_at,
-      'document', coalesce(i.published, i.draft))), '[]'::jsonb)
+      'document', coalesce(i.published, i.draft))) filter (where x.outcome->>'code' = 'late'), '[]'::jsonb)
   from x
   join public.invitations i on i.id = x.invitation_id
   left join auth.users u on u.id = x.owner_id
@@ -714,6 +764,11 @@ $$;
 -- ─── a guest's message: done only once handled ──────────────────────────────────────────────────
 
 alter table public.whatsapp_inbound add column if not exists processed_at timestamptz;
+-- who is handling it now: a copy Meta sends while the first is still being handled waits (a lease of
+-- two minutes, released at once when the handling fails)
+alter table public.whatsapp_inbound add column if not exists processing_at timestamptz;
+-- how many times it was taken: one that keeps failing is let go after five (a reply never repeats for days)
+alter table public.whatsapp_inbound add column if not exists attempts int not null default 0;
 update public.whatsapp_inbound set processed_at = created_at where processed_at is null;
 
 create or replace function public.whatsapp_inbound_record(
@@ -725,13 +780,21 @@ declare
   v_guest uuid;
   r public.whatsapp_inbound;
 begin
-  insert into public.whatsapp_inbound (wa_message_id, phone, kind, body, payload)
-  values (p_wa_id, p_phone, p_kind, left(p_body, 2000), left(p_payload, 200))
+  insert into public.whatsapp_inbound (wa_message_id, phone, kind, body, payload, processing_at, attempts)
+  values (p_wa_id, p_phone, p_kind, left(p_body, 2000), left(p_payload, 200), now(), 1)
   on conflict (wa_message_id) do nothing;
   if not found then
-    -- Meta delivered it before: handled already, or (a failure then) to handle again
-    select * into r from public.whatsapp_inbound where wa_message_id = p_wa_id;
-    return jsonb_build_object('new', r.processed_at is null, 'retry', true,
+    -- Meta delivered it before: handled already, being handled right now (a copy: left alone), or
+    -- failed then — to handle again, by whoever takes it first
+    update public.whatsapp_inbound set processing_at = now(), attempts = attempts + 1,
+      processed_at = case when attempts >= 5 then now() end
+    where wa_message_id = p_wa_id and processed_at is null
+      and (processing_at is null or processing_at < now() - interval '2 minutes')
+    returning * into r;
+    if not found or r.processed_at is not null then
+      return jsonb_build_object('new', false, 'retry', true);
+    end if;
+    return jsonb_build_object('new', true, 'retry', true,
       'invitationId', r.invitation_id, 'guestId', r.guest_id,
       'repliedToday', exists (
         select 1 from public.whatsapp_inbound i
@@ -769,6 +832,12 @@ language sql security definer set search_path = '' as $$
   update public.whatsapp_inbound set processed_at = coalesce(processed_at, now()) where wa_message_id = p_wa_id
 $$;
 
+-- its handling failed: the next delivery of it is handled at once
+create or replace function public.whatsapp_inbound_release(p_wa_id text) returns void
+language sql security definer set search_path = '' as $$
+  update public.whatsapp_inbound set processing_at = null where wa_message_id = p_wa_id and processed_at is null
+$$;
+
 -- ─── statuses that came before our record of the message ────────────────────────────────────────
 
 create table if not exists public.whatsapp_status_orphans (
@@ -776,7 +845,8 @@ create table if not exists public.whatsapp_status_orphans (
   wa_message_id text not null check (char_length(wa_message_id) <= 200),
   status text not null check (status in ('sent', 'delivered', 'read', 'failed')),
   error text check (error is null or char_length(error) <= 300),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  tried_at timestamptz
 );
 create index if not exists whatsapp_status_orphans_created on public.whatsapp_status_orphans (created_at);
 alter table public.whatsapp_status_orphans enable row level security;
@@ -789,19 +859,28 @@ language sql security definer set search_path = '' as $$
   where p_status in ('sent', 'delivered', 'read', 'failed')
 $$;
 
--- The orphans of the last 15 minutes, oldest first (older ones are gone: statuses of messages that
--- aren't in our tables — the guests' confirmations, the host's alerts).
+-- The orphans of the last 15 minutes, the least recently tried first, each at most once a minute
+-- (older ones are gone: statuses of messages that aren't in our tables).
 create or replace function public.whatsapp_status_orphans_take(p_limit int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v jsonb;
 begin
   delete from public.whatsapp_status_orphans where created_at < now() - interval '15 minutes';
+  with o as (
+    update public.whatsapp_status_orphans x set tried_at = now()
+    where x.id in (
+      select id from public.whatsapp_status_orphans
+      where created_at < now() - interval '20 seconds'
+        and (tried_at is null or tried_at < now() - interval '50 seconds')
+      order by tried_at nulls first, id
+      limit greatest(1, least(coalesce(p_limit, 50), 200))
+      for update skip locked)
+    returning x.*
+  )
   select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'waId', o.wa_message_id, 'status', o.status,
       'error', o.error) order by o.id), '[]'::jsonb) into v
-  from (select * from public.whatsapp_status_orphans
-        where created_at < now() - interval '20 seconds'
-        order by id limit greatest(1, least(coalesce(p_limit, 50), 200))) o;
+  from o;
   return v;
 end $$;
 
@@ -826,9 +905,12 @@ drop trigger if exists rsvp_responses_clear_maybe on public.rsvp_responses;
 create trigger rsvp_responses_clear_maybe after insert or update of attending, guest_id on public.rsvp_responses
   for each row execute function public.rsvp_clear_maybe();
 
--- the button's answer, with how many of each the guest is counted as
-create or replace function public.whatsapp_rsvp_button(p_guest_id uuid, p_answer text, p_locale text)
-returns jsonb
+-- the button's answer, with how many of each the guest is counted as; a tap older than the guest's
+-- answer (Meta delivering again a tap that failed, after the guest answered otherwise) changes nothing
+drop function if exists public.whatsapp_rsvp_button(uuid, text, text);
+create function public.whatsapp_rsvp_button(
+  p_guest_id uuid, p_answer text, p_locale text, p_at timestamptz default null
+) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   g public.invitation_guests;
@@ -845,6 +927,12 @@ begin
   end if;
   select * into r from public.rsvp_responses
     where guest_id = g.id order by updated_at desc, created_at desc limit 1 for update;
+  if r.id is not null and p_at is not null and r.updated_at > p_at then
+    return jsonb_build_object('ok', true, 'stale', true, 'answer', p_answer, 'attending', r.attending,
+      'count', case when r.attending then r.adults_count + r.children_count end,
+      'adults', case when r.attending then r.adults_count end,
+      'children', case when r.attending then r.children_count end, 'replaced', false);
+  end if;
 
   if p_answer = 'maybe' then
     if r.id is null then
@@ -977,6 +1065,10 @@ begin
       and (v_id is null or not exists (
         select 1 from public.rsvp_responses r where r.guest_id = g.id and r.id <> v_id
       ));
+    -- found by the phone: the same lock (a tap at the same moment waits)
+    if v_guest is not null then
+      perform 1 from public.invitation_guests where id = v_guest for update;
+    end if;
   end if;
 
   -- one reply per guest: answering again replaces it
@@ -1087,7 +1179,9 @@ begin
     'public.whatsapp_status_orphan_add(text, text, text)',
     'public.whatsapp_status_orphans_take(int)',
     'public.whatsapp_status_orphan_done(bigint)',
-    'public.whatsapp_rsvp_button(uuid, text, text)',
+    'public.whatsapp_rsvp_button(uuid, text, text, timestamptz)',
+    'public.whatsapp_inbound_release(text)',
+    'public.whatsapp_stage_defer(uuid, timestamptz)',
     'public.guest_open(text, text)',
     'public.rsvp_clear_maybe()',
     'public.whatsapp_message_audience_ok(text, text)'

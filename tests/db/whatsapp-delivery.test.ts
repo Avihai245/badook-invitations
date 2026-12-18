@@ -217,6 +217,10 @@ describe('the guests’ messages', () => {
     expect(first).toMatchObject({ new: true, invitationId: inv, guestId: guest['דנה'], repliedToday: false });
     expect(
       await call('whatsapp_inbound_record', ['wamid.in1', '+972504444441', 'text', 'תודה! נגיע', null, null]),
+    ).toMatchObject({ new: false }); // still being handled: a copy waits
+    await call('whatsapp_inbound_release', ['wamid.in1']); // its handling failed
+    expect(
+      await call('whatsapp_inbound_record', ['wamid.in1', '+972504444441', 'text', 'תודה! נגיע', null, null]),
     ).toMatchObject({ new: true, retry: true, guestId: guest['דנה'] }); // not handled yet: again
     await call('whatsapp_inbound_done', ['wamid.in1']);
     expect(
@@ -644,7 +648,7 @@ describe('privileges', () => {
   it('nothing for anon or authenticated', async () => {
     for (const role of ['anon', 'authenticated']) {
       const r = await c.query(
-        `select has_function_privilege($1, 'public.whatsapp_rsvp_button(uuid, text, text)', 'execute') as a,
+        `select has_function_privilege($1, 'public.whatsapp_rsvp_button(uuid, text, text, timestamptz)', 'execute') as a,
                 has_function_privilege($1, 'public.whatsapp_inbound_record(text, text, text, text, text, text)', 'execute') as b,
                 has_table_privilege($1, 'public.whatsapp_inbound', 'select') as t,
                 has_function_privilege($1, 'public.whatsapp_stage_alert_target(uuid)', 'execute') as s,

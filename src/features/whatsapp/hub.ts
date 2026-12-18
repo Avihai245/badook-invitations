@@ -205,6 +205,7 @@ export const hubDb = {
   checked: (id: string, start: string) =>
     rpc<void>('whatsapp_schedule_checked', { p_id: id, p_start: start }),
   shift: (id: string, start: string) => rpc<number>('whatsapp_schedule_shift', { p_id: id, p_start: start }),
+  defer: (id: string, at: string) => rpc<void>('whatsapp_stage_defer', { p_id: id, p_at: at }),
   noticeQueue: (id: string, ownerId: string, guestIds: string[], priceUsd: number, template: MessageKind) =>
     rpc<
       | ({ skipped?: Record<string, number> } & (
@@ -478,9 +479,13 @@ export async function saveSchedule(userId: string, id: string, raw: unknown): Pr
     : null;
   const saved = await hubDb.save(id, userId, preset, status, stages, action === 'activate');
   if (!saved) return fail(404, 'not_found');
-  // the event's start the stages were planned for: when it moves, they move with it (syncScheduleEvents)
+  // the event's start the stages were planned for: when it moves, they move with it (syncScheduleEvents).
+  // Stages the host just set were set for the event as it is now; a save without them (pause, resume)
+  // first moves the stored ones with the event, if it moved since
   try {
-    await hubDb.checked(id, eventRange(doc).start.toISOString());
+    const start = eventRange(doc).start.toISOString();
+    if (stages) await hubDb.checked(id, start);
+    else await hubDb.shift(id, start);
   } catch (err) {
     console.error('[whatsapp schedule] event start not recorded', id, err);
   }
@@ -748,7 +753,16 @@ export async function runDueStages(limit = 20): Promise<{ ran: number; failed: n
       const album = !!input && effectiveFeatures(input).has('album');
       // after a downgrade, the stages the plan still has keep going
       const planOk = !!input && stageAllowed(stage.preset, stage.key, input.plan, admin || input.admin);
-      const r = await hubDb.run(stage.id, approved, album, price, admin, planOk, stageBlock(stage));
+      const block = stageBlock(stage);
+      // a thank-you whose event hasn't ended yet (its end moved later): it waits for the end
+      if (block === 'before_event_end') {
+        const parsed = safeMigrateDocument(stage.document);
+        if (parsed.success) {
+          await hubDb.defer(stage.id, eventRange(parsed.data).end.toISOString());
+          continue;
+        }
+      }
+      const r = await hubDb.run(stage.id, approved, album, price, admin, planOk, block);
       if (!r) continue;
       out.ran++;
       const extra = (r.outcome as { invitations?: { ok?: boolean } } | null)?.invitations;

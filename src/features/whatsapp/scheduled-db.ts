@@ -28,6 +28,8 @@ export interface ClaimedSend {
   guestIds: string[];
   resend: boolean;
   sendAt: string;
+  /** the invitation as published (the event's time: nothing before it goes once it started) */
+  document?: unknown;
 }
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {

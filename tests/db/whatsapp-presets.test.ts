@@ -98,7 +98,7 @@ interface Sim {
 function expected(sim: Sim, message: string, audience: string, at: number): string[] {
   const att = (n: string) => sim.answered.get(n) === 'yes';
   const ans = (n: string) => sim.answered.get(n) === 'yes' || sim.answered.get(n) === 'no';
-  let who = NAMES.filter((n) => {
+  const who = NAMES.filter((n) => {
     switch (audience) {
       case 'not_received':
         return !sim.invited.has(n);
@@ -114,9 +114,10 @@ function expected(sim: Sim, message: string, audience: string, at: number): stri
         throw new Error(audience);
     }
   });
-  // the sequence's follow-ups keep 60 hours from the guest's last marketing message
-  if (message === 'reminder')
-    who = who.filter((n) => !sim.lastMarketing.has(n) || at - sim.lastMarketing.get(n)! >= 60 * 3_600_000);
+  // (the suggested timeline keeps the server's 60 hours itself: nobody is left out for spacing — checked
+  // below, not assumed here)
+  void message;
+  void at;
   return who.sort();
 }
 
@@ -168,11 +169,11 @@ async function runPreset(preset: Preset) {
     // the time since the last stage passes: everything sent so far is that much older
     const gap = `${Math.round((at - prev) / 1000)} seconds`;
     await c.query(
-      `update whatsapp_messages set created_at = created_at - $2::interval where invitation_id = $1`,
+      `update whatsapp_messages set created_at = created_at - $2::interval, claimed_at = claimed_at - $2::interval where invitation_id = $1`,
       [inv, gap],
     );
     await c.query(
-      `update whatsapp_notices set created_at = created_at - $2::interval where invitation_id = $1`,
+      `update whatsapp_notices set created_at = created_at - $2::interval, claimed_at = claimed_at - $2::interval where invitation_id = $1`,
       [inv, gap],
     );
     prev = at;
@@ -232,6 +233,12 @@ async function runPreset(preset: Preset) {
     expect((await call<{ id: string }[]>('whatsapp_stages_due', [50])).map((x) => x.id)).not.toContain(st.id);
   }
   expect(startCredits - (await credits())).toBe(charged);
+  // the suggested timeline never runs into the server's 60-hour spacing
+  const spaced = await c.query(
+    `select count(*)::int as n from whatsapp_notices where invitation_id = $1 and error = 'spacing'`,
+    [inv],
+  );
+  expect(spaced.rows[0].n, `${preset}: left out for spacing`).toBe(0);
   // nobody got the same stage twice, nor the invitation twice
   const dup = await c.query(
     `select guest_id, coalesce(stage_id::text, template) k, count(*) from (
@@ -270,7 +277,9 @@ describe('every package, end to end', () => {
   it('premium: and the two messages of the hosts’ own', async () => {
     const { sim, order } = await runPreset('premium');
     expect(order).toHaveLength(8);
-    for (const k of ['custom1', 'custom2']) expect(sim.got.has(k), k).toBe(true);
+    // the early reminder to who's coming; the last call to who still hasn't answered
+    expect(sim.got.get('custom1')).toEqual(['דנה', 'משה'].sort());
+    expect(sim.got.get('custom2')).toEqual(['יוסי']);
   });
 
   it('every package’s stages say done, and the sequence reports what each did', async () => {

@@ -15,6 +15,8 @@ export function missReason(r: Pick<HistoryRow, 'status' | 'error' | 'retryAt'>):
   if (r.status === 'queued' && r.retryAt) return 'retry';
   if (r.status !== 'failed') return null;
   const e = r.error ?? '';
+  // not a miss: the guest already had it or answered (a retry not needed)
+  if (e === 'not_needed') return null;
   if (e.startsWith('131026')) return 'notOnWhatsApp';
   if (e.startsWith('131049')) return 'held';
   if (e.startsWith('131050') || e === 'opted_out') return 'optedOut';

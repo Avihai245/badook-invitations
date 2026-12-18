@@ -6,7 +6,7 @@ import { hostsLine } from '@/features/invitations/lib/text';
 import { sendEmail } from '@/features/invitations/server/email';
 import { serverEnv } from '@/lib/env';
 import type { MessageKind } from './catalog';
-import { sendMessages } from './hub';
+import { sendMessages, stageBlock } from './hub';
 import { scheduledDb, type ClaimedSend } from './scheduled-db';
 
 /**
@@ -34,6 +34,7 @@ const TEXT = {
       nobody: 'אף אחד מהאורחים שנבחרו לא יכול לקבל אותה (אין מספר, הוסר, או כבר קיבל)',
       received: 'כל האורחים שנבחרו כבר קיבלו את ההזמנה (בלי שליחה חוזרת)',
       late: 'מועד השליחה עבר',
+      event_started: 'האירוע כבר התחיל (השליחה חיכתה לסוף הלילה או השבת)',
       timeout: 'השליחה לא הסתיימה',
       other: 'תקלה בשליחה',
     } as Record<string, string>,
@@ -59,6 +60,7 @@ const TEXT = {
       nobody: 'none of the chosen guests can get it (no number, removed, or already has it)',
       received: 'all the chosen guests already have the invitation (not sent again)',
       late: 'its time passed',
+      event_started: 'the event had already started (the send waited out the night or Shabbat)',
       timeout: 'the send didn’t finish',
       other: 'a sending problem',
     } as Record<string, string>,
@@ -155,6 +157,13 @@ export async function runScheduledSends(
     let status: 'done' | 'failed' = 'failed';
     let outcome: Record<string, unknown> = { code: 'other' };
     try {
+      // a message for before the event, held by the night or Shabbat until the event started: not sent
+      if (
+        c.document !== undefined &&
+        ['invitation', 'reminder', 'event_reminder'].includes(c.kind) &&
+        stageBlock({ message: c.kind, document: c.document }) === 'event_started'
+      )
+        throw Object.assign(new Error('event started'), { code: 'event_started' });
       const r = await deps.send(c);
       const b = r.body;
       status = r.status === 200 && b.ok !== false ? 'done' : 'failed';
@@ -167,7 +176,8 @@ export async function runScheduledSends(
               ...(b.skipped && typeof b.skipped === 'object' ? { skipped: b.skipped } : {}),
             };
     } catch (err) {
-      console.error('[whatsapp] scheduled send failed', c.id, err);
+      if ((err as { code?: string }).code === 'event_started') outcome = { code: 'event_started' };
+      else console.error('[whatsapp] scheduled send failed', c.id, err);
     }
     try {
       const t = await deps.done(c.id, status, outcome);

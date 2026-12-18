@@ -30,11 +30,15 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 /**
  * A status that matched none of ours: kept a while (supabase whatsapp_status_orphans) — Meta can report
  * on a message a moment before our own record of it is written (a fast failure: not on WhatsApp, held
- * back). Statuses of messages that aren't in our tables (a guest's confirmation, the host's alerts)
- * simply expire.
+ * back). Only failures are kept; statuses of messages that aren't in our tables (a guest's confirmation,
+ * the host's alerts) simply expire, each tried once a minute for 15 minutes.
  */
-export const keepOrphan = (waId: string, status: string, error: string | null) =>
-  rpc<void>('whatsapp_status_orphan_add', { p_wa_id: waId, p_status: status, p_error: error });
+export const keepOrphan = async (waId: string, status: string, error: string | null) => {
+  // only a failure matters later (the message is marked, refunded or retried); a "sent", "delivered"
+  // or "read" that changed nothing (the usual case for a message already further along) is let go
+  if (status !== 'failed') return;
+  await rpc<void>('whatsapp_status_orphan_add', { p_wa_id: waId, p_status: status, p_error: error });
+};
 
 /** The statuses kept for later, applied now that their messages may be recorded (from the cron). */
 export async function applyOrphanStatuses(limit = 50): Promise<{ applied: number }> {

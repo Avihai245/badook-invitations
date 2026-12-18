@@ -182,11 +182,19 @@ async function answerTap(m: InboundMessage, answer: RsvpAnswer, token: string, d
     adults?: number | null;
     children?: number | null;
     replaced: boolean;
-  }>('whatsapp_rsvp_button', { p_guest_id: g.guestId, p_answer: answer, p_locale: locale });
+    stale?: boolean;
+  }>('whatsapp_rsvp_button', {
+    p_guest_id: g.guestId,
+    p_answer: answer,
+    p_locale: locale,
+    p_at: m.at ?? null,
+  });
   if (!r?.ok) {
     await deps.send(m.from, { text: t.gone });
     return;
   }
+  // an old tap delivered again after the guest answered otherwise: their later answer stands
+  if (r.stale) return;
   const first = g.name.split(/\s+/)[0] ?? g.name;
   if (answer === 'yes') {
     const event = EVENT_PHRASE[locale][doc.eventType];
@@ -235,6 +243,8 @@ export async function handleInbound(
     } catch (err) {
       failed.push(m.id);
       console.error('[whatsapp] a guest’s message failed to be handled', m.id, err);
+      // the next delivery of it is handled at once (not after the two minutes kept for a copy)
+      await deps.rpc('whatsapp_inbound_release', { p_wa_id: m.id }).catch(() => undefined);
     }
   }
   if (failed.length) throw new Error(`guests' messages not handled: ${failed.join(', ')}`);

@@ -146,6 +146,16 @@ describe('a try a day later', () => {
       { status: 'failed', error: 'not_needed' },
     ]);
     expect(await credits()).toBe(100);
+    // they have it: not listed as not reached
+    const g = (
+      await c.query(`select send_status, send_error from invitation_guests where id = any($1)`, [
+        [guest['דנה'], guest['יוסי']],
+      ])
+    ).rows;
+    expect(g).toEqual([
+      { send_status: 'sent', send_error: null },
+      { send_status: 'sent', send_error: null },
+    ]);
   });
 
   it('starts its count of tries again (a rate limit on it isn’t its last)', async () => {
@@ -225,11 +235,11 @@ describe('the sequence’s follow-ups', () => {
     await call('whatsapp_queue', [inv, OWNER, [guest['יוסי'], guest['דנה']], PRICE, true]);
     const sent = await call<{ id: string; guestName: string }[]>('whatsapp_claim', [inv, 5]);
     for (const [i, m] of sent.entries()) await call('whatsapp_result', [m.id, `wamid.s${i}`, null]);
-    await c.query(`update whatsapp_messages set created_at = $2 where guest_id = $1`, [
+    await c.query(`update whatsapp_messages set created_at = $2, claimed_at = $2 where guest_id = $1`, [
       guest['יוסי'],
       hoursAgo(1),
     ]);
-    await c.query(`update whatsapp_messages set created_at = $2 where guest_id = $1`, [
+    await c.query(`update whatsapp_messages set created_at = $2, claimed_at = $2 where guest_id = $1`, [
       guest['דנה'],
       hoursAgo(61),
     ]);
@@ -303,12 +313,139 @@ describe('the schedule follows its event', () => {
   });
 });
 
+describe('the event moved earlier', () => {
+  it('a stage now in the past goes soon; the marketing ones keep 60 hours; one now after the start can’t go', async () => {
+    const base = Math.floor(Date.now() / 60_000) * 60_000;
+    const at = (d: number) => new Date(base + d * 86_400_000).toISOString();
+    await call('whatsapp_schedule_save', [
+      inv,
+      OWNER,
+      'smart',
+      'active',
+      JSON.stringify([
+        {
+          key: 'invitation',
+          kind: 'invitation',
+          message: 'invitation',
+          audience: 'not_received',
+          sendAt: at(1),
+          enabled: true,
+        },
+        {
+          key: 'followup1',
+          kind: 'followup',
+          message: 'reminder',
+          audience: 'unanswered',
+          sendAt: at(4),
+          enabled: true,
+        },
+        {
+          key: 'followup2',
+          kind: 'followup',
+          message: 'reminder',
+          audience: 'unanswered',
+          sendAt: at(7),
+          enabled: true,
+        },
+        {
+          key: 'event_reminder',
+          kind: 'event_reminder',
+          message: 'event_reminder',
+          audience: 'attending',
+          sendAt: at(9.5),
+          enabled: true,
+        },
+        {
+          key: 'thanks',
+          kind: 'thanks',
+          message: 'thanks',
+          audience: 'attending',
+          sendAt: at(11),
+          enabled: true,
+        },
+      ]),
+      true,
+    ]);
+    await call('whatsapp_schedule_checked', [inv, at(10)]);
+    // the event is now in 4.5 days: everything 5.5 days earlier
+    await call('whatsapp_schedule_shift', [inv, at(4.5)]);
+    const rows = Object.fromEntries(
+      (
+        await c.query(`select key, status, send_at, outcome from whatsapp_stages where invitation_id = $1`, [
+          inv,
+        ])
+      ).rows.map((r) => [
+        r.key,
+        { status: r.status as string, at: new Date(r.send_at).getTime(), code: r.outcome?.code },
+      ]),
+    );
+    // the invitation (now in the past): soon
+    expect(rows.invitation!.status).toBe('scheduled');
+    expect(rows.invitation!.at).toBeGreaterThan(Date.now());
+    expect(rows.invitation!.at).toBeLessThan(Date.now() + 20 * 60_000);
+    // the first follow-up: 60 hours after it
+    expect(rows.followup1!.at - rows.invitation!.at).toBeGreaterThanOrEqual(60 * 3_600_000);
+    // the second can no longer come before the event: it won't go, and says why
+    expect(rows.followup2).toMatchObject({ status: 'failed', code: 'event_moved' });
+    // the reminder and the thank-you moved with the event
+    expect(rows.event_reminder!.status).toBe('scheduled');
+    expect(rows.thanks!.at).toBe(Date.parse(at(5.5)));
+  });
+
+  it('a thank-you that can’t run yet waits', async () => {
+    const s = await call<{ stages: { id: string }[] }>('whatsapp_schedule_save', [
+      inv,
+      OWNER,
+      'smart',
+      'active',
+      JSON.stringify([
+        {
+          key: 'thanks',
+          kind: 'thanks',
+          message: 'thanks',
+          audience: 'attending',
+          sendAt: hoursAgo(0.1),
+          enabled: true,
+        },
+      ]),
+      true,
+    ]);
+    const later = new Date(Date.now() + 5 * 3_600_000).toISOString();
+    await call('whatsapp_stage_defer', [s.stages[0]!.id, later]);
+    const r = (await c.query(`select status, send_at from whatsapp_stages where id = $1`, [s.stages[0]!.id]))
+      .rows[0];
+    expect(r.status).toBe('scheduled');
+    expect(new Date(r.send_at).toISOString()).toBe(later);
+  });
+});
+
 describe('a guest’s message', () => {
-  it('is handled again until marked done', async () => {
+  it('is handled again until marked done — but a copy that comes while it’s handled waits', async () => {
     const r = ['wamid.g1', '+972505555551', 'button', 'כן', 'rsvp:yes:tokenHardenDana001', null];
     expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: true });
+    // Meta sends it again while the first is still being handled: left alone
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false });
+    // the handling failed and let it go: the next delivery handles it
+    await call('whatsapp_inbound_release', ['wamid.g1']);
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: true, retry: true });
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false });
+    // one that died mid-way (no release) is taken again after two minutes
+    await c.query(`update whatsapp_inbound set processing_at = now() - interval '3 minutes'`);
     expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: true, retry: true });
     await call('whatsapp_inbound_done', ['wamid.g1']);
+    await c.query(`update whatsapp_inbound set processing_at = now() - interval '3 minutes'`);
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false });
+  });
+
+  it('one that keeps failing is let go after five tries (no reply repeated for days)', async () => {
+    const r = ['wamid.g2', '+972505555552', 'text', 'שלום', null, null];
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: true });
+    for (let i = 2; i <= 5; i++) {
+      await call('whatsapp_inbound_release', ['wamid.g2']);
+      expect(await call('whatsapp_inbound_record', r), `try ${i}`).toMatchObject({ new: true });
+    }
+    await call('whatsapp_inbound_release', ['wamid.g2']);
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false });
     expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false });
   });
 });
@@ -323,6 +460,14 @@ describe('statuses before our record', () => {
       [10],
     );
     expect(o).toMatchObject({ waId: 'wamid.early', status: 'failed' });
+    // tried a minute ago: not again yet
+    await call('whatsapp_status_orphan_add', ['wamid.again', 'failed', null]);
+    await c.query(
+      `update whatsapp_status_orphans set created_at = now() - interval '1 minute' where wa_message_id = 'wamid.again'`,
+    );
+    expect((await call<unknown[]>('whatsapp_status_orphans_take', [10])).length).toBe(1);
+    expect(await call('whatsapp_status_orphans_take', [10])).toEqual([]);
+    await c.query(`delete from whatsapp_status_orphans where wa_message_id = 'wamid.again'`);
     await call('whatsapp_status_orphan_done', [o!.id]);
     expect(await call('whatsapp_status_orphans_take', [10])).toEqual([]);
     // old ones go
@@ -343,6 +488,28 @@ describe('statuses before our record', () => {
 });
 
 describe('answers', () => {
+  it('an old tap delivered again after a newer answer changes nothing', async () => {
+    const before = new Date(Date.now() - 3_600_000).toISOString();
+    await call('whatsapp_rsvp_button', [guest['יוסי'], 'no', 'he', null]);
+    expect(await call('whatsapp_rsvp_button', [guest['יוסי'], 'yes', 'he', before])).toMatchObject({
+      ok: true,
+      stale: true,
+      attending: false,
+    });
+    const row = (await c.query(`select attending from rsvp_responses where guest_id = $1`, [guest['יוסי']]))
+      .rows;
+    expect(row).toEqual([{ attending: false }]);
+    // a tap newer than the answer counts
+    expect(
+      await call('whatsapp_rsvp_button', [
+        guest['יוסי'],
+        'yes',
+        'he',
+        new Date(Date.now() + 1000).toISOString(),
+      ]),
+    ).toMatchObject({ ok: true, attending: true });
+  });
+
   it('a "yes" keeps the adults and children the guest gave, and says so', async () => {
     await c.query(
       `insert into rsvp_responses (invitation_id, attending, locale, primary_name, adults_count, children_count,

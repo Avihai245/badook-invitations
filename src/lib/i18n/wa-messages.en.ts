@@ -339,6 +339,8 @@ export const waMessagesEn: WaMessagesDict = {
         'Not sent — the message doesn’t suit the guests it was set for. Edit the stage and send it again',
       event_started: 'Not sent — the event had already started',
       before_event_end: 'Not sent — the event hadn’t ended yet',
+      event_moved:
+        'Won’t go — the event moved earlier and this message no longer comes before it. You can give it a new time',
       invitations: 'The invitations to guests who hadn’t got it weren’t sent — not enough credits',
       queued: { one: 'One message went out', other: '{n} messages went out' },
       fallback: 'The album wasn’t ready — a thank-you without a link was sent',
@@ -410,6 +412,8 @@ export const waMessagesEn: WaMessagesDict = {
     shabbat: 'On Shabbat — the system doesn’t send on Shabbat; it will go on Saturday night at 20:30.',
     spacing:
       'Less than 3 days after the previous message to the same guests — WhatsApp may hold back marketing messages sent this close.',
+    tooClose:
+      'Less than 60 hours after the previous message to the same guests (after the night/Shabbat wait) — whoever got that one won’t get this. Move it later.',
     noCheckins:
       'No arrivals were checked in yet. Without check-in at the entrance there’s nobody to send to.',
   },

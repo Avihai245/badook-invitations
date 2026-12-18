@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { addDaysISO } from '@/features/invitations/lib/dates';
 import {
   defaultStages,
-  MIN_MARKETING_GAP_DAYS,
   onShabbat,
   PRESET_STAGES,
   PRESETS,
-  QUIET_END,
-  QUIET_START,
+  quietUntil,
+  SERVER_SPACING_HOURS,
   stageAllowed,
   stageAudiences,
   stageInstant,
@@ -22,26 +21,34 @@ import type { HHmm, ISODate } from '@/features/invitations/contracts/types';
 // reminder before the event and only to who's coming, the thank-you after it.
 
 const TZ = 'Asia/Jerusalem';
-const TODAY: ISODate = '2026-12-20'; // a Sunday
+const SUNDAY: ISODate = '2026-12-20';
+const TODAY: ISODate = SUNDAY;
 const EVENT_HOURS = (date: ISODate, start: HHmm) => {
   const s = stageInstant({ date, time: start }, TZ);
   return { start: s, end: s + 5 * 3_600_000 };
 };
 
-function plan(preset: Preset, daysAway: number, start: HHmm) {
-  const eventDate = addDaysISO(TODAY, daysAway);
+function plan(
+  preset: Preset,
+  daysAway: number,
+  start: HHmm,
+  today: ISODate = TODAY,
+  now: HHmm = '10:00',
+  rsvpDeadline: ISODate | null = null,
+) {
+  const eventDate = addDaysISO(today, daysAway);
   const { stages, notes } = defaultStages(preset, {
-    today: TODAY,
-    now: '10:00',
+    today,
+    now,
     eventDate,
     startTime: start,
-    rsvpDeadline: null,
+    rsvpDeadline,
     album: false,
     shabbat: true,
   });
   const { start: eventStart, end: eventEnd } = EVENT_HOURS(eventDate, start);
   const issues = validateSchedule(preset, stages, {
-    now: stageInstant({ date: TODAY, time: '10:00' }, TZ),
+    now: stageInstant({ date: today, time: now }, TZ),
     timeZone: TZ,
     eventStart,
     eventEnd,
@@ -56,49 +63,74 @@ function plan(preset: Preset, daysAway: number, start: HHmm) {
   return { stages, notes, issues, eventStart, eventEnd, eventDate };
 }
 
+/** Everything a suggested timeline must be, wherever and whenever it is made. */
+function check(r: ReturnType<typeof plan>, preset: Preset, label: string) {
+  const { stages, issues, eventStart, eventEnd } = r;
+  expect(
+    stages.map((s) => s.key),
+    label,
+  ).toEqual([...PRESET_STAGES[preset]]);
+  for (const s of stages) expect(stageAudiences(s.kind, s.message), label).toContain(s.audience);
+  const on = stages.filter((s) => s.enabled);
+  // nothing that stops it from being turned on (when anything is left to send)
+  const errors = issues.filter((i) => i.level === 'error').map((i) => `${i.code}:${i.key ?? ''}`);
+  expect(errors, label).toEqual(on.length ? [] : ['none:']);
+  for (const s of on) {
+    // never at night, never on Shabbat: nothing is moved when it runs
+    const at = stageInstant(s, TZ);
+    expect(quietUntil(at, TZ), `${label} ${s.key} ${s.date} ${s.time}`).toBe(at);
+    expect(onShabbat(s.date, s.time), `${label} ${s.key} on Shabbat`).toBe(false);
+    if (s.message === 'thanks' || s.message === 'album') expect(at, label).toBeGreaterThanOrEqual(eventEnd);
+    else expect(at, `${label} ${s.key} before the event`).toBeLessThan(eventStart);
+  }
+  // the invitation goes first; the marketing messages 60 hours or more apart (the server's rule)
+  const marketing = on
+    .filter((s) => s.message === 'invitation' || s.message === 'reminder')
+    .sort((a, b) => stageInstant(a, TZ) - stageInstant(b, TZ));
+  if (marketing.length) expect(marketing[0]!.kind, label).toBe('invitation');
+  for (let i = 1; i < marketing.length; i++)
+    expect(
+      stageInstant(marketing[i]!, TZ) - stageInstant(marketing[i - 1]!, TZ),
+      label,
+    ).toBeGreaterThanOrEqual(SERVER_SPACING_HOURS * 3_600_000);
+}
+
 describe('every package’s suggested timeline', () => {
   const cases: [Preset, number, HHmm][] = [];
   for (const p of PRESETS)
     for (let d = 2; d <= 60; d++) for (const t of ['10:00', '19:30'] as HHmm[]) cases.push([p, d, t]);
 
   it.each(cases)('%s, event in %i days at %s', (preset, daysAway, start) => {
-    const { stages, issues, eventStart, eventEnd } = plan(preset, daysAway, start);
-    // the package's stages, each the right kind of message to the right guests
-    expect(stages.map((s) => s.key)).toEqual([...PRESET_STAGES[preset]]);
-    for (const s of stages) expect(stageAudiences(s.kind, s.message)).toContain(s.audience);
-    // nothing that stops it from being turned on
-    expect(issues.filter((i) => i.level === 'error')).toEqual([]);
-    const on = stages.filter((s) => s.enabled);
-    const at = (key: string) =>
-      stageInstant(
-        on.find((s) => s.key === key)!,
-        TZ,
-      );
-    for (const s of on) {
-      // never at night, never on Shabbat (so nothing is moved when it runs)
-      expect(s.time >= QUIET_END && s.time < QUIET_START, `${s.key} ${s.date} ${s.time}`).toBe(true);
-      expect(onShabbat(s.date, s.time), `${s.key} ${s.date} ${s.time} on Shabbat`).toBe(false);
-    }
-    // the invitation goes first; every marketing message 3 days after the one before
-    const invite = at('invitation');
-    const marketing = on
-      .filter((s) => s.message === 'invitation' || s.message === 'reminder')
-      .map((s) => stageInstant(s, TZ))
-      .sort((a, b) => a - b);
-    expect(marketing[0]).toBe(invite);
-    for (let i = 1; i < marketing.length; i++)
-      expect(marketing[i]! - marketing[i - 1]!).toBeGreaterThanOrEqual(
-        (MIN_MARKETING_GAP_DAYS - 0.5) * 86_400_000,
-      );
-    // everything before the event goes before it; the thank-you after it ends
-    for (const s of on)
-      if (s.message === 'thanks' || s.message === 'album')
-        expect(stageInstant(s, TZ)).toBeGreaterThanOrEqual(eventEnd);
-      else expect(stageInstant(s, TZ)).toBeLessThan(eventStart);
+    check(plan(preset, daysAway, start), preset, `${preset} ${daysAway} ${start}`);
     // the reminder before the event is there whenever the event is at least a day away
     if (PRESET_STAGES[preset].includes('event_reminder'))
-      expect(on.some((s) => s.key === 'event_reminder')).toBe(true);
+      expect(plan(preset, daysAway, start).stages.find((s) => s.key === 'event_reminder')!.enabled).toBe(
+        true,
+      );
   });
+
+  const days: [Preset, number][] = [];
+  for (const p of PRESETS) for (let w = 0; w < 7; w++) days.push([p, w]);
+  it.each(days)(
+    '%s from weekday %i, any time of day, events 1 to 21 days away, with or without a deadline',
+    (p, w) => {
+      const today = addDaysISO(SUNDAY, w);
+      let n = 0;
+      for (const now of ['00:30', '08:00', '11:30', '15:45', '19:10', '20:40', '21:30', '23:50'] as HHmm[])
+        for (let d = 1; d <= 21; d++)
+          for (const start of ['08:00', '11:00', '13:00', '19:30', '21:00'] as HHmm[])
+            for (const deadline of [null, addDaysISO(today, Math.max(0, d - 2))]) {
+              check(
+                plan(p, d, start, today, now, deadline),
+                p,
+                `${p} today=${today} ${now} +${d}d ${start} dl=${deadline}`,
+              );
+              n++;
+            }
+      expect(n).toBe(8 * 21 * 5 * 2);
+    },
+    120_000,
+  );
 
   it('each package has what it says: basic 2, advanced 4, smart 6, premium 8 stages', () => {
     expect(PRESETS.map((p) => PRESET_STAGES[p].length)).toEqual([2, 4, 6, 8]);

@@ -30,8 +30,9 @@ export const presetAllowed = (preset: Preset, plan: PlanId, admin = false) =>
 
 /**
  * Whether a stage of a sequence may still run on the host's plan: the whole sequence when the plan has
- * it; after a downgrade, the stages of the largest sequence the plan has (basic's invitation and
- * reminder before the event keep going; the extra follow-ups and messages stop).
+ * it; after a downgrade, the stages of the largest sequence the plan has (on the free plan: advanced's
+ * invitation, two follow-ups and reminder keep going; the last call, the thank-you and the extra
+ * messages stop).
  */
 export function stageAllowed(preset: Preset, key: string, plan: PlanId, admin = false): boolean {
   if (presetAllowed(preset, plan, admin)) return true;
@@ -47,7 +48,7 @@ export type StageKind = (typeof STAGE_KINDS)[number];
  * got it and hasn't answered; who said they're coming; who said they aren't; who arrived (checked in).
  */
 export const AUDIENCES = ['not_received', 'unanswered', 'attending', 'declined', 'all', 'arrived'] as const;
-/** 'no_answer' — whoever hasn't answered, also a guest the invitation never reached (a reminder sent by hand) */
+/** (A send by hand also has 'no_answer': whoever hasn't answered, also a guest the invitation never reached.) */
 export type Audience = (typeof AUDIENCES)[number];
 
 /** The messages and audiences each kind of stage may use (the extra stages of Premium: any). */
@@ -218,6 +219,30 @@ export const onShabbat = (date: ISODate, time: HHmm) => {
 };
 /** A Saturday's date and time moved off Shabbat (Saturday evening, after it ends). */
 const AFTER_SHABBAT: HHmm = '20:30';
+/** The zones that keep Shabbat (Israel's, by any of its names). */
+export const SHABBAT_ZONES: readonly string[] = ['Asia/Jerusalem', 'Israel', 'Asia/Tel_Aviv'];
+
+/**
+ * When a message due at `ms` actually goes: the server waits out the night (to 08:30) and, in Israel,
+ * Shabbat (to Saturday 20:30) — SQL whatsapp_quiet_until, the same rule.
+ */
+export function quietUntil(ms: number, timeZone: string): number {
+  let at = ms;
+  for (let i = 0; i < 3; i++) {
+    const { date, time, weekday } = zonedParts(at, timeZone);
+    if (
+      SHABBAT_ZONES.includes(timeZone) &&
+      ((weekday === 5 && time >= '16:00') || (weekday === 6 && time < '20:00'))
+    )
+      at = zonedTimeToUtc(weekday === 5 ? addDaysISO(date, 1) : date, AFTER_SHABBAT, timeZone).getTime();
+    else if (time >= QUIET_START) at = zonedTimeToUtc(addDaysISO(date, 1), '08:30', timeZone).getTime();
+    else if (time < QUIET_END) at = zonedTimeToUtc(date, '08:30', timeZone).getTime();
+    else return at;
+  }
+  return at;
+}
+/** The fewest hours between two marketing messages to a guest that the server sends (else: skipped). */
+export const SERVER_SPACING_HOURS = 60;
 
 /** A sequence's stages with dates suggested from the event, and why they moved (notes). */
 export function defaultStages(
@@ -274,20 +299,27 @@ export function defaultStages(
     return weekdayOf(date) === 6 ? { date, time: AFTER_SHABBAT } : { date, time: '12:00' };
   };
 
+  // the moment a suggestion is for must still be ahead: today's passed ones move to soon, or are off
+  const ahead = (date: ISODate, time: HHmm) => date > ctx.today || (date === ctx.today && time > ctx.now);
+
   const stages = keys.map((key): StageDraft => {
     const kind = kindOfKey(key);
     const base = { key, kind, label: null, enabled: true };
     switch (kind) {
       case 'invitation':
-        return { ...base, message: 'invitation', audience: 'not_received', date: invite, time: inviteTime };
+        return {
+          ...base,
+          message: 'invitation',
+          audience: 'not_received',
+          ...offShabbat(invite, inviteTime),
+        };
       case 'followup': {
         const i = followupKeys.indexOf(key);
         return {
           ...base,
           message: 'reminder',
           audience: 'unanswered',
-          date: f.dates[i]!,
-          time: DEFAULT_TIME,
+          ...offShabbat(f.dates[i]!, DEFAULT_TIME),
           enabled: i < f.enabled,
         };
       }
@@ -336,6 +368,31 @@ export function defaultStages(
         }
     }
   });
+  // a moment already behind (the event is close, it's late in the day): soon today, before the event —
+  // or off
+  const soon = soonTime(ctx.now);
+  for (const s of stages) {
+    if (!s.enabled || ahead(s.date, s.time)) continue;
+    const before = s.kind !== 'thanks';
+    if (
+      soon &&
+      !(ctx.shabbat && onShabbat(ctx.today, soon)) &&
+      (!before || ctx.today < ctx.eventDate || soon < ctx.startTime)
+    ) {
+      s.date = ctx.today;
+      s.time = soon;
+    } else s.enabled = false;
+  }
+  // two marketing messages too close once moved: the later one is off
+  const sent = stages
+    .filter((s) => s.enabled && (s.message === 'invitation' || s.message === 'reminder'))
+    .sort((a, b) => (`${a.date} ${a.time}` < `${b.date} ${b.time}` ? -1 : 1));
+  for (let i = 1, prev = sent[0]; i < sent.length; i++) {
+    const s = sent[i]!;
+    if (prev && daysBetween(prev.date, s.date) < MIN_MARKETING_GAP_DAYS && s.kind !== 'invitation')
+      s.enabled = false;
+    else prev = s;
+  }
   // an event already behind: only what comes after it is left
   if (eventPast) for (const s of stages) if (s.kind !== 'thanks') s.enabled = false;
   return { stages, notes };
@@ -387,6 +444,7 @@ export type IssueCode =
   | 'night'
   | 'shabbat'
   | 'spacing'
+  | 'tooClose'
   | 'noCheckins';
 
 export interface Issue {
@@ -426,13 +484,20 @@ export function validateSchedule(
   const issues: Issue[] = [];
   if (!ctx.configured) issues.push({ level: 'error', code: 'notConfigured' });
   if (!ctx.published) issues.push({ level: 'error', code: 'notPublished' });
-  if (!presetAllowed(preset, ctx.plan, ctx.admin)) issues.push({ level: 'error', code: 'plan' });
   const live = stages.filter(pendingStage);
+  // after a downgrade the stages the plan still has keep going: only the others stop the sequence
+  if (!presetAllowed(preset, ctx.plan, ctx.admin)) {
+    const off = live.filter((s) => !stageAllowed(preset, s.key, ctx.plan, ctx.admin));
+    if (off.length || !stages.some((s) => s.status && s.status !== 'scheduled'))
+      issues.push({ level: 'error', code: 'plan' });
+  }
   if (!live.length) issues.push({ level: 'error', code: 'none' });
   const invitation = live.find((s) => s.kind === 'invitation');
   const inviteAt = invitation ? stageInstant(invitation, ctx.timeZone) : null;
   for (const s of live) {
     const at = stageInstant(s, ctx.timeZone);
+    // when it actually goes (night and Shabbat wait)
+    const goes = Number.isFinite(at) ? quietUntil(at, ctx.timeZone) : at;
     const add = (level: Issue['level'], code: IssueCode) => issues.push({ level, code, key: s.key });
     if (!STAGE_MESSAGES[s.kind].includes(s.message)) add('error', 'message');
     // the message to the guests it suits (the server refuses any other pair too)
@@ -444,9 +509,15 @@ export function validateSchedule(
         ctx.approved.includes('thanks') ? 'albumFallback' : 'album',
       );
     else if (!ctx.approved.includes(s.message)) add('error', 'template');
-    if ((s.kind === 'invitation' || s.kind === 'followup') && at >= ctx.eventStart)
+    if ((s.kind === 'invitation' || s.kind === 'followup') && goes >= ctx.eventStart)
       add('error', 'afterEvent');
-    if (s.kind === 'event_reminder' && at >= ctx.eventStart) add('error', 'reminderAfterStart');
+    if (s.kind === 'event_reminder' && goes >= ctx.eventStart) add('error', 'reminderAfterStart');
+    if (
+      s.kind === 'custom' &&
+      ['invitation', 'reminder', 'event_reminder'].includes(s.message) &&
+      goes >= ctx.eventStart
+    )
+      add('error', 'afterEvent');
     if (s.kind === 'thanks' && at < ctx.eventEnd) add('error', 'thanksBeforeEnd');
     if (s.kind === 'followup' && inviteAt !== null && at <= inviteAt) add('error', 'beforeInvitation');
     if (s.audience === 'arrived' && !ctx.checkins) add('warning', 'noCheckins');
@@ -458,16 +529,30 @@ export function validateSchedule(
       else if (ctx.timeZone === 'Asia/Jerusalem' && onShabbat(date, time)) add('warning', 'shabbat');
     }
   }
-  // two marketing messages to the same guests less than MIN_MARKETING_GAP_DAYS apart (the invitation
-  // and those who haven't answered: one guest may get both)
-  const marketing = live
-    .filter((s) => s.message === 'invitation' || s.message === 'reminder')
-    .map((s) => ({ key: s.key, at: stageInstant(s, ctx.timeZone) }))
+  // two marketing messages to the same guests (the invitation and those who haven't answered: one guest
+  // may get both), the ones that ran included, at the times they actually go: under 60 hours apart the
+  // server doesn't send the later one to who got the earlier (an error)
+  const marketing = stages
+    .filter(
+      (s) =>
+        (pendingStage(s) || s.status === 'done') && (s.message === 'invitation' || s.message === 'reminder'),
+    )
+    .map((s) => {
+      const at = stageInstant(s, ctx.timeZone);
+      return {
+        key: s.key,
+        pending: pendingStage(s),
+        at: s.status === 'done' ? at : quietUntil(at, ctx.timeZone),
+      };
+    })
     .filter((s) => Number.isFinite(s.at))
     .sort((a, b) => a.at - b.at);
-  for (let i = 1; i < marketing.length; i++)
-    if (marketing[i]!.at - marketing[i - 1]!.at < (MIN_MARKETING_GAP_DAYS - 0.5) * 86_400_000)
-      issues.push({ level: 'warning', code: 'spacing', key: marketing[i]!.key });
+  for (let i = 1; i < marketing.length; i++) {
+    const m = marketing[i]!;
+    if (!m.pending) continue;
+    const gap = m.at - marketing[i - 1]!.at;
+    if (gap < SERVER_SPACING_HOURS * 3_600_000) issues.push({ level: 'error', code: 'tooClose', key: m.key });
+  }
   return issues;
 }
 

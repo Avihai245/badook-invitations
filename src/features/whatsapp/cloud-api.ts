@@ -281,6 +281,14 @@ export interface InboundMessage {
   payload: string | null;
   /** the message it answers (WhatsApp's id of one of the system's messages) */
   context: string | null;
+  /** when the guest sent it (ISO; Meta may deliver a message again much later) */
+  at?: string | null;
+}
+
+/** Meta's time of a message (Unix seconds, as a string) as ISO; null when missing or odd. */
+function sentAt(v: unknown): string | null {
+  const n = typeof v === 'string' && /^\d{9,11}$/.test(v) ? Number(v) : typeof v === 'number' ? v : NaN;
+  return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : null;
 }
 
 /** Messages guests sent to the system's number (entry[].changes[].value.messages[]). */
@@ -294,6 +302,7 @@ export function inboundOf(payload: unknown, phoneNumberId?: string): InboundMess
         id?: unknown;
         from?: unknown;
         type?: unknown;
+        timestamp?: unknown;
         context?: { id?: unknown };
         text?: { body?: unknown };
         button?: { text?: unknown; payload?: unknown };
@@ -313,6 +322,7 @@ export function inboundOf(payload: unknown, phoneNumberId?: string): InboundMess
         kind,
         payload: buttonPayload,
         context: str(msg.context?.id),
+        at: sentAt(msg.timestamp),
       });
     }
   }

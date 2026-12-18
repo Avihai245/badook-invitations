@@ -220,10 +220,18 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
 
   // the answer the guest gave another way (a WhatsApp button, the hosts) starts the form, as theirs
   const known = guest?.answer ?? null;
+  // with as many adults and children as they're counted (submitting the form keeps them counted so)
+  const presetFromKnown = useRef(false);
   useEffect(() => {
-    if (!known) return;
+    if (!known || presetFromKnown.current || kept) return;
+    presetFromKnown.current = true;
     setAttending((a) => (a === null ? known.attending : a));
-  }, [known]);
+    if (!known.attending) return;
+    const pad = <T,>(list: T[], n: number): T[] =>
+      list.length >= n ? list : [...list, ...Array.from({ length: n - list.length }, () => ({}) as T)];
+    setAdults((list) => pad(list, Math.max(1, known.adults)));
+    if (config.askChildren) setChildren((list) => pad(list, Math.max(0, known.children)));
+  }, [known, kept, config.askChildren]);
 
   // a personal link counts as many as the guest was invited with — whatever the section's maximum —
   // and no more: anyone beyond it is a request the hosts approve (submit_rsvp keeps it apart)

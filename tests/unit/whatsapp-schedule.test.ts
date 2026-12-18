@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDaysISO } from '@/features/invitations/lib/dates';
 import { MESSAGE_KINDS, MESSAGE_TEXT, renderMessage, type EventValues } from '@/features/whatsapp/catalog';
 import { LOCALES } from '@/features/invitations/contracts/types';
 import {
@@ -202,12 +203,33 @@ describe('validation', () => {
         ).toEqual([]);
   });
 
-  it('warns when two marketing messages come less than 3 days apart', () => {
+  it('refuses two marketing messages under 60 hours apart (as they go), the one that ran included', () => {
     const { stages } = defaultStages('smart', ctx());
-    const close = stages.map((s) => (s.key === 'followup1' ? { ...s, date: '2026-10-12' } : s));
+    const inv = stages.find((s) => s.key === 'invitation')!;
+    const at = (days: number, time = inv.time) => ({ date: addDaysISO(inv.date, days), time });
+    const codes = (x: StageDraft[], over = {}) => validateSchedule('smart', x, v(over)).map((i) => i.code);
+    // 2 days and 22 hours: the server sends it
+    expect(codes(stages.map((s) => (s.key === 'followup1' ? { ...s, ...at(3, '09:00') } : s)))).not.toContain(
+      'tooClose',
+    );
+    // at 07:00 it waits for 08:30: still fine; at 23:00 two days later it goes at 08:30 — 69.5 hours
+    expect(codes(stages.map((s) => (s.key === 'followup1' ? { ...s, ...at(2, '23:00') } : s)))).not.toContain(
+      'tooClose',
+    );
+    // 2 days: the server would skip who got the invitation (an error)
+    const close = stages.map((s) => (s.key === 'followup1' ? { ...s, ...at(2) } : s));
     expect(validateSchedule('smart', close, v())).toContainEqual({
-      level: 'warning',
-      code: 'spacing',
+      level: 'error',
+      code: 'tooClose',
+      key: 'followup1',
+    });
+    // the stage that ran counts too
+    const ran = close.map((s) => (s.key === 'invitation' ? { ...s, status: 'done' as const } : s));
+    expect(
+      validateSchedule('smart', ran, v({ now: stageInstant(inv, 'Asia/Jerusalem') + 3_600_000 })),
+    ).toContainEqual({
+      level: 'error',
+      code: 'tooClose',
       key: 'followup1',
     });
   });
