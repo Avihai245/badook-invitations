@@ -20,6 +20,23 @@ export function startNavProgress() {
   window.dispatchEvent(new Event(NAV_START));
 }
 
+type Router = {
+  push(href: string, options?: { scroll?: boolean }): void;
+  replace(href: string, options?: { scroll?: boolean }): void;
+};
+
+/**
+ * A button's (or a row's, or a filter's) move to another screen: the top bar shows at once, as it does
+ * for a link — not when only the hash changes (the router doesn't fetch then, so nothing would end it).
+ */
+export function navigate(router: Router, href: string, options?: { replace?: boolean; scroll?: boolean }) {
+  const url = new URL(href, window.location.href);
+  if (url.pathname !== window.location.pathname || url.search !== window.location.search) startNavProgress();
+  const move = options?.replace ? router.replace : router.push;
+  if (options?.scroll === undefined) move.call(router, href);
+  else move.call(router, href, { scroll: options.scroll });
+}
+
 export function NavEffects() {
   const path = usePathname();
   const search = useSearchParams();

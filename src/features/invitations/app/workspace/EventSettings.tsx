@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useState, type ReactNode } from 'react';
 import { Button, Card, PageHeader, useToast } from '@/components/app';
 import { ArchiveConfirm } from '../ArchiveConfirm';
@@ -136,7 +137,7 @@ export function EventSettingsScreen({
               onClick={() =>
                 void act('duplicate', {}, (b) => {
                   toast({ title: fmt(t.list.duplicated, { slug: String(b.slug) }), variant: 'success' });
-                  if (typeof b.id === 'string') router.push(`/app/invitations/${b.id}`);
+                  if (typeof b.id === 'string') navigate(router, `/app/invitations/${b.id}`);
                 })
               }
             >

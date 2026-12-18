@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import {
   AreaHelp,
@@ -574,7 +575,7 @@ export function GuestsScreen({
               {
                 label: g.greeting.edit,
                 icon: <PartyPopper />,
-                onSelect: () => router.push(`/app/invitations/${data.id}/edit`),
+                onSelect: () => navigate(router, `/app/invitations/${data.id}/edit`),
               },
               ...(tables
                 ? [

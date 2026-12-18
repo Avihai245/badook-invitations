@@ -3,6 +3,7 @@
 import { ChevronLeft, ExternalLink, Lock, Mail, MailWarning, Trash2, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Badge, Button, Card, Field, Hint, Segmented, Select, Textarea, cn } from '@/components/app';
 import { AdminPageHeader } from '@/features/admin/ui/AdminShell.client';
@@ -96,7 +97,7 @@ export function AdminTicketScreen({ ticket }: { ticket: AdminTicket }) {
         return (await act(base, 'PATCH', { assignee: c.to?.userId ?? null }, s.toasts.assigned)).ok;
       case 'remove': {
         const r = await act(`${base}/delete`, 'POST', { reason }, s.toasts.removed, { refresh: false });
-        if (r.ok) router.push('/app/admin/support');
+        if (r.ok) navigate(router, '/app/admin/support');
         return r.ok;
       }
     }

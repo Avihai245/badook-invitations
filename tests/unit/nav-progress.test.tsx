@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => params,
 }));
 
-const { NavEffects, startNavProgress } = await import('@/components/app/NavEffects.client');
+const { NavEffects, navigate, startNavProgress } = await import('@/components/app/NavEffects.client');
 
 afterEach(cleanup);
 
@@ -65,5 +65,35 @@ describe('the navigation bar', () => {
     render(<NavEffects />);
     act(() => startNavProgress());
     expect(bar().dataset.busy).toBe('true');
+  });
+});
+
+// council r100-n0: the support inbox's row click and filters (and other buttons' moves) went by a
+// bare router.push with no bar; navigate() moves and starts the bar, but not for a hash-only move.
+describe('navigate()', () => {
+  const router = () => ({ push: vi.fn(), replace: vi.fn() });
+
+  it('moves with push (or replace) and shows the bar for another screen or another query', () => {
+    render(<NavEffects />);
+    const r = router();
+    act(() => navigate(r, '/app/admin/support/t1'));
+    expect(r.push).toHaveBeenCalledWith('/app/admin/support/t1');
+    expect(bar().dataset.busy).toBe('true');
+
+    cleanup();
+    render(<NavEffects />);
+    const q = router();
+    act(() => navigate(q, `${window.location.pathname}?category=billing`, { replace: true, scroll: false }));
+    expect(q.replace).toHaveBeenCalledWith(`${window.location.pathname}?category=billing`, { scroll: false });
+    expect(q.push).not.toHaveBeenCalled();
+    expect(bar().dataset.busy).toBe('true');
+  });
+
+  it('leaves the bar off when only the hash changes (nothing would end it)', () => {
+    render(<NavEffects />);
+    const r = router();
+    act(() => navigate(r, `${window.location.pathname}${window.location.search}#payments`));
+    expect(r.push).toHaveBeenCalledTimes(1);
+    expect(bar().dataset.busy).toBeUndefined();
   });
 });

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   AreaHelp,
@@ -152,7 +153,7 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
             action: {
               label: fmt(L.plan.cta, { plan: name }),
               altText: L.plan.ctaAlt,
-              onClick: () => router.push(`/app/billing?plan=${plan}`),
+              onClick: () => navigate(router, `/app/billing?plan=${plan}`),
             },
           });
           void reload();

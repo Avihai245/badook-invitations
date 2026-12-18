@@ -2,6 +2,7 @@
 
 import { ArrowUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useState } from 'react';
 import { useUi } from '@/lib/i18n/client';
 import { markAsk } from '../client/store';
@@ -29,7 +30,7 @@ export function AskAgent({ eventId }: { eventId: string }) {
         setGoing(true);
         const q = text.trim();
         if (q) markAsk(eventId, q);
-        router.push(`/app/invitations/${eventId}/agent`);
+        navigate(router, `/app/invitations/${eventId}/agent`);
       }}
     >
       <label htmlFor="ask-agent-input" className="flex items-center gap-2 text-[14px] font-bold">

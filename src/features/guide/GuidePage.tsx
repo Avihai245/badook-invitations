@@ -3,7 +3,7 @@
 import { BookOpen } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/app';
-import { startNavProgress } from '@/components/app/NavEffects.client';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useUi } from '@/lib/i18n/client';
 import { openSupport } from '@/features/support/open';
 import { GuideArticleView, GuideIndex, articleBySlug } from './GuideView';
@@ -11,8 +11,7 @@ import { TourVideo } from '@/features/site/DemoVideo.client';
 
 /** A guide screen's move: the top bar shows at once, as for a link (a server-rendered screen can take a moment). */
 function go(router: ReturnType<typeof useRouter>, href: string) {
-  startNavProgress();
-  router.push(href);
+  navigate(router, href);
 }
 
 /** /app/guide — the written guide as a page: its search, the stages' articles and the FAQ. */

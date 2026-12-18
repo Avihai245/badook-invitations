@@ -3,6 +3,7 @@
 import { ChevronLeft, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useState, type FormEvent } from 'react';
 import { Button, Card, Field, Hint, Input, PageHeader, Select, Textarea, useToast } from '@/components/app';
 import { CollectionNote, NoteAnchor } from '@/features/legal/notices/CollectionNote';
@@ -73,7 +74,7 @@ export function NewTicket({
     if (res?.status === 401) return window.location.assign('/login?next=%2Fapp%2Fsupport%2Fnew');
     if (res?.ok && json?.ticket?.id) {
       toast({ title: f.opened, variant: 'success' });
-      router.push(`/app/support/${json.ticket.id}`);
+      navigate(router, `/app/support/${json.ticket.id}`);
       return;
     }
     setBusy(false);

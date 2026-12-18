@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import * as Popover from '@radix-ui/react-popover';
 import { useRef } from 'react';
 import { Badge, Button, Hint, IconButton, Menu, Segmented, cn, useDir } from '@/components/app';
@@ -239,7 +240,7 @@ export function Topbar({
               {
                 label: e.toGuests,
                 icon: <Users />,
-                onSelect: () => router.push(`/app/invitations/${meta.id}/guests`),
+                onSelect: () => navigate(router, `/app/invitations/${meta.id}/guests`),
               },
             ]}
           />
