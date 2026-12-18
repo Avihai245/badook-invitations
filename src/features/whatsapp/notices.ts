@@ -11,12 +11,14 @@ import {
   cloudApiConfigured,
   missingTemplate,
   postTemplate,
+  unusableTemplate,
   type SendResult,
   type TemplateSend,
 } from './cloud-api';
 import { guestLocale, templateChain, valuesLocale, type TemplateLanguage } from './languages';
 import {
   configuredTemplateLanguages,
+  linkOnlyFor,
   retryWait,
   rsvpButtons,
   templateValues,
@@ -90,6 +92,8 @@ export interface ClaimedNotice {
   guestName: string | null;
   guestToken: string | null;
   guestLanguage?: string | null;
+  /** how many people the guest is invited with (null: not set, so no answer buttons) */
+  guestPartySize?: number | null;
   slug: string;
   document: unknown;
 }
@@ -126,8 +130,21 @@ export function noticeMessage(
   m: ClaimedNotice,
   doc: InvitationDocument,
   lang: TemplateLanguage,
+  /** the RSVP follow-up without the answer buttons (a guest invited with more than one person) */
+  linkOnly = false,
 ): TemplateSend {
   const values = eventValues(doc, lang.locale);
+  if (linkOnly && m.template === 'reminder') {
+    values.link = invitationSuffix(m, doc);
+    return {
+      to: m.toPhone,
+      template: serverEnv().INVITES_WHATSAPP_REMINDER_LINK_TEMPLATE,
+      lang: lang.code,
+      body: messageParams('reminder', m.guestName ?? '', values),
+      button: null,
+      ref: m.id,
+    };
+  }
   const answers = m.template === 'reminder' ? rsvpButtons('reminder', m.slug, m.guestToken, false) : {};
   if (answers.quickReplies) values.link = invitationSuffix(m, doc);
   return {
@@ -196,11 +213,20 @@ export async function processNotices(
             )
           )
             outcome = { ok: false, error: 'event_started', retryable: false };
-          else
+          else {
+            const linkOnly =
+              m.template === 'reminder' && linkOnlyFor('reminder', m.guestPartySize, m.guestToken, doc);
             for (const lang of templateChain(m.guestLanguage, doc, languages())) {
+              // without the buttons; while Meta hasn't approved that template in this language, the
+              // one with them (replies.ts then asks a guest of more than one for the count)
+              if (linkOnly) {
+                outcome = await send(noticeMessage(m, doc, lang, true));
+                if (!unusableTemplate(outcome)) break;
+              }
               outcome = await send(noticeMessage(m, doc, lang));
               if (!missingTemplate(outcome)) break;
             }
+          }
           if (outcome.ok) {
             await db.result(m.id, outcome.id, null);
             result.sent++;

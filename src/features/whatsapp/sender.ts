@@ -7,9 +7,15 @@ import { firstVenue } from '@/features/invitations/renderer/calendar-event';
 import { hostsLine } from '@/features/invitations/lib/text';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
-import { missingTemplate, sendTemplate, type SendResult, type TemplateMessage } from './cloud-api';
+import {
+  missingTemplate,
+  sendTemplate,
+  unusableTemplate,
+  type SendResult,
+  type TemplateMessage,
+} from './cloud-api';
 import { templateChain, templateLanguages, valuesLocale, type TemplateLanguage } from './languages';
-import { replyPayloads } from './rsvp-buttons';
+import { replyPayloads, withAnswerButtons } from './rsvp-buttons';
 import { eventRange } from '@/features/invitations/lib/dates';
 import { ogVersion } from '@/features/invitations/server/og-image';
 
@@ -44,6 +50,8 @@ interface Claimed {
   guestToken: string | null;
   /** the language the host set for the guest (null: the invitation's default) */
   guestLanguage?: string | null;
+  /** how many people the guest is invited with (null: not set, so no answer buttons) */
+  guestPartySize?: number | null;
   slug: string;
   document: unknown;
 }
@@ -93,6 +101,8 @@ export function templateMessage(
   m: Claimed,
   doc: InvitationDocument,
   lang: TemplateLanguage,
+  /** the template without the answer buttons (a guest invited with more than one person) */
+  linkOnly = false,
 ): TemplateMessage {
   const page = valuesLocale(lang.locale, doc);
   const query = [
@@ -107,9 +117,27 @@ export function templateMessage(
     guestName: m.guestName ?? '',
     ...templateValues(doc, lang.locale),
     linkSuffix: query ? `${m.slug}?${query}` : m.slug,
-    ...rsvpButtons('invitation', m.slug, m.guestToken, invitationPicture(), ogVersion(doc)),
+    ...(linkOnly
+      ? { template: serverEnv().INVITES_WHATSAPP_LINK_TEMPLATE, linkInText: true }
+      : rsvpButtons('invitation', m.slug, m.guestToken, invitationPicture(), ogVersion(doc))),
     ref: m.id,
   };
+}
+
+/**
+ * The template without the buttons for this guest: their "yes" can't say how many (withAnswerButtons), the
+ * message goes with the buttons at all (buttonKinds) and the template is named here.
+ */
+export function linkOnlyFor(
+  kind: 'invitation' | 'reminder',
+  partySize: number | null | undefined,
+  token: string | null,
+  doc: InvitationDocument,
+): boolean {
+  const env = serverEnv();
+  const name =
+    kind === 'invitation' ? env.INVITES_WHATSAPP_LINK_TEMPLATE : env.INVITES_WHATSAPP_REMINDER_LINK_TEMPLATE;
+  return !!token && !!name && !withAnswerButtons(partySize, doc) && buttonKinds().includes(kind);
 }
 
 /**
@@ -179,8 +207,16 @@ async function sendInLanguage(
   // Shabbat, that would arrive after the event has started: not sent
   if (tooLate(m.retried || m.staged, doc)) return { ok: false, error: 'event_started', retryable: false };
   const chain = templateChain(m.guestLanguage, doc, configuredTemplateLanguages());
+  const linkOnly = linkOnlyFor('invitation', m.guestPartySize, m.guestToken, doc);
   let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
   for (const lang of chain) {
+    // without the buttons; while Meta hasn't approved that template in this language, the one with them
+    // (a tap on "yes" from a guest invited with more than one person then asks for the count:
+    // replies.ts)
+    if (linkOnly) {
+      outcome = await send(templateMessage(m, doc, lang, true));
+      if (!unusableTemplate(outcome)) break;
+    }
     outcome = await send(templateMessage(m, doc, lang));
     if (!missingTemplate(outcome)) break;
   }

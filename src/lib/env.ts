@@ -192,6 +192,11 @@ const ServerEnvSchema = z.object({
   // Meta approved them; empty: that message can't be sent from the system's number (nor scheduled)
   // the RSVP follow-up to guests who haven't answered
   INVITES_WHATSAPP_REMINDER_TEMPLATE: z.string().trim().default(''),
+  // a guest invited with more than one person: the invitation and the RSVP follow-up without the answer
+  // buttons (the count is theirs to give on their link). Empty: everyone gets the templates above; and
+  // while Meta hasn't approved them, the sends fall back to those (rsvp-buttons.ts withAnswerButtons)
+  INVITES_WHATSAPP_LINK_TEMPLATE: z.string().trim().default(''),
+  INVITES_WHATSAPP_REMINDER_LINK_TEMPLATE: z.string().trim().default(''),
   // the reminder before the event (the date, time and place) to guests who are coming
   INVITES_WHATSAPP_EVENT_TEMPLATE: z.string().trim().default(''),
   // the update when the event's details changed, to everyone who has the invitation (docs §15)

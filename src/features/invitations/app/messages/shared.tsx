@@ -79,23 +79,33 @@ export function MessagePreview({
   const { t, fmt } = useUi();
   const w = t.waMessages;
   const [chosen, setChosen] = useState<Locale | null>(null);
+  const [party, setParty] = useState<'one' | 'more'>('one');
   const lang = chosen && languages.includes(chosen) ? chosen : (languages[0] ?? 'he');
   const v = values[lang] ?? Object.values(values)[0];
   const name = sampleName?.trim() || w.preview.sampleName;
   // with the answer buttons the link is in the text: the three answers are the only buttons; before
   // their templates are in use, the first templates' words and link button
   const on = Array.isArray(buttons) ? buttons.includes(kind) : !!buttons;
+  // the answer buttons go only to a guest invited alone: one invited with more people gets the same
+  // words without them, and gives the count in the invitation (rsvp-buttons.ts withAnswerButtons)
+  const byParty = on && (kind === 'invitation' || kind === 'reminder');
+  const linkOnly = byParty && party === 'more';
   const rendered = renderMessage(
     kind,
     lang,
     name,
     v ?? { hosts: '', event: '', date: '', when: '', phrase: '' },
     on,
+    linkOnly,
   );
   const { replies, ...plain } = rendered;
   const withButtons = on && !!replies;
   const shown = withButtons && kind === 'invitation' && picture ? picture : null;
-  const message = withButtons ? { ...rendered, button: null, link: null, image: shown?.src ?? null } : plain;
+  const message = withButtons
+    ? { ...rendered, button: null, link: null, image: shown?.src ?? null }
+    : linkOnly
+      ? { ...plain, button: null, link: null }
+      : plain;
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       {languages.length > 1 ? (
@@ -110,6 +120,20 @@ export function MessagePreview({
               label: t.editor.languageShort[l],
               ariaLabel: nativeName(l),
             }))}
+          />
+        </div>
+      ) : null}
+      {byParty ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[12.5px] font-semibold text-muted">{w.preview.party}</span>
+          <Segmented<'one' | 'more'>
+            label={w.preview.party}
+            value={party}
+            onValueChange={setParty}
+            options={[
+              { value: 'one', label: w.preview.partyOne },
+              { value: 'more', label: w.preview.partyMore },
+            ]}
           />
         </div>
       ) : null}
@@ -138,11 +162,13 @@ export function MessagePreview({
         ) : null}
         <li className="flex items-start gap-1.5">
           <Link2 aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          {withButtons
-            ? w.preview.answers
-            : message.link
-              ? w.preview.link[message.link]
-              : w.preview.link.none}
+          {linkOnly
+            ? w.preview.linkOnly
+            : withButtons
+              ? `${w.preview.answers} ${w.preview.answersOne}`
+              : message.link
+                ? w.preview.link[message.link]
+                : w.preview.link.none}
         </li>
         <li className="flex items-start gap-1.5">
           <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />

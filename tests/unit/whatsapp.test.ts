@@ -322,6 +322,97 @@ describe('the invitation message', () => {
     vi.resetModules();
   });
 
+  it('sends the answer buttons only to a guest set as invited alone', async () => {
+    const { withAnswerButtons } = await import('@/features/whatsapp/rsvp-buttons');
+    expect(withAnswerButtons(1)).toBe(true);
+    expect(withAnswerButtons(2)).toBe(false);
+    expect(withAnswerButtons(null)).toBe(false);
+    expect(withAnswerButtons(undefined)).toBe(false);
+    const doc = { sections: [{ type: 'rsvp', data: { allowMoreGuests: true } }] } as never;
+    expect(withAnswerButtons(1, doc)).toBe(false);
+  });
+
+  it('a guest of more gets the same words without the buttons; until Meta approves that template, the one with them', async () => {
+    vi.stubEnv('INVITES_WHATSAPP_TEMPLATE', 'badook_invitation_text_v2');
+    vi.stubEnv('INVITES_WHATSAPP_LINK_TEMPLATE', 'badook_invitation_link');
+    vi.resetModules();
+    const rpc = vi.fn();
+    vi.doMock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc }) }));
+    const { processQueue } = await import('@/features/whatsapp/sender');
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const doc = FIXTURES['wedding-he-en'];
+    rpc.mockImplementation(async (fn: string) =>
+      fn === 'whatsapp_claim'
+        ? {
+            data: [
+              { ...claimed(doc), id: 'alone', guestPartySize: 1 },
+              { ...claimed(doc), id: 'family', guestPartySize: 4 },
+              { ...claimed(doc), id: 'unset', guestPartySize: null },
+            ],
+            error: null,
+          }
+        : { data: true, error: null },
+    );
+    type Sent = { ref: string; template?: string; quickReplies?: string[]; linkInText?: boolean };
+    const run = async (approved: boolean) => {
+      const sent: Sent[] = [];
+      const send = vi.fn(async (m: Sent) => {
+        sent.push(m);
+        return m.template === 'badook_invitation_link' && !approved
+          ? ({
+              ok: false,
+              error: '132001 · template name does not exist in the translation',
+              retryable: false,
+            } as const)
+          : ({ ok: true, id: `wamid.${m.ref}` } as const);
+      });
+      expect(await processQueue('i1', 10, send as never)).toEqual({ sent: 3, failed: 0, retried: 0 });
+      return sent;
+    };
+    const live = await run(true);
+    expect(live.find((m) => m.ref === 'alone')).toMatchObject({ quickReplies: expect.any(Array) });
+    expect(live.find((m) => m.ref === 'alone')!.template).toBeUndefined();
+    for (const ref of ['family', 'unset']) {
+      const mine = live.filter((m) => m.ref === ref);
+      expect(mine).toHaveLength(1);
+      expect(mine[0]).toMatchObject({ template: 'badook_invitation_link', linkInText: true });
+      expect(mine[0]!.quickReplies).toBeUndefined();
+    }
+    // not approved yet: the message still goes, with the buttons (a "yes" then asks for the count)
+    const before = await run(false);
+    expect(before.filter((m) => m.ref === 'family').map((m) => m.template ?? 'buttons')).toEqual([
+      'badook_invitation_link',
+      'buttons',
+    ]);
+    vi.unstubAllEnvs();
+    vi.doUnmock('@/lib/supabase/server');
+    vi.resetModules();
+  });
+
+  it('the template without buttons keeps the words, the link in the text, and the body not ending on a variable', async () => {
+    const { LINK_TEXT, TEMPLATE_TEXT, REMINDER_TEMPLATE_TEXT } =
+      await import('@/features/whatsapp/template-text');
+    for (const [t, base] of [
+      [LINK_TEXT.invitation.he!, TEMPLATE_TEXT.he],
+      [LINK_TEXT.invitation.en!, TEMPLATE_TEXT.en],
+      [LINK_TEXT.reminder.he!, REMINDER_TEMPLATE_TEXT.he],
+      [LINK_TEXT.reminder.en!, REMINDER_TEMPLATE_TEXT.en],
+    ] as const) {
+      expect(t.body).toContain('{{5}}');
+      expect(t.body).not.toMatch(/\{\{\d\}\}\s*$/);
+      expect(t.body).not.toMatch(/[—–]/);
+      expect(t.body.split('\n').slice(0, 4)).toEqual(base.body.split('\n').slice(0, 4));
+      expect('replies' in t && t.replies).toBeFalsy();
+    }
+    const { newTemplates } = await import('@/features/whatsapp/meta-templates');
+    const names = newTemplates(null).map((x: { name: string }) => x.name);
+    expect(names).toEqual(expect.arrayContaining(['badook_invitation_link', 'badook_rsvp_reminder_link']));
+    // a name ending in _v2 would read as a template with buttons (buttonKinds)
+    expect(names.filter((n: string) => n.includes('_link')).every((n: string) => !n.endsWith('_v2'))).toBe(
+      true,
+    );
+  });
+
   it('the preview text is the approved template, filled in order', async () => {
     const { TEMPLATE_TEXT, fillTemplate } = await import('@/features/whatsapp/template-text');
     const text = fillTemplate(TEMPLATE_TEXT.he.body, ['דנה', 'נועה & איתי', 'לחתונה', 'יום חמישי']);
