@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Party, Totals } from '@/features/event-day/model';
 import type { StationPageData } from '@/features/event-day/server/pages';
-import { openQuery, Station } from '@/features/event-day/ui/station/Station';
+import { arrivingDefault, openQuery, Station, withFamily } from '@/features/event-day/ui/station/Station';
 import { eventDayGuestHe } from '@/lib/i18n/event-day-guest.he';
 
 // The entrance station as the person at the door uses it (jsdom, the server faked): a check-in that
@@ -67,9 +67,31 @@ function fakeServer() {
         const q = String(body.q);
         answer = { status: 200, body: { ok: true, parties: families.filter((p) => p.name.includes(q)) } };
       } else if (path === 'station') {
-        answer = { status: 200, body: { ok: true, totals, recent: [], realtime: null } };
+        // the latest arrivals: every family's check-ins
+        const recent = families.flatMap((p) =>
+          p.checkins.map((c) => ({ ...c, unitId: p.unitId, name: p.name })),
+        );
+        answer = { status: 200, body: { ok: true, totals, recent, realtime: null } };
       } else if (path === 'arrive') {
         answer = arriveAnswers.shift() ?? { status: 500, body: { ok: false, code: 'server_error' } };
+        // the server now holds the family as it answered
+        const after =
+          answer !== 'offline' && (answer.body as { ok?: boolean; party?: Party }).ok
+            ? (answer.body as { party: Party }).party
+            : null;
+        if (after) families = families.map((p) => (p.unitId === after.unitId ? after : p));
+      } else if (path === 'undo') {
+        const of = families.find((p) => p.checkins.some((c) => c.id === body.id));
+        const gone = of?.checkins.find((c) => c.id === body.id);
+        if (of && gone) {
+          const after = {
+            ...of,
+            arrived: of.arrived - gone.count,
+            checkins: of.checkins.filter((c) => c !== gone),
+          };
+          families = families.map((p) => (p.unitId === after.unitId ? after : p));
+          answer = { status: 200, body: { ok: true, party: after, totals } };
+        } else answer = { status: 404, body: { ok: false, code: 'unknown_checkin' } };
       }
       if (answer === 'offline') throw new TypeError('Failed to fetch');
       return new Response(JSON.stringify(answer.body), {
@@ -187,5 +209,103 @@ describe('an open card', () => {
     expect(line.textContent).toBe('2 מקומות · ··4101');
     const ltr = line.querySelector('[dir="ltr"]')!;
     expect(ltr.textContent).toBe('··4101');
+  });
+});
+
+describe('an undo at the station', () => {
+  // the family's row in the search results (also behind an open card)
+  const row = () =>
+    within(screen.getByTestId('station-results')).getByRole('button', { name: /משפחת לוי/, hidden: true });
+
+  it('takes the arrival off the search results, and a card opened from them starts as the family is now', async () => {
+    arriveAnswers = [arrived(families[0]!, 2)];
+    render(<Station data={data} token="tok" lang="he" brand="Badook" />);
+    let card = await openCard('לוי');
+    expect(card.getByTestId('party-count').textContent).toBe('2');
+    fireEvent.click(card.getByTestId('party-checkin'));
+    await card.findByTestId('party-done');
+    // a mistake: undone on the welcome
+    fireEvent.click(card.getByRole('button', { name: S.undo }));
+    await waitFor(() => expect(card.queryByTestId('party-done')).toBeNull());
+    await waitFor(() => expect(card.queryByTestId('party-arrivals')).toBeNull());
+    fireEvent.click(card.getByRole('button', { name: S.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // the row the staff member taps next says nobody came, and so does its card
+    expect(row().textContent).not.toContain('כבר הגיעו');
+    expect(row().querySelector('svg')).toBeNull();
+    fireEvent.click(row());
+    card = within(await screen.findByRole('dialog'));
+    expect(card.queryByTestId('party-arrivals')).toBeNull();
+    expect(card.queryByTestId('party-all-here')).toBeNull();
+    expect(card.queryByTestId('party-over')).toBeNull();
+    expect(card.getByTestId('party-count').textContent).toBe('2');
+  });
+
+  it('from the latest arrivals, takes it off the search results too', async () => {
+    arriveAnswers = [arrived(families[0]!, 2)];
+    render(<Station data={data} token="tok" lang="he" brand="Badook" />);
+    const card = await openCard('לוי');
+    fireEvent.click(card.getByTestId('party-checkin'));
+    await card.findByTestId('party-done');
+    fireEvent.click(card.getByRole('button', { name: S.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(row().textContent).toContain('כבר הגיעו 2');
+
+    const undoIt = await screen.findByRole('button', { name: S.undoOne.replace('{name}', 'משפחת לוי') });
+    fireEvent.click(undoIt);
+    await waitFor(() => expect(screen.getByTestId('station-notice').textContent).toBe(S.undone));
+    expect(row().textContent).not.toContain('כבר הגיעו');
+    expect(row().querySelector('svg')).toBeNull();
+  });
+
+  it('done at another station: a card opened from an older row reads the family again, and the count follows', async () => {
+    // the row was read while two of them had arrived; another station then undid it
+    const levi = families[0]!;
+    families = [
+      {
+        ...levi,
+        arrived: 2,
+        checkins: [{ id: 'c-b', count: 2, at: '2027-06-17T17:00:00Z', station: 'כניסה ב' }],
+      },
+      families[1]!,
+    ];
+    render(<Station data={data} token="tok" lang="he" brand="Badook" />);
+    fireEvent.change(screen.getByTestId('station-search'), { target: { value: 'לוי' } });
+    await waitFor(() => expect(row().textContent).toContain('כבר הגיעו 2'));
+    families = [levi, families[1]!];
+
+    fireEvent.click(row());
+    const card = within(await screen.findByRole('dialog'));
+    await waitFor(() => expect(card.queryByTestId('party-arrivals')).toBeNull());
+    expect(card.queryByTestId('party-all-here')).toBeNull();
+    expect(card.queryByTestId('party-over')).toBeNull();
+    expect(card.getByTestId('party-count').textContent).toBe('2');
+    // and the row behind the card
+    expect(row().textContent).not.toContain('כבר הגיעו');
+  });
+
+  it('a count the staff member set stays when the family is read again', async () => {
+    render(<Station data={data} token="tok" lang="he" brand="Badook" />);
+    const card = await openCard('פרץ');
+    expect(card.getByTestId('party-count').textContent).toBe('4');
+    fireEvent.click(card.getByRole('button', { name: S.less }));
+    expect(card.getByTestId('party-count').textContent).toBe('3');
+    const before = calls.length;
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => expect(calls.slice(before).some((c) => c.path === 'search')).toBe(true));
+    expect(card.getByTestId('party-count').textContent).toBe('3');
+  });
+
+  it('offers those still to come (at least one), and replaces only the family read', () => {
+    expect(arrivingDefault({ seats: 4, arrived: 1 })).toBe(3);
+    expect(arrivingDefault({ seats: 2, arrived: 2 })).toBe(1);
+    expect(arrivingDefault({ seats: 0, arrived: 0 })).toBe(1);
+    const [levi, peretz] = families as [Party, Party];
+    const now = { ...levi, arrived: 1 };
+    expect(withFamily([levi, peretz], now)).toEqual([now, peretz]);
+    expect(withFamily(null, now)).toBeNull();
   });
 });

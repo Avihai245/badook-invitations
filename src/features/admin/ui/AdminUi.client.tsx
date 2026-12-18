@@ -38,10 +38,16 @@ interface AdminUiValue {
   relative(value: Date | string | number, now?: number): string;
   staff: AdminStaffView;
   can(perm: Permission): boolean;
-  live: LiveStatus;
+  live: AdminLiveStatus;
   /** this page gave the live channel a new name: it listens on the new one (the others keep the old) */
   followChannel(): void;
 }
+
+/**
+ * What a console page says about following the system: its connection's state, or `stale` — an owner
+ * gave the live channel a new name since the page opened, so it hears nothing until loaded again.
+ */
+export type AdminLiveStatus = LiveStatus | 'stale';
 
 const AdminUiContext = createContext<AdminUiValue | null>(null);
 
@@ -86,7 +92,11 @@ export function AdminUiProvider({
     setFollow(false);
   }
   const followChannel = useCallback(() => setFollow(true), []);
-  const live = useLiveRefresh(listening, refresh, ADMIN_POLL_MS);
+  const socket = useLiveRefresh(listening, refresh, ADMIN_POLL_MS);
+  // however well connected, a page still on the old name hears nothing more: it says so (the server
+  // named the current channel on a refresh or a move to another console page)
+  const live: AdminLiveStatus =
+    listening && realtime && channelKey(realtime) !== channelKey(listening) ? 'stale' : socket;
 
   const value = useMemo<AdminUiValue>(() => {
     const intl = intlLocale(locale);

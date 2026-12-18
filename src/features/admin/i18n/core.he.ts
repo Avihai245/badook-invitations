@@ -45,6 +45,9 @@ export const coreHe = {
     connecting: 'מתחבר…',
     polling: 'מתעדכן כל דקה',
     pollingHelp: 'החיבור החי לא זמין כרגע, אז המסך בודק שינויים כל דקה.',
+    stale: 'לא מתעדכן',
+    staleHelp:
+      'לערוץ החי יש שם חדש, אז הדף הזה כבר לא מתעדכן מעצמו. טענו אותו מחדש כדי לקבל שוב עדכונים חיים.',
   },
   /** a page of the console that isn't there (an old link, something deleted since) */
   notFound: {

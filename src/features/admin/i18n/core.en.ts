@@ -44,6 +44,9 @@ export const coreEn: typeof coreHe = {
     polling: 'Updates every minute',
     pollingHelp:
       'The live connection isn’t available right now, so the screen checks for changes every minute.',
+    stale: 'Not updating',
+    staleHelp:
+      'The live channel has a new name, so this page no longer updates by itself. Reload it to get live updates again.',
   },
   notFound: {
     title: 'This page isn’t in the console',

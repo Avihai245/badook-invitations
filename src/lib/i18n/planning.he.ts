@@ -255,6 +255,8 @@ export const planningHe = {
     event: {
       title: 'סוג האירוע ופרטים',
       body: 'לקחנו את הפרטים מההזמנה, ובנינו תוכנית שמתאימה לה.',
+      /** an event of type "other", which has no ready-made plan */
+      bodyOther: 'לקחנו את הפרטים מההזמנה. בחרו איך להתחיל.',
       date: 'התאריך',
       template: 'נתחיל מתוכנית מוכנה',
       templateFull: '{tasks} משימות ו-{categories} קטגוריות תקציב, מתוזמנות לפי התאריך',

@@ -93,6 +93,14 @@ describe('step 1: the event', () => {
     mount();
     expect(screen.getByText(O.event.template)).toBeTruthy();
     expect(screen.queryByText(O.event.other)).toBeNull();
+    expect(screen.getByText(O.event.body)).toBeTruthy();
+  });
+
+  it('"other": the intro doesn’t say a plan was built, right above "no ready plan"', () => {
+    mount({ eventType: 'other' });
+    expect(screen.queryByText(O.event.body)).toBeNull();
+    expect(screen.getByText(O.event.bodyOther)).toBeTruthy();
+    expect(O.event.bodyOther).not.toMatch(/תוכנית/);
   });
 
   it('"other" has no ready plan: only the question of how to start, not a ready plan as well', () => {

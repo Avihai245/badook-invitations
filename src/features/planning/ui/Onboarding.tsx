@@ -229,7 +229,8 @@ export function Onboarding() {
           <>
             <div>
               <h3 className="text-[17px] font-bold">{O.event.title}</h3>
-              <p className="mt-1 text-[14px] text-muted">{O.event.body}</p>
+              {/* "other" has no ready-made plan: nothing was built yet */}
+              <p className="mt-1 text-[14px] text-muted">{isOther ? O.event.bodyOther : O.event.body}</p>
             </div>
             <dl className="grid gap-3 rounded-card bg-subtle p-4 sm:grid-cols-2">
               <div>

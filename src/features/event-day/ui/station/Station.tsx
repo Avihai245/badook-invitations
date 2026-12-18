@@ -136,6 +136,37 @@ function StationBody({
   const openRef = useRef<Party | null>(null);
   openRef.current = party;
   const changed = useRef(0);
+  // the staff member set how many arrive now: a newer read of the family no longer changes it
+  const countSet = useRef(false);
+
+  /**
+   * A family as the server just said: its row in the search results and, when its card is open, the
+   * card — whose number arriving now follows it until the staff member sets one.
+   */
+  const showFamily = useCallback((fresh: Party) => {
+    setResults((list) => withFamily(list, fresh));
+    if (openRef.current?.unitId !== fresh.unitId) return;
+    setParty((now) => (now?.unitId === fresh.unitId ? fresh : now));
+    if (!countSet.current) setCount(arrivingDefault(fresh));
+  }, []);
+
+  /**
+   * A family read again: another station may have checked them in (the card then warns before they
+   * are counted twice) or undone it, or the host gave them another table. Dropped when this station
+   * changed something since it was asked.
+   */
+  const reread = useCallback(
+    async (family: Party) => {
+      const q = openQuery(family);
+      if (!q) return;
+      const at = changed.current;
+      const found = await stationApi<{ parties: Party[] }>('search', { t: token, q });
+      const fresh = found.body?.ok ? found.body.parties.find((p) => p.unitId === family.unitId) : undefined;
+      if (!fresh || at !== changed.current) return;
+      showFamily(fresh);
+    },
+    [token, showFamily],
+  );
 
   // ── the hall's numbers and the latest arrivals (live) ──
   const refresh = useCallback(async () => {
@@ -145,26 +176,24 @@ function StationBody({
     setTotals(res.body.totals);
     setRecent(res.body.recent);
     setRealtime(res.body.realtime);
-    // the family whose card is open, again: another station may have checked them in (the card then
-    // warns before they are counted twice), or the host gave them another table
+    // the family whose card is open, again
     const open = openRef.current;
-    const q = open ? openQuery(open) : null;
-    if (!open || !q) return;
-    const at = changed.current;
-    const found = await stationApi<{ parties: Party[] }>('search', { t: token, q });
-    const fresh = found.body?.ok ? found.body.parties.find((p) => p.unitId === open.unitId) : undefined;
-    if (!fresh || at !== changed.current) return;
-    setParty((now) => (now?.unitId === fresh.unitId ? fresh : now));
-  }, [token]);
+    if (open) await reread(open);
+  }, [token, reread]);
   const live = useLiveRefresh(gone ? null : realtime, () => void refresh(), EVENT_DAY.pollStationMs);
 
   // ── a family's card ──
   const openParty = (p: Party) => {
     changed.current++;
+    countSet.current = false;
     setParty(p);
     setDone(null);
-    setCount(Math.max(1, p.seats - p.arrived));
+    setCount(arrivingDefault(p));
     setNotice(null);
+  };
+  const setArriving = (next: (n: number) => number) => {
+    countSet.current = true;
+    setCount(next);
   };
   const lastCode = useRef<{ code: string; at: number } | null>(null);
   const onScan = useCallback(
@@ -232,9 +261,8 @@ function StationBody({
     setDone({ checkinId: res.body.checkinId, party: res.body.party });
     setParty(res.body.party);
     setTotals(res.body.totals);
-    setResults(
-      (list) => list?.map((p) => (p.unitId === res.body!.party.unitId ? res.body!.party : p)) ?? null,
-    );
+    const after = res.body.party;
+    setResults((list) => withFamily(list, after));
     void refresh();
   };
   const undo = async (checkinId: string) => {
@@ -243,7 +271,9 @@ function StationBody({
     const res = await stationApi<{ party: Party; totals: Totals }>('undo', { t: token, id: checkinId });
     if (!res.body?.ok) return fail(res.status, s.notUndone);
     setTotals(res.body.totals);
-    if (party?.unitId === res.body.party.unitId) setParty(res.body.party);
+    // the family's row in the results too, and its card when open (from the welcome, the card's own
+    // list or the latest arrivals)
+    showFamily(res.body.party);
     setDone(null);
     setNotice({ text: s.undone, tone: 'muted' });
     void refresh();
@@ -414,7 +444,11 @@ function StationBody({
                   <li key={p.unitId}>
                     <button
                       type="button"
-                      onClick={() => openParty(p)}
+                      onClick={() => {
+                        openParty(p);
+                        // the row may be older than what another station did since: read it again
+                        void reread(p);
+                      }}
                       className="flex w-full items-center gap-3 px-3.5 py-3 text-start hover:bg-subtle"
                       data-party={p.name}
                     >
@@ -675,7 +709,7 @@ function StationBody({
                     <button
                       type="button"
                       aria-label={s.less}
-                      onClick={() => setCount((n) => Math.max(1, n - 1))}
+                      onClick={() => setArriving((n) => Math.max(1, n - 1))}
                       disabled={count <= 1}
                       className="grid size-11 place-items-center rounded-full border border-line bg-surface disabled:opacity-40"
                     >
@@ -691,7 +725,7 @@ function StationBody({
                     <button
                       type="button"
                       aria-label={s.more}
-                      onClick={() => setCount((n) => Math.min(EVENT_DAY.maxCount, n + 1))}
+                      onClick={() => setArriving((n) => Math.min(EVENT_DAY.maxCount, n + 1))}
                       className="grid size-11 place-items-center rounded-full border border-line bg-surface"
                     >
                       <Plus aria-hidden className="size-5" />
@@ -733,6 +767,16 @@ function StationBody({
 export function openQuery(party: Pick<Party, 'name'>): string | null {
   const q = party.name.trim().replace(/\s+/g, ' ').slice(0, 60);
   return q.length >= 2 ? q : null;
+}
+
+/** How many a family's card offers to check in: those of them still to come, at least one. */
+export function arrivingDefault(party: Pick<Party, 'seats' | 'arrived'>): number {
+  return Math.max(1, party.seats - party.arrived);
+}
+
+/** The search results with one family as just read (the others as they were). */
+export function withFamily(list: Party[] | null, family: Party): Party[] | null {
+  return list?.map((p) => (p.unitId === family.unitId ? family : p)) ?? null;
 }
 
 /** The camera, reading codes until closed. */

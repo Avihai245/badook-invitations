@@ -246,6 +246,8 @@ export const planningEn: PlanningDict = {
     event: {
       title: 'Event type and details',
       body: 'We took the details from your invitation and built a plan that fits it.',
+      /** an event of type "other", which has no ready-made plan */
+      bodyOther: 'We took the details from your invitation. Choose how to start.',
       date: 'The date',
       template: 'We start from a ready-made plan',
       templateFull: '{tasks} tasks and {categories} budget categories, timed from the date',

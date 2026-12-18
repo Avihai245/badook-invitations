@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HintProvider, ToastProvider } from '@/components/app';
@@ -15,7 +15,9 @@ import { planningHe } from '@/lib/i18n/planning.he';
 // The planning's locks and lists: "a suggestion from a description" locked on the plan offers the way
 // to it (council m88-d3), each delete button of the host's templates and of the AI draft says what it
 // deletes (m62-d2), and closing the planning settings gives the focus back to the button that opened
-// it, not to the top of the page (m36-d3).
+// it, not to the top of the page (m36-d3); after a save in them the focus stays in the form — the
+// pressed control is disabled while it saves — so one Escape closes them, a toast over them or not
+// (r62-n1).
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -230,5 +232,85 @@ describe('the planning settings', () => {
     fireEvent.click(within(dialog).getAllByRole('button', { name: P.common.close })[0]!);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  /**
+   * The planning API with the saves held until `release()`, so the test sees the control disabled
+   * meanwhile — and the focus falling to the window's frame, as in a browser (council r62-n1; jsdom
+   * keeps it on the disabled control).
+   */
+  function heldApi() {
+    let held: (() => void) | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = url.replace(/^.*\/planning/, '');
+        const body = JSON.parse((init?.body as string | undefined) ?? '{}') as Record<string, unknown>;
+        let answer: unknown = { ok: false };
+        if (path === '/templates' && body.op === 'list') answer = { ok: true, templates: [] };
+        if (path === '/templates' && body.op === 'save')
+          answer = { ok: true, template: { id: 'n', name: String(body.name), tasks: 3 } };
+        if (path === '' && body.op === 'settings')
+          answer = {
+            ok: true,
+            view: view({ settings: { ...SETTINGS, integrations: { mode: 'recommended', vendors: false } } }),
+          };
+        if (body.op !== 'list') await new Promise<void>((resolve) => (held = resolve));
+        return new Response(JSON.stringify(answer), { status: 200 });
+      }),
+    );
+    return {
+      /** the control was disabled while saving: the focus falls to the window's frame */
+      async dropFocus(control: HTMLElement) {
+        await waitFor(() => expect(held).not.toBeNull());
+        await waitFor(() => expect((control as HTMLButtonElement).disabled).toBe(true));
+        act(() => screen.getByRole('dialog').focus());
+        expect(document.activeElement?.getAttribute('role')).toBe('dialog');
+      },
+      release: () => act(async () => held?.()),
+    };
+  }
+
+  async function openSettings() {
+    mount(
+      view({ settings: SETTINGS }),
+      <PlanFrame tool="overview" title="תכנון" description="">
+        <p>…</p>
+      </PlanFrame>,
+    );
+    const opener = screen.getByRole('button', { name: P.settings.open });
+    opener.focus();
+    fireEvent.click(opener);
+    return { opener, dialog: within(await screen.findByRole('dialog')) };
+  }
+
+  it('after "save as a template" the focus goes to the name field, and one Escape closes them', async () => {
+    const server = heldApi();
+    const { opener, dialog } = await openSettings();
+    const field = dialog.getByRole('textbox', { name: P.templates.name });
+    fireEvent.change(field, { target: { value: 'החתונה שלנו' } });
+    const save = dialog.getByRole('button', { name: P.templates.save });
+    save.focus();
+    fireEvent.click(save);
+    await server.dropFocus(save);
+    await server.release();
+    expect(await screen.findByText(P.templates.saved)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(field));
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('after a setting is changed the focus is back on its switch', async () => {
+    const server = heldApi();
+    const { dialog } = await openSettings();
+    const vendors = dialog.getByRole('switch', { name: P.settings.integrations.vendors });
+    vendors.focus();
+    fireEvent.click(vendors);
+    await server.dropFocus(vendors);
+    await server.release();
+    expect(await screen.findByText(P.settings.saved)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(vendors));
   });
 });

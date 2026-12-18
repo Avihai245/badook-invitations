@@ -9,6 +9,8 @@ import {
   useContext,
   useId,
   useMemo,
+  useRef,
+  useState,
   type ComponentProps,
   type ReactElement,
   type ReactNode,
@@ -93,6 +95,20 @@ export function DisabledTrigger({
 }
 
 /**
+ * Radix closes a tooltip when the page scrolls under its trigger. A Tab to a button below the fold
+ * scrolls the page to bring it into view, so the explanation that the focus opened was gone at once.
+ * So a scroll doesn't close one whose trigger has the focus (it moves with its button, and stays until
+ * the focus leaves or Escape, like every other close); one over a button without the focus (the
+ * pointer's) still closes.
+ */
+function scrolledWhileFocused(trigger: Element | null): boolean {
+  // Radix closes it from its own scroll listener: the event being handled then is that scroll
+  if (typeof window === 'undefined' || window.event?.type !== 'scroll') return false;
+  const active = document.activeElement;
+  return !!trigger && !!active && trigger.contains(active);
+}
+
+/**
  * What a button does, on hover and keyboard focus: a dark bubble next to it (Radix Tooltip). The
  * trigger keeps its own accessible name; the explanation is its description. Touch devices get the
  * same text from the area's <AreaHelp>.
@@ -117,9 +133,18 @@ export function Hint({
 }) {
   const dir = useDir();
   const disabled = isDisabledElement(children);
+  // typed as Radix types it; with asChild it is the child (a button, a link, the disabled one's span)
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
+    <Tooltip.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && scrolledWhileFocused(trigger.current)) return;
+        setOpen(next);
+      }}
+    >
+      <Tooltip.Trigger asChild ref={trigger}>
         {disabled ? <DisabledTrigger className={className}>{children}</DisabledTrigger> : children}
       </Tooltip.Trigger>
       <Tooltip.Portal>

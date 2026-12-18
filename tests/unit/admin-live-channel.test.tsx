@@ -20,8 +20,11 @@ const { AdminUiProvider, useAdminUi } = await import('@/features/admin/ui/AdminU
 
 const STAFF = { email: 'owner@example.com', role: 'owner' as const, permissions: [] };
 let followChannel: () => void = () => undefined;
+let live = '';
 function Probe() {
-  followChannel = useAdminUi().followChannel;
+  const ui = useAdminUi();
+  followChannel = ui.followChannel;
+  live = ui.live;
   return null;
 }
 const page = (channel: string | null) => (
@@ -63,5 +66,51 @@ describe('the console’s live channel on an open page', () => {
     const view = render(page(null));
     view.rerender(page('chan-0123456789abcdef'));
     expect(listensOn).toHaveBeenLastCalledWith('chan-0123456789abcdef');
+  });
+});
+
+describe('what an open page says about following the system', () => {
+  it('“not updating” once it knows the channel got a new name elsewhere — not “live”', () => {
+    const view = render(page('chan-old'));
+    expect(live).toBe('live');
+    // a refresh or a move to another console page brings the new name
+    view.rerender(page('chan-new'));
+    expect(live).toBe('stale');
+    view.rerender(page('chan-new'));
+    expect(live).toBe('stale');
+  });
+
+  it('stays live on the page that renamed it, and when a refresh names no channel', () => {
+    const view = render(page('chan-old'));
+    act(() => followChannel());
+    view.rerender(page('chan-new'));
+    expect(live).toBe('live');
+    const other = render(page('chan-a'));
+    other.rerender(page(null));
+    expect(live).toBe('live');
+  });
+
+  it('the badge says so, and how to get the updates back', async () => {
+    const { LiveBadge } = await import('@/features/admin/ui/AdminShell.client');
+    const { HintProvider } = await import('@/components/app/Hint');
+    const { coreHe } = await import('@/features/admin/i18n/core.he');
+    const badge = (channel: string) => (
+      <AdminUiProvider
+        locale="he"
+        staff={STAFF}
+        realtime={{ url: 'https://db.example.com', key: 'publishable', channel }}
+      >
+        <HintProvider>
+          <LiveBadge />
+        </HintProvider>
+      </AdminUiProvider>
+    );
+    const view = render(badge('chan-old'));
+    expect(view.getByTestId('admin-live').dataset.state).toBe('live');
+    view.rerender(badge('chan-new'));
+    const el = view.getByTestId('admin-live');
+    expect(el.dataset.state).toBe('stale');
+    expect(el.textContent).toBe(coreHe.live.stale);
+    expect(coreHe.live.staleHelp).toContain('טענו');
   });
 });
