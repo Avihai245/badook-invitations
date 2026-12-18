@@ -39,7 +39,10 @@ export function BasisEditor({
   const h = view.headcount;
 
   const [basis, setBasis] = useState<CostBasis>(category.costBasis);
-  const [amount, setAmount] = useState(amountText(category.plannedAmount));
+  // a priced category keeps planned_amount 0: switching it to a fixed sum starts from what it plans now
+  const [amount, setAmount] = useState(
+    amountText(category.costBasis === 'fixed' ? category.plannedAmount : planned),
+  );
   const [unit, setUnit] = useState(amountText(category.unitPrice));
   const [child, setChild] = useState(amountText(category.childPrice));
   const [tried, setTried] = useState(false);

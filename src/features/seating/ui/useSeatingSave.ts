@@ -113,7 +113,13 @@ export function useSeatingSave({
 
   // a change: saved a moment after the last one
   useEffect(() => {
-    if (plan === base.current) return;
+    if (plan === base.current) {
+      // back to what is stored (a quick undo): nothing waits to be saved. The last change's timer
+      // went with its effect, so without this the status stayed "saving…" and print and Excel
+      // waited for a save that never comes. A save on its way checks again when it is back.
+      if (!busy.current) setStatus('saved');
+      return;
+    }
     setStatus((s) => (s === 'saving' ? s : 'pending'));
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void flush(), DEBOUNCE_MS);

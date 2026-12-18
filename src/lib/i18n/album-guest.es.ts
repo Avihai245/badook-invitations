@@ -10,7 +10,11 @@ export const albumGuestEs: AlbumGuestDict = {
     title: 'Este enlace no funciona',
     body: 'Puede que los anfitriones lo hayan cambiado por uno nuevo. Pídeles el enlace actual.',
   },
-  off: { title: 'El álbum está cerrado', body: 'Los anfitriones cerraron el álbum.' },
+  off: {
+    title: 'El álbum está cerrado',
+    body: 'Los anfitriones cerraron el álbum.',
+    inactive: 'El álbum de la celebración no está activo en este momento.',
+  },
   soon: {
     title: 'El álbum está casi listo',
     body: 'Todos los momentos de la celebración se están reuniendo en un solo álbum. Se abrirá el {date}.',
@@ -47,7 +51,7 @@ export const albumGuestEs: AlbumGuestDict = {
     close: 'Cerrar',
     next: 'Siguiente',
     previous: 'Anterior',
-    position: '{n} de {total}',
+    position: '{i} de {n}',
   },
   downloadOne: 'Descargar',
   share: 'Compartir el álbum',

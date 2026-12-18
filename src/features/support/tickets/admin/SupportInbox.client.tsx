@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useEffect, useState } from 'react';
 import {
   Button,
@@ -65,7 +66,14 @@ export function SupportInbox({
   const router = useRouter();
   const [search, setSearch] = useState(query.q);
   useEffect(() => setSearch(query.q), [query.q]);
-  const go = (patch: Partial<InboxQuery>) => router.push(inboxHref(query, patch));
+  // a filter's pick shows at once (the list arrives a moment later, with the bar at the top meanwhile)
+  const [picked, setPicked] = useState<Partial<InboxQuery>>({});
+  useEffect(() => setPicked({}), [query]);
+  const go = (patch: Partial<InboxQuery>) => {
+    setPicked(patch);
+    navigate(router, inboxHref(query, patch));
+  };
+  const shown = { ...query, ...picked };
   const filtered = query.scope !== 'all' || !!query.category || !!query.priority || !!query.q;
   const pageSize = TICKETS.pageSize;
   const pages = Math.max(1, Math.ceil(list.total / pageSize));
@@ -120,7 +128,7 @@ export function SupportInbox({
       >
         <Field label={s.filters.scope} className="col-span-2 xl:col-span-1">
           <Segmented<InboxScope>
-            value={query.scope}
+            value={shown.scope}
             onValueChange={(scope) => go({ scope })}
             options={(['all', 'mine', 'unassigned'] as const).map((v) => ({
               value: v,
@@ -130,7 +138,7 @@ export function SupportInbox({
         </Field>
         <Field label={s.filters.category} className="xl:w-[190px]">
           <Select
-            value={query.category ?? ''}
+            value={shown.category ?? ''}
             onChange={(e) => go({ category: (e.target.value || null) as InboxQuery['category'] })}
             data-testid="inbox-category"
           >
@@ -144,7 +152,7 @@ export function SupportInbox({
         </Field>
         <Field label={s.filters.priority} className="xl:w-[170px]">
           <Select
-            value={query.priority ?? ''}
+            value={shown.priority ?? ''}
             onChange={(e) => go({ priority: (e.target.value || null) as InboxQuery['priority'] })}
           >
             <option value="">{s.filters.allPriorities}</option>
@@ -193,7 +201,7 @@ export function SupportInbox({
           <>
             <InboxTable items={list.items} />
             <ul
-              className="flex flex-col gap-3 lg:hidden"
+              className="flex flex-col gap-3 xl:hidden"
               aria-label={s.list.caption}
               data-testid="inbox-cards"
             >
@@ -225,7 +233,7 @@ export function SupportInbox({
                 size="sm"
                 icon={<ChevronRight className="icon-dir" />}
                 disabled={query.page <= 1}
-                onClick={() => router.push(inboxHref(query, { page: query.page - 1 }))}
+                onClick={() => navigate(router, inboxHref(query, { page: query.page - 1 }))}
               >
                 {t.common.previous}
               </Button>
@@ -236,7 +244,7 @@ export function SupportInbox({
                 size="sm"
                 icon={<ChevronLeft className="icon-dir" />}
                 disabled={query.page >= pages}
-                onClick={() => router.push(inboxHref(query, { page: query.page + 1 }))}
+                onClick={() => navigate(router, inboxHref(query, { page: query.page + 1 }))}
               >
                 {t.common.next}
               </Button>
@@ -348,7 +356,9 @@ function InboxTable({ items }: { items: AdminTicketItem[] }) {
   const s = t.support;
   const router = useRouter();
   return (
-    <div className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-sm lg:block">
+    // seven columns fit from 1280px (the cards below it); the long ones share what's left and cut
+    // their text (max-w-0 lets a column keep its share instead of growing to its longest text)
+    <div className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-sm xl:block">
       <table className="w-full border-collapse text-[13.5px]" data-testid="inbox-table">
         <caption className="sr-only">{s.list.caption}</caption>
         <thead>
@@ -381,11 +391,11 @@ function InboxTable({ items }: { items: AdminTicketItem[] }) {
                 data-testid="inbox-row"
                 data-ticket={item.number}
                 onClick={(e) => {
-                  if (!(e.target as HTMLElement).closest('a')) router.push(href);
+                  if (!(e.target as HTMLElement).closest('a')) navigate(router, href);
                 }}
                 className="cursor-pointer transition-colors hover:bg-row-hover has-[:focus-visible]:bg-row-hover"
               >
-                <td className="max-w-[340px] border-b border-line px-3 py-3 align-middle">
+                <td className="w-[34%] max-w-0 border-b border-line px-3 py-3 align-middle">
                   <Link href={href} className="block truncate font-semibold text-ink hover:underline">
                     <bdi>{item.subject}</bdi>
                   </Link>
@@ -393,19 +403,19 @@ function InboxTable({ items }: { items: AdminTicketItem[] }) {
                     {fmt(s.list.number, { n: item.number })} · {s.sources[item.source]}
                   </span>
                 </td>
-                <td className="max-w-[220px] border-b border-line px-3 py-3 align-middle">
+                <td className="w-[24%] max-w-0 border-b border-line px-3 py-3 align-middle">
                   <Customer item={item} />
                 </td>
                 <td className="border-b border-line px-3 py-3 align-middle whitespace-nowrap">
                   {s.categories[item.category]}
                 </td>
-                <td className="max-w-[180px] border-b border-line px-3 py-3 align-middle">
+                <td className="w-[16%] max-w-0 border-b border-line px-3 py-3 align-middle">
                   {item.assignee ? (
                     <span dir="ltr" className="block truncate text-start">
                       {item.assignee.email}
                     </span>
                   ) : (
-                    <span className="text-muted">{s.list.unassigned}</span>
+                    <span className="block truncate text-muted">{s.list.unassigned}</span>
                   )}
                 </td>
                 <td className="border-b border-line px-3 py-3 align-middle">

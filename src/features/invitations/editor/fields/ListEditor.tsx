@@ -3,11 +3,14 @@
 import {
   DndContext,
   KeyboardSensor,
+  MeasuringStrategy,
   PointerSensor,
   closestCenter,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -38,7 +41,7 @@ import { useEditor } from '../state/EditorProvider';
  * collapsible cards with a grip (drag, or ⋯ → move up/down from the keyboard), a summary line and a
  * ⋯ menu (duplicate / delete); "+ add" at the bottom.
  */
-export function ListEditor<T extends { id: string }>({
+export function ListEditor<T extends object>({
   path,
   summary,
   render,
@@ -47,6 +50,7 @@ export function ListEditor<T extends { id: string }>({
   max,
   min = 0,
   idBase = 'item',
+  idKey = 'id',
   emptyText,
   hideAdd = false,
 }: {
@@ -59,6 +63,8 @@ export function ListEditor<T extends { id: string }>({
   max?: number;
   min?: number;
   idBase?: string;
+  /** the field that names an item: `id`, or a select question option's `value` (which has no id) */
+  idKey?: string;
   emptyText?: string;
   /** items are added elsewhere (e.g. gallery uploads) */
   hideAdd?: boolean;
@@ -67,7 +73,8 @@ export function ListEditor<T extends { id: string }>({
   const { t } = useUi();
   const l = t.editor.list;
   const items = (getAt(doc, path) as T[] | undefined) ?? [];
-  const [open, setOpen] = useState<Set<string>>(() => new Set(items.length === 1 ? [items[0]!.id] : []));
+  const idOf = (item: T) => String((item as Record<string, unknown>)[idKey]);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(items.length === 1 ? [idOf(items[0]!)] : []));
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -80,7 +87,7 @@ export function ListEditor<T extends { id: string }>({
     if (!focusRequest?.path.startsWith(`${path}.`)) return;
     const index = Number(focusRequest.path.slice(path.length + 1).split('.')[0]);
     const item = items[index];
-    if (item) setOpen((s) => (s.has(item.id) ? s : new Set(s).add(item.id)));
+    if (item) setOpen((s) => (s.has(idOf(item)) ? s : new Set(s).add(idOf(item))));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new request arrives
   }, [focusRequest]);
 
@@ -91,27 +98,49 @@ export function ListEditor<T extends { id: string }>({
       return next;
     });
   const add = () => {
-    const item = create(items.map((i) => i.id));
+    const item = create(items.map(idOf));
     apply((d) => insertAt(d, path, item), null);
-    setOpen((s) => new Set(s).add(item.id));
+    setOpen((s) => new Set(s).add(idOf(item)));
   };
   const duplicate = (index: number) => {
     const source = items[index]!;
-    const copy = {
-      ...structuredClone(source),
-      id: uniqueId(
-        idBase,
-        items.map((i) => i.id),
-      ),
-    };
+    const copy = { ...structuredClone(source), [idKey]: uniqueId(idBase, items.map(idOf)) } as T;
     apply((d) => insertAt(d, path, copy, index + 1), null);
-    setOpen((s) => new Set(s).add(copy.id));
+    setOpen((s) => new Set(s).add(idOf(copy)));
   };
   const move = (from: number, to: number) => apply((d) => moveAt(d, path, from, to), null);
+  // an open item closes while it moves: the keyboard steps by the items' heights, and an open one is tall
+  const onDragStart = ({ active }: DragStartEvent) =>
+    setOpen((s) => {
+      if (!s.has(String(active.id))) return s;
+      const next = new Set(s);
+      next.delete(String(active.id));
+      return next;
+    });
+  // a screen reader hears the item's name and place, in the page's language (not dnd-kit's ids)
+  const indexOf = (id: string | number) => items.findIndex((i) => idOf(i) === String(id));
+  const nameOf = (id: string | number) => {
+    const index = indexOf(id);
+    if (index < 0) return '';
+    const s = summary(items[index]!, index);
+    return typeof s === 'string' && s.trim() ? s : fmt(l.item, { n: index + 1 });
+  };
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => fmt(l.dnd.picked, { name: nameOf(active.id) }),
+    onDragOver: ({ active, over }) =>
+      over
+        ? fmt(l.dnd.over, { name: nameOf(active.id), n: indexOf(over.id) + 1, total: items.length })
+        : undefined,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? fmt(l.dnd.dropped, { name: nameOf(active.id), n: indexOf(over.id) + 1, total: items.length })
+        : undefined,
+    onDragCancel: ({ active }) => fmt(l.dnd.cancelled, { name: nameOf(active.id) }),
+  };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-    const from = items.findIndex((i) => i.id === active.id);
-    const to = items.findIndex((i) => i.id === over.id);
+    const from = items.findIndex((i) => idOf(i) === active.id);
+    const to = items.findIndex((i) => idOf(i) === over.id);
     if (from >= 0 && to >= 0) move(from, to);
   };
   const full = max !== undefined && items.length >= max;
@@ -119,16 +148,29 @@ export function ListEditor<T extends { id: string }>({
   return (
     <div className="flex flex-col gap-2">
       {items.length ? (
-        <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: { draggable: l.dnd.instructions },
+            // its live region beside the page, not inside the list (a list holds items only)
+            container: typeof document === 'undefined' ? undefined : document.body,
+          }}
+        >
+          <SortableContext items={items.map(idOf)} strategy={verticalListSortingStrategy}>
             <ul className="flex flex-col gap-2">
               {items.map((item, index) => (
                 <SortableItem
-                  key={item.id}
-                  id={item.id}
+                  key={idOf(item)}
+                  id={idOf(item)}
                   summary={summary(item, index) || fmt(l.item, { n: index + 1 })}
-                  open={open.has(item.id)}
-                  onToggle={() => toggle(item.id)}
+                  open={open.has(idOf(item))}
+                  onToggle={() => toggle(idOf(item))}
                   menu={[
                     ...(index > 0
                       ? [{ label: l.moveUp, icon: <ArrowUp />, onSelect: () => move(index, index - 1) }]

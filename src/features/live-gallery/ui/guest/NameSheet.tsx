@@ -2,7 +2,7 @@
 
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { User, X } from 'lucide-react';
-import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type RefObject } from 'react';
 import { Switch } from '@/components/app/Switch';
 import { GALLERY } from '../../config';
 import { useGuestText } from '../guest-text';
@@ -34,7 +34,8 @@ export function CameraGlyph({ className }: { className?: string }) {
 /**
  * The name on what a guest shares — asked once, at their first share (they may go on without one),
  * then changed from the small button at the top. With it, "want us to tag you?": a switch, and their
- * Instagram username when it's on.
+ * Instagram username when it's on. Closed, the focus goes back to the button that asked for it
+ * (`returnFocus`): Radix gives it back to a trigger only, and this sheet has none.
  */
 export function NameSheet({
   open,
@@ -44,6 +45,7 @@ export function NameSheet({
   onClose,
   onDone,
   style,
+  returnFocus,
 }: {
   open: boolean;
   /** 'first': before the first share (continue → the phone's picker); 'edit': from the top bar */
@@ -56,6 +58,8 @@ export function NameSheet({
   onDone(value: { name: string; instagram: string }): void;
   /** the event's colours (the sheet is portalled out of the page that defines them) */
   style?: CSSProperties;
+  /** the button the guest pressed (the share button, the name button): the focus goes back to it */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const { t, dir } = useGuestText();
   const N = t.name;
@@ -90,6 +94,10 @@ export function NameSheet({
         >
           <RadixDialog.Content
             data-testid="name-sheet"
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              returnFocus?.current?.focus();
+            }}
             className="relative max-h-[92svh] w-full max-w-[440px] overflow-y-auto rounded-t-[26px] bg-surface px-5 pt-2.5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl outline-none motion-safe:data-[state=open]:animate-app-dialog-in sm:rounded-[26px] sm:px-6 sm:pt-6"
           >
             <span aria-hidden className="mx-auto mb-4 block h-1 w-9 rounded-full bg-line-strong sm:hidden" />

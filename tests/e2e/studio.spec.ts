@@ -362,6 +362,11 @@ test.describe('the family’s review link', () => {
     await expect(family.getByTestId('review-thread')).toBeVisible();
     await expect(family.locator('.review-pin[data-pin="1"]')).toBeVisible();
     await shot(family, 'review-family-thread');
+    // what the family typed keeps its own direction (m37-d1); the open ones are counted in words (m37-d4)
+    await expect(family.getByTestId('review-thread').locator('.rv-body bdi').first()).toHaveText(
+      'אפשר שהשמות יהיו גדולים יותר?',
+    );
+    await expect(family.getByTestId('review-list-button').locator('.rv-sr')).toHaveText(/^\s*\(אחת פתוחה\)$/);
 
     // the host: live in the drawer, on the button, next to the section and on the preview
     const card = drawer.getByTestId('review-comment');
@@ -395,9 +400,100 @@ test.describe('the family’s review link', () => {
     await page.keyboard.press('Escape');
     await editDraftInEditor(page);
     await expect(family.locator('.hero .eyebrow')).toContainText('בשעה טובה', { timeout: 30_000 });
+
+    // a spot 6px from the page's side (m37-d0): the pin stays on the page, the page as wide as the
+    // phone, and the toolbar on the screen and tappable — after a reload too, and in English
+    const closeThread = () =>
+      family
+        .getByTestId('review-thread')
+        .getByRole('button', { name: /^(סגירה|Close)$/ })
+        .click();
+    await closeThread();
+    await family.evaluate(() => window.scrollTo(0, 0));
+    await family.getByRole('button', { name: 'הוספת הערה' }).click();
+    const hero = (await family.locator('[data-edit-path="sections.0"]').boundingBox())!;
+    await family.mouse.click(hero.x + 6, hero.y + hero.height * 0.4);
+    await compose.getByLabel('ההערה').fill('Can the date be bigger?');
+    await compose.getByRole('button', { name: 'שליחת ההערה' }).click();
+    await closeThread();
+    const onScreen = async () => {
+      const edgePin = family.locator('.review-pin[data-pin="2"]');
+      await expect(edgePin).toBeVisible();
+      expect(await family.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      const box = (await edgePin.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      const bar = (await family.getByRole('toolbar').boundingBox())!;
+      expect(bar.y + bar.height).toBeLessThanOrEqual(844);
+      await family.getByTestId('review-list-button').click({ trial: true });
+    };
+    await onScreen();
+
+    // two comments from the form's list on the same part (m37-d2): each its own pin, each opens its own
+    for (const text of ['הערה מהרשימה', 'עוד הערה מהרשימה']) {
+      await family.getByRole('button', { name: 'הוספת הערה' }).click();
+      await family.getByRole('button', { name: 'אפשר גם לבחור חלק מהרשימה בטופס' }).click();
+      await compose.getByLabel('ההערה').fill(text);
+      await compose.getByRole('button', { name: 'שליחת ההערה' }).click();
+      await closeThread();
+    }
+    const [three, four] = await Promise.all(
+      [3, 4].map((n) => family.locator(`.review-pin[data-pin="${n}"]`).boundingBox()),
+    );
+    expect(
+      !!three &&
+        !!four &&
+        (three.x + three.width <= four.x ||
+          four.x + four.width <= three.x ||
+          three.y + three.height <= four.y ||
+          four.y + four.height <= three.y),
+    ).toBe(true);
+    for (const n of [3, 4]) {
+      await family.locator(`.review-pin[data-pin="${n}"]`).click();
+      await expect(family.getByTestId('review-thread')).toContainText(`הערה ${n}`);
+      await closeThread();
+    }
+
+    for (const again of [url, `${url}/en`]) {
+      await open(family, again);
+      if (await family.locator('.cover').count()) {
+        await family.locator('.cover > button.cover-tap').click();
+        await expect(family.locator('.cover')).toHaveCount(0, { timeout: 10_000 });
+      }
+      await onScreen();
+    }
     expect(errors).toEqual([]);
     expect(familyErrors).toEqual([]);
     await family.context().close();
+  });
+
+  test('switched off while the drawer is open: the card says why and turns it back on, with no error', async ({
+    page,
+  }) => {
+    test.skip(phoneOf(page), 'one run');
+    test.setTimeout(120_000);
+    const { id } = await host(page, 'studio-review-off', 'free');
+    await open(page, `/app/invitations/${id}/edit`);
+    await page.getByTestId('review-button').click();
+    await expect(page.getByTestId('review-drawer')).toBeVisible();
+    // the host's own switch for the event, flipped elsewhere (another tab, the API)
+    expect(
+      (await api(page, `/api/invitations/${id}/features`, 'PATCH', { feature: 'draft_review', off: true }))
+        .status,
+    ).toBe(200);
+    await page.getByTestId('review-create').click();
+    const card = page.getByTestId('review-off');
+    await expect(card).toHaveAttribute('data-reason', 'switched_off');
+    await expect(card).toContainText('עיון המשפחה כבוי להזמנה הזאת');
+    // no switch that doesn't exist, no plans (Free already has it), no "something went wrong"
+    await expect(card).not.toContainText('הגדרות');
+    await expect(card.getByRole('link')).toHaveCount(0);
+    await expect(page.getByText('משהו השתבש')).toHaveCount(0);
+    await shot(page, 'review-off-switched');
+    await card.getByRole('button', { name: 'הפעלת עיון המשפחה' }).click();
+    await expect(page.getByTestId('review-drawer')).toBeVisible();
+    await page.getByTestId('review-create').click();
+    await expect(page.getByTestId('review-url')).toHaveValue(/\/review\/[A-Za-z0-9_-]{24}$/);
   });
 });
 
@@ -437,6 +533,8 @@ test.describe('versions and saves', () => {
     await entry.getByRole('button', { name: 'שחזור' }).click();
     await page.getByRole('dialog').last().getByRole('button', { name: 'שחזור' }).click();
     await expect(page.getByText('שוחזר: שמירה אוטומטית', { exact: true })).toBeVisible({ timeout: 20_000 });
+    // the drawer closed with the restore: the focus is back on the button that opened it, not on <body>
+    await expect(page.getByRole('button', { name: 'גרסאות', exact: true })).toBeFocused();
     const frame = page.frameLocator('iframe[title="תצוגה מקדימה של ההזמנה"]');
     if (eyebrow) await expect(frame.locator('.hero .eyebrow')).toContainText(eyebrow);
     await saved(page);

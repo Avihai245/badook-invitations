@@ -137,7 +137,7 @@ export function CategoryCard({
           </button>
           {/* what "required" means: a tap opens it (a title= never shows on a phone) */}
           {category.required && !past ? (
-            <InfoTip text={C.requiredHint} label={t.common.explain} className="mt-4" />
+            <InfoTip text={C.requiredHint} label={fmt(t.common.explainOf, { name })} className="mt-4" />
           ) : null}
           <Menu
             trigger={

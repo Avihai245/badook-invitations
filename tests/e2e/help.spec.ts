@@ -45,18 +45,22 @@ const create = (page: Page, over: Record<string, unknown> = {}) =>
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 1024;
 
-/** Opens the "?" whose card is titled `title`, checks a few of its lines, and closes it. */
+/**
+ * Opens the "?" whose card is titled `title` (the card is a dialog named by it), checks a few of its
+ * lines — and that `absent` ones aren't there — and closes it.
+ */
 async function explains(
   page: Page,
   trigger: Locator,
   title: string,
   lines: string[],
-  { assistant = true }: { assistant?: boolean } = {},
+  { assistant = true, absent = [] }: { assistant?: boolean; absent?: string[] } = {},
 ) {
   await trigger.click();
-  const card = page.getByRole('dialog').filter({ hasText: title });
+  const card = page.getByRole('dialog', { name: title, exact: true });
   await expect(card).toBeVisible();
   for (const line of lines) await expect(card.getByText(line, { exact: true })).toBeVisible();
+  for (const line of absent) await expect(card.getByText(line, { exact: true })).toHaveCount(0);
   const ask = card.getByRole('button', { name: 'שאלו את העוזר', exact: true });
   if (assistant) {
     // the card fits the screen: its last line can be reached
@@ -81,15 +85,18 @@ test('the list, the gallery with its preview and wizard, and the account', async
   await open(page, '/app/invitations/new?gallery=1');
   await explains(page, main.getByTestId('area-help'), 'בחירת עיצוב: מה כל כפתור עושה', ['פרימיום', 'דמו חי']);
 
-  // the preview dialog has its own "?" (the gallery's is behind it)
+  // the preview dialog has its own "?" (the gallery's is behind it): it names the buttons the
+  // preview ends with — "fill in manually" and "quick create with AI", or one "use this design"
   await main.getByRole('button', { name: /סהר בורדו/ }).click();
   const preview = page.getByRole('dialog', { name: 'סהר בורדו' });
+  const withAi = await preview.getByRole('button', { name: 'יצירה מהירה עם AI' }).isVisible();
+  const ways = ['מילוי ידני', 'יצירה מהירה עם AI'];
   await explains(
     page,
     preview.getByTestId('area-help'),
     'תצוגה מקדימה: מה כל כפתור עושה',
-    ['הטלפון', 'צבעים', 'דמו חי בלשונית חדשה'],
-    { assistant: false },
+    ['הטלפון', 'צבעים', 'דמו חי בלשונית חדשה', ...(withAi ? ways : ['שימוש בעיצוב הזה'])],
+    { assistant: false, absent: withAi ? ['שימוש בעיצוב הזה'] : ways },
   );
   await expect(preview).toBeVisible();
 
@@ -209,13 +216,29 @@ test('the editor: its bar, rail, design and settings panels, publishing and vers
     } else await page.getByRole('tab', { name: tab }).click();
   };
   await openRail('עיצוב');
-  await explains(
-    page,
-    // the rail's own "?" (each section and panel row has one of its own, named by it)
-    page.locator('aside:visible').getByRole('button', { name: 'הסבר על הכפתורים באזור הזה' }),
-    'סקשנים ועיצוב: מה כל דבר עושה',
-    ['מתג הסתרה', 'הוספת סקשן', 'נקודה צהובה / אדומה'],
-  );
+  // the rail's own "?" (each section and panel row has one of its own): each named by its card's title
+  const railHelp = () =>
+    page.locator('aside:visible').getByRole('button', { name: 'סקשנים ועיצוב: מה כל דבר עושה', exact: true });
+  await explains(page, railHelp(), 'סקשנים ועיצוב: מה כל דבר עושה', [
+    'מתג הסתרה',
+    'הוספת סקשן',
+    'נקודה צהובה / אדומה',
+  ]);
+  if (phone) {
+    // the rail is a sheet over the page here: "in the guide" closes it first, so the help panel opens
+    // in front and its ✕ closes it with one tap (it isn't left frozen behind the sheet)
+    await railHelp().click();
+    await page
+      .getByRole('dialog', { name: 'סקשנים ועיצוב: מה כל דבר עושה', exact: true })
+      .getByRole('button', { name: 'במדריך', exact: true })
+      .click();
+    await expect(page.getByRole('dialog', { name: 'כל הסקשנים' })).toBeHidden();
+    const panel = page.getByTestId('support-chat');
+    await expect(panel).toBeVisible();
+    await page.getByTestId('support-close').click();
+    await expect(panel).toBeHidden();
+    await openRail('עיצוב');
+  }
 
   // a design panel explains each of its controls
   await page.locator('aside:visible').getByRole('button', { name: 'צבעים', exact: true }).click();

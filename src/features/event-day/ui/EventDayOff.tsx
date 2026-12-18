@@ -4,23 +4,23 @@ import { DoorOpen, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, EmptyState, Hint, useToast } from '@/components/app';
+import type { PlanId } from '@/features/billing/plans';
 import { hostApi } from '@/features/invitations/app/api';
 import { useUi } from '@/lib/i18n/client';
 
 /**
- * The event day isn't on for this event: the owner's package doesn't include it (the package that
- * does, and the way to the plans), or the host switched it off (a button switches it back on).
+ * The event day isn't on for this event: the owner's plan doesn't include it (the plan that does, by
+ * the name the billing page shows, and the way there), or the host switched it off (a button switches
+ * it back on).
  */
 export function EventDayOff({
   id,
   reason,
-  packageName,
   plan,
 }: {
   id: string;
   reason: 'switched_off' | 'plan';
-  packageName: string;
-  plan: string;
+  plan: PlanId;
 }) {
   const { t, fmt } = useUi();
   const o = t.eventDay.off;
@@ -32,7 +32,7 @@ export function EventDayOff({
         className="py-16"
         titleAs="h1"
         illustration={<DoorOpen aria-hidden className="size-14 text-brand" strokeWidth={1.4} />}
-        title={fmt(o.title, { package: packageName })}
+        title={fmt(o.title, { plan: t.billing.upgrade.planNames[plan] })}
         description={o.body}
         action={
           <Hint text={o.body}>

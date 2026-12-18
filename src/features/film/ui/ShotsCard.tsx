@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- guests' photos come from short-lived signed URLs of private storage: nothing for the image optimizer to cache */
 
 import { ChevronLeft, ChevronRight, Pin, PinOff, Plus, RotateCcw, Video, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CardTitle, Drawer, Hint, IconButton } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { NO_CHOICE, type FilmChoice } from '../select';
@@ -30,6 +30,7 @@ export function ShotsCard({
   const { t, fmt, number, dir } = useUi();
   const S = t.film.shots;
   const [drawer, setDrawer] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   const byId = useMemo(() => new Map(view.items.map((i) => [i.id, i])), [view.items]);
   const shots = plan.shots.filter((s) => s.kind === 'item' && s.id && byId.has(s.id));
   const order = shots.map((s) => s.id!);
@@ -93,6 +94,7 @@ export function ShotsCard({
         <div className="flex flex-wrap gap-2">
           <Hint text={S.addHint}>
             <Button
+              ref={addButton}
               size="sm"
               variant="secondary"
               icon={<Plus />}
@@ -199,6 +201,7 @@ export function ShotsCard({
       <Drawer
         open={drawer}
         onOpenChange={setDrawer}
+        returnFocus={addButton}
         title={S.drawerTitle}
         description={S.drawerBody}
         closeLabel={S.close}

@@ -19,7 +19,15 @@ import {
 import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
-import { useEffect, useState, useTransition, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Badge,
   Button,
@@ -66,6 +74,12 @@ export type CardPlanning = HomeFacts['planning'];
 /** The list with every event (a host with one event is otherwise sent straight into it). */
 const LIST_ALL = '/app/invitations?all=1';
 
+/**
+ * A copy made with "duplicate" (the database names it after its original: `<slug>-copy`, then `-copy-2`…
+ * or four letters when those are taken) — its card says so until it is given an address of its own.
+ */
+export const isCopySlug = (slug: string) => /-copy(?:-(?:\d|[0-9a-f]{4}))?$/.test(slug);
+
 export function InvitationsList({
   items,
   name,
@@ -95,7 +109,11 @@ export function InvitationsList({
   const [showArchived, setShowArchived] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<InvitationSummary | null>(null);
-  const [toArchive, setToArchive] = useState<InvitationSummary | null>(null);
+  // the card's ⋯ goes with it: the confirm gives it the focus back (the menu's item is gone by then)
+  const [toArchive, setToArchive] = useState<{
+    item: InvitationSummary;
+    opener?: RefObject<HTMLButtonElement | null>;
+  } | null>(null);
   const [upgrade, setUpgrade] = useState<UpgradeReason | null>(null);
   const [, startTransition] = useTransition();
   const today = useToday();
@@ -141,8 +159,7 @@ export function InvitationsList({
 
   return (
     <div className="mx-auto max-w-[1760px] px-4 pt-5 pb-16 sm:px-6 sm:pt-8">
-      <section className="list-hero relative overflow-hidden rounded-[24px] border border-brand-line px-5 py-6 sm:px-8 sm:py-7">
-        <EnvelopeDecor />
+      <section className="list-hero @container relative overflow-hidden rounded-[24px] border border-brand-line px-5 py-6 sm:px-8 sm:py-7">
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0">
             <p className="text-[14px] font-semibold text-brand-deep">
@@ -177,10 +194,16 @@ export function InvitationsList({
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-[14px] text-muted">{t.list.summaryEmpty}</p>
+              // everything in the archive: not "your first invitation"
+              <p className="mt-2 text-[14px] text-muted">
+                {archived.length ? t.list.summaryNoActive : t.list.summaryEmpty}
+              </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* the buttons' own box, as tall as the row: the envelope sits just before them, whatever
+              their length in the language */}
+          <div className="relative flex flex-wrap content-end items-center gap-2 self-stretch">
+            <EnvelopeDecor />
             {agent && !showArchived && active.length ? (
               <Button variant="secondary" icon={<AgentMark size={20} />} asChild>
                 <Link href="/app/agent" data-testid="list-agent">
@@ -222,7 +245,9 @@ export function InvitationsList({
                 planning={planning[item.id] ?? null}
                 daysLeft={today ? daysUntilEvent(item.date, today) : (days[item.id] ?? 30)}
                 onDuplicate={() => void duplicate(item.id)}
-                onArchive={(on) => (on ? setToArchive(item) : void archive(item.id, false))}
+                onArchive={(on, opener) =>
+                  on ? setToArchive({ item, opener }) : void archive(item.id, false)
+                }
                 onFollowUp={() => setFollowUp(item)}
               />
             </li>
@@ -236,7 +261,7 @@ export function InvitationsList({
       ) : showArchived ? (
         <p className="mt-10 text-center text-muted">{t.list.archivedEmpty}</p>
       ) : (
-        <EmptyList agent={agent} />
+        <EmptyList agent={agent} noActive={archived.length > 0} />
       )}
       {followUp ? (
         <FollowUpDialog
@@ -250,9 +275,10 @@ export function InvitationsList({
       ) : null}
       {toArchive ? (
         <ArchiveConfirm
-          item={toArchive}
+          item={toArchive.item}
+          returnFocus={toArchive.opener}
           onClose={() => setToArchive(null)}
-          onConfirm={() => void archive(toArchive.id, true)}
+          onConfirm={() => void archive(toArchive.item.id, true)}
         />
       ) : null}
       {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}
@@ -264,7 +290,7 @@ export function InvitationsList({
  * No events yet: what Badook is (the demo video), one inviting first step, then the event's four stages —
  * planning, inviting, arranging, celebrating — so the whole product is in view before the first click.
  */
-function EmptyList({ agent }: { agent: boolean }) {
+function EmptyList({ agent, noActive }: { agent: boolean; noActive: boolean }) {
   const { t } = useUi();
   const T = t.eventHome.tools;
   return (
@@ -275,7 +301,7 @@ function EmptyList({ agent }: { agent: boolean }) {
       <div className="grid items-center gap-8 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="max-w-[52ch]">
           <h2 className="font-display text-[28px] leading-tight font-bold text-balance sm:text-[34px]">
-            {t.list.emptyTitle}
+            {noActive ? t.list.emptyTitleNoActive : t.list.emptyTitle}
           </h2>
           <p className="mt-2 text-[15.5px] text-pretty text-muted">{t.list.emptyBody}</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -351,7 +377,8 @@ function InvitationCard({
   /** the days to the event (the visitor's own day once known) */
   daysLeft: number;
   onDuplicate: () => void;
-  onArchive: (archived: boolean) => void;
+  /** archiving asks first: `opener` is the card's ⋯, which the confirm gives the focus back to */
+  onArchive: (archived: boolean, opener?: RefObject<HTMLButtonElement | null>) => void;
   /** a save-the-date → its full invitation */
   onFollowUp: () => void;
 }) {
@@ -367,6 +394,21 @@ function InvitationCard({
   const enter = (via: 'card' | 'button') => track('event_enter', { invitationId: item.id, props: { via } });
   const used = budget && budget.committed > 0 ? Math.round((budget.committed / budget.total) * 100) : null;
   const NextIcon = next ? TOOL_ICONS[next.tool] : null;
+  const more = useRef<HTMLButtonElement>(null);
+  // the ⋯ is disabled while its action runs (duplicate, restore from the archive): the menu, closing,
+  // couldn't give it the focus back and the focus fell to <body> — it gets it once the action is over
+  // (unless the person went on somewhere else meanwhile, or a window opened in answer took it)
+  const waited = useRef(false);
+  useEffect(() => {
+    if (busy) {
+      waited.current = true;
+      return;
+    }
+    if (!waited.current) return;
+    waited.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) more.current?.focus();
+  }, [busy]);
 
   return (
     <article
@@ -408,12 +450,21 @@ function InvitationCard({
                 {invite && item.status === 'published' && item.unpublishedChanges ? (
                   <Badge variant="warning">{t.status.unpublishedChanges}</Badge>
                 ) : null}
+                {/* a copy and its original look alike (same names, date and state) */}
+                {isCopySlug(item.slug) ? <Badge variant="info">{t.list.copy}</Badge> : null}
               </p>
             </div>
             <div className="relative z-10">
               <Menu
                 trigger={
-                  <IconButton label={t.common.more} size="sm" disabled={busy} className="-me-1 -mt-0.5">
+                  // named after the event (a screen reader lists every card's ⋯); a finger's size on a touch screen
+                  <IconButton
+                    ref={more}
+                    label={fmt(t.list.moreFor, { name })}
+                    size="sm"
+                    disabled={busy}
+                    className="-me-1 -mt-0.5 pointer-coarse:-me-3 pointer-coarse:-mt-2.5 pointer-coarse:size-11"
+                  >
                     <MoreHorizontal />
                   </IconButton>
                 }
@@ -442,7 +493,11 @@ function InvitationCard({
                         icon: <ArchiveRestore />,
                         onSelect: () => onArchive(false),
                       }
-                    : { label: t.list.menu.archive, icon: <Archive />, onSelect: () => onArchive(true) },
+                    : {
+                        label: t.list.menu.archive,
+                        icon: <Archive />,
+                        onSelect: () => onArchive(true, more),
+                      },
                 ]}
               />
             </div>
@@ -452,7 +507,10 @@ function InvitationCard({
             <div className="mt-auto pt-4" data-testid="card-path">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px]">
                 <span className="font-semibold text-ink/80">
-                  {fmt(t.list.pathProgress, { done: number(path.done), total: number(path.total) })}
+                  {plural(t.list.pathProgress, path.total, {
+                    done: number(path.done),
+                    total: number(path.total),
+                  })}
                 </span>
                 {invite && item.guests ? (
                   <span className="font-semibold text-success">
@@ -601,7 +659,8 @@ function EnvelopeDecor() {
     <svg
       aria-hidden
       viewBox="0 0 220 160"
-      className="list-hero-art pointer-events-none absolute end-[260px] top-1/2 w-[190px] -translate-y-1/2 opacity-90 max-lg:hidden"
+      // just before the header's buttons, only where the header is wide enough for it beside its text
+      className="list-hero-art pointer-events-none absolute end-full top-1/2 me-6 hidden w-[190px] -translate-y-1/2 opacity-90 @min-[66rem]:block"
     >
       <g transform="rotate(-8 110 80)">
         <rect x="40" y="42" width="140" height="92" rx="10" fill="#fff" stroke="#ead8c0" strokeWidth="2" />

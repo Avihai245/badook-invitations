@@ -1,4 +1,4 @@
-import type { DietaryKey, L10n, Locale, RsvpConfig } from '../contracts/types';
+import type { DietaryKey, ISODate, L10n, Locale, RsvpConfig } from '../contracts/types';
 
 /**
  * The responses dashboard's arithmetic (§9B.3-G) and the CSV export (§12.7) — pure, so the numbers
@@ -82,9 +82,21 @@ export function responseStats(list: readonly ResponseRecord[], now: number): Res
   };
 }
 
-/** Whole days from `now` until the end of the deadline day (in the event's time zone); negative after. */
-export function daysUntil(deadlineEndUtc: number, now: number): number {
-  return Math.ceil((deadlineEndUtc - now) / DAY);
+/**
+ * Calendar days from today in the event's time zone to the RSVP deadline day: 0 on the deadline day
+ * itself, 1 the day before, negative from the next day — when the guests' form is already closed (it
+ * closes at the end of that day, §6.7).
+ */
+export function daysUntil(deadline: ISODate, now: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(now));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  const today = Date.parse(`${part('year')}-${part('month')}-${part('day')}T00:00:00Z`);
+  return Math.round((Date.parse(`${deadline}T00:00:00Z`) - today) / DAY);
 }
 
 /**
@@ -112,8 +124,25 @@ export function replyDietary(r: ResponseRecord): DietaryKey[] {
 }
 
 /**
+ * What a reply answered to a custom question — a yes/no as 'true' / 'false', a select as its option's
+ * value, text as typed — or null when it holds no answer: a "no" reply, a reply the host set on the
+ * guests page, one sent before the question was added, a question the guest left empty. Never a
+ * default the guest didn't choose: the table, the reply's window, the bars and the export all read it.
+ */
+export function replyAnswer(
+  r: Pick<ResponseRecord, 'attending' | 'answers'>,
+  q: Pick<CustomQuestion, 'id' | 'type'>,
+): string | null {
+  if (!r.attending) return null;
+  const v = r.answers[q.id];
+  if (v === undefined || v === '') return null;
+  if (q.type === 'boolean') return typeof v === 'boolean' ? String(v) : null;
+  return String(v);
+}
+
+/**
  * Answers to a select or yes/no question of the "yes" replies, weighted by party size (a shuttle for
- * 3 people is 3 seats). Text questions have no breakdown (null).
+ * 3 people is 3 seats); replies without an answer aren't counted. Text questions have no breakdown (null).
  */
 export function questionBreakdown(
   list: readonly ResponseRecord[],
@@ -123,11 +152,8 @@ export function questionBreakdown(
   const values = q.type === 'boolean' ? ['true', 'false'] : (q.options ?? []).map((o) => o.value);
   const counts = new Map(values.map((v) => [v, 0]));
   for (const r of list) {
-    if (!r.attending) continue;
-    const answer = r.answers[q.id];
-    // a select nobody changed keeps its first option (the form sends it); an unanswered yes/no is "no"
-    const v = answer === undefined ? (q.type === 'boolean' ? 'false' : values[0]) : String(answer);
-    if (v !== undefined && counts.has(v)) counts.set(v, counts.get(v)! + r.adults + r.children);
+    const v = replyAnswer(r, q);
+    if (v !== null && counts.has(v)) counts.set(v, counts.get(v)! + r.adults + r.children);
   }
   return [...counts].map(([value, count]) => ({ value, count }));
 }
@@ -214,11 +240,11 @@ export function responsesCsv(
     timeZone,
   });
   const answer = (q: CustomQuestion, r: ResponseRecord) => {
-    const v = r.answers[q.id];
-    if (v === undefined || !r.attending) return '';
-    if (q.type === 'boolean') return v === true ? L.yes : L.no;
-    if (q.type === 'select') return text(q.options?.find((o) => o.value === v)?.label) || String(v);
-    return String(v);
+    const v = replyAnswer(r, q);
+    if (v === null) return '';
+    if (q.type === 'boolean') return v === 'true' ? L.yes : L.no;
+    if (q.type === 'select') return text(q.options?.find((o) => o.value === v)?.label) || v;
+    return v;
   };
   const header = [
     L.name,

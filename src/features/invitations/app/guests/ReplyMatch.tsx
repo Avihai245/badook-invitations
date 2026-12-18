@@ -201,7 +201,7 @@ export function OwnSendQueue({
   /** opens the chat for one guest (and marks them as sent) */
   onSend: (g: GuestRecord) => void;
 }) {
-  const { t, fmt, number } = useUi();
+  const { t, fmt, plural, number } = useUi();
   const o = t.guests.own;
   // the queue is fixed when the dialog opens: sending moves a guest out of "not sent"
   const [list, setList] = useState<GuestRecord[]>([]);
@@ -216,6 +216,9 @@ export function OwnSendQueue({
   }, [open]);
   const current = list[at] ?? null;
   const finished = list.length > 0 && at >= list.length;
+  // the end of the queue says who was skipped (they still haven't got it), with a way back to them
+  const skipped = finished ? list.filter((g) => !sent.has(g.id)) : [];
+  const sentCount = list.length - skipped.length;
   return (
     <Dialog
       open={open}
@@ -226,11 +229,29 @@ export function OwnSendQueue({
     >
       {list.length === 0 ? (
         <p className="mt-4 text-[14px] text-muted">{o.none}</p>
-      ) : finished ? (
+      ) : finished && !skipped.length ? (
         <p className="mt-5 flex items-center gap-2 rounded-card bg-success-bg px-4 py-3 text-[14px] font-semibold text-success">
           <Check aria-hidden className="size-5" />
           {o.done}
         </p>
+      ) : finished ? (
+        <div className="mt-5" data-testid="own-queue-skipped">
+          <p className="text-[14px] font-semibold">
+            {sentCount ? plural(o.doneSent, sentCount, { n: number(sentCount) }) : o.doneNone}{' '}
+            {plural(o.doneSkipped, skipped.length, { n: number(skipped.length) })}
+          </p>
+          <Button
+            className="mt-4"
+            variant="whatsapp"
+            icon={<MessageCircle />}
+            onClick={() => {
+              setList(skipped);
+              setAt(0);
+            }}
+          >
+            {plural(o.backToSkipped, skipped.length, { n: number(skipped.length) })}
+          </Button>
+        </div>
       ) : current ? (
         <div className="mt-5" data-testid="own-queue">
           <div className="flex items-center justify-between text-[12.5px] font-semibold text-muted">

@@ -174,6 +174,20 @@ test.describe('guest list', () => {
     const errors = collectErrors(page);
     await signUp(page);
     const { id } = await createInvitation(page);
+    // a card per guest in the reply (a new invitation starts without: the host turns it on), so the
+    // second adult's name below is the guest's to give
+    await page.evaluate(async (invitationId) => {
+      const url = `/api/invitations/${invitationId}`;
+      const { draft, updatedAt } = await (await fetch(url)).json();
+      for (const section of draft.sections)
+        if (section.type === 'rsvp') section.data.perAttendeeDetails = true;
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ draft, updatedAt }),
+      });
+      if (!res.ok) throw new Error(`per-guest details not saved: ${res.status}`);
+    }, id);
 
     // the personal greeting: switched on in the opening section, the preview shows a sample name
     await open(page, `/app/invitations/${id}/edit`);
@@ -254,10 +268,17 @@ test.describe('guest list', () => {
     const [dana, yossef] = guests;
     expect(dana).toMatchObject({ phone: '+972501234567', token: expect.stringMatching(/^[\w-]{16,}$/) });
 
-    // "add by hand" with a phone already on the list: refused, and Dana stays Dana
+    // "add by hand": a party size of 0 says why it is refused (empty is "not set") — and with a phone
+    // already on the list: refused, and Dana stays Dana
     await addVia(page, 'הוספה ידנית');
     const add = page.getByRole('dialog', { name: 'הוספת מוזמן' });
     await add.getByLabel('שם מלא').fill('מישהו אחר');
+    await add.getByLabel('כמות מוזמנים').fill('0');
+    await add.getByRole('button', { name: 'שמירה' }).click();
+    const partyMin = add.getByText('לפחות מוזמן אחד. אם עוד לא יודעים, השאירו ריק.');
+    await expect(partyMin).toBeVisible();
+    await add.getByLabel('כמות מוזמנים').fill('');
+    await expect(partyMin).toHaveCount(0);
     await add.getByLabel('טלפון', { exact: true }).fill('050-1234567');
     await add.getByRole('button', { name: 'שמירה' }).click();
     await expect(add.getByText('מוזמן עם הטלפון הזה כבר ברשימה: דנה לוי')).toBeVisible();
@@ -284,7 +305,10 @@ test.describe('guest list', () => {
     await expect(form.locator('[id$="-a0.phone"]')).toHaveValue('0501234567');
     // under the button: where the reply goes, and the privacy policy
     await expect(form.getByRole('link', { name: 'מדיניות הפרטיות' })).toHaveAttribute('href', '/privacy');
-    await form.locator('.srow').nth(0).locator('.stepper button').last().click();
+    // how many come starts at 0: the first "+" is Dana's answer, the second brings Tom
+    const addAdult = form.locator('.srow').nth(0).locator('.stepper button').last();
+    await addAdult.click();
+    await addAdult.click();
     await form.locator('[id$="-a1.firstName"]').fill('תום');
     await form.locator('[id$="-a1.lastName"]').fill('לוי');
     await form.locator('button.btn-primary').click();
@@ -312,6 +336,7 @@ test.describe('guest list', () => {
     await form.locator('[id$="-a0.firstName"]').fill('רותי');
     await form.locator('[id$="-a0.lastName"]').fill('אברהם');
     await form.locator('[id$="-a0.phone"]').fill('054-222-3333');
+    await form.locator('.srow').nth(0).locator('.stepper button').last().click();
     await form.locator('button.btn-primary').click();
     await expect(stranger.locator('.success[role="status"]')).toBeVisible({ timeout: 10_000 });
     await stranger.close();
@@ -369,6 +394,13 @@ test.describe('guest list', () => {
     await moreOf(page, 'דוד בלי טלפון');
     await page.getByRole('menuitem', { name: 'סימון כנשלח' }).click();
     await expect(row(page, 'דוד בלי טלפון')).toContainText('נשלח ידנית');
+    // (Sarah's personal link is open in a tab of hers meanwhile)
+    const sarah = (await listGuests(page, id)).find((g) => g.name === 'סבתא שרה')!;
+    const stale = await context.newPage();
+    await stale.emulateMedia({ reducedMotion: 'reduce' });
+    await stale.setExtraHTTPHeaders({ 'x-forwarded-for': `10.7.${Math.floor(Math.random() * 250)}.5` });
+    await open(stale, `/i/${slug}?g=${sarah.token}&open=1`);
+    await expect(stale.locator('[data-guest-greeting]')).toHaveText('סבתא שרה, שמחים להזמין אותך!');
     await moreOf(page, 'סבתא שרה');
     await page.getByRole('menuitem', { name: 'מחיקה' }).click();
     await page
@@ -376,6 +408,13 @@ test.describe('guest list', () => {
       .getByRole('button', { name: 'מחיקה' })
       .click();
     await expect(row(page, 'סבתא שרה')).toHaveCount(0);
+    // her link stops working there too: a reload greets no one and fills in nothing of hers
+    await stale.reload();
+    await stale.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    await expect(stale.locator('[data-guest-greeting]')).toHaveCount(0);
+    await stale.locator('.form .opt').first().click();
+    await expect(stale.locator('.form [id$="-a0.firstName"]')).toHaveValue('');
+    await stale.close();
 
     // the export has everyone with their personal link (Excel-friendly CSV)
     const csv = await page.evaluate(async (invitationId) => {
@@ -457,7 +496,8 @@ test.describe('guest list', () => {
     await expect(plan).toContainText('מוזמן אחד בלי טלפון');
     // the message as the guest will see it, from the approved template
     await expect(dialog.getByText(/שלום דנה לוי 👋/)).toBeVisible();
-    await expect(dialog.getByText(/הנכם מוזמנים לחתונה של נועה & איתי 🤍/)).toBeVisible();
+    // (the end-to-end checks send the first invitation template, badook_invitation: its own words)
+    await expect(dialog.getByText(/נועה & איתי מזמינים אותך לחתונה ב/)).toBeVisible();
     await expect(dialog.getByText('להזמנה ולאישור הגעה', { exact: true })).toBeVisible();
     // the price: Meta's marketing rate for Israel ($0.0353 × 3.7, up to the agora), per message
     await expect(dialog.getByText(/^4 הודעות × .*0\.16.* = .*0\.64/)).toBeVisible();
@@ -490,7 +530,8 @@ test.describe('guest list', () => {
     expect(message).toMatchObject({
       template: 'badook_invitation',
       language: 'he',
-      params: ['דנה לוי', 'נועה & איתי', 'לחתונה', 'יום חמישי, 17 ביוני 2027'],
+      // when and where in one line (sender.ts whenLine): the date, the time and the venue
+      params: ['דנה לוי', 'נועה & איתי', 'לחתונה', 'יום חמישי, 17 ביוני 2027 · 19:30 · אחוזת הגפן'],
       button: `${slug}?g=${dana.token}`,
     });
     expect(await sentTo(`9725${suffix}999999`)).toEqual([]);
@@ -542,7 +583,8 @@ test.describe('guest list', () => {
     await expect(dialog.getByText(/^3 הודעות × .*0\.16.* = .*0\.48/)).toBeVisible();
     await dialog.getByRole('button', { name: 'ביטול' }).click();
 
-    // Meta reports a failure later (refunded), and Dana writes "הסר": never sent to again
+    // Meta holds a message back later (131049): it waits for one more try about a day later
+    // (whatsapp_hardening), and Dana writes "הסר": never sent to again
     const [second] = await sentTo(`9725077700${suffix}2`);
     const later = await webhook(request, {
       statuses: [
@@ -559,18 +601,25 @@ test.describe('guest list', () => {
           ],
         },
       ],
-      messages: [{ from: `9725077700${suffix}1`, id: 'wamid.in.1', type: 'text', text: { body: 'הסר' } }],
+      // a message id of its own per project: a WhatsApp id seen before is handled once (whatsapp_inbound_record)
+      messages: [
+        { from: `9725077700${suffix}1`, id: `wamid.in.${suffix}`, type: 'text', text: { body: 'הסר' } },
+      ],
     });
     expect(later.status()).toBe(200);
     await page.reload();
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-    await expect(row(page, 'יוסי כהן')).toContainText('וואטסאפ עיכב את ההודעה');
+    await expect(row(page, 'יוסי כהן')).toContainText('בתור לשליחה');
+    await expect(row(page, 'יוסי כהן')).toContainText(
+      'וואטסאפ עיכב את ההודעה — ננסה שוב אוטומטית בעוד כיממה',
+    );
     await expect(row(page, 'דנה לוי')).toContainText('ביקש/ה לא לקבל הודעות בוואטסאפ');
     expect((await listGuests(page, id)).find((g) => g.name === 'דנה לוי')!.optedOut).toBe(true);
     // the failed ones, together
     await chip(page, 'failed').click();
     await expect(row(page, 'לא בוואטסאפ')).toBeVisible();
-    await expect(row(page, 'יוסי כהן')).toBeVisible();
+    // the held one waits for its try tomorrow: queued, not failed
+    await expect(row(page, 'יוסי כהן')).toHaveCount(0);
     await expect(row(page, 'דנה לוי')).toHaveCount(0);
     await chip(page, 'all').click();
 

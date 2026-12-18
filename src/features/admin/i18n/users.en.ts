@@ -139,6 +139,7 @@ export const usersEn: typeof usersHe = {
     auditEmpty: 'The team hasn’t done anything on this account yet.',
     auditAll: 'The whole log',
     notFound: 'User not found.',
+    notFoundBody: 'The link may be old, or the account was deleted.',
   },
   actions: {
     actAs: 'Open the customer’s account',

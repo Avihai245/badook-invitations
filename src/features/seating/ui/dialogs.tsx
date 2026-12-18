@@ -139,6 +139,11 @@ export function AddGuestsPicker({
       />
       {candidates.length === 0 ? (
         <p className="mt-3 text-[13px] text-muted">{p.nobodyLeft}</p>
+      ) : list.length === 0 ? (
+        // the search found nobody: say so (as the guest list does), not an empty area
+        <p role="status" className="mt-3 text-[13px] text-muted">
+          {t.seating.guests.emptyFilter}
+        </p>
       ) : (
         <ul
           className="mt-3 flex max-h-[45dvh] flex-col divide-y divide-line overflow-y-auto"

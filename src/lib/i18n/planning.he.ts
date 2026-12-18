@@ -107,6 +107,7 @@ export const planningHe = {
       title: 'הוצאה חדשה',
       name: 'על מה?',
       amount: 'סכום בשקלים',
+      amountMissing: 'כתבו כמה זה עולה.',
       category: 'קטגוריה בתקציב',
       none: 'קודם מוסיפים קטגוריה בתקציב.',
       toBudget: 'לתקציב',
@@ -152,7 +153,8 @@ export const planningHe = {
     saved: 'התבנית נשמרה',
     list: 'התבניות ששמרתם',
     empty: 'עוד לא שמרתם תבנית.',
-    delete: 'מחיקת התבנית',
+    /** the delete button's name for screen readers: which template */
+    delete: 'מחיקת התבנית {name}',
     deleted: 'התבנית נמחקה',
     tooMany: 'אפשר לשמור עד 20 תבניות. מחקו אחת כדי להוסיף.',
     emptyPlan: 'אין עדיין מה לשמור: הוסיפו משימות או קטגוריות בתקציב.',
@@ -253,6 +255,8 @@ export const planningHe = {
     event: {
       title: 'סוג האירוע ופרטים',
       body: 'לקחנו את הפרטים מההזמנה, ובנינו תוכנית שמתאימה לה.',
+      /** an event of type "other", which has no ready-made plan */
+      bodyOther: 'לקחנו את הפרטים מההזמנה. בחרו איך להתחיל.',
       date: 'התאריך',
       template: 'נתחיל מתוכנית מוכנה',
       templateFull: '{tasks} משימות ו-{categories} קטגוריות תקציב, מתוזמנות לפי התאריך',
@@ -270,10 +274,14 @@ export const planningHe = {
       describeFailed: 'לא הצלחנו להכין טיוטה. אפשר להתחיל מרשימה ריקה.',
       describeReview: 'הטיוטה מוכנה. אפשר להסיר מה שלא מתאים לפני שמתחילים.',
       draftTasks: { one: 'משימה אחת', other: '{n} משימות' },
+      /** a task's delete button in the draft, for screen readers: which task */
+      draftDelete: 'מחיקת המשימה {name}',
       draftApprove: 'להשתמש בטיוטה',
       private: 'מהתבניות שלי',
       privateBody: 'תוכנית ששמרתם מאירוע קודם.',
       locked: 'זמין בחבילת {plan}',
+      /** under the locked option: why, with the way to the plan */
+      lockedUpgrade: 'הצעה לפי תיאור כלולה בחבילת {plan}.',
     },
     numbers: {
       title: 'אורחים ותקציב',

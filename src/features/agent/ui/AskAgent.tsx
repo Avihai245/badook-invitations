@@ -2,6 +2,7 @@
 
 import { ArrowUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useState } from 'react';
 import { useUi } from '@/lib/i18n/client';
 import { markAsk } from '../client/store';
@@ -29,13 +30,13 @@ export function AskAgent({ eventId }: { eventId: string }) {
         setGoing(true);
         const q = text.trim();
         if (q) markAsk(eventId, q);
-        router.push(`/app/invitations/${eventId}/agent`);
+        navigate(router, `/app/invitations/${eventId}/agent`);
       }}
     >
       <label htmlFor="ask-agent-input" className="flex items-center gap-2 text-[14px] font-bold">
         <AgentMark size={24} />
         {E.askLabel}
-        <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
+        <span className="rounded-full bg-brand-strong px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
           {E.badge}
         </span>
       </label>
@@ -58,7 +59,7 @@ export function AskAgent({ eventId }: { eventId: string }) {
           aria-label={E.askButton}
           title={E.askButton}
           disabled={going}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-60 motion-reduce:transition-none"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-60 motion-reduce:transition-none pointer-coarse:size-11"
         >
           <ArrowUp aria-hidden className="size-5" strokeWidth={2.4} />
         </button>

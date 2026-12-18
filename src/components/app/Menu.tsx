@@ -60,7 +60,10 @@ export function Menu({ trigger, items, align = 'end', dir: dirProp, className }:
           sideOffset={6}
           collisionPadding={8}
           className={cn(
-            'z-[70] min-w-[190px] rounded-card border border-line bg-surface p-1 text-ink shadow-lg',
+            // never wider than the screen (inside the 8px collision padding): a long item (an e-mail on a
+            // 320px phone) is cut short with "…" instead of pushing the menu off the screen; over the toasts
+            // (z-100): a menu that opens at the bottom of the screen is the thing being used
+            'z-[110] max-w-[calc(100vw-16px)] min-w-[190px] rounded-card border border-line bg-surface p-1 text-ink shadow-lg',
             'motion-safe:data-[state=open]:animate-app-fade-in',
             className,
           )}

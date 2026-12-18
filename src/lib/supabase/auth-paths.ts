@@ -75,10 +75,15 @@ export function signupNext(query: { next?: unknown; plan?: unknown }): string {
  */
 export function signedInLanding(pathname: string, query: URLSearchParams): string {
   if (pathname === '/') return HOME_PATH;
-  const target =
+  return signedInTarget(
     pathname === '/signup'
       ? signupNext({ next: query.get('next'), plan: query.get('plan') })
-      : safeNext(query.get('next'));
+      : safeNext(query.get('next')),
+  );
+}
+
+/** Where a signed-in visitor goes: never back to the sign-in or sign-up page (nor the bare root). */
+export function signedInTarget(target: string): string {
   return /^\/(login|signup)?([?#]|$)/.test(target) ? HOME_PATH : target;
 }
 

@@ -6,7 +6,7 @@ export const facesEn: FacesDict = {
   badge: 'Face search',
   body: 'Each guest takes a selfie on their phone and gets a personal album of the gallery’s photos they appear in. Faces are recognized on the phones and in your browser, with the explicit consent of every guest who searches.',
   plan: {
-    title: 'Face search is part of the {plan} package',
+    title: 'Face search comes with the {plan} plan',
     cta: 'Upgrade to {plan}',
   },
   off: {
@@ -14,8 +14,12 @@ export const facesEn: FacesDict = {
     body: 'When it is on, guests can find the photos they appear in — after they explicitly agree. Face codes are deleted 30 days after the event.',
     cta: 'Turn face search on',
   },
-  status: '{scanned} of {photos} photos ready for search · {faces} faces',
-  excluded: '{n} faces removed from search at guests’ request',
+  status: '{scanned} of {photos} photos ready for search · {faces}',
+  faceCount: { one: '1 face', other: '{n} faces' },
+  excluded: {
+    one: '1 face removed from search at guests’ request',
+    other: '{n} faces removed from search at guests’ request',
+  },
   optouts: {
     one: '1 guest asked not to appear in searches',
     other: '{n} guests asked not to appear in searches',

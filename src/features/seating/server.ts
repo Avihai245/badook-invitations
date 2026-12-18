@@ -1,8 +1,10 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { eventDayDb } from '@/features/event-day/server/db';
 import { featureInput } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
+import { broadcastRefresh } from '@/lib/live/broadcast';
 import { rateKey } from '@/lib/links/tokens';
 import { invitationsEnabled } from '@/lib/feature';
 import { serviceDb } from '@/lib/supabase/server';
@@ -63,6 +65,11 @@ export const seatingDeps: SeatingDeps = {
   // "change it in words" counts on its own, like the invitation editor's
   get arrangeLimit() {
     return serverEnv().INVITES_EDIT_AI_DAILY_LIMIT;
+  },
+  // the event day's live hall and entrance stations, when the host has opened the event day
+  async saved(id) {
+    const channel = await eventDayDb.dayChannel(id);
+    if (channel) await broadcastRefresh(channel, 'seating', fetch, 'event-day');
   },
 };
 

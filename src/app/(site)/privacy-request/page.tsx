@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { legalContext } from '@/features/legal/context';
+import { notFoundMetadata } from '@/features/legal/render';
 import { legalStatus } from '@/features/legal/status';
 import { isRequestKind } from '@/features/legal-requests/config';
 import { CollectionNotice } from '@/features/legal-requests/ui/CollectionNotice';
@@ -20,7 +21,7 @@ async function localeOf(q: Awaited<Search>): Promise<UiLocale> {
 }
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
-  if (!legalStatus().active) return {};
+  if (!legalStatus().active) return notFoundMetadata();
   const t = dictFor(await localeOf(await searchParams)).legalRequests.privacyRequest;
   return {
     title: t.metaTitle,

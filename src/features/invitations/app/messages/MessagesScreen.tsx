@@ -2,8 +2,8 @@
 
 import { ArrowLeft, ArrowRight, CalendarClock, Send } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Badge, cn, PageTitle, rovingKeyDown } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import type { HubData } from '@/features/whatsapp/hub';
@@ -16,6 +16,13 @@ import { MessageHistory } from './MessageHistory';
 import { SmartSchedule } from './SmartSchedule';
 
 export type MessagesTab = 'manual' | 'smart';
+
+/**
+ * Shown under another page's address of the app: not this page's own (/app/invitations/<id>/guests/
+ * whatsapp, a closing slash or not), but in the app (the dev preview at /dev/whatsapp is its own).
+ */
+const strayPath = (pathname: string) =>
+  pathname.startsWith('/app/') && !/\/guests\/whatsapp\/?$/.test(pathname);
 
 /**
  * The guests' WhatsApp section (/app/invitations/[id]/guests/whatsapp): two ways to send the same
@@ -38,6 +45,14 @@ export function MessagesScreen({
   const [tab, setTab] = useState<MessagesTab>(initialTab);
   const [hub, setHub] = useState(initial);
   const Back = dir === 'rtl' ? ArrowRight : ArrowLeft;
+
+  // Back pressed while this page was still loading: Next can still show it once it arrives, under the
+  // address the browser went back to (the guest list's). The address wins — its page is opened again
+  // (a navigation: a refresh alone doesn't always replace what is shown).
+  const pathname = usePathname();
+  useEffect(() => {
+    if (strayPath(pathname)) router.replace(`${pathname}${window.location.search}`, { scroll: false });
+  }, [pathname, router]);
 
   const select = (next: MessagesTab) => {
     setTab(next);
@@ -148,7 +163,7 @@ export function MessagesScreen({
           slug={hub.slug}
           locale={previewLanguages(data)[0] ?? data.locale}
         />
-        <MessageHistory rows={hub.history} />
+        <MessageHistory rows={hub.history} timeZone={hub.timeZone} />
       </div>
     </div>
   );

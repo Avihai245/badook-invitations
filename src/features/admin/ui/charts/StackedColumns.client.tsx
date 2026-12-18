@@ -79,6 +79,8 @@ export function StackedColumns<K extends string>({
   const figure = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
   const [active, setActive] = useState<number | null>(null);
+  // a press of the pointer on the chart: the focus that follows it isn't the keyboard's arrival
+  const pressed = useRef(false);
   useEffect(() => {
     const el = figure.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -145,8 +147,15 @@ export function StackedColumns<K extends string>({
         aria-label={title}
         aria-describedby={hintId}
         onKeyDown={onKey}
-        onFocus={() => setActive((a) => a ?? rows.length - 1)}
-        onBlur={() => setActive(null)}
+        // the keyboard arrives on the last day; a tap or a click already chose its own
+        onFocus={() => {
+          if (!pressed.current) setActive((a) => a ?? rows.length - 1);
+          pressed.current = false;
+        }}
+        onBlur={() => {
+          pressed.current = false;
+          setActive(null);
+        }}
       >
         <span id={hintId} className="sr-only">
           {hint}
@@ -158,8 +167,12 @@ export function StackedColumns<K extends string>({
           aria-hidden
           style={{ direction: 'ltr' }}
           onPointerMove={onPointer}
-          onPointerDown={onPointer}
-          onPointerLeave={() => setActive(null)}
+          onPointerDown={(e) => {
+            pressed.current = true;
+            onPointer(e);
+          }}
+          // a finger lifted "leaves" at once: the day it tapped stays until the next tap or a tap elsewhere
+          onPointerLeave={(e) => e.pointerType === 'mouse' && setActive(null)}
         >
           {ticks.map((v) => (
             <g key={v}>

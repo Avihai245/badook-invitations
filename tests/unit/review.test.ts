@@ -226,10 +226,22 @@ describe('the host’s review API', () => {
       BASE,
       hostDeps({ features: { overrides: { off: ['draft_review'], grant: [] } } }).deps,
     );
-    expect(off).toEqual({ status: 403, body: { ok: false, code: 'feature_off', feature: 'draft_review' } });
-    // a deployment without it: refused too
+    // the answer says why, so the editor's card offers the way back that exists (m37-d5)
+    expect(off).toEqual({
+      status: 403,
+      body: {
+        ok: false,
+        code: 'feature_off',
+        feature: 'draft_review',
+        reason: 'switched_off',
+        package: 'basic',
+      },
+    });
+    // a deployment without it: refused too — as not offered here (nothing for the host to switch)
     const gone = hostDeps({ features: { available: new Set(FEATURES.filter((f) => f !== 'draft_review')) } });
-    expect((await host.createReviewLink(OWNER, INV, {}, BASE, gone.deps)).status).toBe(403);
+    const refused = await host.createReviewLink(OWNER, INV, {}, BASE, gone.deps);
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ code: 'feature_off', reason: 'unavailable' });
     expect(gone.calls.ownerSetup).toBeUndefined();
   });
 
@@ -702,18 +714,34 @@ describe('the review page’s words', () => {
     expect(Object.keys(REVIEW_TEXT).sort()).toEqual(['am', 'ar', 'en', 'es', 'fr', 'he', 'ru']);
     // the plural forms beyond one/other are the language's own (Russian, Arabic, French, Spanish)
     const core = (m: Map<string, string[]>) =>
-      new Map([...m].filter(([p]) => !/^list\.(zero|two|few|many)$/.test(p)));
+      new Map([...m].filter(([p]) => !/^(list|open)\.(zero|two|few|many)$/.test(p)));
     const he = core(leaves(REVIEW_TEXT.he));
     for (const [locale, dict] of Object.entries(REVIEW_TEXT)) {
       const got = core(leaves(dict));
       expect([...got.keys()].sort(), locale).toEqual([...he.keys()].sort());
       // the one-form may say "one" in words (הערה אחת); every other line keeps its placeholders
       for (const [path, names] of he)
-        if (path !== 'list.one') expect(got.get(path), `${locale} ${path}`).toEqual(names);
+        if (!/^(list|open)\.one$/.test(path)) expect(got.get(path), `${locale} ${path}`).toEqual(names);
     }
     // Russian and Arabic count like themselves; a language without a dictionary reads English
     expect(REVIEW_TEXT.ru!.list).toMatchObject({ one: '{n} комментарий', few: '{n} комментария' });
     expect(REVIEW_TEXT.ar!.list).toMatchObject({ two: 'تعليقان', many: '{n} تعليقًا' });
     expect(reviewText('de')).toBe(REVIEW_TEXT.en);
+  });
+
+  it('count the open comments as plurals: “2 פתוחות”, not “2 פתוחה” (m37-d4)', async () => {
+    const { REVIEW_TEXT } = await import('@/features/review/text');
+    const { localeText } = await import('@/lib/i18n/guest');
+    const open = (locale: 'he' | 'en' | 'ru' | 'ar', n: number) => {
+      const t = localeText(locale, REVIEW_TEXT[locale]!);
+      return t.plural(t.t.open, n);
+    };
+    expect(open('he', 1)).toBe('אחת פתוחה');
+    expect(open('he', 2)).toBe('2 פתוחות');
+    expect(open('he', 4)).toBe('4 פתוחות');
+    expect(open('en', 1)).toBe('1 open');
+    expect(open('en', 3)).toBe('3 open');
+    expect(open('ru', 2)).toBe('2 открытых');
+    expect(open('ar', 2)).toBe('اثنان مفتوحان');
   });
 });

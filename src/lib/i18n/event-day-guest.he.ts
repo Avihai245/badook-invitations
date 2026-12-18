@@ -112,6 +112,8 @@ export const eventDayGuestHe = {
     next: 'לאורח הבא',
     undo: 'ביטול',
     undone: 'הרישום בוטל',
+    notCheckedIn: 'המשפחה לא נרשמה.',
+    notUndone: 'הרישום לא בוטל.',
     close: 'סגירה',
     recent: 'הגיעו לאחרונה',
     recentEmpty: 'עוד לא נרשם אף אחד.',

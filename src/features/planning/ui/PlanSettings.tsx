@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button, Dialog, Field, Input, Segmented, Switch, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { INTEGRATION_MODES, type IntegrationMode, type Integrations } from '../model/plan';
@@ -11,15 +11,21 @@ import { usePlan } from './PlanProvider';
 type Toggle = Exclude<keyof Integrations, 'mode'>;
 const TOGGLES: Toggle[] = ['vendors', 'tasks', 'guests', 'seating', 'eventDay', 'overview'];
 
-/** The plan's settings: how far it follows the invitation system, and the weekly email. */
+/**
+ * The plan's settings: how far it follows the invitation system, the weekly email and the host's own
+ * templates. Opened from a button of the screen (no trigger of its own): `returnFocus` is that button,
+ * where the focus goes back when it closes.
+ */
 export function PlanSettings({
   open,
   onOpenChange,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t, plural, number, locale } = useUi();
+  const { t, fmt, plural, number, locale } = useUi();
   const P = t.planning;
   const S = P.settings;
   const { toast } = useToast();
@@ -43,10 +49,27 @@ export function PlanSettings({
     // when the dialog opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, canTemplates]);
+  // The control pressed to save (a switch, a mode, "save as a template") is disabled while it saves,
+  // and the browser lets go of the focus: it fell to the window's frame (or the page), where the next
+  // Escape went to the toast. Once saved it comes back to that control — or, after a template saved
+  // (its name cleared, so its button stays disabled), to the name field for the next one.
+  const pressed = useRef<HTMLElement | null>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = pressed.current;
+    if (busy || !el) return;
+    pressed.current = null;
+    if (!focusLost()) return;
+    (el.isConnected && !isDisabled(el) ? el : nameField.current)?.focus();
+  }, [busy]);
+  const startSaving = () => {
+    pressed.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setBusy(true);
+  };
   if (!settings) return null;
 
   const saveTemplate = async () => {
-    setBusy(true);
+    startSaving();
     const res = await plan.call<{ template?: { id: string; name: string; tasks: number }; code?: string }>(
       '/templates',
       {
@@ -80,7 +103,7 @@ export function PlanSettings({
   const integrations = readIntegrations(settings.integrations);
 
   const save = async (patch: Record<string, unknown>) => {
-    setBusy(true);
+    startSaving();
     const res = await plan.call<{ view?: typeof plan.view }>('', { op: 'settings', patch });
     setBusy(false);
     if (!res.ok || !res.body?.view) return toast({ title: P.common.failed, variant: 'danger' });
@@ -98,6 +121,7 @@ export function PlanSettings({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      returnFocus={returnFocus}
       title={S.title}
       description={S.integrations.body}
       closeLabel={P.common.close}
@@ -161,6 +185,7 @@ export function PlanSettings({
               >
                 <Field label={TT.name} className="min-w-0 flex-1">
                   <Input
+                    ref={nameField}
                     value={name}
                     maxLength={80}
                     placeholder={TT.namePlaceholder}
@@ -191,6 +216,7 @@ export function PlanSettings({
                         size="sm"
                         variant="ghost"
                         className="text-danger"
+                        aria-label={fmt(TT.delete, { name: x.name })}
                         onClick={() => void deleteTemplate(x.id)}
                       >
                         {P.common.delete}
@@ -215,4 +241,12 @@ export function PlanSettings({
       </div>
     </Dialog>
   );
+}
+
+const isDisabled = (el: Element) => (el as HTMLButtonElement).disabled === true;
+
+/** The focus is nowhere a keyboard can go on from: the page, the window's frame, or a disabled control. */
+function focusLost(): boolean {
+  const el = document.activeElement;
+  return !el || el === document.body || el.getAttribute('role') === 'dialog' || isDisabled(el);
 }

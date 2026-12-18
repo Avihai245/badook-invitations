@@ -54,6 +54,11 @@
   content-visibility: auto;
   contain-intrinsic-size: auto var(--cv-size, 900px);
 }
+/* while the page jumps to a section (home/SectionJump.client.tsx): every section at its real size, so
+   the jump lands on it instead of where the estimates put it */
+html[data-section-jump] .site-deferred {
+  content-visibility: visible;
+}
 
 /* ── scroll reveal (Reveal.client.tsx) ──────────────────────────────────────────────────────── */
 .reveal {

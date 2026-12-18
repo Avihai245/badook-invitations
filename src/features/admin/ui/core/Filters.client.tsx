@@ -1,12 +1,15 @@
 'use client';
 
 import { Check, X } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Button, cn, Hint, Input, Select } from '@/components/app';
 import { useAdminUi } from '../AdminUi.client';
 import { useQueryUpdater } from './query';
 
-/** A list filter as a native select, labelled; it writes its parameter into the address. */
+/**
+ * A list filter as a native select, labelled; it writes its parameter into the address. It stays
+ * usable while the list reads again: a control that turned disabled would drop the keyboard's focus.
+ */
 export function FilterSelect({
   label,
   param,
@@ -25,7 +28,7 @@ export function FilterSelect({
   testId?: string;
   className?: string;
 }) {
-  const { set, pending } = useQueryUpdater();
+  const { set } = useQueryUpdater();
   const id = useId();
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
@@ -35,7 +38,6 @@ export function FilterSelect({
       <Select
         id={id}
         value={value ?? ''}
-        disabled={pending}
         data-testid={testId}
         onChange={(e) => set({ [param]: e.target.value || null })}
         className="h-9 text-[13.5px]"
@@ -51,7 +53,17 @@ export function FilterSelect({
   );
 }
 
-/** A date filter (YYYY-MM-DD), labelled; it writes its parameter into the address. */
+/**
+ * A date a filter can use: a whole one, with a 4-digit year. Typing a year into a date field makes a
+ * value of each digit on the way (0002, 0020, 0202, 2026) — filtering by those would empty the list.
+ */
+export const wholeDate = (value: string) => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value);
+
+/**
+ * A date filter (YYYY-MM-DD), labelled; it writes its parameter into the address once the date is
+ * whole (picked, or typed to its year's last digit), and an emptied field on leaving it or on Enter.
+ * A date left half typed goes back to the one in force.
+ */
 export function FilterDate({
   label,
   param,
@@ -67,8 +79,25 @@ export function FilterDate({
   max?: string;
   testId?: string;
 }) {
-  const { set, pending } = useQueryUpdater();
+  const { set } = useQueryUpdater();
   const id = useId();
+  const applied = value ?? '';
+  // what the field holds while it is typed in; the address (another filter, back) resets it
+  const [draft, setDraft] = useState(applied);
+  const [seen, setSeen] = useState(applied);
+  if (seen !== applied) {
+    setSeen(applied);
+    setDraft(applied);
+  }
+  const apply = (next: string) => {
+    if (next !== applied) set({ [param]: next || null });
+  };
+  const settle = (input: HTMLInputElement) => {
+    if (wholeDate(draft) || (draft === '' && !input.validity.badInput)) return apply(draft);
+    setDraft(applied);
+    // a half-typed field reads as '' — its segments stay on screen unless the value is set again
+    input.value = applied;
+  };
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className="text-[12px] font-semibold text-muted">
@@ -77,12 +106,18 @@ export function FilterDate({
       <Input
         id={id}
         type="date"
-        value={value ?? ''}
+        value={draft}
         min={min}
         max={max}
-        disabled={pending}
         data-testid={testId}
-        onChange={(e) => set({ [param]: e.target.value || null })}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (wholeDate(e.target.value)) apply(e.target.value);
+        }}
+        onBlur={(e) => settle(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') settle(e.currentTarget);
+        }}
         className="h-9 text-[13.5px]"
       />
     </div>
@@ -103,13 +138,12 @@ export function FilterToggle({
   on: boolean;
   testId?: string;
 }) {
-  const { set, pending } = useQueryUpdater();
+  const { set } = useQueryUpdater();
   return (
     <Hint text={help}>
       <button
         type="button"
         aria-pressed={on}
-        disabled={pending}
         data-testid={testId}
         onClick={() => set({ [param]: on ? null : '1' })}
         className={cn(

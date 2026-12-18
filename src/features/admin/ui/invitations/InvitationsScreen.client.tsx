@@ -18,7 +18,7 @@ import type { InvitationList, InvitationQuery, InvitationRow } from '../../serve
 import { AdminPageHeader } from '../AdminShell.client';
 import { useAdminUi } from '../AdminUi.client';
 import { ClearFilters, FilterDate, FilterSelect } from '../core/Filters.client';
-import { Pager } from '../core/Pager.client';
+import { Pager, PastLastPage, pastLastPage } from '../core/Pager.client';
 import { useQueryUpdater } from '../core/query';
 import { ScrollArea } from '../core/ScrollArea.client';
 import { SearchBox } from '../core/SearchBox.client';
@@ -333,9 +333,13 @@ export function InvitationsScreen({
       </div>
 
       {data.rows.length === 0 ? (
-        <Card>
-          <EmptyState title={filtered ? t.kit.noResults : I.empty} titleAs="h2" />
-        </Card>
+        pastLastPage(data) ? (
+          <PastLastPage page={data.page} pageSize={data.pageSize} total={data.total} />
+        ) : (
+          <Card>
+            <EmptyState title={filtered ? t.kit.noResults : I.empty} titleAs="h2" />
+          </Card>
+        )
       ) : (
         <>
           <Card className="hidden overflow-hidden md:block">

@@ -1,7 +1,7 @@
 'use client';
 
 import { Clapperboard, Crown, LayoutGrid } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn, PageHeader, PaletteDots, Segmented } from '@/components/app';
 import { StudioEntry } from '@/features/art-direction/ui/StudioEntry';
 import type { UiLocale } from '@/lib/i18n/app';
@@ -10,11 +10,13 @@ import { EVENT_TYPES, type EventType, type Locale, type TemplateManifest } from 
 import type { AssetBases } from '../../renderer/assets';
 import { templateFileUrl } from '../../renderer/assets';
 import { TEMPLATES } from '../../templates/registry';
+import { opensStartWizard } from '../onboarding/address';
+import { useFollowAddress } from '../onboarding/follow-address';
 import { posterImage, posterSample, type PosterText } from '../poster';
 import { TemplatePoster, type PosterTemplate } from '../TemplatePoster';
 import { AssistantWizard, assistantLocale } from './AssistantWizard';
 import { CreateWizard, type WizardSeed } from './CreateWizard';
-import { PreviewDialog, type CreateMode } from './PreviewDialog';
+import { PreviewDialog, createHelpHide, type CreateMode } from './PreviewDialog';
 import { usePreviewVideos } from './preview-videos';
 import { EVENT_ICONS } from '../event-icons';
 import { HelpFor } from '../HelpFor';
@@ -49,9 +51,139 @@ export function initialPreview(id: string | null | undefined, admin: boolean): s
   return entry && (entry.manifest.listed || admin) ? id : null;
 }
 
+/**
+ * The address once a preview opened from a link (`?template=`) closes: without the parameter, so a
+ * reload shows the gallery rather than that preview again — and still the gallery (`?gallery=1`), not
+ * the start wizard, when nothing else asks for it. Null: the address has no `?template=`.
+ */
+export function previewClosedHref(href: string): string | null {
+  const url = new URL(href);
+  if (!url.searchParams.has('template')) return null;
+  url.searchParams.delete('template');
+  if (opensStartWizard(Object.fromEntries(url.searchParams))) url.searchParams.set('gallery', '1');
+  return url.pathname + url.search + url.hash;
+}
+
+/** The history entry a preview opened from a card adds: the design's id under this key. */
+export const PREVIEW_STEP = 'galleryPreview';
+/** On that entry once the preview went on to its wizard ("fill in by hand", "quick create with AI"). */
+export const WIZARD_STEP = 'galleryWizard';
+
+/** The wizard a design's preview went on to: the design and choices, and which of the two. */
+interface Wizard {
+  seed: WizardSeed;
+  mode: CreateMode;
+}
+
+/** The step goes (the Back this sets off finds what it stood for closed already). */
+function stepBack(stepped: { current: boolean }) {
+  stepped.current = false;
+  window.history.back();
+}
+
+/**
+ * The preview or wizard shown, and the browser's history around them. A preview opened from a card is
+ * a step of its own, like a screen: the phone's (or the browser's) Back closes it and leaves the host
+ * in the gallery as it was, filter and all, instead of leaving the gallery; closing it any other way
+ * takes that step back, and a reload on it opens it again. The wizard it goes on to takes over its step
+ * (council r19-n0): Back closes the wizard the same way. Forward onto a step opens again what Back
+ * closed (r19-n1) — the preview, or the wizard with its design and choices (what was typed is gone), so
+ * no Back or Forward press does nothing. A preview opened from a link (`?template=`) stands on the
+ * link's own entry: closing it takes the parameter off the address (previewClosedHref); its wizard gets
+ * a step of its own.
+ */
+function useSteps(initialTemplateId: string | null, admin: boolean) {
+  const [preview, setPreview] = useState<string | null>(() => initialPreview(initialTemplateId, admin));
+  const [wizard, setWizard] = useState<Wizard | null>(null);
+  /** a step of the history stands for the open preview or wizard */
+  const stepped = useRef(false);
+  /** the wizard opened last: Forward onto its step opens it again */
+  const last = useRef<Wizard | null>(null);
+
+  /** Shows what an entry of the history stands for: Back, Forward, a reload on a step. */
+  const follow = useCallback(
+    (state: unknown) => {
+      const step = (state && typeof state === 'object' ? state : {}) as Record<string, unknown>;
+      const id = step[PREVIEW_STEP];
+      if (typeof id !== 'string' || !initialPreview(id, admin)) {
+        stepped.current = false;
+        setPreview(null);
+        setWizard(null);
+        return;
+      }
+      stepped.current = true;
+      // a wizard this page no longer has (a reload, Back from the editor): its design's preview
+      const again = step[WIZARD_STEP] && last.current?.seed.templateId === id ? last.current : null;
+      setWizard(again);
+      setPreview(again ? null : id);
+    },
+    [admin],
+  );
+  useEffect(() => {
+    if (typeof window.history.state?.[PREVIEW_STEP] === 'string') follow(window.history.state);
+    const onPop = (event: PopStateEvent) => follow(event.state);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [follow]);
+
+  const open = useCallback((id: string) => {
+    setPreview(id);
+    if (stepped.current) return;
+    // (the same address: Next.js copies its own state into the entry)
+    window.history.pushState({ [PREVIEW_STEP]: id }, '');
+    stepped.current = true;
+  }, []);
+  const close = useCallback(() => {
+    setPreview(null);
+    if (stepped.current) return stepBack(stepped);
+    const href = previewClosedHref(window.location.href);
+    // null, not history.state: Next learns the new address and a refresh keeps it (commit dfcdd24)
+    if (href) window.history.replaceState(null, '', href);
+  }, []);
+  /** The preview goes on to its wizard, on the preview's step (or a step of its own). */
+  const startWizard = useCallback((next: Wizard) => {
+    last.current = next;
+    setPreview(null);
+    setWizard(next);
+    const step = { [PREVIEW_STEP]: next.seed.templateId, [WIZARD_STEP]: true };
+    if (stepped.current) return window.history.replaceState(step, '');
+    const href = previewClosedHref(window.location.href);
+    if (href) window.history.replaceState(null, '', href);
+    window.history.pushState(step, '');
+    stepped.current = true;
+  }, []);
+  /** "fill in by hand" from the AI's questionnaire: the same wizard's step */
+  const switchWizard = useCallback((mode: CreateMode) => {
+    if (last.current) last.current = { ...last.current, mode };
+    setWizard((w) => (w ? { ...w, mode } : null));
+  }, []);
+  const closeWizard = useCallback(() => {
+    setWizard(null);
+    if (stepped.current) stepBack(stepped);
+  }, []);
+  return { preview, open, close, wizard, startWizard, switchWizard, closeWizard };
+}
+
+/**
+ * A row of chips that scrolls sideways (a phone's): the pressed one brought to the middle of it, so the
+ * filter the gallery opened on (the start wizard's kind of event) is seen and not left off the screen
+ * while every chip in sight looks unselected.
+ */
+export function revealPressed(row: HTMLElement): void {
+  const chip = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (!chip || row.scrollWidth <= row.clientWidth) return;
+  const r = row.getBoundingClientRect();
+  const c = chip.getBoundingClientRect();
+  // (the same in both directions: a right-to-left row's scrollLeft runs from 0 down)
+  row.scrollLeft += c.left + c.width / 2 - (r.left + r.width / 2);
+}
+
 /** The designs a chip shows. */
 export const matchesFilter = (manifest: Pick<TemplateManifest, 'categories' | 'scene'>, filter: Filter) =>
   filter === 'all' || (filter === 'animated' ? isAnimated(manifest) : manifest.categories.includes(filter));
+
+/** Whether a design's preview offers "quick create with AI" (the questionnaire writes Hebrew or English). */
+export const offersAi = (templateId: string, ui: UiLocale) => assistantLocale(templateId, ui) !== null;
 
 /** Dev/QA: the same fixture files on every card instead of the templates' own previews. */
 export interface DevPreviews {
@@ -96,10 +228,23 @@ export function TemplateGallery({
   const videos = usePreviewVideos();
   const [filter, setFilter] = useState<Filter>(initialType ?? 'all');
   const [previewLocale, setPreviewLocale] = useState<Locale>(locale);
-  const [preview, setPreview] = useState<string | null>(() => initialPreview(initialTemplateId, admin));
-  const [wizard, setWizard] = useState<WizardSeed | null>(null);
-  /** the AI questionnaire, or the 3-step wizard */
-  const [mode, setMode] = useState<CreateMode>('ai');
+  const {
+    preview,
+    open: openPreview,
+    close: closePreview,
+    wizard,
+    startWizard,
+    switchWizard,
+    closeWizard,
+  } = useSteps(initialTemplateId, admin);
+  // Back onto the start wizard's address with the designs still shown: the wizard, in full
+  useFollowAddress('gallery');
+  /** the card the preview was opened from: the focus goes back to it when the preview or the wizard closes */
+  const opener = useRef<HTMLElement | null>(null);
+  const chipRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chipRow.current) revealPressed(chipRow.current);
+  }, []);
 
   const templates = useMemo(
     () =>
@@ -115,6 +260,11 @@ export function TemplateGallery({
     [bases, previewLocale, devPreviews, admin],
   );
   const visible = templates.filter(({ manifest }) => matchesFilter(manifest, filter));
+  // the "?" names the buttons the previews end with
+  const helpHide = useMemo(
+    () => createHelpHide(templates.map(({ manifest }) => offersAi(manifest.id, locale as UiLocale))),
+    [templates, locale],
+  );
   const chips = useMemo(() => {
     const animated = templates.filter((x) => isAnimated(x.manifest)).length;
     return [
@@ -130,7 +280,7 @@ export function TemplateGallery({
       <style dangerouslySetInnerHTML={{ __html: fontCss }} />
       <PageHeader
         title={t.gallery.title}
-        help={<HelpFor area="gallery" />}
+        help={<HelpFor area="gallery" hide={helpHide} />}
         description={t.gallery.subtitle}
         actions={
           <Segmented<Locale>
@@ -149,6 +299,7 @@ export function TemplateGallery({
       ) : null}
       {/* phones: one row that scrolls sideways; wider screens: the chips wrap */}
       <div
+        ref={chipRow}
         role="group"
         aria-label={t.gallery.filterLabel}
         className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
@@ -205,7 +356,10 @@ export function TemplateGallery({
                 video={video}
                 sample={sample}
                 videos={videos}
-                onOpen={() => setPreview(manifest.id)}
+                onOpen={(card) => {
+                  opener.current = card;
+                  openPreview(manifest.id);
+                }}
               />
             </li>
           ))}
@@ -218,29 +372,41 @@ export function TemplateGallery({
           templateId={preview}
           locale={previewLocale}
           onLocaleChange={setPreviewLocale}
-          onClose={() => setPreview(null)}
-          ai={assistantLocale(preview, locale as UiLocale) !== null}
-          onUse={(choice, how) => {
-            setPreview(null);
-            setMode(how);
-            setWizard({
-              templateId: preview,
-              ...choice,
-              // the type the gallery was filtered by, when this design is made for it
-              eventType:
-                filter !== 'all' &&
-                filter !== 'animated' &&
-                TEMPLATES.get(preview)?.manifest.categories.includes(filter)
-                  ? filter
-                  : null,
-            });
-          }}
+          onClose={closePreview}
+          returnFocus={opener}
+          ai={offersAi(preview, locale as UiLocale)}
+          onUse={(choice, how) =>
+            startWizard({
+              mode: how,
+              seed: {
+                templateId: preview,
+                ...choice,
+                // the type the gallery was filtered by, when this design is made for it
+                eventType:
+                  filter !== 'all' &&
+                  filter !== 'animated' &&
+                  TEMPLATES.get(preview)?.manifest.categories.includes(filter)
+                    ? filter
+                    : null,
+              },
+            })
+          }
         />
       ) : null}
-      {wizard && mode === 'ai' ? (
-        <AssistantWizard seed={wizard} onClose={() => setWizard(null)} onManual={() => setMode('manual')} />
+      {wizard?.mode === 'ai' ? (
+        <AssistantWizard
+          seed={wizard.seed}
+          onClose={closeWizard}
+          onManual={() => switchWizard('manual')}
+          returnFocus={opener}
+        />
       ) : wizard ? (
-        <CreateWizard seed={wizard} onClose={() => setWizard(null)} moreLanguages={moreLanguages} />
+        <CreateWizard
+          seed={wizard.seed}
+          onClose={closeWizard}
+          moreLanguages={moreLanguages}
+          returnFocus={opener}
+        />
       ) : null}
     </div>
   );
@@ -273,7 +439,8 @@ function GalleryCard({
   video: string | null;
   sample: PosterText;
   videos: ReturnType<typeof usePreviewVideos>;
-  onOpen: () => void;
+  /** with the card's own button (the focus comes back to it) */
+  onOpen: (card: HTMLElement) => void;
 }) {
   const { t, fmt } = useUi();
   const ref = useRef<HTMLVideoElement>(null);
@@ -292,7 +459,7 @@ function GalleryCard({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={(e) => onOpen(e.currentTarget)}
       onMouseEnter={() => videos.hover(ref.current, true)}
       onMouseLeave={() => videos.hover(ref.current, false)}
       aria-label={

@@ -39,7 +39,7 @@ export const aiPhotosGuestAm: AiPhotosGuestDict = {
   },
   what: {
     label: 'ምን ይደረግ?',
-    placeholder: 'ለምሳሌ፦ {name}ን ውሃ እየጠጣ ወደ ፎቶው ጨምር',
+    placeholder: 'ለምሳሌ፦ {name}ን ከውሃ ብርጭቆ ጋር ወደ ፎቶው ጨምር',
     ideas: 'ሐሳቦች',
   },
   style: {
@@ -88,6 +88,7 @@ export const aiPhotosGuestAm: AiPhotosGuestDict = {
     too_large: 'ፎቶው በጣም ትልቅ ነው። ሌላ ይሞክሩ።',
     offline: 'የኢንተርኔት ግንኙነት የለም። ያረጋግጡና እንደገና ይሞክሩ።',
     off: 'አዘጋጆቹ ይህን አማራጭ አጥፍተውታል።',
+    no_people: 'የመረጧቸው ሰዎች ከዝርዝሩ ተወግደዋል። እንደገና ይምረጡ።',
     shared: 'ፎቶው አስቀድሞ በፎቶ ማዕከሉ ውስጥ አለ።',
     no_gallery: 'የፎቶ ማዕከሉ አሁን ተዘግቷል።',
     full: 'የፎቶ ማዕከሉ ሞልቷል።',

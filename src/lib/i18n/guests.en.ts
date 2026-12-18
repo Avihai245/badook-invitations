@@ -44,6 +44,9 @@ export const guestsEn: typeof guestsHe = {
     invited: { one: 'One person invited', other: '{n} invited' },
     over: 'More than invited: the party size will become {n}.',
     guestAnswered: 'The guest answered themselves. You can change the answer, not clear it.',
+    dropsDetails: 'The guest filled in names or food preferences. Saving this change deletes these details.',
+    dropsSomeDetails:
+      'The guest filled in names or food preferences. The details of the people you take off are deleted.',
     manual: 'Manual',
     manualHint: 'Set by hand on the list',
     of: '{n} of {total}',
@@ -98,6 +101,13 @@ export const guestsEn: typeof guestsHe = {
     skip: 'Skip',
     sent: 'Marked as sent',
     done: 'Done — every guest in the queue got the invitation.',
+    doneSent: { one: 'You sent it to one guest.', other: 'You sent it to {n} guests.' },
+    doneNone: 'You didn’t send it to any guest in the queue.',
+    doneSkipped: {
+      one: 'You skipped one guest — they haven’t got the invitation yet.',
+      other: 'You skipped {n} guests — they haven’t got the invitation yet.',
+    },
+    backToSkipped: { one: 'Back to the guest you skipped', other: 'Back to the {n} guests you skipped' },
     none: 'No guests with a mobile number left to send to.',
   },
   start: {
@@ -121,6 +131,7 @@ export const guestsEn: typeof guestsHe = {
     notConfigured:
       "Sending from Badook's number isn't connected yet. You can send from your own WhatsApp, next to each guest.",
     notPublished: 'Publish the invitation before sending it.',
+    archived: 'The invitation is in the archive. Bring it back before sending it.',
   },
   guide: {
     title: "Let's build your guest list",
@@ -158,6 +169,8 @@ export const guestsEn: typeof guestsHe = {
     edit: 'Edit',
     delete: 'Delete',
     more: 'More actions',
+    moreOf: 'More actions: {name}',
+    copyLinkOf: "Copy {name}'s personal link",
     selected: { one: '1 selected', other: '{n} selected' },
     clearSelection: 'Clear selection',
     selectAll: 'Select all guests',
@@ -179,7 +192,7 @@ export const guestsEn: typeof guestsHe = {
       "Click a guest's reply to set it yourself: coming (and how many), not coming, or no reply yet. A guest who asked to bring more people is marked — approve or decline.",
     selectLabel: 'Selecting guests',
     select:
-      'Tick guests in the checkboxes, then use the bar above the list: send on WhatsApp, mark as sent or delete — all of them at once.',
+      'Tick guests in the checkboxes (or everyone shown, with "Select all guests"), then use the bar at the bottom of the screen: send on WhatsApp, mark as sent or delete — all of them at once. The bar acts only on ticked guests the list shows.',
     copyLink:
       "Copy this guest's personal link: the invitation opens with their name, and the RSVP form is already filled in.",
     sendOwn: 'Opens your own WhatsApp with a ready message and the personal link — just press send.',
@@ -210,6 +223,7 @@ export const guestsEn: typeof guestsHe = {
     landline: 'Landline — no WhatsApp',
     optedOut: 'Asked not to get WhatsApp messages',
     retry: 'Trying again in a few minutes',
+    heldRetry: 'WhatsApp held the message back — we’ll try again automatically in about a day',
   },
   failure: {
     timeout: "WhatsApp didn't confirm it — you can send it again",
@@ -258,6 +272,9 @@ export const guestsEn: typeof guestsHe = {
   notPublished:
     "The invitation isn't published yet — personal links and WhatsApp sending start working once it is.",
   publish: 'Go to the editor to publish',
+  archived:
+    'The invitation is in the archive — personal links and WhatsApp sending work again once you bring it back.',
+  restore: 'Bring it back',
   greeting: {
     edit: 'Edit the personal greeting',
   },
@@ -297,9 +314,18 @@ export const guestsEn: typeof guestsHe = {
     sampleTitle: 'Here is how it looks',
     confirm: { one: 'Import 1 guest', other: 'Import {n} guests' },
     importing: 'Importing…',
-    done: '{added} guests added, {updated} updated',
-    doneTruncated: "{added} guests added, {updated} updated. {n} rows after row {max} weren't imported.",
+    done: '{added}, {updated}',
+    added: { one: '1 guest added', other: '{n} guests added' },
+    updated: { one: '1 updated', other: '{n} updated' },
+    doneTruncated: {
+      one: "{done}. 1 row after row {max} wasn't imported.",
+      other: "{done}. {n} rows after row {max} weren't imported.",
+    },
     limit: 'Your plan allows up to {max} guests per invitation. Upgrade to add more.',
+    leftOut: {
+      one: "1 guest wasn't imported: your plan allows up to {max} guests per invitation.",
+      other: "{n} guests weren't imported: your plan allows up to {max} guests per invitation.",
+    },
     upgrade: 'See plans',
     replaceHint:
       "A guest who's already on the list (by phone, or by name when there's no phone) is updated, not doubled.",
@@ -335,6 +361,7 @@ export const guestsEn: typeof guestsHe = {
     badEmail: 'Invalid email address',
     required: 'Required',
     belowConfirmed: '{n} already confirmed. To lower it, update their reply on the list first.',
+    partyMin: "At least 1. If you don't know yet, leave it empty.",
   },
   confirmDelete: {
     title: { one: 'Delete this guest?', other: 'Delete {n} guests?' },
@@ -381,6 +408,7 @@ export const guestsEn: typeof guestsHe = {
     notConfigured:
       "WhatsApp sending isn't connected yet. Meanwhile you can send from your own WhatsApp — use “Send from my WhatsApp” next to each guest.",
     notPublished: 'Publish the invitation before sending it.',
+    archived: 'The invitation is in the archive. Bring it back before sending it.',
     recipients: 'Send to',
     toUnsent: "Guests who haven't got it ({n})",
     toSelected: 'Selected guests ({n})',
@@ -429,6 +457,7 @@ export const guestsEn: typeof guestsHe = {
     blocked: {
       notConfigured: "WhatsApp sending isn't connected yet",
       notPublished: 'Publish the invitation first',
+      archived: 'Bring the invitation back from the archive first',
       nobody: 'Nobody to send to',
       credits: { one: 'You need 1 more credit to send', other: 'You need {n} more credits to send' },
       consent: 'Tick the confirmation to send',

@@ -27,8 +27,12 @@ test('a visitor sees the pitch and the way in; a signed-in host goes to the invi
     '/login',
   );
   if (inMenu) await page.keyboard.press('Escape');
-  // every design, as its invitation's first screen
+  // every design, as its invitation's first screen; "all designs" comes back to the gallery after signing up
   await expect(page.getByRole('heading', { level: 2, name: 'עיצובים לכל אירוע' })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'לכל העיצובים' })).toHaveAttribute(
+    'href',
+    '/signup?next=%2Fapp%2Finvitations%2Fnew%3Fgallery%3D1',
+  );
   for (const name of [
     'סהר בורדו',
     'ניירת זהב',
@@ -107,4 +111,112 @@ test('the sample invitation in a phone: without and with the YouTube video; exte
   await sample.getByRole('button', { name: 'אישור והצגת הסרטון' }).click();
   await expect(sample.locator('iframe')).toHaveAttribute('src', '/i/noa-and-itay-video?lang=he&open=1');
   await expect(page.getByTestId('site-hero-video')).toHaveAttribute('src', /embed\/5GvcO2lufGU\?.*start=207/);
+});
+
+test('the first screen: its video can be paused from the first screen, clear of the accessibility button', async ({
+  page,
+}, testInfo) => {
+  const phone = testInfo.project.name === 'mobile';
+  await page.goto('/');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.getByTestId('cookie-banner').getByRole('button', { name: 'אישור הכל' }).click();
+  const pause = page.getByRole('button', { name: 'עצירת סרטון הרקע' });
+  await expect(pause).toBeInViewport();
+  // on a phone the first screen's content runs past its bottom: no scroll cue down there
+  const cue = page.getByRole('link', { name: 'לגלול להמשך' });
+  if (phone) await expect(cue).toBeHidden();
+  else await expect(cue).toBeInViewport();
+  // the accessibility button floats halfway down the left edge: the pause button never goes under it
+  const a11y = page.getByTestId('a11y-button');
+  for (const y of [0, 200, 300, 400, 450, 500, 600]) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    const [p, a] = [await pause.boundingBox(), await a11y.boundingBox()];
+    if (!p || !a) continue;
+    const apart =
+      p.x >= a.x + a.width || a.x >= p.x + p.width || p.y >= a.y + a.height || a.y >= p.y + p.height;
+    expect(apart, `the pause button under the accessibility button at scrollY ${y}`).toBe(true);
+  }
+});
+
+test('the tour opened from the first screen gives the focus back to its button', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.getByTestId('cookie-banner').getByRole('button', { name: 'אישור הכל' }).click();
+  const watch = page.getByTestId('demo-video').getByRole('button', { name: 'צפו עם קול' });
+  const dialog = page.getByRole('dialog', { name: 'סיור מלא במערכת' });
+  // from the keyboard, closed with Esc
+  await watch.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(watch).toBeFocused();
+  // a click or a tap, closed with its X
+  await watch.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'סגירה' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(watch).toBeFocused();
+});
+
+test('a reload with "how it works" on screen hydrates cleanly and draws its designs', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const how = page.locator('#how');
+  await how.scrollIntoViewIfNeeded();
+  const fan = how.locator('[data-poster]');
+  await expect(fan).toHaveCount(3);
+  const drawn = () => fan.evaluateAll((posters) => posters.map((p) => p.childElementCount > 0));
+  // (filled once the section has hydrated, which React does after the rest of the page, when idle)
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual([true, true, true]);
+  // the reload comes back here: the posters are near the screen while the section hydrates — after
+  // the rest of the page (its own <Suspense>); a poster filled before that broke its hydration (#418)
+  // and React drew the section again with empty posters
+  await page.reload();
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  // the section has hydrated: its scenes on screen play (Play sets data-play from an effect)
+  await how.scrollIntoViewIfNeeded();
+  await expect(how.locator('[data-play]').first()).toBeAttached({ timeout: 15_000 });
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual([true, true, true]);
+  expect(errors.filter((m) => /#418|hydrat/i.test(m))).toEqual([]);
+});
+
+test('on a phone: the menu closes on a tap outside it or a scroll; a feature picked low in the list shows its scene', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'mobile',
+    'the menu and the stacked feature list are for narrow screens',
+  );
+  await page.goto('/');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.getByTestId('cookie-banner').getByRole('button', { name: 'אישור הכל' }).click();
+  const header = page.getByRole('banner');
+  const menu = page.locator('#site-menu');
+  // a tap on the page below it (the first screen's figures: nothing to follow there)
+  await header.getByRole('button', { name: 'תפריט' }).click();
+  await expect(menu).toBeVisible();
+  await page.getByRole('main').getByText('עברית ואנגלית', { exact: true }).first().click();
+  await expect(menu).toBeHidden();
+  // the page scrolled away from it (the header is sticky: it would ride along over the content)
+  await header.getByRole('button', { name: 'תפריט' }).click();
+  await expect(menu).toBeVisible();
+  await page.evaluate(() => window.scrollBy(0, 600));
+  await expect(menu).toBeHidden();
+
+  // the features: the phone is stacked above the list, so a pick low in the list brings it into view
+  const tab = page.getByRole('tab', { name: /שמרו את התאריך/ });
+  // down to it like a visitor, so the sections on the way are laid out at their real size: about 17,000px
+  // on a phone (the designs alone are some 9,000), so a step at once rather than toPass's growing waits
+  await expect(async () => {
+    await page.evaluate(() => window.scrollBy(0, 500));
+    await expect(tab).toBeInViewport({ timeout: 100 });
+  }).toPass({ timeout: 30_000, intervals: [50] });
+  const panel = page.locator('#hx-spot-panel');
+  await expect(panel).not.toBeInViewport({ ratio: 0.9 });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(panel).toBeInViewport({ ratio: 0.9 });
 });

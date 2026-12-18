@@ -4,9 +4,10 @@ import { Skeleton } from '@/components/app';
 export default function Loading() {
   return (
     <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6" aria-busy>
-      <Skeleton shape="line" width="220px" height="28px" />
-      <Skeleton shape="line" width="320px" className="mt-3" />
-      <div className="mt-5 flex gap-2">
+      <Skeleton shape="line" width="220px" height="28px" className="max-w-full" />
+      <Skeleton shape="line" width="320px" className="mt-3 max-w-full" />
+      {/* the chips don't shrink: on a phone the row is cut, never wider than the screen */}
+      <div className="mt-5 flex gap-2 overflow-hidden">
         {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} shape="block" width="104px" height="44px" radius="9999px" />
         ))}

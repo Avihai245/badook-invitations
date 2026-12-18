@@ -8,12 +8,14 @@ import {
   ExternalLink,
   Link2,
   MessageCircle,
+  MessageCircleOff,
+  Power,
   RotateCcw,
   ScanEye,
   Send,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   Badge,
   Button,
@@ -37,7 +39,13 @@ import { useEditor } from '@/features/invitations/editor/state/EditorProvider';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { REVIEW } from '../../config';
-import type { NotifyMode, ReviewComment, ReviewLinkView } from '../../model';
+import {
+  reviewPlan,
+  type NotifyMode,
+  type ReviewComment,
+  type ReviewLinkView,
+  type ReviewOff,
+} from '../../model';
 import { useReview } from './ReviewProvider';
 
 type Expiry = 'never' | 'd7' | 'd30';
@@ -50,22 +58,31 @@ const DAYS: Record<Expiry, 7 | 30 | null> = { never: null, d7: 7, d30: 30 };
  * comments, grouped by section: answered, marked handled (or open again), shown on the preview,
  * deleted. Live: new comments appear by themselves.
  */
-export function ReviewDrawer({ onShow }: { onShow: (comment: ReviewComment) => void }) {
+export function ReviewDrawer({
+  onShow,
+  returnFocus,
+}: {
+  onShow: (comment: ReviewComment) => void;
+  /** what opened the drawer (the top bar's button, the preview): the focus goes back to it on close */
+  returnFocus?: RefObject<HTMLElement | null>;
+}) {
   const review = useReview()!;
   const { t } = useUi();
   const r = t.studio.review;
-  const off = review.access === 'plan' || review.refused;
+  const off: ReviewOff | null =
+    review.access === 'plan' ? { reason: 'plan', plan: reviewPlan() } : review.refused;
   return (
     <Drawer
       open
       onOpenChange={(o) => !o && review.closeDrawer()}
+      returnFocus={returnFocus}
       title={r.title}
       description={r.description}
       closeLabel={t.common.close}
       help={<HelpFor area="review" inDialog />}
     >
       {off ? (
-        <OffCard />
+        <OffCard off={off} />
       ) : (
         <div className="flex flex-col gap-6" data-testid="review-drawer">
           <LinkCard />
@@ -76,24 +93,69 @@ export function ReviewDrawer({ onShow }: { onShow: (comment: ReviewComment) => v
   );
 }
 
-function OffCard() {
+/**
+ * The review is off: why, and the way back that exists — the plan that includes it (an upgrade),
+ * switched off for this event (a button turns it on again), or not offered right now (nothing to do).
+ */
+function OffCard({ off }: { off: ReviewOff }) {
+  const review = useReview()!;
   const { t } = useUi();
   const r = t.studio.review;
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const plan = t.billing.upgrade.planNames[off.plan];
+  const [title, body] =
+    off.reason === 'plan'
+      ? [fmt(r.offPlanTitle, { plan }), r.offPlanBody]
+      : off.reason === 'switched_off'
+        ? [r.offTitle, r.offBody]
+        : [r.unavailableTitle, r.unavailableBody];
   return (
-    <div className="rounded-card border border-brand-line bg-surface p-4" data-testid="review-off">
+    <div
+      className="rounded-card border border-brand-line bg-surface p-4"
+      data-testid="review-off"
+      data-reason={off.reason}
+    >
       <p className="flex items-center gap-2 text-[14px] font-bold">
-        <span aria-hidden className="grid size-7 place-items-center rounded-full bg-[#2b2118] text-[#f3d98b]">
-          <Crown className="size-3.5" />
-        </span>
-        {r.offTitle}
+        {off.reason === 'plan' ? (
+          <span
+            aria-hidden
+            className="grid size-7 place-items-center rounded-full bg-[#2b2118] text-[#f3d98b]"
+          >
+            <Crown className="size-3.5" />
+          </span>
+        ) : (
+          <span aria-hidden className="grid size-7 place-items-center rounded-full bg-subtle text-muted">
+            <MessageCircleOff className="size-3.5" />
+          </span>
+        )}
+        {title}
       </p>
-      <p className="mt-2 text-[13px] leading-relaxed text-muted">{r.offBody}</p>
-      <Button size="sm" className="mt-3" icon={<ExternalLink className="icon-dir" />} asChild>
-        <a href="/app/billing" target="_blank" rel="noreferrer">
-          {r.offCta}
-          <span className="sr-only"> {t.editor.premium.newTab}</span>
-        </a>
-      </Button>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted">{body}</p>
+      {off.reason === 'plan' ? (
+        <Button size="sm" className="mt-3" icon={<ExternalLink className="icon-dir" />} asChild>
+          <a href={`/app/billing?plan=${off.plan}`} target="_blank" rel="noreferrer">
+            {fmt(t.billing.upgrade.to, { plan })}
+            <span className="sr-only"> {t.editor.premium.newTab}</span>
+          </a>
+        </Button>
+      ) : off.reason === 'switched_off' ? (
+        <Button
+          size="sm"
+          className="mt-3"
+          icon={<Power />}
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            const on = await review.turnOn();
+            setBusy(false);
+            if (!on) toast({ title: t.common.error, variant: 'danger' });
+          }}
+          data-testid="review-turn-on"
+        >
+          {r.turnOn}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -114,10 +176,11 @@ function LinkCard() {
 
   const run = async (key: string, path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) => {
     setBusy(key);
-    const done = await review.linkCall(path, method, body);
+    const result = await review.linkCall(path, method, body);
     setBusy(null);
-    if (!done) toast({ title: t.common.error, variant: 'danger' });
-    return done;
+    // refused because the review is off now: the drawer shows why instead (no error besides)
+    if (result === 'failed') toast({ title: t.common.error, variant: 'danger' });
+    return result === 'done';
   };
 
   const expirySelect = (
@@ -485,10 +548,10 @@ function CommentCard({
 
   const act = async (key: string, path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) => {
     setBusy(key);
-    const done = await review.commentCall(comment.id, path, method, body);
+    const result = await review.commentCall(comment.id, path, method, body);
     setBusy(null);
-    if (!done) toast({ title: t.common.error, variant: 'danger' });
-    return done;
+    if (result === 'failed') toast({ title: t.common.error, variant: 'danger' });
+    return result === 'done';
   };
 
   return (

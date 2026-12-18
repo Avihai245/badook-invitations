@@ -51,6 +51,11 @@ export interface AlbumEvent {
 export interface AlbumPageData {
   slug: string;
   state: AlbumState;
+  /**
+   * Off because the hosts turned it off (the album or its gallery) — not because the event can't use
+   * it now (its plan ended, the site doesn't offer it). Only then may the page say the hosts closed it.
+   */
+  offByHosts?: boolean;
   /** when it opens (the morning after, or the hosts' choice) */
   opensAt: string | null;
   event: AlbumEvent;
@@ -98,7 +103,11 @@ export interface HostAlbumView {
     qr: { svg: string; png: string } | null;
   } | null;
   counts: { images: number; videos: number };
-  event: Pick<AlbumEvent, 'eventType' | 'date' | 'locales' | 'defaultLocale' | 'names' | 'phrase'>;
+  /** timezone: the event's clock, for when the album opens (not the browser's) */
+  event: Pick<
+    AlbumEvent,
+    'eventType' | 'date' | 'timezone' | 'locales' | 'defaultLocale' | 'names' | 'phrase'
+  >;
 }
 
 /** An item in the hosts' studio: the album's photo, whether it is left out, and its score. */

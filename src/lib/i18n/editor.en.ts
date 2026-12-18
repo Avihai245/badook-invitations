@@ -13,6 +13,7 @@ export const editorEn: EditorDict = {
     offline: 'You’re offline — changes will be saved when you’re back online',
     invalid: 'A value is invalid, so the changes weren’t saved',
     leave: 'You have unsaved changes. Leave anyway?',
+    short: { saved: 'Saved', offline: 'Offline', failed: 'Not saved' },
   },
   undo: 'Undo',
   redo: 'Redo',
@@ -63,6 +64,7 @@ export const editorEn: EditorDict = {
     am: 'Copy from Amharic',
   },
   unpublishedChanges: 'Unpublished changes',
+  statusShort: { draft: 'Draft', published: 'Live', archived: 'Archived' },
   premium: {
     badge: 'Premium',
     label: 'Premium design: what does it mean?',
@@ -91,6 +93,7 @@ export const editorEn: EditorDict = {
     addSectionTitle: 'Which section?',
     issueWarning: 'Something to check here',
     issueError: 'Something here must be fixed before publishing',
+    hidden: 'Hidden on the invitation',
     dnd: {
       instructions:
         'To move a section, press Space or Enter, move it with the arrow keys, then press Space or Enter again to drop it. Escape cancels.',
@@ -421,7 +424,8 @@ export const editorEn: EditorDict = {
     before: 'Before and during the event',
     beforeHelp: 'Invites guests to upload their photos. Without your own words, ready text shows.',
     after: 'After the event',
-    afterHelp: 'From the morning after the event, the section leads to the album.',
+    afterHelp:
+      'From the morning after the event, the section leads to the album, with this text. Without an album it leads to the gallery, with ready-made text.',
     display: 'Display',
     showQr: 'QR code beside the button',
     showQrHelp: 'On a computer screen: a guest reading there scans it and uploads from their phone.',
@@ -443,6 +447,8 @@ export const editorEn: EditorDict = {
     deleted: 'Section “{name}” deleted',
     duplicated: 'Section “{name}” duplicated',
     undo: 'Undo',
+    undoGone:
+      'Another “{name}” section was added since, so the deleted one wasn’t brought back. Use the “Undo” button at the top to go back.',
   },
   canvas: {
     live: 'Live preview',
@@ -453,6 +459,7 @@ export const editorEn: EditorDict = {
     openTabHint:
       'The saved draft full screen in a new tab — to check it as a guest would, without the editor around it.',
     frameTitle: 'Invitation preview',
+    loading: 'Loading the preview…',
   },
   assist: {
     bar: 'Write what to change on the invitation…',
@@ -614,6 +621,7 @@ export const editorEn: EditorDict = {
       dateHelp: 'Empty = the event date',
       startTime: 'Start time',
       endTime: 'End time',
+      timeHelp: 'A time that matches the event’s changes along with it',
       showMap: 'Show a map',
       buttons: 'Buttons',
       maps: 'Google Maps',
@@ -740,10 +748,11 @@ export const editorEn: EditorDict = {
       timeFormats: { auto: 'By language', '24h': '24-hour', '12h': '12-hour (AM/PM)' },
       rsvpDeadline: 'RSVP deadline',
       deadlineHelp: 'Event date: {date} · empty = no deadline',
+      deadlineHelpRequired: 'Event date: {date} · the form closes after this day',
       deadlineAfterEvent:
         'Later than the event date ({date}). If the event moved, change its date in “Event details”.',
       deadlinePassed:
-        'This date has passed — guests see the closed message instead of the RSVP form. To reopen, pick a later date or clear it.',
+        'This date has passed — guests see the closed message instead of the RSVP form. To reopen the form, pick a later date.',
     },
     cover: {
       enabled: 'Opening envelope',
@@ -813,10 +822,12 @@ export const editorEn: EditorDict = {
       more: 'More languages',
       locked: 'Languages beyond Hebrew and English aren’t available for this invitation.',
       missingCount: { one: '1 text missing', other: '{n} texts missing' },
+      missingNames: { one: '1 name to write yourself', other: '{n} names to write yourself' },
       reviewCount: { one: '1 to review', other: '{n} to review' },
       complete: 'All translated',
       translate: 'Translate into {language}',
       translating: 'Translating into {language}…',
+      translateLocked: 'Automatic translation into the other languages comes with the {plan} plan.',
       translated: {
         one: '1 text translated into {language} — review it before publishing',
         other: '{n} texts translated into {language} — review them before publishing',
@@ -868,6 +879,15 @@ export const editorEn: EditorDict = {
       pendingChanges: 'There are unpublished changes — the link shows the previous version.',
     },
   },
+  /** the live tokens a text may hold, named under its field */
+  liveTokens: {
+    help: 'Filled in automatically: {list}',
+    primary: 'the first name',
+    secondary: 'the second name',
+    date: 'the event’s date',
+    hebrewDate: 'the Hebrew date',
+    deadline: 'the RSVP deadline',
+  },
   list: {
     add: 'Add',
     empty: 'No items yet',
@@ -882,6 +902,14 @@ export const editorEn: EditorDict = {
     expand: 'Expand',
     collapse: 'Collapse',
     max: 'Up to {max}',
+    dnd: {
+      instructions:
+        'To move an item: press Space or Enter, move it with the arrow keys, then press Space or Enter again to drop it. Esc cancels.',
+      picked: 'Picked up {name}.',
+      over: '{name} is at position {n} of {total}.',
+      dropped: '{name} was dropped at position {n} of {total}.',
+      cancelled: 'Move cancelled. {name} is back in its place.',
+    },
   },
   upload: {
     imageOrVideo: 'Upload a photo or video',
@@ -891,6 +919,7 @@ export const editorEn: EditorDict = {
     failed: 'The upload failed. Please try again.',
     tooLarge: 'The file is too large (up to {max})',
     badType: 'This file type isn’t supported',
+    unreadable: 'This file doesn’t open as a picture. Choose another one.',
     replace: 'Replace',
     remove: 'Remove',
     focal: 'Focal point',
@@ -1021,13 +1050,16 @@ export const editorEn: EditorDict = {
   publishDialog: {
     title: 'Publish the invitation',
     titleUpdate: 'Publish changes',
+    fromArchive:
+      'This invitation is archived. Publishing brings it back from the archive, and guests can open it again.',
     slug: 'Invitation address',
     slugHelp: 'English letters, numbers and hyphens',
     checking: 'Checking…',
     available: 'Available',
     current: 'Current address',
     taken: 'This address is taken — try another',
-    invalid: '3–60 characters: a-z, 0-9 and hyphens',
+    invalid: '3–60 characters: a-z and 0-9, with single hyphens between them — not at the start or end',
+    relink: 'The old link, and every link you’ve already sent, will stop working right away.',
     errors: { one: 'One thing to fix before publishing', other: '{n} things to fix before publishing' },
     warnings: { one: 'One thing worth checking', other: '{n} things worth checking' },
     ready: 'Everything’s ready to publish',
@@ -1050,7 +1082,7 @@ export const editorEn: EditorDict = {
     nextBody:
       'Add your guest list, and each guest gets a personal invitation on WhatsApp and replies in their own name.',
     toGuests: 'Continue to the guests',
-    published: 'Invitation published',
+    link: 'Link to the invitation',
     translations: {
       one: '1 machine translation in {language} waits for your review',
       other: '{n} machine translations in {language} wait for your review',

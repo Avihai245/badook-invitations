@@ -200,20 +200,20 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     },
     steps: [
       {
-        he: 'מגיעים לגלריית העיצובים מהאשף "אירוע חדש" ("מעצבים את ההזמנה" או "הכול"), או מ"דילוג לגלריית העיצובים".',
-        en: 'Reach the design gallery from the “New event” wizard (“Designing the invitation” or “Everything”), or via “Skip to the design gallery”.',
+        he: 'מגיעים לגלריית העיצובים מהאשף "אירוע חדש" (בוחרים "הזמנה דיגיטלית ואישורי הגעה"), או מ"דילוג לגלריית העיצובים".',
+        en: 'Reach the design gallery from the “New event” wizard (choose “Digital invitation & RSVPs”), or via “Skip to the design gallery”.',
       },
       {
         he: 'מסננים לפי סוג האירוע או "מונפשים", ולוחצים על עיצוב לתצוגה חיה עם "צבעים" ו"גופנים".',
         en: 'Filter by kind of event or “Animated”, and click a design for a live preview with “Colors” and “Fonts”.',
       },
       {
-        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? לוחצים "שימוש בעיצוב הזה".',
-        en: 'Want it full screen? “Live demo in a new tab”. Like it? Click “Use this design”.',
+        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? "יצירה מהירה עם AI" שואל כמה שאלות קצרות ובונה את ההזמנה, ו"מילוי ידני" פותח אשף קצר.',
+        en: 'Want it full screen? “Live demo in a new tab”. Like it? “Quick create with AI” asks a few short questions and builds the invitation; “Fill in manually” opens a short wizard.',
       },
       {
-        he: 'בחלון של שלושה שלבים: "איזה אירוע חוגגים?", "פרטי האירוע" (שמות, תאריך ושעה) ו"באיזו שפה?" — ואז "יצירת ההזמנה".',
-        en: 'In the three-step window: “What are you celebrating?”, “Event details” (names, date and time) and “Which language?” — then “Create invitation”.',
+        he: 'במילוי ידני, בחלון של שלושה שלבים: "איזה אירוע חוגגים?", "פרטי האירוע" (שמות, תאריך ושעה) ו"באיזו שפה?" — ואז "יצירת ההזמנה".',
+        en: 'Filling in manually, the three-step window asks “What are you celebrating?”, “Event details” (names, date and time) and “Which language?” — then “Create invitation”.',
       },
       {
         he: 'בעורך עוברים על הסקשנים ומשנים טקסטים, תמונות, צבעים ומוזיקה. כל שינוי נשמר לבד.',

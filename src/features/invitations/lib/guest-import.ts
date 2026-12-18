@@ -343,6 +343,53 @@ export function readGuestRows(sheet: readonly (readonly Cell[])[]): ImportPrevie
   return { guests, issues, mapping, header, rows: data.length, truncated: all.length - data.length };
 }
 
+/** A file's problems by row, in the file's order: one row can have several (an e-mail and a party size). */
+export function issuesByRow(issues: readonly ImportIssue[]): { row: number; issues: ImportIssue[] }[] {
+  const rows = new Map<number, ImportIssue[]>();
+  for (const issue of issues) rows.set(issue.row, [...(rows.get(issue.row) ?? []), issue]);
+  return [...rows].map(([row, list]) => ({ row, issues: list }));
+}
+
+/** A name as an import compares names: no spaces at the ends, one space between words, lower case. */
+export const guestNameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Rows that bring a phone for a guest already on the list by name only (no phone yet): the guest each
+ * of them fills in, by the row's index. The import finds a row with a phone by that phone alone, so
+ * without this, names added first and the same names with their phones later would be on the list
+ * twice. A phone already on the list (or on an earlier row) stays with that guest; each guest is
+ * filled once, in the list's order, a guest with the row's e-mail first; another e-mail is another
+ * person.
+ */
+export function phoneFills<
+  G extends { id: string; name: string; phone: string | null; email: string | null },
+>(
+  rows: readonly { name: string; phone: string | null; email?: string | null }[],
+  list: readonly G[],
+): Map<number, G> {
+  const fills = new Map<number, G>();
+  const phones = new Set(list.map((g) => g.phone).filter(Boolean));
+  const open = new Map<string, G[]>();
+  for (const g of list) {
+    if (g.phone) continue;
+    const key = guestNameKey(g.name);
+    open.set(key, [...(open.get(key) ?? []), g]);
+  }
+  rows.forEach((row, i) => {
+    if (!row.phone || phones.has(row.phone)) return;
+    phones.add(row.phone);
+    const same = open.get(guestNameKey(row.name));
+    if (!same?.length) return;
+    const email = row.email ?? null;
+    const fits = same.filter((g) => !email || !g.email || g.email === email);
+    const guest = fits.find((g) => email && g.email === email) ?? fits[0];
+    if (!guest) return;
+    fills.set(i, guest);
+    same.splice(same.indexOf(guest), 1);
+  });
+  return fills;
+}
+
 const OLE2 = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 /** Excel's old binary format (.xls, an OLE2 file) — only .xlsx and CSV can be read. */
 export const isLegacyExcel = (bytes: Uint8Array) => OLE2.every((b, i) => bytes[i] === b);

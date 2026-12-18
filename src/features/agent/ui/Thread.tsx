@@ -52,7 +52,7 @@ function HostBubble({ item }: { item: Extract<ThreadItem, { role: 'user' }> }) {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="ms-2 min-h-9 text-[13px] font-semibold text-brand-strong hover:underline"
+            className="ms-2 min-h-9 text-[13px] font-semibold text-brand-strong hover:underline pointer-coarse:min-h-11"
           >
             {open ? t.agent.card.showLess : t.agent.card.showAll}
           </button>

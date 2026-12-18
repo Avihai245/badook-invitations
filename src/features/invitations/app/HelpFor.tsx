@@ -60,6 +60,7 @@ import {
   Palette,
   PanelBottom,
   PanelRightOpen,
+  Pencil,
   PencilLine,
   Play,
   Plus,
@@ -126,6 +127,8 @@ const ICONS: { [A in HelpArea]: Record<keyof Help[A]['items'], LucideIcon> } = {
     preview: Eye,
     premium: Crown,
     demo: ExternalLink,
+    ai: Sparkles,
+    manual: Pencil,
     use: WandSparkles,
   },
   preview: {
@@ -134,6 +137,8 @@ const ICONS: { [A in HelpArea]: Record<keyof Help[A]['items'], LucideIcon> } = {
     palettes: Palette,
     fonts: CaseSensitive,
     demo: ExternalLink,
+    ai: Sparkles,
+    manual: Pencil,
     use: WandSparkles,
   },
   wizard: {
@@ -310,21 +315,19 @@ const ICONS: { [A in HelpArea]: Record<keyof Help[A]['items'], LucideIcon> } = {
 };
 
 /**
- * The "?" of an area: what each of its buttons does (lib/i18n/help.*.ts), with the button's icon.
- * `inDialog`: inside a modal dialog the card doesn't end with "ask the assistant" (the chat would
- * open behind the dialog).
+ * The "?" of an area: what each of its buttons does (lib/i18n/help.*.ts), with the button's icon. The
+ * button is named by its card's title ("Colors: what each thing does"), so the "?"s of a screen can be
+ * told apart. `inDialog`: inside a modal dialog the card doesn't end with "ask the assistant" (the chat
+ * would open behind the dialog) — a <Dialog> or <Drawer> (Hint's ModalScope) turns it off by itself.
  */
 export function HelpFor({
   area,
   inDialog = false,
   hide = [],
-  named = false,
   className,
 }: {
   area: HelpArea;
   inDialog?: boolean;
-  /** the button named by its card's title ("Colors: what each thing does"): one of several in a list */
-  named?: boolean;
   /** items about something this page doesn't show (a feature the event doesn't have) */
   hide?: readonly string[];
   className?: string;
@@ -338,13 +341,5 @@ export function HelpFor({
       const Icon = icons[key];
       return { icon: Icon ? <Icon /> : undefined, label: item.label, text: item.text };
     });
-  return (
-    <AreaHelp
-      label={named ? help.title : t.common.helpLabel}
-      title={help.title}
-      items={items}
-      footer={!inDialog}
-      className={className}
-    />
-  );
+  return <AreaHelp title={help.title} items={items} footer={!inDialog} className={className} />;
 }

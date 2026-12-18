@@ -1,6 +1,15 @@
 import 'server-only';
 import { serviceDb } from '@/lib/supabase/server';
-import type { DayInvitation, NoticeRow, Party, RecentCheckin, SeatingChange, Told, Totals } from '../model';
+import type {
+  DayInvitation,
+  FailedNotice,
+  NoticeRow,
+  Party,
+  RecentCheckin,
+  SeatingChange,
+  Told,
+  Totals,
+} from '../model';
 
 /**
  * Typed access to the event day's database functions (supabase/migrations/*_event_day.sql). Always the
@@ -237,6 +246,38 @@ export const eventDayDb = {
   // ── telling guests their table ──
   notices: (id: string, ownerId: string) =>
     rpc<{ rows: NoticeRow[] } | null>('seating_notices_state', { p_id: id, p_owner: ownerId }),
+  /**
+   * The invitation's table messages that failed, newest first. seating_notices_state leaves them out,
+   * so this reads the table itself; the caller has checked the owner.
+   */
+  failedNotices: async (id: string): Promise<FailedNotice[]> => {
+    const { data, error } = await serviceDb()
+      .from('seating_notices')
+      .select('unit_id, error, created_at')
+      .eq('invitation_id', id)
+      .eq('status', 'failed')
+      .order('created_at', { ascending: false })
+      .limit(1000);
+    if (error) throw new Error(`seating_notices: ${error.message}`);
+    return ((data ?? []) as { unit_id: string; error: string | null; created_at: string }[]).map((r) => ({
+      unitId: r.unit_id,
+      error: r.error,
+      at: r.created_at,
+    }));
+  },
+  /**
+   * The event day's Realtime channel (null: the host hasn't opened the event day yet). Reads the table
+   * itself; the caller has checked the owner.
+   */
+  dayChannel: async (id: string): Promise<string | null> => {
+    const { data, error } = await serviceDb()
+      .from('event_days')
+      .select('channel')
+      .eq('invitation_id', id)
+      .maybeSingle();
+    if (error) throw new Error(`event_days: ${error.message}`);
+    return (data as { channel: string | null } | null)?.channel ?? null;
+  },
   queueNotices: (id: string, ownerId: string, unitIds: string[], priceUsd: number) =>
     rpc<QueueRow | null>('seating_notice_queue', {
       p_id: id,

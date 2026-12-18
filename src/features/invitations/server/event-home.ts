@@ -1,6 +1,8 @@
 import 'server-only';
 import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
+import { readIntegrations } from '@/features/planning/model/integrations';
+import { galleryDb } from '@/features/live-gallery/server/db';
 import { planningOverview } from '@/features/planning/server/badge';
 import { DEFAULT_ZONE } from '@/features/planning/server/view';
 import { daysBetween, todayIn } from '@/features/planning/model/schedule';
@@ -20,6 +22,8 @@ export interface EventHomeData {
   url: string;
   /** the event's start, as an instant (ms), for the countdown */
   startsAt: number;
+  /** the event's own time zone, and the whole days to it there (0: today, negative: it has passed) */
+  timeZone: string;
   daysLeft: number;
   facts: HomeFacts;
   rsvp: RsvpSummary;
@@ -31,6 +35,8 @@ export interface EventHomeData {
     planned: boolean;
     templateKey: string | null;
     budget: { total: number; committed: number; paid: number; planned: number } | null;
+    /** the host keeps the budget card on the overview (the plan's settings: standalone turns it off) */
+    overview: boolean;
     tasks: { total: number; done: number; week: number; next: PlanTask | null };
     confirmed: { adults: number; children: number };
   } | null;
@@ -79,6 +85,9 @@ export async function loadEventHome(
   const zone = doc.timezone || DEFAULT_ZONE;
   const today = todayIn(zone, new Date(now));
   const daysLeft = daysBetween(today, item.date);
+  // the guests' form closes after the deadline's day (server/rsvp.ts): the published one is theirs
+  const deadline = (inv.published ?? doc).event.rsvpDeadline;
+  const rsvpClosed = !!deadline && daysBetween(today, deadline) < 0;
   const rsvp = rsvpSummary(guests ?? [], replies.responses);
 
   const offer = (why: ReturnType<typeof whyOff> | 'unavailable') =>
@@ -97,20 +106,27 @@ export async function loadEventHome(
   let seating: HomeFacts['seating'] = null;
   // the plan's numbers (and the seating's, which the plan's facts carry) — only when the event can plan
   if (planningOn) {
-    const o = await planningOverview(ownerId, item.id, {
-      eventType: item.eventType,
-      status: item.status,
-      unpublishedChanges: item.unpublishedChanges,
-      guests: item.guests,
-      sent: item.sent,
-      responses: item.responses,
-    }).catch((err) => (console.error('[event home] planning', err), null));
+    const o = await planningOverview(
+      ownerId,
+      item.id,
+      {
+        eventType: item.eventType,
+        status: item.status,
+        unpublishedChanges: item.unpublishedChanges,
+        guests: item.guests,
+        sent: item.sent,
+        responses: item.responses,
+      },
+      now,
+    ).catch((err) => (console.error('[event home] planning', err), null));
     if (o) {
       const totals = o.raw.totals;
-      const tt = o.raw.taskTotals;
+      // once the event has passed the plan is a summary: nothing due this week, nothing next
+      const ahead = !!o.raw.settings && daysLeft >= 0;
       planning = {
         planned: !!o.raw.settings,
         templateKey: o.raw.settings?.templateKey ?? null,
+        overview: readIntegrations(o.raw.settings?.integrations).overview,
         budget:
           totals && totals.totalBudget !== null
             ? {
@@ -121,10 +137,9 @@ export async function loadEventHome(
               }
             : null,
         tasks: {
-          total: tt ? tt.total - tt.skipped : 0,
-          done: tt?.done ?? 0,
-          week: o.raw.settings && daysLeft >= 0 ? dueWithin(o.tasks, o.today, 7).length : 0,
-          next: o.raw.settings ? nextTask(o.tasks) : null,
+          ...o.progress,
+          week: ahead ? dueWithin(o.tasks, o.today, 7).length : 0,
+          next: ahead ? nextTask(o.tasks) : null,
         },
         confirmed: {
           adults: o.raw.headcount?.confirmedAdults ?? 0,
@@ -141,6 +156,23 @@ export async function loadEventHome(
   };
   if (caps.seating !== 'on') seating = null;
 
+  // the highlights film is the package's (Business), made from the gallery's photos: once the event has
+  // passed it is "waiting" only when this event's gallery has some — not when it was never turned on
+  // (the film's page would say there is no gallery, and no guest can add a photo now)
+  const filmOffered =
+    caps.gallery &&
+    features.has('auto_reel') &&
+    !!input &&
+    whyOff('live_gallery', input) === null &&
+    whyOff('auto_reel', input) === null;
+  const film =
+    filmOffered &&
+    (daysLeft >= 0 ||
+      (await galleryDb
+        .ownerGet(item.id, ownerId)
+        .then((g) => !!g?.gallery && (g.counts?.published ?? 0) + (g.counts?.pending ?? 0) > 0)
+        .catch((err) => (console.error('[event home] gallery', err), false))));
+
   const facts: HomeFacts = {
     daysLeft,
     status: item.status,
@@ -155,17 +187,20 @@ export async function loadEventHome(
           planned: planning.planned,
           totalBudget: planning.budget?.total ?? null,
           week: planning.tasks.week,
-          open: Math.max(0, planning.tasks.total - planning.tasks.done),
+          open: planning.tasks.total - planning.tasks.done,
         }
       : null,
     seating,
     eventDay: caps.eventDay === 'on',
     gallery: caps.gallery,
+    rsvpClosed,
+    film,
   };
   return {
     item,
     url: `${publicBase.replace(/\/+$/, '')}/i/${item.slug}`,
     startsAt: zonedInstant(item.date, doc.event.startTime, zone),
+    timeZone: zone,
     daysLeft,
     facts,
     rsvp,

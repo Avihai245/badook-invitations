@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  Archive,
+  ArchiveRestore,
   ArrowRight,
   ChartColumn,
   Check,
@@ -14,10 +16,12 @@ import {
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Card, CountUp, cn, useToast } from '@/components/app';
 import { AskAgent } from '@/features/agent/ui/AskAgent';
 import { track } from '@/features/analytics/track';
+import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { taskTitle } from '@/features/planning/model/task-text';
 import { systemText } from '@/features/planning/model/system-text';
 import { BudgetGauge } from '@/features/planning/ui/BudgetGauge';
@@ -27,6 +31,8 @@ import { useUi } from '@/lib/i18n/client';
 import { offeredTools, type ToolKey } from '../../lib/tools';
 import { hostsLine } from '../../lib/text';
 import type { EventHomeData } from '../../server/event-home';
+import { hostApi, loginUrl } from '../api';
+import { daysUntilEvent, useToday } from '../countdown';
 import { HelpFor } from '../HelpFor';
 import { TOOL_ICONS } from '../tools/ToolsPicker';
 import { journey, type Journey, type JourneyStep, type StepKey } from './journey';
@@ -55,7 +61,13 @@ export function EventHome({
   const { t } = useUi();
   const id = data.item.id;
   const tools = data.caps.tools;
-  const path = journey(id, data.facts, new Set(tools));
+  // one count of the days on every screen of the event: in the event's own zone, as the sidebar and the
+  // strip count them too — kept up to date in the open page (the server's count until it mounts)
+  const today = useToday();
+  const daysLeft = today ? daysUntilEvent(data.item.date, today, data.timeZone) : data.daysLeft;
+  const path = journey(id, { ...data.facts, daysLeft }, new Set(tools));
+  // in the archive there is no path to walk: the home says so and offers to bring it back
+  const archived = data.item.status === 'archived';
   const missing = offeredTools(data.caps).filter((k) => !tools.includes(k));
   const openTools = useOpenTools();
   const agent = useEventInfo()?.agent ?? false;
@@ -67,13 +79,15 @@ export function EventHome({
       track('event_enter', { invitationId: id, props: { via: 'redirect' } });
     if (url.searchParams.has('via')) {
       url.searchParams.delete('via');
-      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      // null, not history.state: Next copies its own state in and learns the new address — with its
+      // state passed through it takes the call for its own, keeps ?via, and a refresh brings it back
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     track('home_view', {
       invitationId: id,
       props: {
         tools: tools.join(','),
-        step: path.current?.key ?? 'none',
+        step: archived ? 'archived' : (path.current?.key ?? 'none'),
         done: path.done,
         total: path.total,
       },
@@ -81,15 +95,20 @@ export function EventHome({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
   }, [id]);
   const rsvp = tools.includes('invite') && (data.item.sent > 0 || data.item.responses > 0);
-  const budget = tools.includes('plan') && !!data.planning?.budget && data.planning.budget.total > 0;
+  // the plan's settings can keep the budget off the overview (standalone, or the switch turned off)
+  const budget =
+    tools.includes('plan') &&
+    !!data.planning?.overview &&
+    !!data.planning.budget &&
+    data.planning.budget.total > 0;
   const tasks = tools.includes('plan') && !!data.planning?.planned;
   const widgets = [rsvp, budget, tasks].filter(Boolean).length;
   return (
     <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-4 pt-5 pb-16 sm:px-6 sm:pt-6">
       <Tour seenOnAccount={tourDone} />
-      <Hero data={data} poster={poster} />
+      <Hero data={data} poster={poster} daysLeft={daysLeft} />
       {agent ? <AskAgent eventId={id} /> : null}
-      <JourneyCard id={id} path={path} data={data} />
+      {archived ? <ArchivedCard id={id} /> : <JourneyCard id={id} path={path} past={daysLeft < 0} />}
       {widgets ? (
         <section aria-labelledby="home-progress">
           <h2 id="home-progress" className="text-[16px] font-bold">
@@ -135,7 +154,7 @@ export function EventHome({
   );
 }
 
-function Hero({ data, poster }: { data: EventHomeData; poster: ReactNode }) {
+function Hero({ data, poster, daysLeft }: { data: EventHomeData; poster: ReactNode; daysLeft: number }) {
   const { t, locale, date, plural, number } = useUi();
   const H = t.eventHome.hero;
   const { toast } = useToast();
@@ -143,17 +162,18 @@ function Hero({ data, poster }: { data: EventHomeData; poster: ReactNode }) {
   const loc = item.locales.includes(locale) ? locale : item.defaultLocale;
   const name = hostsLine(item.hosts, loc) || t.eventTypes[item.eventType];
   const live = item.status === 'published';
+  const archived = item.status === 'archived';
   const copy = () =>
     navigator.clipboard.writeText(data.url).then(
       () => toast({ title: H.copied, variant: 'success' }),
       () => toast({ title: t.share.copyFailed, variant: 'danger' }),
     );
   const when =
-    data.daysLeft > 0
-      ? plural(H.daysLeft, data.daysLeft, { n: number(data.daysLeft) })
-      : data.daysLeft === 0
+    daysLeft > 0
+      ? plural(H.daysLeft, daysLeft, { n: number(daysLeft) })
+      : daysLeft === 0
         ? H.today
-        : plural(H.past, -data.daysLeft, { n: number(-data.daysLeft) });
+        : plural(H.past, -daysLeft, { n: number(-daysLeft) });
 
   return (
     <section
@@ -170,7 +190,7 @@ function Hero({ data, poster }: { data: EventHomeData; poster: ReactNode }) {
             <span
               className={cn(
                 'rounded-full px-2.5 py-0.5 text-[12.5px] font-bold',
-                data.daysLeft >= 0 && data.daysLeft <= 7
+                daysLeft >= 0 && daysLeft <= 7
                   ? 'bg-brand-deep text-white dark:text-[#1c1917]'
                   : 'bg-surface/85 text-brand-deep',
               )}
@@ -179,8 +199,9 @@ function Hero({ data, poster }: { data: EventHomeData; poster: ReactNode }) {
               {when}
             </span>
           </p>
+          {/* a long name wraps (it was cut to "אלכסנדרה-מרגר…" on a phone) */}
           <h1
-            className="mt-1 truncate text-[24px] leading-tight font-extrabold tracking-tight sm:text-[32px]"
+            className="mt-1 text-[24px] leading-tight font-extrabold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-[32px]"
             lang={loc}
           >
             <bdi>{name}</bdi>
@@ -211,6 +232,14 @@ function Hero({ data, poster }: { data: EventHomeData; poster: ReactNode }) {
                     </a>
                   </Button>
                 </>
+              ) : archived ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-3 py-1 text-[12.5px] font-semibold text-muted"
+                  data-testid="home-archived-pill"
+                >
+                  <Archive aria-hidden className="size-3.5" />
+                  {t.status.archived}
+                </span>
               ) : (
                 <span className="inline-flex items-center rounded-full bg-surface/85 px-3 py-1 text-[12.5px] font-semibold text-muted">
                   {H.notLive}
@@ -254,8 +283,68 @@ function useStepText() {
   };
 }
 
+/**
+ * An event in the archive (council m20-d1, m21-d0): not "not published yet" with a publish step — it
+ * says it is archived and brings it back, as the events list's ⋯ and the event's settings do (at the
+ * plan's limit: why, and the way to a bigger plan).
+ */
+function ArchivedCard({ id }: { id: string }) {
+  const { t } = useUi();
+  const A = t.eventSettings.archive;
+  const { toast } = useToast();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [upgrade, setUpgrade] = useState<UpgradeReason | null>(null);
+  const restore = async () => {
+    setBusy(true);
+    const res = await hostApi(`/api/invitations/${id}/archive`, {
+      method: 'POST',
+      body: { archived: false },
+    });
+    setBusy(false);
+    if (res.status === 401) return window.location.assign(loginUrl());
+    const limit = upgradeReason(res.status, res.body);
+    if (limit) return setUpgrade(limit);
+    if (!res.ok) return void toast({ title: t.common.error, variant: 'danger' });
+    toast({ title: t.list.unarchived, variant: 'success' });
+    router.refresh();
+  };
+  return (
+    <section
+      aria-labelledby="home-archived-title"
+      data-testid="home-archived"
+      className="rounded-[24px] border border-line bg-surface p-4 shadow-sm sm:p-6"
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <span
+          aria-hidden
+          className="grid size-12 shrink-0 place-items-center rounded-[16px] bg-subtle text-muted [&_svg]:size-6"
+        >
+          <Archive strokeWidth={1.8} />
+        </span>
+        <div className="min-w-0 flex-1 basis-[240px]">
+          <h2 id="home-archived-title" className="text-[19px] font-extrabold sm:text-[21px]">
+            {A.restoreTitle}
+          </h2>
+          <p className="mt-1 text-[14px] text-muted">{A.restoreBody}</p>
+        </div>
+        <Button
+          icon={<ArchiveRestore />}
+          loading={busy}
+          onClick={() => void restore()}
+          className="max-sm:w-full"
+          data-testid="home-restore"
+        >
+          {A.restore}
+        </Button>
+      </div>
+      {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}
+    </section>
+  );
+}
+
 /** "Your path": the steps, the current one open with its one button. */
-function JourneyCard({ id, path, data }: { id: string; path: Journey; data: EventHomeData }) {
+function JourneyCard({ id, path, past }: { id: string; path: Journey; past: boolean }) {
   const { t, fmt, number } = useUi();
   const J = t.eventHome.journey;
   const pct = path.total ? Math.round((path.done / path.total) * 100) : 0;
@@ -286,7 +375,7 @@ function JourneyCard({ id, path, data }: { id: string; path: Journey; data: Even
           style={{ width: `${pct}%` }}
         />
       </div>
-      {path.current ? null : <AllDone id={id} past={data.daysLeft < 0} />}
+      {path.current ? null : <AllDone id={id} past={past} />}
       <ol className="mt-4 flex flex-col gap-2" aria-label={J.label}>
         {path.steps.map((s, i) => (
           <li key={s.key}>

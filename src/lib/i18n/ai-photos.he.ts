@@ -42,7 +42,10 @@ export const aiPhotosHe = {
     on: 'פעיל לאורחים',
     off: 'כבוי',
     setup: 'עוד לא הוגדר',
-    counts: '{done} תמונות נוצרו · {used} מתוך {limit}',
+    counts: {
+      one: 'תמונה אחת נוצרה · {used} מתוך {limit}',
+      other: '{done} תמונות נוצרו · {used} מתוך {limit}',
+    },
     open: 'הגדרה ותמונות',
     openHint: 'העלאת תמונות של בעלי השמחה, ההגדרות וכל התמונות שהאורחים יצרו.',
   },

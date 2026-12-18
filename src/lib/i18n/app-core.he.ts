@@ -13,6 +13,8 @@ export const heCore = {
   common: {
     close: 'סגירה',
     explain: 'הסבר',
+    /** an ⓘ's name: what it explains ("הסבר: הציון"), so the ⓘs of a screen can be told apart */
+    explainOf: 'הסבר: {name}',
     cancel: 'ביטול',
     save: 'שמירה',
     delete: 'מחיקה',
@@ -145,6 +147,11 @@ export const heCore = {
     updateTitle: 'בחירת סיסמה חדשה',
     updateSubtitle: 'הזינו סיסמה חדשה לחשבון.',
     updatePassword: 'שמירת הסיסמה',
+    passwordUpdatedTitle: 'הסיסמה עודכנה',
+    passwordUpdated: 'מעכשיו נכנסים עם הסיסמה החדשה.',
+    toEvents: 'לאירועים שלי',
+    toAccount: 'חזרה לחשבון',
+    newLink: 'לבקשת קישור חדש',
     checkEmailTitle: 'בדקו את תיבת המייל',
     checkEmail: 'שלחנו קישור לאישור החשבון אל {email}. לחצו עליו כדי להתחיל.',
     google: 'המשך עם Google',

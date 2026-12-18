@@ -44,6 +44,11 @@ export interface SeatingDeps {
   aiLimits?: { perAccount: number; site: number };
   /** "change it in words" a day per account: its own count, apart from the rules in words */
   arrangeLimit?: number;
+  /**
+   * After a save: the event day's open screens (the host's live hall, the entrance stations) read the
+   * plan again — a renumbered table or a moved family shows there at once.
+   */
+  saved?(invitationId: string, ownerId: string): Promise<unknown>;
 }
 
 const isUuid = (v: string) => z.uuid().safeParse(v).success;
@@ -101,7 +106,15 @@ export async function saveSeating(
     return fail(400, 'invalid', { fields: ['plan.assignments'] });
   const answer = await deps.save(id, userId, version, toDbPlan(plan));
   if (!answer) return notFound;
-  if (answer.ok) return ok({ version: answer.version, updatedAt: answer.updatedAt });
+  if (answer.ok) {
+    try {
+      await deps.saved?.(id, userId);
+    } catch (err) {
+      // the plan is saved; the live screens catch up on their next refresh
+      console.error('[seating] event day hint', err);
+    }
+    return ok({ version: answer.version, updatedAt: answer.updatedAt });
+  }
   if (answer.code === 'conflict') return fail(409, 'conflict', { version: answer.version });
   if (answer.code === 'over_capacity') return fail(422, 'over_capacity', { table: answer.table });
   return fail(400, 'invalid', answer.reason ? { reason: answer.reason } : {});

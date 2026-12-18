@@ -17,6 +17,8 @@ export const galleryGuestHe = {
   off: {
     title: 'הגלריה סגורה',
     body: 'המארחים סגרו את הגלריה של האירוע.',
+    /** off, but not by the hosts (e.g. the event's plan): nothing about why */
+    inactive: 'הגלריה של האירוע לא פעילה כרגע.',
   },
   scheduled: 'הגלריה נפתחת להעלאה ב־{date}. בינתיים אפשר להסתכל.',
   paused: 'המארחים השהו את ההעלאה לכמה רגעים. מה שתבחרו נשמר ויעלה כשהיא תחזור.',
@@ -48,6 +50,8 @@ export const galleryGuestHe = {
     preparing: { one: 'מכינים קובץ אחד…', other: 'מכינים {n} קבצים…' },
     offline: 'אין חיבור לאינטרנט. הכל שמור בטלפון, וההעלאה תמשיך לבד כשהחיבור יחזור.',
     retrying: 'החיבור חלש — מנסים שוב…',
+    /** too many uploads from this phone just now (429): it goes on by itself */
+    rate: 'יש עכשיו הרבה העלאות. ההעלאה תמשיך לבד בעוד כמה דקות.',
     passive: 'ההעלאה ממשיכה בחלון אחר של הדפדפן.',
     paused: 'המארחים השהו את ההעלאה. הקבצים מחכים בתור ויעלו כשהיא תחזור.',
     closed: 'ההעלאה לגלריה נסגרה, ומה שעוד לא עלה נשאר בטלפון.',

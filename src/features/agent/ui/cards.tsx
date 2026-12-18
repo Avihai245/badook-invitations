@@ -34,7 +34,7 @@ import type { Locale } from '@/features/invitations/contracts/types';
 import { validateDocument, type Issue } from '@/features/invitations/contracts/validate';
 import { useEditPreview } from '@/features/invitations/editor/assist-rows';
 import { issueText, sectionName } from '@/features/invitations/editor/fields/fields';
-import { normalizeGuestPhone } from '@/features/invitations/lib/guest-import';
+import { normalizeGuestPhone, phoneFills } from '@/features/invitations/lib/guest-import';
 import { wasSent } from '@/features/invitations/lib/guest-status';
 import { browserTimezone, DEFAULT_TIMEZONE } from '@/features/invitations/lib/timezones';
 import type { GuestRecord } from '@/features/invitations/server/guests';
@@ -170,6 +170,7 @@ function Shell({
             <Button
               variant={tone === 'danger' ? 'danger' : 'primary'}
               icon={tone === 'danger' ? <Trash2 /> : <CircleCheck />}
+              className="pointer-coarse:min-h-11"
               disabled={!canApprove || locked}
               onClick={() => void agent.run(entry.id, approve)}
               data-testid="agent-approve"
@@ -178,6 +179,7 @@ function Shell({
             </Button>
             <Button
               variant="ghost"
+              className="pointer-coarse:min-h-11"
               disabled={locked}
               onClick={() => agent.decline(entry.id)}
               data-testid="agent-decline"
@@ -203,6 +205,7 @@ function Shell({
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="pointer-coarse:min-h-11"
                   icon={<Undo2 className="icon-dir" />}
                   disabled={locked}
                   onClick={() => void agent.undo(entry.id, onUndo)}
@@ -300,6 +303,7 @@ const LinkButton = ({
   <Button
     variant="secondary"
     size="sm"
+    className="pointer-coarse:min-h-11"
     icon={external ? <ExternalLink className="icon-dir" /> : <ArrowUpRight className="icon-dir" />}
     asChild
   >
@@ -396,6 +400,9 @@ function CreateCard({ entry, card }: { entry: CardEntry; card: Kind<'create'> })
       extra={
         entry.phase === 'ready' ? (
           <LinkButton href="/app/invitations/new">{A.create.allDesigns}</LinkButton>
+        ) : entry.phase === 'failed' && (entry.code === 'plan_limit' || entry.code === 'languages') ? (
+          // the plan ran out between the card and the click: show the way on, as the upgrade card does
+          <LinkButton href="/app/billing">{A.publish.plans}</LinkButton>
         ) : null
       }
     >
@@ -603,7 +610,7 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
             variant="ghost"
             size="sm"
             icon={<Eye />}
-            className="lg:hidden"
+            className="pointer-coarse:min-h-11 lg:hidden"
             onClick={() => agent.showCanvas('invitation')}
           >
             {A.edit.preview}
@@ -611,11 +618,21 @@ function EditCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'edit'>; e
         ) : live && asked.status !== 'asking' ? (
           <>
             {asked.status === 'error' ? (
-              <Button variant="secondary" size="sm" onClick={() => setAgain((v) => v + 1)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                onClick={() => setAgain((v) => v + 1)}
+              >
                 {A.card.retry}
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={() => agent.decline(entry.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:min-h-11"
+              onClick={() => agent.decline(entry.id)}
+            >
               {t.common.close}
             </Button>
           </>
@@ -668,8 +685,11 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
   const e = t.editor;
   const common = useCommonFailure();
   const live = entry.phase === 'ready';
-  const update = ev.status === 'published';
-  const upToDate = update && !ev.unpublished;
+  // a card that is done says what it did then: the event's state since (a later edit, another publish)
+  // is not this card's to show
+  const done = entry.phase === 'done';
+  const update = done ? entry.result?.update === 1 : ev.status === 'published';
+  const upToDate = !done && update && !ev.unpublished;
   const { errors, warnings } = useMemo(
     () =>
       live && ev.edit
@@ -684,6 +704,7 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
       e,
       issue.code === 'empty_section' && s ? sectionName(s, e, ui) : undefined,
       (iso) => date(iso),
+      ev.doc.eventType,
     );
   };
   const approve = async (): Promise<RunOutcome> => {
@@ -709,7 +730,7 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
       };
     }
     ev.published(res.result.slug);
-    return { ok: true, result: { slug: res.result.slug } };
+    return { ok: true, result: { slug: res.result.slug, update: update ? 1 : 0 } };
   };
   const slug = String(entry.result?.slug ?? ev.slug);
   const paid = ['premium_template', 'premium_scene', 'branding', 'languages'].includes(entry.code ?? '');
@@ -737,7 +758,7 @@ function PublishCard({ entry, ev }: { entry: CardEntry; ev: EventData }) {
         ) : null
       }
     >
-      {upToDate ? (
+      {done ? null : upToDate ? (
         <p className="text-[13.5px]">{P.upToDate}</p>
       ) : errors.length ? (
         <>
@@ -798,9 +819,17 @@ function readAddRows(
   const byName = new Map(list.map((g) => [nameKey(g.name), g]));
   const seen = new Set<string>();
   const seenPhone = new Set<string>();
-  return cardRows.map((r) => {
+  const typedOf = cardRows.map((r) => {
     const typed = showPhones(r.phone, phones);
-    const e164 = typed ? normalizeGuestPhone(typed) : null;
+    return { typed, e164: typed ? normalizeGuestPhone(typed) : null };
+  });
+  // a guest on the list by name only, whose row brings a phone: the import gives them the phone
+  const fills = phoneFills(
+    cardRows.map((r, i) => ({ name: r.name, phone: typedOf[i]!.e164 })),
+    list,
+  );
+  return cardRows.map((r, i) => {
+    const { typed, e164 } = typedOf[i]!;
     const owner = e164 ? byPhone.get(e164) : undefined;
     const key = nameKey(r.name);
     // the import updates whoever has this phone — under another name that would rename a guest; and a
@@ -810,7 +839,7 @@ function readAddRows(
         ? 'taken'
         : e164 && seenPhone.has(e164)
           ? 'twice'
-          : owner || (!e164 && (byName.has(key) || seen.has(key)))
+          : owner || fills.has(i) || (!e164 && (byName.has(key) || seen.has(key)))
             ? 'exists'
             : typed && !e164
               ? 'bad_phone'
@@ -829,7 +858,7 @@ const sameRows = (a: readonly AddRow[], b: readonly AddRow[]) =>
 
 function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_guests'>; ev: EventData }) {
   const agent = useAgent();
-  const { t, fmt, plural } = useUi();
+  const { t, fmt, plural, number } = useUi();
   const G = t.agent.guests;
   const common = useCommonFailure();
   const live = entry.phase === 'ready';
@@ -854,13 +883,20 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
     if (!res.ok) {
       const known = common(res);
       if (known) return known;
-      if (res.code === 'guest_limit')
+      if (res.code === 'guest_limit') {
+        // how many the plan still takes: the list is not always full, the pasted list can be too long
+        const max = Number(res.extra?.max ?? 0);
+        const room = max - fresh.result.length;
         return {
           ok: false,
-          error: fmt(G.add.limit, { max: Number(res.extra?.max ?? 0) }),
+          error:
+            room > 0
+              ? plural(G.add.room, room, { n: number(room), max: number(max) })
+              : fmt(G.add.limit, { max: number(max) }),
           code: res.code,
           final: true,
         };
+      }
       if (res.code === 'bad_phone')
         return {
           ok: false,
@@ -875,13 +911,31 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
     return { ok: true, result: res.result, count: res.result.added + res.result.updated };
   };
   const left = rows.length - sending.length;
+  // the title is what approving does (or did): rows already on the list that bring a phone are updated,
+  // not added — and where every row is left out, nothing is
+  const reading = live || entry.phase === 'working';
+  const done = entry.phase === 'done';
+  const updates = reading
+    ? sending.filter((r) => r.mark === 'exists').length
+    : done
+      ? Number(entry.result?.updated ?? 0)
+      : 0;
+  const adds = reading ? sending.length - updates : done ? Number(entry.result?.added ?? 0) : rows.length;
+  const title =
+    reading && loaded && !sending.length
+      ? G.add.none
+      : !adds && updates
+        ? plural(G.update.title, updates)
+        : updates
+          ? `${plural(G.add.title, adds)} ${plural(G.add.also, updates)}`
+          : plural(G.add.title, adds || rows.length);
   return (
     <Shell
       entry={entry}
       icon={<UserPlus />}
-      title={plural(G.add.title, live ? sending.length || rows.length : rows.length)}
+      title={title}
       approve={approve}
-      approveLabel={G.add.approve}
+      approveLabel={!adds && updates ? G.update.approve : G.add.approve}
       canApprove={loaded && sending.length > 0}
       doneLine={fmt(G.add.done, {
         added: Number(entry.result?.added ?? 0),
@@ -890,9 +944,17 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
       })}
       extra={
         entry.phase === 'done' ? (
-          <Button variant="ghost" size="sm" icon={<Users />} onClick={() => agent.showCanvas('guests')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="pointer-coarse:min-h-11"
+            icon={<Users />}
+            onClick={() => agent.showCanvas('guests')}
+          >
             {t.agent.canvas.openGuests}
           </Button>
+        ) : entry.phase === 'failed' && entry.code === 'guest_limit' ? (
+          <LinkButton href="/app/billing">{t.agent.publish.plans}</LinkButton>
         ) : null
       }
     >
@@ -1183,7 +1245,13 @@ function ShowGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'sho
       icon={<Users />}
       title={title}
       extra={
-        <Button variant="ghost" size="sm" icon={<Users />} onClick={() => agent.showCanvas('guests')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="pointer-coarse:min-h-11"
+          icon={<Users />}
+          onClick={() => agent.showCanvas('guests')}
+        >
           {S.open}
         </Button>
       }
@@ -1279,7 +1347,13 @@ function SeatingExtra({ entry, ev }: { entry: CardEntry; ev: EventData }) {
   if (entry.phase === 'done')
     return (
       <>
-        <Button variant="ghost" size="sm" icon={<LayoutGrid />} onClick={() => agent.showCanvas('tables')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="pointer-coarse:min-h-11"
+          icon={<LayoutGrid />}
+          onClick={() => agent.showCanvas('tables')}
+        >
           {t.agent.canvas.tabs.tables}
         </Button>
         <LinkButton href={`/app/invitations/${ev.id}/seating`}>{T.open}</LinkButton>
@@ -1405,11 +1479,21 @@ function ArrangeCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'arrang
         live && asked.status !== 'asking' && !preview?.done ? (
           <>
             {asked.status === 'error' ? (
-              <Button variant="secondary" size="sm" onClick={() => setAgain((v) => v + 1)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                onClick={() => setAgain((v) => v + 1)}
+              >
                 {A.card.retry}
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={() => agent.decline(entry.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:min-h-11"
+              onClick={() => agent.decline(entry.id)}
+            >
               {t.common.close}
             </Button>
           </>
@@ -1542,7 +1626,7 @@ function AutoSeatCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'auto_
       workingLabel={T.working}
       doneLine={
         <>
-          {fmt(T.done, { seated: Number(entry.result?.seated ?? 0) })}
+          {plural(T.done, Number(entry.result?.seated ?? 0))}
           {unseated ? <span className="block text-warning">{plural(T.unseated, unseated)}</span> : null}
         </>
       }
@@ -1553,7 +1637,13 @@ function AutoSeatCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'auto_
         <p className="text-[13.5px]">{blocked}</p>
       ) : who ? (
         <>
-          <p className="text-[13.5px]">{fmt(T.body, who)}</p>
+          <p className="text-[13.5px]">
+            {fmt(T.body, {
+              units: plural(T.units, who.units),
+              people: plural(T.people, who.seats),
+              tables: plural(T.tables, who.tables),
+            })}
+          </p>
           <p className="mt-1 text-[13px] text-muted">{card.includePending ? T.everyone : T.confirmed}</p>
           <Note warn>{T.warn}</Note>
         </>

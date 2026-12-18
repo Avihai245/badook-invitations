@@ -47,6 +47,8 @@ export async function POST(request: Request) {
   } catch {
     return new Response('Bad request', { status: 400, headers: NO_STORE });
   }
+  // a guest asked to stop (a new one on the list): the console's "asked to stop" follows
+  let optedOut = false;
   try {
     for (const s of statusesOf(payload))
       // none of ours (yet): kept, and applied once our record of the message is written
@@ -54,7 +56,7 @@ export async function POST(request: Request) {
     // guests' answers from the buttons, stop words, and what they write (features/whatsapp/replies) —
     // throws when one couldn't be handled: Meta delivers it again
     await handleInbound(inboundOf(payload), async (phone) => {
-      await whatsappDb.optOut(phone, 'reply');
+      if (await whatsappDb.optOut(phone, 'reply')) optedOut = true;
     });
   } catch (err) {
     // Meta retries a failed delivery for days: answer 500 so it comes back
@@ -63,7 +65,8 @@ export async function POST(request: Request) {
   }
   // WhatsApp's notices come while messages go out: a good moment for the queue's retries (features/jobs)
   after(() => tick());
-  // the admin console's delivery numbers: one hint per notice, however many statuses it carried
-  if (statusesOf(payload).length) nudgeAfter('message');
+  // the admin console's delivery numbers and its opt-outs: one hint per notice, however many statuses
+  // it carried
+  if (statusesOf(payload).length || optedOut) nudgeAfter('message');
   return new Response('OK', { headers: NO_STORE });
 }

@@ -92,6 +92,8 @@ export const supportHe = {
   },
   ticket: {
     back: 'לכל הפניות',
+    notFound: 'הפנייה לא נמצאה.',
+    notFoundBody: 'אולי הקישור ישן, או שהפנייה נמחקה.',
     number: 'פנייה #{n}',
     opened: 'נפתחה {date}',
     from: 'מקור: {source}',

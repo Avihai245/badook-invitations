@@ -41,6 +41,10 @@ export function AssistDialog({
   const [answer, setAnswer] = useState<{ answer: EditAnswer; locale: Locale } | null>(null);
   const request = useRef<AbortController | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  // the dialog opens from an event (the bar, a shortcut), not a trigger: focus goes back to what had it
+  const opener = useRef<HTMLElement | null>(
+    typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null),
+  );
 
   const ctx: EditContext = useMemo(
     () => ({
@@ -133,6 +137,7 @@ export function AssistDialog({
       title={A.title}
       description={A.subtitle}
       closeLabel={t.common.close}
+      returnFocus={opener}
       keepOnOutside
       footer={
         answer ? (

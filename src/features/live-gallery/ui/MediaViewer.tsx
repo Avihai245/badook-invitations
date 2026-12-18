@@ -3,6 +3,7 @@
 
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { trapTab } from './focus-trap';
 
 /**
  * The full-screen story view of the gallery (guests' feed and the host's tab): one photo or video at a
@@ -28,6 +29,7 @@ export interface MediaViewerProps<T extends ViewerItem> {
   onIndex(index: number): void;
   onClose(): void;
   dir: 'rtl' | 'ltr';
+  /** position: '{i} of {n}' — {i} the shown item's number (from 1), {n} how many there are */
   labels: { label: string; close: string; next: string; previous: string; position: string };
   /** under the photo: who took it, the host's actions… */
   footer?: (item: T) => ReactNode;
@@ -37,6 +39,10 @@ export interface MediaViewerProps<T extends ViewerItem> {
 
 const fill = (template: string, vars: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+
+/** The counter at the top ("3 of 51"): every dictionary that labels the viewer writes it with {i} and {n}. */
+export const viewerPosition = (template: string, index: number, total: number) =>
+  fill(template, { i: index + 1, n: total });
 
 export function MediaViewer<T extends ViewerItem>({
   items,
@@ -49,6 +55,7 @@ export function MediaViewer<T extends ViewerItem>({
   onNearEnd,
 }: MediaViewerProps<T>) {
   const item = items[index];
+  const rootRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
@@ -79,6 +86,8 @@ export function MediaViewer<T extends ViewerItem>({
     const onKey = (e: KeyboardEvent) => {
       const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
       const back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+      // a modal: Tab goes round the viewer's own buttons, never to the page hidden behind it
+      if (trapTab(e, rootRef.current)) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === forward) go(1);
       else if (e.key === back) go(-1);
@@ -131,6 +140,7 @@ export function MediaViewer<T extends ViewerItem>({
 
   return (
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={labels.label}
@@ -144,7 +154,7 @@ export function MediaViewer<T extends ViewerItem>({
     >
       <div className="flex items-center justify-between gap-3 p-3 sm:p-4">
         <p className="text-[13px] font-medium text-white/80 tabular-nums" aria-live="polite">
-          {fill(labels.position, { i: index + 1, n: items.length })}
+          {viewerPosition(labels.position, index, items.length)}
         </p>
         <button ref={closeRef} type="button" onClick={onClose} aria-label={labels.close} className={button}>
           <X aria-hidden className="size-5" />

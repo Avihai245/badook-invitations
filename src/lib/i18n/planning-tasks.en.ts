@@ -100,6 +100,7 @@ export const planningTasksEn: PlanningTasksDict = {
     deleted: 'Task deleted',
     moved: 'Order saved',
     restored: 'Task restored',
+    gone: 'This task was already deleted',
   },
   drawer: {
     title: 'Task details',

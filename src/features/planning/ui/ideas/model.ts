@@ -48,13 +48,24 @@ export function normalizeUrl(input: string): string | null {
 export type Composed = { type: 'link'; url: string } | { type: 'note'; body: string };
 
 /**
- * What the one-line composer holds: a pasted link (an http(s):// address, or one starting with www.) is a
- * link card; anything else is a note. Null when it is empty.
+ * An address typed without https:// ("example.org/cake", "gan-hall.co.il"): Latin host names whose
+ * ending is lowercase letters (a phone capitalizes the first letter, never the ending — "Mr.Cohen" or
+ * "3.50" stay notes), then a port, path, query or fragment if any.
+ */
+const BARE_ADDRESS =
+  /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[a-z]{2,24}(?::\d{1,5})?(?:[/?#]\S*)?$/;
+/** A file's name jotted down ("notes.txt", "hall.jpg"): a note — unless it is a path on a site. */
+const FILE_NAME =
+  /^[^/?#]+\.(?:txt|pdf|docx?|xlsx?|pptx?|csv|rtf|odt|jpe?g|png|gif|webp|heic|svg|mp[34]|mov|m4a|wav|zip)$/i;
+
+/**
+ * What the one-line composer holds: an address — http(s)://, www., or a site's address typed without
+ * them ("example.org/cake") — is a link card; anything else is a note. Null when it is empty.
  */
 export function parseComposer(text: string): Composed | null {
   const t = text.trim();
   if (!t) return null;
-  if (/^(https?:\/\/|www\.)\S+$/i.test(t)) {
+  if (/^(https?:\/\/|www\.)\S+$/i.test(t) || (BARE_ADDRESS.test(t) && !FILE_NAME.test(t))) {
     const url = normalizeUrl(t);
     if (url) return { type: 'link', url };
   }
@@ -150,22 +161,52 @@ export function localIdea(
   };
 }
 
-/** The fields to send to put a deleted card back as it was (Undo). */
-export function restorePatch(idea: PlanIdea): IdeaPatchInput {
-  return {
-    id: idea.id,
-    type: idea.type,
-    title: idea.title,
-    body: idea.body,
-    url: idea.url,
-    ogPreview: idea.ogPreview,
-    imagePath: idea.imagePath,
-    color: idea.color,
-    tags: idea.tags,
-    pinned: idea.pinned,
-    items: idea.items,
-    sort: idea.sort,
-  };
+// ─── link previews the board reads by itself ────────────────────────────────────────────────────
+
+/**
+ * For how long after a link card is made the board reads its page by itself: a link added somewhere
+ * else (the quick-add) has no preview yet. After that only a change of its address reads it again.
+ */
+export const AUTO_PREVIEW_MS = 10 * 60 * 1000;
+
+const triedKey = (planId: string) => `planning:ideas-preview-tried:${planId}`;
+
+/**
+ * The link cards of an event whose page this browser read in the last ten minutes (whatever came of it),
+ * by id, with when: across reloads and tabs, so the board does not read a page that could not be read
+ * again on every visit. What is older is forgotten (and dropped from the storage).
+ */
+export function readTried(storage: Storage | null, planId: string, now: number): Map<string, number> {
+  const tried = new Map<string, number>();
+  try {
+    const raw = storage?.getItem(triedKey(planId));
+    if (!raw) return tried;
+    const saved: unknown = JSON.parse(raw);
+    let stale = !saved || typeof saved !== 'object' || Array.isArray(saved);
+    if (!stale)
+      for (const [id, at] of Object.entries(saved as Record<string, unknown>))
+        if (typeof at === 'number' && at <= now && now - at < AUTO_PREVIEW_MS) tried.set(id, at);
+        else stale = true;
+    if (stale) {
+      if (tried.size) storage?.setItem(triedKey(planId), JSON.stringify(Object.fromEntries(tried)));
+      else storage?.removeItem(triedKey(planId));
+    }
+  } catch {
+    // unreadable or refused: nothing is remembered, and the board reads a page at most once a visit
+  }
+  return tried;
+}
+
+/** Remembers that this browser read the page of a link card now (see readTried). */
+export function rememberTried(storage: Storage | null, planId: string, id: string, now: number): void {
+  if (!storage) return;
+  const tried = readTried(storage, planId, now);
+  tried.set(id, now);
+  try {
+    storage.setItem(triedKey(planId), JSON.stringify(Object.fromEntries(tried)));
+  } catch {
+    // full or refused: remembered for this visit only
+  }
 }
 
 // ─── turning a card into something ──────────────────────────────────────────────────────────────

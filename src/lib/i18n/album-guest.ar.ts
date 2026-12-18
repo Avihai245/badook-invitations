@@ -10,7 +10,11 @@ export const albumGuestAr: AlbumGuestDict = {
     title: 'الرابط لا يعمل',
     body: 'ربما استبدله أصحاب المناسبة برابط جديد. اطلبوا منهم الرابط الحالي.',
   },
-  off: { title: 'الألبوم مغلق', body: 'أغلق أصحاب المناسبة الألبوم.' },
+  off: {
+    title: 'الألبوم مغلق',
+    body: 'أغلق أصحاب المناسبة الألبوم.',
+    inactive: 'ألبوم المناسبة غير نشط حاليًا.',
+  },
   soon: {
     title: 'الألبوم جاهز تقريبًا',
     body: 'يجري الآن ترتيب كل لحظات المناسبة في ألبوم واحد. سيُفتح في {date}.',
@@ -68,7 +72,7 @@ export const albumGuestAr: AlbumGuestDict = {
     close: 'إغلاق',
     next: 'التالي',
     previous: 'السابق',
-    position: '{n} من {total}',
+    position: '{i} من {n}',
   },
   downloadOne: 'تنزيل',
   share: 'مشاركة الألبوم',

@@ -1,15 +1,17 @@
 'use client';
 
 import { Check, Link2, MessageCircle, Printer, Send } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { Badge, Button, Dialog, Hint, IconButton, Segmented, Skeleton, useToast } from '@/components/app';
 import { loginUrl } from '@/features/invitations/app/api';
+import { sendFailure, type SendFailure } from '@/features/invitations/lib/guest-list';
 import { guestLocale } from '@/features/whatsapp/languages';
-import { fmt as format } from '@/lib/i18n/app';
+import { fmt as format, type PluralEntry } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { isolate, TABLE_MESSAGE } from '../messages';
 import type { NoticeRow } from '../model';
 import { dayApi, type NoticesState } from './host-api';
+import { sendCounts, toastLines } from './useNotifyOutcome';
 
 /** Where a family stands: told its number (or on its way), told another number, not told yet. */
 export type NoticeState = 'queued' | 'told' | 'update' | 'unseated' | 'unsent' | 'none';
@@ -24,6 +26,16 @@ export function noticeState(r: NoticeRow): NoticeState {
     return r.table.number === r.told.number ? 'told' : 'update';
   }
   return r.table ? 'unsent' : 'none';
+}
+
+/**
+ * Why the last message didn't reach a family that still needs its number (null: it didn't fail, or
+ * the family was told or seated elsewhere since and the failure no longer matters).
+ */
+export function noticeFailure(r: NoticeRow): SendFailure | null {
+  if (!r.failed) return null;
+  const s = noticeState(r);
+  return s === 'unsent' || s === 'update' ? sendFailure(r.failed.error) : null;
 }
 
 type Tab = 'all' | 'update' | 'unsent' | 'told';
@@ -60,12 +72,15 @@ export function NoticesDialog({
   open,
   onOpenChange,
   only = null,
+  returnFocus,
   onChanged,
 }: {
   id: string;
   open: boolean;
   onOpenChange(open: boolean): void;
   only?: readonly string[] | null;
+  /** the button that opened it: the focus goes back there when it closes */
+  returnFocus?: RefObject<HTMLElement | null>;
   /** something was sent or marked (the caller refreshes what it shows) */
   onChanged?(): void;
 }) {
@@ -77,12 +92,19 @@ export function NoticesDialog({
   const [tab, setTab] = useState<Tab | null>(null);
   const [busy, setBusy] = useState<'send' | 'mark' | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<NoticesState | null> => {
     const res = await dayApi.notices(id);
-    if (res.status === 401) return window.location.assign(loginUrl());
-    if (!res.ok || !res.body) return setFailed(true);
+    if (res.status === 401) {
+      window.location.assign(loginUrl());
+      return null;
+    }
+    if (!res.ok || !res.body) {
+      setFailed(true);
+      return null;
+    }
     setFailed(false);
     setData(res.body);
+    return res.body;
   }, [id]);
 
   useEffect(() => {
@@ -156,10 +178,10 @@ export function NoticesDialog({
     if (!unitIds.length) return;
     setBusy('send');
     const res = await dayApi.sendNotices(id, unitIds);
-    setBusy(null);
     if (res.status === 401) return window.location.assign(loginUrl());
     const body = res.body as (typeof res.body & { needed?: number; balance?: number }) | null;
     if (!res.ok || !body) {
+      setBusy(null);
       const code = body?.code;
       const title =
         code === 'credits'
@@ -172,13 +194,33 @@ export function NoticesDialog({
       toast({ variant: 'danger', title, description: skippedLine(body?.skipped) ?? undefined });
       return;
     }
-    const waiting = body.pending > 0 ? fmt(N.waiting, { n: number(body.pending) }) : null;
+    // WhatsApp's answers: a refused message is never reported as sent
+    const { sent, failed, waiting } = sendCounts(body);
+    // still busy until the list shows what was sent: the old one offers the same families again
+    const fresh = await load();
+    setBusy(null);
+    // why, from the list as it is now (each failed family's row says it too)
+    const reasons = [
+      ...new Set(
+        (fresh?.rows ?? [])
+          .filter((r) => unitIds.includes(r.unitId))
+          .map(noticeFailure)
+          .filter((f): f is SendFailure => !!f)
+          .map((f) => N.failure[f]),
+      ),
+    ];
+    const say = (entry: PluralEntry, n: number) => plural(entry, n, { n: number(n) });
     toast({
-      variant: 'success',
-      title: plural(N.sent, body.queued, { n: number(body.queued) }),
-      description: [waiting, skippedLine(body.skipped)].filter(Boolean).join(' ') || undefined,
+      variant: failed ? 'danger' : sent ? 'success' : 'default',
+      title: sent ? say(N.sent, sent) : failed ? say(N.notSent, failed) : say(N.onTheWay, waiting),
+      description: toastLines([
+        sent && failed ? say(N.notSent, failed) : null,
+        ...reasons,
+        failed && !data?.unlimited ? say(N.refunded, failed) : null,
+        waiting && (sent || failed) ? say(N.waiting, waiting) : null,
+        skippedLine(body.skipped),
+      ]),
     });
-    await load();
     onChanged?.();
   };
 
@@ -234,6 +276,20 @@ export function NoticesDialog({
     return null;
   };
 
+  /** The last message failed: says so, and why (WhatsApp's own words on hover). */
+  const failureOf = (r: NoticeRow) => {
+    const f = noticeFailure(r);
+    if (!f) return null;
+    return (
+      <>
+        <Badge variant="danger">{N.row.failed}</Badge>
+        <span className="text-[11.5px] text-danger" title={r.failed?.error ?? undefined}>
+          {N.failure[f]}
+        </span>
+      </>
+    );
+  };
+
   const reachNote = (r: NoticeRow) => (!r.token ? N.row.noLink : !mobile(r) ? N.row.noPhone : null);
 
   const title = only ? plural(t.eventDay.notified.manual, only.length, { n: number(only.length) }) : N.title;
@@ -241,6 +297,7 @@ export function NoticesDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      returnFocus={returnFocus}
       title={title}
       description={only ? undefined : N.intro}
       closeLabel={N.close}
@@ -348,6 +405,7 @@ export function NoticesDialog({
                   className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line py-2.5 last:border-b-0"
                   data-notice-row={r.name}
                   data-notice-state={noticeState(r)}
+                  data-notice-failed={noticeFailure(r) ?? undefined}
                 >
                   <div className="min-w-0 flex-1 basis-[200px]">
                     <p className="truncate text-[14px] font-semibold">
@@ -360,7 +418,9 @@ export function NoticesDialog({
                       </span>
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-2">
-                      {statusOf(r)}
+                      {/* a failed family still needs its number: the failure says more than "not told yet" */}
+                      {noticeFailure(r) && noticeState(r) === 'unsent' ? null : statusOf(r)}
+                      {failureOf(r)}
                       {note ? <span className="text-[11.5px] text-muted">{note}</span> : null}
                     </p>
                   </div>
@@ -397,7 +457,10 @@ export function NoticesDialog({
                 ? N.unlimited
                 : short
                   ? shortText
-                  : fmt(N.cost, { n: number(toSend.length), credits: number(data.credits) })}
+                  : plural(N.cost, toSend.length, {
+                      n: number(toSend.length),
+                      credits: number(data.credits),
+                    })}
             </p>
           ) : null}
         </div>

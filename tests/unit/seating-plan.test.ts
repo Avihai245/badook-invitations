@@ -117,6 +117,21 @@ describe('tables', () => {
     expect(Math.hypot(table.x - 3, table.y - 3)).toBeGreaterThan(1);
   });
 
+  it('puts a new table inside the hall, even when the view is past its walls', () => {
+    // a phone's view drifts down a little with each table (its panel opens over the table): the
+    // tables still land inside the empty 30×20 m hall, none on another
+    let plan: Plan = { ...empty, tables: [] };
+    for (let i = 0; i < 8; i++) plan = addTable(plan, 'round', { x: 15, y: 10 + i * 7.5 }).plan;
+    for (const x of plan.tables) {
+      expect(x.x - x.w / 2).toBeGreaterThanOrEqual(0);
+      expect(x.y - x.h / 2).toBeGreaterThanOrEqual(0);
+      expect(x.x + x.w / 2).toBeLessThanOrEqual(30);
+      expect(x.y + x.h / 2).toBeLessThanOrEqual(20);
+    }
+    const spots = new Set(plan.tables.map((x) => `${x.x},${x.y}`));
+    expect(spots.size).toBe(8);
+  });
+
   it('refuses a number that is taken, and fewer seats than people seated', () => {
     const plan = assign(empty, byId, 'cohen', 'a').plan;
     expect(updateTable(plan, byId, 'a', { number: 2 })).toEqual({

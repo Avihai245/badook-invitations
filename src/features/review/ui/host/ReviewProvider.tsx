@@ -17,7 +17,14 @@ import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { useLiveRefresh, type LiveStatus } from '@/lib/live/client';
 import { REVIEW } from '../../config';
-import { pinsOf, type HostReview, type LabeledPin, type ReviewComment } from '../../model';
+import {
+  pinsOf,
+  reviewOff,
+  type HostReview,
+  type LabeledPin,
+  type ReviewComment,
+  type ReviewOff,
+} from '../../model';
 
 /**
  * The family's review in the host's editor (feature `draft_review`): the link and the comments, kept
@@ -28,14 +35,19 @@ import { pinsOf, type HostReview, type LabeledPin, type ReviewComment } from '..
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 type Answer = HostReview & { ok: boolean; code?: string };
+/**
+ * How a call ended: done; refused because the review is off now (the drawer turns into the card
+ * that says why — no error to show besides); or failed (the screen says something went wrong).
+ */
+export type CallResult = 'done' | 'off' | 'failed';
 
 export interface ReviewContextValue {
   /** null: the feature isn't shown for this event */
   access: StudioAccess | null;
   review: HostReview | null;
   failed: boolean;
-  /** turned off meanwhile (the settings, the plan) */
-  refused: boolean;
+  /** turned off meanwhile, and why (switched off for the event, the plan, not offered now) */
+  refused: ReviewOff | null;
   live: LiveStatus;
   openCount: number;
   openBySection: ReadonlyMap<string, number>;
@@ -49,9 +61,11 @@ export interface ReviewContextValue {
   openDrawer: (focus?: string | null) => void;
   closeDrawer: () => void;
   /** a call that answers with the whole review (the link's changes) */
-  linkCall: (path: string, method: Method, body?: unknown) => Promise<boolean>;
+  linkCall: (path: string, method: Method, body?: unknown) => Promise<CallResult>;
   /** a call about one comment (answers with it) */
-  commentCall: (commentId: string, path: string, method: Method, body?: unknown) => Promise<boolean>;
+  commentCall: (commentId: string, path: string, method: Method, body?: unknown) => Promise<CallResult>;
+  /** switches the review back on for the event (it was switched off), then loads it again */
+  turnOn: () => Promise<boolean>;
   /** the pins for the preview (null: none to draw) */
   previewPins: { pins: LabeledPin[]; label: string } | null;
 }
@@ -68,22 +82,23 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
   const access = features.draftReview ?? null;
   const [review, setReview] = useState<HostReview | null>(null);
   const [failed, setFailed] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<ReviewOff | null>(null);
   const [showPins, setShowPins] = useState(true);
   const [active, setActive] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<{ focus: string | null } | null>(null);
   const base = `/api/invitations/${meta.id}/review`;
 
-  const take = useCallback((res: ApiResponse<Answer>) => {
+  const take = useCallback((res: ApiResponse<Answer>): CallResult => {
     if (res.ok && res.body?.ok) {
       const { link, comments, updatedAt, realtime } = res.body;
       setReview({ link, comments, updatedAt, realtime });
       setFailed(false);
-      setRefused(false);
-      return true;
+      setRefused(null);
+      return 'done';
     }
-    if (res.status === 403) setRefused(true);
-    return false;
+    const off = reviewOff(res.status, res.body);
+    if (off) setRefused(off);
+    return off ? 'off' : 'failed';
   }, []);
 
   const inFlight = useRef(0);
@@ -92,7 +107,7 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
     const res = await hostApi<Answer>(base);
     // an older answer never overwrites a newer one
     if (n !== inFlight.current) return;
-    if (!take(res) && res.status !== 403) setFailed(true);
+    if (take(res) === 'failed') setFailed(true);
   }, [base, take]);
 
   useEffect(() => {
@@ -121,9 +136,10 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
         { method, body },
       );
       if (!res.ok || !res.body?.ok) {
-        if (res.status === 403) setRefused(true);
+        const off = reviewOff(res.status, res.body);
+        if (off) setRefused(off);
         if (res.status === 404) void refresh();
-        return false;
+        return off ? 'off' : 'failed';
       }
       const updated = res.body.comment;
       setReview((prev) =>
@@ -136,10 +152,20 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
             }
           : prev,
       );
-      return true;
+      return 'done';
     },
     [base, refresh],
   );
+
+  const turnOn = useCallback(async () => {
+    const res = await hostApi(`/api/invitations/${meta.id}/features`, {
+      method: 'PATCH',
+      body: { feature: 'draft_review', off: false },
+    });
+    if (!res.ok) return false;
+    await refresh();
+    return true;
+  }, [meta.id, refresh]);
 
   const comments = review?.comments;
   const openBySection = useMemo(() => {
@@ -187,6 +213,7 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       closeDrawer: () => setDrawer(null),
       linkCall,
       commentCall,
+      turnOn,
       previewPins,
     }),
     [
@@ -203,6 +230,7 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       refresh,
       linkCall,
       commentCall,
+      turnOn,
       previewPins,
     ],
   );

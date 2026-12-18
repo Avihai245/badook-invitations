@@ -405,7 +405,7 @@ export interface EventContext {
   seating: boolean;
   /** the plan has the seating screen, and it is this event's own switch that is off */
   seatingSwitchedOff?: boolean;
-  /** changing the tables in words and the automatic seating (the Premium package) */
+  /** changing the tables in words and the automatic seating (the Pro plan and up) */
   seatingAuto: boolean;
   /** everything the host typed in this conversation (a link or a long number must come from them) */
   hostText: string;
@@ -604,11 +604,15 @@ export function tidyEvent(raw: unknown, ctx: EventContext): AgentAnswer {
     else {
       if (tables > 0) {
         const seats = int(seating.seats);
+        // past a cap the card offers the most there may be, and the host is told (never a silent change):
+        // more tables than one card adds, a table larger than a table may be
         if (tables > AGENT.newTables) drop('add_tables', 'too_many');
+        if (seats > AGENT.tableSeats) drop('add_tables', 'too_large');
         cards.push({
           kind: 'add_tables',
           count: Math.min(tables, AGENT.newTables),
-          seats: seats >= 1 && seats <= AGENT.tableSeats ? seats : 10,
+          // (no size given, or none that is a number of seats: ten, as the card shows)
+          seats: seats > AGENT.tableSeats ? AGENT.tableSeats : seats >= 1 ? seats : 10,
         });
       }
       if (arrange.bad) drop('arrange', 'invalid');

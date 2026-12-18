@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opensStartWizard, stepFrom, stepHref } from '@/features/invitations/app/onboarding/address';
 import { parseWhole, planInit } from '@/features/invitations/app/onboarding/answers';
 import { defaultTemplate, START_TYPES } from '@/features/invitations/app/onboarding/StartWizard';
 
@@ -24,5 +25,27 @@ describe('the start wizard (UX report §4.2)', () => {
   });
   it('has a design to start "planning first" with for every kind of event it offers', () => {
     for (const type of START_TYPES) expect(defaultTemplate(type, 'he'), type).not.toBeNull();
+  });
+});
+
+describe('the start wizard’s address', () => {
+  it('opens on the wizard unless it names a design, a type, the gallery or dev previews', () => {
+    expect(opensStartWizard({})).toBe(true);
+    expect(opensStartWizard({ step: '3', utm_source: 'x' })).toBe(true);
+    for (const params of [
+      { template: 'gold' },
+      { type: 'wedding' },
+      { gallery: '1' },
+      { previews: 'fixture' },
+    ])
+      expect(opensStartWizard(params)).toBe(false);
+  });
+  it('keeps the screen in ?step=, the rest of the address as it was', () => {
+    expect(stepFrom(null)).toBe(1);
+    expect(stepFrom('2')).toBe(2);
+    expect(stepFrom('3')).toBe(3);
+    expect(stepFrom('9')).toBe(1);
+    expect(stepHref('https://x.test/app/invitations/new?utm=a', 2)).toBe('/app/invitations/new?utm=a&step=2');
+    expect(stepHref('https://x.test/app/invitations/new?step=3', 1)).toBe('/app/invitations/new');
   });
 });

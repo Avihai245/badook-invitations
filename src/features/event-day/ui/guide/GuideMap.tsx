@@ -7,6 +7,7 @@ import type { GuidePageData } from '../../server/pages';
 import {
   entranceUp,
   HallLandmark,
+  LANDMARK_LOOK,
   HallTableGlyph,
   hallBox,
   pointsBox,
@@ -63,11 +64,16 @@ export function GuideMap({
   const [view, setView] = useState<'route' | 'hall'>(route ? 'route' : 'hall');
   const [replay, setReplay] = useState(0);
 
+  // the entrance the guest starts from: "you are here" stands on it
+  const door = useMemo(
+    () =>
+      data.hall.landmarks.find((l) => (route ? l.id === route.entranceId : l.kind === 'entrance')) ?? null,
+    [route, data.hall.landmarks],
+  );
   const entrance: Point | null = useMemo(() => {
     if (route) return route.points[0]!;
-    const door = data.hall.landmarks.find((l) => l.kind === 'entrance');
     return door ? { x: door.x, y: door.y } : null;
-  }, [route, data.hall.landmarks]);
+  }, [route, door]);
   const hall = useMemo(() => hallBox(data.hall), [data.hall]);
   const base = useMemo(() => entranceUp(entrance, hall), [entrance, hall]);
 
@@ -154,7 +160,8 @@ export function GuideMap({
               <HallLandmark
                 key={l.id}
                 landmark={l}
-                label={l.label || m.landmarks[l.kind]}
+                // the marker would cover this one's name: the marker carries it instead
+                label={l.id === door?.id ? '' : l.label || m.landmarks[l.kind]}
                 upright={angle}
                 fontSize={fs * 0.9}
               />
@@ -246,6 +253,23 @@ export function GuideMap({
                 >
                   {m.youAreHere}
                 </text>
+                {door ? (
+                  // the entrance's name, above "you are here" (the dot sits where it was)
+                  <text
+                    transform={`rotate(${-angle}) translate(0 ${-0.75 - fs * 1.4})`}
+                    fontSize={fs * 0.7}
+                    fontWeight={600}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={LANDMARK_LOOK[door.kind].text}
+                    stroke="#ffffff"
+                    strokeWidth={fs * 0.2}
+                    paintOrder="stroke"
+                    data-testid="guide-door"
+                  >
+                    {door.label || m.landmarks[door.kind]}
+                  </text>
+                ) : null}
               </g>
             ) : null}
           </g>

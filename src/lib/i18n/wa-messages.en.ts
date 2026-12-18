@@ -58,6 +58,8 @@ export const waMessagesEn: WaMessagesDict = {
     fixed:
       'The wording is fixed and approved by WhatsApp (that’s how WhatsApp lets businesses reach guests). The name, the date and the personal link are filled in for each guest.',
     unavailable: 'This message can’t be sent from the official number yet.',
+    albumPlanBlocked: 'The thank-you with the album’s link comes with the {plan} plan, with the album.',
+    albumOffBlocked: 'The album is off. Open it in the gallery tab to send this message.',
   },
   preview: {
     title: 'What your guest will see',
@@ -130,6 +132,7 @@ export const waMessagesEn: WaMessagesDict = {
       other: '{n} guests you selected already answered — an RSVP reminder doesn’t fit them.',
     },
     done: { one: 'The message was sent to one guest.', other: 'The message was sent to {n} guests.' },
+    consent: 'I confirm my guests know me and are happy to get this message from me.',
     notSent: 'The message wasn’t sent.',
     skippedLater: {
       one: 'One guest no longer suits this message (they answered in the meantime, say) — it wasn’t sent to them and no credit was used.',
@@ -223,6 +226,8 @@ export const waMessagesEn: WaMessagesDict = {
   history: {
     title: 'What was sent',
     intro: 'Every message from the official number, with its status: sent, delivered, read or failed.',
+    /** after the intro, when the device's clock isn't the event's */
+    clock: 'Times are in {city} time.',
     empty: 'No messages were sent from the official number yet.',
     all: 'All',
     scheduled: 'Scheduled',
@@ -295,7 +300,8 @@ export const waMessagesEn: WaMessagesDict = {
       canceled: 'Canceled',
       off: 'Off',
     },
-    to: 'To {audience}',
+    to: 'To: {audience}',
+    clock: '{city} time',
     estimate: { zero: 'Nobody right now', one: 'Up to one message', other: 'Up to {n} messages' },
     edit: 'Edit',
     preview: 'Preview',
@@ -339,7 +345,7 @@ export const waMessagesEn: WaMessagesDict = {
       no_album: 'Not sent — the album wasn’t available',
       not_published: 'Not sent — the invitation isn’t published',
       plan: 'Not sent — the sequence isn’t in your current plan',
-      late: 'Not sent — its time passed while scheduling was paused',
+      late: 'Not sent — its time passed before the messages could go out',
       nobody: 'Nobody to send to',
       audience:
         'Not sent — the message doesn’t suit the guests it was set for. Edit the stage and send it again',
@@ -348,7 +354,7 @@ export const waMessagesEn: WaMessagesDict = {
       event_moved:
         'Won’t go — the event moved earlier and this message no longer comes before it. You can give it a new time',
       invitations: 'The invitations to guests who hadn’t got it weren’t sent — not enough credits',
-      queued: { one: 'One message went out', other: '{n} messages went out' },
+      queued: { one: 'One message was queued to send', other: '{n} messages were queued to send' },
       fallback: 'The album wasn’t ready — a thank-you without a link was sent',
     },
     stats: {
@@ -398,6 +404,7 @@ export const waMessagesEn: WaMessagesDict = {
     errors: 'Fix before turning on',
     warnings: 'Worth a look',
     activate: 'Turn scheduling on',
+    consent: 'I confirm my guests know me and are happy to get these messages from me.',
   },
   issues: {
     plan: 'This sequence comes with the {plan} plan and up.',

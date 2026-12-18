@@ -1,5 +1,6 @@
 'use client';
 
+import type { RefObject } from 'react';
 import { Button, Dialog } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { hostsLine } from '../lib/text';
@@ -13,10 +14,13 @@ export function ArchiveConfirm({
   item,
   onConfirm,
   onClose,
+  returnFocus,
 }: {
   item: Pick<InvitationSummary, 'hosts' | 'locales' | 'defaultLocale' | 'eventType' | 'status'>;
   onConfirm: () => void;
   onClose: () => void;
+  /** opened from a ⋯ menu: its button (the menu's item is gone by the time the window closes) */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const { t, locale, fmt } = useUi();
   const C = t.list.confirmArchive;
@@ -26,6 +30,7 @@ export function ArchiveConfirm({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      returnFocus={returnFocus}
       title={fmt(C.title, { name })}
       description={item.status === 'published' ? C.live : C.draft}
       closeLabel={t.common.close}

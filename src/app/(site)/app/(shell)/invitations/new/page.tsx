@@ -10,14 +10,22 @@ import { devRoutesEnabled } from '@/lib/dev-routes';
 import { serverEnv } from '@/lib/env';
 import { getUi } from '@/lib/i18n/server';
 import { getSessionUser } from '@/lib/supabase/session';
+import { opensStartWizard } from '@/features/invitations/app/onboarding/address';
 import { StartWizard } from '@/features/invitations/app/onboarding/StartWizard';
 import { EVENT_TYPES, type EventType } from '@/features/invitations/contracts/types';
 
 const isEventType = (v: string): v is EventType => (EVENT_TYPES as readonly string[]).includes(v);
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getUi();
-  return { title: t.gallery.title };
+type SearchParams = Record<string, string | string[] | undefined>;
+
+/** The tab's title: "New event" on the start wizard, the gallery's own on the gallery. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const [{ t }, params] = await Promise.all([getUi(), searchParams]);
+  return { title: opensStartWizard(params) ? t.start.metaTitle : t.gallery.title };
 }
 
 /**
@@ -33,16 +41,13 @@ function devPreviews(param: string | string[] | undefined): DevPreviews | null {
 }
 
 /** /app/invitations/new — the start wizard → the template gallery (§9B.3-B) → preview → wizard. */
-export default async function NewInvitationPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function NewInvitationPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const env = serverEnv();
-  const [{ previews, template, type, gallery }, user] = await Promise.all([searchParams, getSessionUser()]);
+  const [params, user] = await Promise.all([searchParams, getSessionUser()]);
+  const { previews, template, type } = params;
   // "New event" starts with three questions (the start wizard); the gallery is the next screen, or
   // straight away for a link to a design (?template=), a type (?type=) or "skip" (?gallery=1)
-  if (!template && !type && !gallery && !previews) return <StartWizard agent={agentAvailable()} />;
+  if (opensStartWizard(params)) return <StartWizard agent={agentAvailable()} />;
   // the host's plan in force and this deployment (before signing in: only what this deployment offers)
   const account = user ? await accountFeatures(user).catch(() => null) : null;
   // languages beyond Hebrew and English (feature `languages`)

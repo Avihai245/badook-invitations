@@ -344,11 +344,12 @@ test.describe('seating', () => {
       { name: 'שכנים', party: 2, coming: 2 },
     ]);
 
-    // the free package: an upgrade prompt that names the package
+    // the free plan: an upgrade prompt that names the plan, as the billing page does
     await open(page, `/app/invitations/${id}/seating`);
     await page.getByTestId('auto-seat').click();
     const upgrade = page.getByRole('dialog', { name: 'סידור אוטומטי' });
-    await expect(upgrade).toContainText('חבילת Premium (תוכנית Pro)');
+    await expect(upgrade).toContainText('הסידור האוטומטי כלול בחבילת Pro ומעלה');
+    await expect(upgrade).not.toContainText('Premium');
     await expect(upgrade.getByRole('link', { name: 'לחבילות' })).toHaveAttribute('href', '/app/billing');
     await upgrade.getByRole('button', { name: 'לא עכשיו' }).click();
 
@@ -357,7 +358,13 @@ test.describe('seating', () => {
     await open(page, `/app/invitations/${id}/seating`);
     for (let i = 0; i < 3; i++) await addRoundTable(page);
     await expect(tableOnMap(page, 3)).toBeVisible();
-    // Esc closes the picked table's panel
+    // one Esc, one layer: the "?" card closes and the picked table stays; the next Esc closes its panel
+    await expect(page.getByTestId('table-inspector')).toBeVisible();
+    await page.getByRole('button', { name: 'הסבר על הכלים' }).filter({ visible: true }).first().click();
+    const toolsHelp = page.getByRole('dialog', { name: 'מה כל כפתור עושה', exact: true });
+    await expect(toolsHelp).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(toolsHelp).toBeHidden();
     await expect(page.getByTestId('table-inspector')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('table-inspector')).toHaveCount(0);
@@ -374,7 +381,7 @@ test.describe('seating', () => {
     await expect(result).toContainText('הושבו 25 אנשים');
     await expect(result.getByTestId('auto-score')).toContainText('ציון:');
     // what the score means: a tap opens it (a phone has no hover)
-    await result.getByRole('button', { name: 'הסבר' }).click();
+    await result.getByRole('button', { name: 'הסבר: הציון' }).click();
     await expect(page.getByText('נקודות קנס על מה שלא הסתדר')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('seating-summary')).toContainText('כל מאשרי ההגעה יושבים');
@@ -485,7 +492,7 @@ test.describe('seating', () => {
     await open(page, `/app/invitations/${id}/seating`);
     await page.getByTestId('arrange-open').first().click();
     const upgrade = page.getByRole('dialog', { name: 'כתבו מה לשנות' });
-    await expect(upgrade).toContainText('חבילת Premium (תוכנית Pro)');
+    await expect(upgrade).toContainText('כלולה בחבילת Pro ומעלה');
     await expect(upgrade).toContainText('יחד עם הסידור האוטומטי');
     await upgrade.getByRole('button', { name: 'לא עכשיו' }).click();
 
@@ -718,6 +725,61 @@ test.describe('seating', () => {
     );
     await shot(page, 'live-he', testInfo.project.name);
     expect(slug).toBeTruthy();
+    expect(errors).toEqual([]);
+  });
+
+  test('a table’s panel: what was typed is saved on that table when another is clicked; Esc, undo, double click', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'one run: the map and its panel side by side');
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await signUp(page, 'seat-panel');
+    const { id } = await createInvitation(page);
+    await open(page, `/app/invitations/${id}/seating`);
+    for (let i = 0; i < 3; i++) await addRoundTable(page);
+    await expect(tableOnMap(page, 3)).toBeVisible();
+    const inspector = page.getByTestId('table-inspector');
+    const tables = () =>
+      sql<{ number: number; label: string | null }>(
+        `select number, label from seating_tables where invitation_id = $1 and deleted_at is null order by number`,
+        [id],
+      );
+
+    // a number typed on table 3, then a click on table 1: table 3 is 77, table 1 stays 1
+    await tableOnMap(page, 3).click();
+    await expect(inspector.getByRole('heading', { name: 'שולחן 3' })).toBeVisible();
+    await inspector.getByTestId('table-number').fill('77');
+    await tableOnMap(page, 1).click();
+    await expect(inspector.getByRole('heading', { name: 'שולחן 1' })).toBeVisible();
+    await expect(tableOnMap(page, 77)).toBeVisible();
+    await expect(tableOnMap(page, 3)).toHaveCount(0);
+    // a name typed on table 1, then a click on table 2: the name stays with table 1
+    await inspector.getByTestId('table-label').fill('משפחה קרובה');
+    await tableOnMap(page, 2).click();
+    await expect(inspector.getByRole('heading', { name: 'שולחן 2' })).toBeVisible();
+    await saved(page);
+    expect(await tables()).toEqual([
+      { number: 1, label: 'משפחה קרובה' },
+      { number: 2, label: null },
+      { number: 77, label: null },
+    ]);
+
+    // a double click on a table opens who sits there
+    await tableOnMap(page, 1).dblclick();
+    const who = page.getByRole('dialog', { name: 'מי יושב בשולחן 1?' });
+    await expect(who).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(who).toHaveCount(0);
+
+    // deleted and undone at once: nothing waits to be saved
+    await tableOnMap(page, 2).click();
+    await inspector.getByRole('button', { name: 'מחיקה', exact: true }).click();
+    await expect(tableOnMap(page, 2)).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(tableOnMap(page, 2)).toBeVisible();
+    await saved(page);
+    expect(await tables()).toHaveLength(3);
     expect(errors).toEqual([]);
   });
 

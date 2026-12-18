@@ -49,7 +49,7 @@ export function ActionDialog({
   reason?: boolean;
   /** the other fields are complete */
   valid?: boolean;
-  /** messages for the refusals this action may meet (by code) */
+  /** messages for the refusals this action may meet: by code, and `invalid_<field>` for a field refused */
   errors?: Record<string, string>;
   /** the toast when it's done */
   success: string | ((body: Record<string, unknown>) => string);
@@ -90,7 +90,12 @@ export function ActionDialog({
       router.refresh();
       return;
     }
-    const known = errors[answer.code] ?? (t.errors as Record<string, string>)[answer.code];
+    // which fields the server refused ({ code: 'invalid', fields }), in this action's words when it has them
+    const fields = answer.code === 'invalid' && Array.isArray(answer.body?.fields) ? answer.body.fields : [];
+    const byField = fields.map((f) => errors[`invalid_${String(f)}`]).filter(Boolean);
+    const known = byField.length
+      ? byField.join(' ')
+      : (errors[answer.code] ?? (t.errors as Record<string, string>)[answer.code]);
     setError(known ?? t.errors.conflict);
   };
 
@@ -131,6 +136,8 @@ export function ActionDialog({
           void submit();
         }}
       >
+        {/* Enter in a field sends it (the button that does it is in the dialog's footer, outside the form) */}
+        <button type="submit" tabIndex={-1} aria-hidden className="sr-only" />
         {children}
         {askReason ? (
           <Field

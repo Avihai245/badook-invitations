@@ -230,9 +230,12 @@ describe('the support assistant', () => {
     const guests = manualAnswer('איך מעלים קובץ אקסל של מוזמנים?', k, 'he');
     expect(guests).toContain('מהמדריך');
     expect(guests).toMatch(/xlsx|אקסל/);
+    // the contact form is a named link of this site, never a bare address
     expect(manualAnswer('qwertyuiop zxcvbnm', k, 'en')).toBe(
-      "I couldn't find that in the guide. You can ask the team through the contact form: https://invitations.example.com/contact",
+      "I couldn't find that in the guide. You can ask the team through [the contact form](/contact).",
     );
+    expect(guests).toContain('ב[טופס יצירת הקשר](/contact).');
+    expect(guests).not.toContain('https://invitations.example.com/contact');
     // words like "what" or "how" alone never pick a line
     expect(manualAnswer('מה איך אפשר?', k, 'he')).toMatch(/^לא מצאתי את זה במדריך/);
     expect(manualAnswer('how can I do what?', k, 'en')).toMatch(/^I couldn't find that/);
@@ -399,7 +402,10 @@ describe('the support assistant', () => {
 
     const failed = await supportChat({ messages: [{ role: 'user', content: 'שאלה' }], locale: 'en' }, who, f);
     expect(failed.status).toBe(200);
-    expect('stream' in failed && (await read(failed.stream))).toMatch(/^Sorry, I couldn't answer right now/);
+    const answer = 'stream' in failed ? await read(failed.stream) : '';
+    expect(answer).toMatch(/^Sorry, I couldn't answer right now/);
+    expect(answer).toContain('[the contact form](/contact)');
+    expect(answer).not.toContain('https://');
   });
 
   it("past the site's daily ceiling, the guide answers instead of the API", async () => {

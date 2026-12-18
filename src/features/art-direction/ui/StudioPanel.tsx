@@ -8,7 +8,7 @@ import { hostApi } from '@/features/invitations/app/api';
 import { uploadFile } from '@/features/invitations/editor/fields/media';
 import { useFlush } from '@/features/invitations/editor/state/flush';
 import { useEditor } from '@/features/invitations/editor/state/EditorProvider';
-import { packageFor } from '@/features/flags/features';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { resolveFontPair } from '@/features/invitations/renderer/theme';
 import { getTemplate } from '@/features/invitations/templates/registry';
 import { fmt } from '@/lib/i18n/app';
@@ -201,17 +201,18 @@ export function StudioErrors({ studio }: { studio: Studio }) {
 function Upsell() {
   const { t } = useUi();
   const a = t.studio.art;
+  const plan = planForPackage(packageFor('art_direction'));
   return (
     <div className="mt-4 rounded-card border border-brand-line bg-surface p-4" data-testid="studio-upsell">
       <p className="flex items-center gap-2 text-[14px] font-bold">
         <span aria-hidden className="grid size-7 place-items-center rounded-full bg-[#2b2118] text-[#f3d98b]">
           <Crown className="size-3.5" />
         </span>
-        {fmt(a.offTitle, { package: t.seating.packages[packageFor('art_direction')] })}
+        {fmt(a.offTitle, { plan: t.billing.upgrade.planNames[plan] })}
       </p>
       <p className="mt-2 text-[13px] leading-relaxed text-muted">{a.offBody}</p>
       <Button size="sm" className="mt-3" icon={<ExternalLink className="icon-dir" />} asChild>
-        <a href="/app/billing" target="_blank" rel="noreferrer">
+        <a href={`/app/billing?plan=${plan}`} target="_blank" rel="noreferrer">
           {a.offCta}
           <span className="sr-only"> {t.editor.premium.newTab}</span>
         </a>

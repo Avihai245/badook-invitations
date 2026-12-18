@@ -5,6 +5,7 @@ import {
   DEFAULT_CAPACITY,
   defaultTableSize,
   freeSpot,
+  placeArea,
   normalizeRotation,
   type Point,
 } from './geometry';
@@ -111,7 +112,7 @@ export function addTable(
   const box = contentBounds(plan);
   const near = at ?? { x: box.x + box.w / 2, y: box.y + box.h / 2 };
   const taken = [...plan.tables.map((t) => bounds(t)), ...plan.layout.landmarks.map((m) => bounds(m))];
-  const spot = freeSpot(near, size, taken, plan.layout.gridM);
+  const spot = freeSpot(near, size, taken, plan.layout.gridM, placeArea(plan));
   const table: SeatingTable = {
     id: newId(),
     number: nextTableNumber(plan),
@@ -196,7 +197,7 @@ export function duplicateTable(plan: Plan, id: string): { plan: Plan; id: string
   const t = plan.tables.find((x) => x.id === id);
   if (!t || plan.tables.length >= LIMITS.tables) return null;
   const taken = [...plan.tables.map((x) => bounds(x)), ...plan.layout.landmarks.map((m) => bounds(m))];
-  const spot = freeSpot({ x: t.x + t.w + 1, y: t.y }, t, taken, plan.layout.gridM);
+  const spot = freeSpot({ x: t.x + t.w + 1, y: t.y }, t, taken, plan.layout.gridM, placeArea(plan));
   const copy: SeatingTable = {
     ...t,
     id: newId(),
@@ -222,7 +223,7 @@ export function addLandmark(plan: Plan, kind: LandmarkKind, at: Point | null): {
   const box = contentBounds(plan);
   const near = at ?? { x: box.x + box.w / 2, y: box.y + box.h / 4 };
   const taken = [...plan.tables.map((t) => bounds(t)), ...plan.layout.landmarks.map((m) => bounds(m))];
-  const spot = freeSpot(near, size, taken, plan.layout.gridM);
+  const spot = freeSpot(near, size, taken, plan.layout.gridM, placeArea(plan));
   const landmark: Landmark = {
     id: newId(),
     kind,

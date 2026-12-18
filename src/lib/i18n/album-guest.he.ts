@@ -13,7 +13,12 @@ export const albumGuestHe = {
     title: 'הקישור לא עובד',
     body: 'אולי בעלי השמחה החליפו אותו בקישור חדש. בקשו מהם את הקישור העדכני.',
   },
-  off: { title: 'האלבום סגור', body: 'בעלי השמחה סגרו את האלבום.' },
+  off: {
+    title: 'האלבום סגור',
+    body: 'בעלי השמחה סגרו את האלבום.',
+    /** off, but not by the hosts (e.g. the event's plan): nothing about why */
+    inactive: 'האלבום של האירוע לא פעיל כרגע.',
+  },
   soon: {
     title: 'האלבום כמעט מוכן',
     body: 'כל הרגעים מהאירוע מתארגנים עכשיו לאלבום אחד. הוא ייפתח ב־{date}.',
@@ -50,7 +55,7 @@ export const albumGuestHe = {
     close: 'סגירה',
     next: 'הבא',
     previous: 'הקודם',
-    position: '{n} מתוך {total}',
+    position: '{i} מתוך {n}',
   },
   downloadOne: 'הורדה',
   share: 'שיתוף האלבום',

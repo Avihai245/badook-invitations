@@ -15,6 +15,8 @@ export type SegmentedOption<V extends string> = {
   ariaLabel?: string;
   /** A tooltip (an option shown as an icon only). */
   title?: string;
+  /** The option's language, when it isn't the page's (a language's own name: "עברית" on an English screen). */
+  lang?: string;
 };
 
 export type SegmentedProps<V extends string> = {
@@ -71,6 +73,7 @@ export function Segmented<V extends string>({
             role="radio"
             aria-checked={checked}
             aria-label={option.ariaLabel}
+            lang={option.lang}
             title={option.title}
             disabled={off}
             tabIndex={option.value === tabStop ? 0 : -1}
@@ -82,6 +85,10 @@ export function Segmented<V extends string>({
               'inline-flex h-7 min-w-0 items-center justify-center gap-1.5 rounded-[6px] px-2.5 text-[13px] whitespace-nowrap',
               'transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none',
               fullWidth && 'flex-1',
+              // its language is for a screen reader's voice: the label, and the spans inside it (which match
+              // :lang() too), stay in the page's font. The Hebrew page's font has Latin letters as well,
+              // so "EN" fetches no second family.
+              option.lang && '[&,&_*]:[font-family:inherit]',
               // (muted text on the subtle track is under 4.5:1: a step darker keeps it AA)
               checked ? 'bg-surface font-semibold text-ink shadow-sm dark:bg-line-strong' : 'text-ink/65',
               off ? 'cursor-not-allowed opacity-50' : !checked && 'hover:text-ink',

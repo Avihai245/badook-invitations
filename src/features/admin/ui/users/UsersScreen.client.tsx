@@ -9,7 +9,7 @@ import type { Paged, UserQuery, UserRow } from '../../server/core-db';
 import { AdminPageHeader } from '../AdminShell.client';
 import { useAdminUi } from '../AdminUi.client';
 import { ClearFilters, FilterSelect, FilterToggle } from '../core/Filters.client';
-import { Pager } from '../core/Pager.client';
+import { Pager, PastLastPage, pastLastPage } from '../core/Pager.client';
 import { ScrollArea } from '../core/ScrollArea.client';
 import { SearchBox } from '../core/SearchBox.client';
 import { TimeAgo } from '../core/TimeAgo.client';
@@ -234,9 +234,13 @@ export function UsersScreen({ data, query }: { data: Paged<UserRow>; query: User
       </div>
 
       {data.rows.length === 0 ? (
-        <Card>
-          <EmptyState title={filtered ? t.kit.noResults : u.empty} titleAs="h2" />
-        </Card>
+        pastLastPage(data) ? (
+          <PastLastPage page={data.page} pageSize={data.pageSize} total={data.total} />
+        ) : (
+          <Card>
+            <EmptyState title={filtered ? t.kit.noResults : u.empty} titleAs="h2" />
+          </Card>
+        )
       ) : (
         <>
           <Card className="hidden overflow-hidden md:block">

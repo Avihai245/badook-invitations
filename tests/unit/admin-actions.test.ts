@@ -15,6 +15,8 @@ import {
 } from '@/features/admin/server/actions';
 import { adminFeed, mergeActivity, type FeedSources } from '@/features/admin/server/activity/feed';
 import type { Staff } from '@/features/admin/server/gate';
+import { staffEn } from '@/features/admin/i18n/staff.en';
+import { staffHe } from '@/features/admin/i18n/staff.he';
 import { permissionsOf, type StaffRole } from '@/features/admin/permissions';
 
 vi.mock('server-only', () => ({}));
@@ -73,6 +75,21 @@ function fakeDeps(overrides: Partial<ActionDeps> = {}) {
     ),
     staffRemove: vi.fn(
       async (_a, email, _reason) => (calls.push(`staff remove ${email}`), email !== 'gone@example.com'),
+    ),
+    // on the staff now: a finance member (the rest aren't)
+    staffMember: vi.fn(async (_a, email) =>
+      email === 'fin@example.com'
+        ? ({
+            email,
+            role: 'finance',
+            source: 'console',
+            note: 'books',
+            createdAt: '',
+            updatedAt: '',
+            addedBy: null,
+            account: null,
+          } as const)
+        : null,
     ),
     renameChannel: vi.fn(async () => void calls.push('rename')),
     nudge: (kind) => void nudges.push(kind),
@@ -310,6 +327,36 @@ describe('the staff', () => {
     ])
       expect((await setStaff(staffOf('owner'), body, deps)).status, JSON.stringify(body)).toBe(400);
     expect(calls).toHaveLength(1);
+  });
+
+  it('an add for someone on the staff, or a change for someone not on it (removed meanwhile): refused, nothing changed', async () => {
+    const { deps, calls, nudges } = fakeDeps();
+    const add = { role: 'viewer', note: null, reason: why, mode: 'add' } as const;
+    const change = { role: 'viewer', note: null, reason: why, mode: 'change' } as const;
+    expect(await setStaff(staffOf('owner'), { ...add, email: 'Fin@example.com' }, deps)).toEqual({
+      status: 409,
+      body: { ok: false, code: 'already_staff' },
+    });
+    expect(await setStaff(staffOf('owner'), { ...change, email: 'gone@example.com' }, deps)).toEqual({
+      status: 404,
+      body: { ok: false, code: 'not_found' },
+    });
+    expect(calls).toEqual([]);
+    expect(nudges).toEqual([]);
+    // the other way round goes through
+    expect((await setStaff(staffOf('owner'), { ...add, email: 'new@example.com' }, deps)).status).toBe(200);
+    expect((await setStaff(staffOf('owner'), { ...change, email: 'fin@example.com' }, deps)).status).toBe(
+      200,
+    );
+    expect(calls).toEqual(['staff set new@example.com viewer', 'staff set fin@example.com viewer']);
+    // a note over 200 characters: refused by its field, in words on the dialog
+    expect(
+      (await setStaff(staffOf('owner'), { ...add, email: 'b@example.com', note: 'x'.repeat(210) }, deps))
+        .body,
+    ).toEqual({ ok: false, code: 'invalid', fields: ['note'] });
+    expect(staffHe.errors.invalid_note).toBeTruthy();
+    expect(staffHe.errors.already_staff).toBeTruthy();
+    expect(staffEn.errors.already_staff).toBeTruthy();
   });
 
   it('removes a member with a reason; not found when there is none', async () => {

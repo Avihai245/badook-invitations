@@ -1,6 +1,6 @@
 import { csvCell } from '@/features/invitations/lib/guest-import';
 import { guestLink } from '@/features/invitations/lib/guest-list';
-import { displayPhone, guestState } from '@/features/invitations/lib/guest-status';
+import { displayPhone, guestState, matchesGuestFilter } from '@/features/invitations/lib/guest-status';
 import { nativeName } from '@/features/invitations/lib/locales';
 import { guestsDb } from '@/features/invitations/server/guests';
 import { hostDb, isUuid } from '@/features/invitations/server/host-db';
@@ -58,7 +58,8 @@ export async function GET(_request: Request, { params }: Params) {
       x.group ?? '',
       x.language ? nativeName(x.language) : '',
       x.sendChannel === 'manual' && x.sendStatus === 'sent' ? g.status.manual : g.status[x.sendStatus],
-      x.openedAt || x.response ? c.yes : c.no,
+      // as the screen counts "opened": an answer the host set for them says nothing about the invitation
+      matchesGuestFilter(x, 'opened') ? c.yes : c.no,
       state === 'attending' ? g.status.attending : state === 'declined' ? g.status.declined : '',
       x.response?.attending ? x.response.adults : '',
       x.response?.attending ? x.response.children : '',

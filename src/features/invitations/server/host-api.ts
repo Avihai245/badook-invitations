@@ -12,6 +12,7 @@ import {
   ISODateSchema,
   L10nSchema,
   LocaleSchema,
+  NEW_SLUG_RE,
   SLUG_RE,
   TimezoneSchema,
 } from '../contracts/schemas';
@@ -33,7 +34,7 @@ import { blockedLocales, type TranslationRow } from '../translate/fields';
 export { isPremiumTemplate };
 import type { HostDb } from './host-db';
 import { NOTIFY_MODES } from '../lib/responses';
-import { VERSIONS } from '../lib/versions';
+import { hasUnpublishedChanges, VERSIONS } from '../lib/versions';
 
 export type ApiResult<T = unknown> = { status: number; body: T };
 const ok = <T>(body: T, status = 200): ApiResult<T> => ({ status, body });
@@ -409,7 +410,8 @@ export async function saveDraft(
 // ─── slug ────────────────────────────────────────────────────────────────────────────────────────
 
 export async function checkSlug(slug: string, id: string | null, deps: HostDeps): Promise<ApiResult> {
-  if (!SLUG_RE.test(slug)) return ok({ ok: true, valid: false, available: false });
+  // the address the host is about to set: the rule of new addresses ('---', 'my-slug-' are refused)
+  if (!NEW_SLUG_RE.test(slug)) return ok({ ok: true, valid: false, available: false });
   return ok({ ok: true, valid: true, available: await deps.db.slugAvailable(slug, id) });
 }
 
@@ -427,6 +429,8 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
 
   const previousSlug = inv.status === 'published' ? inv.slug : null;
   const slug = parsed.data.slug?.trim() || inv.slug;
+  // a new address follows the rule of new ones (the stored one stays as it is, whatever its form)
+  if (slug !== inv.slug && !NEW_SLUG_RE.test(slug)) return fail(422, 'slug_invalid');
   const draft = { ...inv.draft, share: { ...inv.draft.share, slug } };
   // Validate first, so a failed publish never leaves a half-applied slug change behind.
   // (share.slug is checked here too — the schema's slug format rule.)
@@ -449,12 +453,25 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
     const creditOff = draft.sections.some((s) => s.type === 'footer' && (!s.enabled || !s.data.showCredit));
     if (creditOff && !e.removeBranding) return fail(402, 'branding');
   }
+  // publishing an archived invitation brings it back from the archive: it counts again, as restoring
+  // does (and is refused the same way at the plan's limit — before its address changes)
+  if (inv.status === 'archived' && !inv.sourceSlug) {
+    const limited = await noRoom(deps);
+    if (limited) return limited;
+  }
   if (slug !== inv.slug) {
     const res = await deps.db.setSlug(id, userId, slug);
     if (!res) return fail(404, 'not_found');
     if (!res.ok) return fail(409, res.code === 'taken' ? 'slug_taken' : 'slug_invalid');
   }
-  const published = await deps.db.publish(id, userId);
+  let published: Awaited<ReturnType<HostDeps['db']['publish']>>;
+  try {
+    published = await deps.db.publish(id, userId);
+  } catch (err) {
+    // the database's own count (another event made active at the same moment, or a second full
+    // invitation of a save-the-date): the same 402, not a server error
+    return refusedOverLimit(err, deps);
+  }
   if (!published) return fail(404, 'not_found');
   deps.revalidate(published.slug);
   if (previousSlug && previousSlug !== published.slug) deps.revalidate(previousSlug);
@@ -546,7 +563,15 @@ export async function restoreEntry(
   const restored = await deps.db.restoreEntry(id, userId, entryId);
   if (!restored) return fail(404, 'not_found');
   if (restored.reviewChannel) await deps.broadcast?.(restored.reviewChannel, 'draft');
-  return ok({ ok: true, draft: restored.draft, updatedAt: restored.updatedAt });
+  // whether the restored draft is what guests see, for the editor's "unpublished changes" (the live
+  // version brought back takes it away). The restore is done: a failed read only leaves it unsaid.
+  const now = await deps.db.get(id, userId).catch(() => null);
+  return ok({
+    ok: true,
+    draft: restored.draft,
+    updatedAt: restored.updatedAt,
+    ...(now ? { unpublishedChanges: hasUnpublishedChanges({ ...now, draft: restored.draft }) } : {}),
+  });
 }
 
 export const SnapshotSchema = z.strictObject({ reason: z.enum(['concept', 'restore']) });

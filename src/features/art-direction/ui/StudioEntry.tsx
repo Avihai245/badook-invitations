@@ -3,14 +3,14 @@
 import { Crown, ExternalLink, WandSparkles } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Hint } from '@/components/app';
-import { packageFor } from '@/features/flags/features';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { StudioWizard } from './StudioWizard';
 
 /**
  * The gallery's "design it from my photos" (feature `art_direction`): a card above the designs that
- * opens the studio's wizard — or, when the host's plan doesn't include it, says which package does.
+ * opens the studio's wizard — or, when the host's plan doesn't include it, says which plan does.
  */
 export function StudioEntry({
   access,
@@ -25,6 +25,7 @@ export function StudioEntry({
   const { t } = useUi();
   const a = t.studio.art;
   const [open, setOpen] = useState(false);
+  const plan = planForPackage(packageFor('art_direction'));
   return (
     <section
       aria-labelledby="studio-entry-title"
@@ -39,9 +40,7 @@ export function StudioEntry({
       </span>
       <div className="min-w-0 flex-1">
         <h2 id="studio-entry-title" className="text-[16px] font-bold">
-          {access === 'plan'
-            ? fmt(a.offTitle, { package: t.seating.packages[packageFor('art_direction')] })
-            : a.galleryTitle}
+          {access === 'plan' ? fmt(a.offTitle, { plan: t.billing.upgrade.planNames[plan] }) : a.galleryTitle}
         </h2>
         <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
           {access === 'plan' ? a.offBody : a.galleryBody}
@@ -49,7 +48,7 @@ export function StudioEntry({
       </div>
       {access === 'plan' ? (
         <Button variant="secondary" icon={<ExternalLink className="icon-dir" />} asChild>
-          <a href="/app/billing">{a.offCta}</a>
+          <a href={`/app/billing?plan=${plan}`}>{a.offCta}</a>
         </Button>
       ) : (
         <Hint text={a.galleryCtaHint}>

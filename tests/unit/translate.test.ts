@@ -6,6 +6,7 @@ vi.mock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc: vi.fn() }) })
 import type { Feature } from '@/features/flags/features';
 import type { InvitationDocument, Locale } from '@/features/invitations/contracts/types';
 import { worldDocument } from '@/features/invitations/dev/longer-demo';
+import { removeLocale } from '@/features/invitations/editor/locales';
 import { moveAt, setAt } from '@/features/invitations/editor/paths';
 import { publish, type HostDeps } from '@/features/invitations/server/host-api';
 import type { HostDb, OwnerInvitation } from '@/features/invitations/server/host-db';
@@ -21,6 +22,7 @@ import {
 import {
   blockedLocales,
   docPathOf,
+  missingTexts,
   sourceHash,
   stablePath,
   textFields,
@@ -229,40 +231,39 @@ describe('the machine translation call', () => {
   });
 });
 
-describe('translating an invitation (server)', () => {
-  function deps(doc: InvitationDocument, over: Partial<TranslateDeps> = {}) {
-    let stored: TranslationRow[] = [];
-    const db = {
-      list: vi.fn(async () => ({ rows: stored, glossary: ['אחוזת הגפן'] })),
-      save: vi.fn(async (_id: string, _o: string, rows: NewRow[]) => {
-        stored = [
-          ...stored.filter((s) => !rows.some((r) => r.locale === s.locale && r.path === s.path)),
-          ...rows.map((r, i) => ({ ...r, id: `r${stored.length + i}`, updatedAt: 'now' })),
-        ];
-        return rows.length;
-      }),
-      markStale: vi.fn(async () => 1),
-      discard: vi.fn(async () => 1),
-      glossary: vi.fn(async (_i: string, _o: string, terms: string[]) => terms),
-      runBegin: vi.fn(async () => true),
+/** The server's dependencies around a saved draft: a database in memory, a model that answers "RU <text>". */
+function deps(doc: InvitationDocument, over: Partial<TranslateDeps> = {}) {
+  let stored: TranslationRow[] = [];
+  const db = {
+    list: vi.fn(async () => ({ rows: stored, glossary: ['אחוזת הגפן'] })),
+    save: vi.fn(async (_id: string, _o: string, rows: NewRow[]) => {
+      stored = [
+        ...stored.filter((s) => !rows.some((r) => r.locale === s.locale && r.path === s.path)),
+        ...rows.map((r, i) => ({ ...r, id: `r${stored.length + i}`, updatedAt: 'now' })),
+      ];
+      return rows.length;
+    }),
+    glossary: vi.fn(async (_i: string, _o: string, terms: string[]) => terms),
+    runBegin: vi.fn(async () => true),
+  };
+  const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+    const task = JSON.parse(JSON.parse(String(init.body)).messages[0].content) as {
+      texts: { id: string; text: string }[];
     };
-    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
-      const task = JSON.parse(JSON.parse(String(init.body)).messages[0].content) as {
-        texts: { id: string; text: string }[];
-      };
-      return modelSays(task.texts.map((t) => ({ id: t.id, text: `RU ${t.text}` })));
-    });
-    const d: TranslateDeps = {
-      db,
-      draft: vi.fn(async () => doc),
-      features: vi.fn(async () => new Set<Feature>(['translate_ai', 'languages'])),
-      ai: AI,
-      fetch: fetchImpl as unknown as typeof fetch,
-      ...over,
-    };
-    return { d, db, fetchImpl, rows: () => stored };
-  }
+    return modelSays(task.texts.map((t) => ({ id: t.id, text: `RU ${t.text}` })));
+  });
+  const d: TranslateDeps = {
+    db,
+    draft: vi.fn(async () => doc),
+    features: vi.fn(async () => new Set<Feature>(['translate_ai', 'languages'])),
+    ai: AI,
+    fetch: fetchImpl as unknown as typeof fetch,
+    ...over,
+  };
+  return { d, db, fetchImpl, rows: () => stored };
+}
 
+describe('translating an invitation (server)', () => {
   it('fills the language’s missing texts — never the names — and records each with its source', async () => {
     const doc = trilingual();
     const { d, db, fetchImpl, rows } = deps(doc);
@@ -298,10 +299,11 @@ describe('translating an invitation (server)', () => {
     expect((await translateLocale(USER, 'nope', { locale: 'ru' }, deps(doc).d)).status).toBe(404);
   });
 
-  it('lists the translations: a changed source marks them stale, a removed language drops them', async () => {
+  it('lists the translations without writing: a changed source or a removed language is worked out, not stored', async () => {
     const doc = trilingual();
-    const { d, db } = deps(doc);
+    const { d, db, rows } = deps(doc);
     await translateLocale(USER, ID, { locale: 'ru' }, d);
+    const stored = structuredClone(rows());
     const eyebrow = textFields(doc).find((f) => f.field === 'hero.eyebrow')!;
     // the machine's Russian is in the draft; then the host rewrites the Hebrew
     const withRu = setAt(withRussian(doc), `${eyebrow.docPath}.he`, 'טקסט חדש לגמרי');
@@ -311,11 +313,34 @@ describe('translating an invitation (server)', () => {
       translate: boolean;
     };
     expect(listed.translate).toBe(true);
-    expect(listed.rows.find((r) => r.path === eyebrow.path)?.status).toBe('stale');
-    expect(db.markStale).toHaveBeenCalledTimes(1);
-    d.draft = vi.fn(async () => ({ ...withRu, locales: ['he', 'en'] as Locale[] }));
-    await listTranslations(USER, ID, d);
-    expect(db.discard).toHaveBeenCalledWith(ID, USER, 'ru', expect.any(Array));
+    expect(listed.rows).toEqual(stored);
+    const row = listed.rows.find((r) => r.path === eyebrow.path)!;
+    expect(row.status).toBe('auto');
+    expect(translationState(withRu, row)).toBe('stale');
+    // a draft without Russian (saved in the middle of a remove and ↶) changes nothing either
+    d.draft = vi.fn(async () => removeLocale(withRu, 'ru'));
+    expect(((await listTranslations(USER, ID, d)).body as { rows: TranslationRow[] }).rows).toEqual(stored);
+    expect(db.save).toHaveBeenCalledTimes(1);
+    expect(rows()).toEqual(stored);
+  });
+
+  it('translates only what the languages panel counts as missing — names are counted apart', async () => {
+    const doc = structuredClone(FIXTURES['wedding-he-en']);
+    const names = textFields(doc).filter((f) => f.name && f.value.en?.trim());
+    let onlyNames = doc;
+    for (const f of names) onlyNames = setAt(onlyNames, `${f.docPath}.en`, '');
+    const missing = missingTexts(onlyNames, 'en');
+    expect(missing.texts).toEqual([]);
+    expect(missing.names.map((f) => f.path)).toEqual(names.map((f) => f.path));
+    const { d, fetchImpl } = deps(onlyNames);
+    expect((await translateLocale(USER, ID, { locale: 'en' }, d)).body).toMatchObject({ texts: [] });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    // a missing text besides the names: counted, and the one the machine translates
+    const eyebrow = textFields(doc).find((f) => f.field === 'hero.eyebrow')!;
+    const withGap = setAt(onlyNames, `${eyebrow.docPath}.en`, '');
+    expect(missingTexts(withGap, 'en').texts.map((f) => f.path)).toEqual([eyebrow.path]);
+    const res = await translateLocale(USER, ID, { locale: 'en' }, deps(withGap).d);
+    expect((res.body as { texts: { path: string }[] }).texts.map((t) => t.path)).toEqual([eyebrow.path]);
   });
 
   it('approves what the saved draft says, against its current source', async () => {
@@ -338,6 +363,36 @@ describe('translating an invitation (server)', () => {
   });
 });
 
+/** The publish route on a saved draft, with these translation rows. */
+async function publishWith(doc: InvitationDocument, rows: TranslationRow[]) {
+  const inv: OwnerInvitation = {
+    id: ID,
+    slug: doc.share.slug,
+    status: 'draft',
+    templateId: doc.templateId,
+    eventType: doc.eventType,
+    draft: doc,
+    published: null,
+    version: 0,
+    publishedAt: null,
+    updatedAt: 'u',
+    createdAt: 'c',
+    sourceSlug: null,
+  };
+  const db = {
+    get: vi.fn(async () => inv),
+    publish: vi.fn(async () => ({ slug: inv.slug, version: 1, publishedAt: 'p', updatedAt: 'u' })),
+  } as unknown as HostDb;
+  const host: HostDeps = {
+    db,
+    template: getTemplate,
+    revalidate: vi.fn(),
+    now: () => Date.parse('2026-09-23T10:00:00Z'),
+    translations: vi.fn(async () => rows),
+  };
+  return publish(USER, ID, {}, host);
+}
+
 describe('publishing waits for the review', () => {
   it('422 translations_unreviewed while a language has machine text; published once approved', async () => {
     const doc = withRussian(trilingual());
@@ -352,35 +407,75 @@ describe('publishing waits for the review', () => {
       status: 'auto',
       updatedAt: 'x',
     };
-    const inv: OwnerInvitation = {
-      id: ID,
-      slug: doc.share.slug,
-      status: 'draft',
-      templateId: doc.templateId,
-      eventType: doc.eventType,
-      draft: doc,
-      published: null,
-      version: 0,
-      publishedAt: null,
-      updatedAt: 'u',
-      createdAt: 'c',
-      sourceSlug: null,
-    };
-    const db = {
-      get: vi.fn(async () => inv),
-      publish: vi.fn(async () => ({ slug: inv.slug, version: 1, publishedAt: 'p', updatedAt: 'u' })),
-    } as unknown as HostDb;
-    const host = (rows: TranslationRow[]): HostDeps => ({
-      db,
-      template: getTemplate,
-      revalidate: vi.fn(),
-      now: () => Date.parse('2026-09-23T10:00:00Z'),
-      translations: vi.fn(async () => rows),
-    });
-    expect(await publish(USER, ID, {}, host([machine]))).toEqual({
+    expect(await publishWith(doc, [machine])).toEqual({
       status: 422,
       body: { ok: false, code: 'translations_unreviewed', locales: ['ru'] },
     });
-    expect((await publish(USER, ID, {}, host([{ ...machine, status: 'approved' }]))).status).toBe(200);
+    expect((await publishWith(doc, [{ ...machine, status: 'approved' }])).status).toBe(200);
+  });
+});
+
+describe('removing a language and ↶', () => {
+  /** Russian translated by the machine and written into the draft, as the editor does; the names by hand. */
+  async function translated() {
+    let doc = trilingual();
+    for (const f of textFields(doc))
+      if (f.name && f.value.en) doc = setAt(doc, `${f.docPath}.ru`, f.value.en);
+    const { d, rows } = deps(doc);
+    const res = await translateLocale(USER, ID, { locale: 'ru' }, d);
+    let saved = doc;
+    for (const t of (res.body as { texts: { path: string; text: string }[] }).texts)
+      saved = setAt(saved, `${docPathOf(saved, t.path)}.ru`, t.text);
+    d.draft = vi.fn(async () => saved);
+    return { d, rows, saved };
+  }
+
+  it('machine text never approved is still in review after ↶ — publishing waits for it', async () => {
+    const { d, rows, saved } = await translated();
+    expect(blockedLocales(saved, rows())).toEqual(['ru']);
+    const before = structuredClone(rows());
+    // removed and saved; the editor reads the translations in between
+    const removed = removeLocale(saved, 'ru');
+    d.draft = vi.fn(async () => removed);
+    await listTranslations(USER, ID, d);
+    expect(rows()).toEqual(before);
+    // while Russian is gone it holds nothing up; the published invitation has no Russian
+    expect(blockedLocales(removed, rows())).toEqual([]);
+    expect((await publishWith(removed, rows())).status).toBe(200);
+    // ↶ brings back the machine's Russian, and with it the review
+    d.draft = vi.fn(async () => saved);
+    await listTranslations(USER, ID, d);
+    expect(rows()).toEqual(before);
+    expect(blockedLocales(saved, rows())).toEqual(['ru']);
+    const eyebrow = textFields(saved).find((f) => f.field === 'hero.eyebrow')!;
+    expect(
+      translationState(
+        saved,
+        rows().find((r) => r.path === eyebrow.path)!,
+      ),
+    ).toBe('machine');
+    expect(await publishWith(saved, rows())).toMatchObject({
+      status: 422,
+      body: { code: 'translations_unreviewed', locales: ['ru'] },
+    });
+  });
+
+  it('an approved translation stays approved after its source language is removed and brought back', async () => {
+    const { d, rows, saved } = await translated();
+    const paths = rows().map((r) => r.path);
+    await approveTranslations(USER, ID, { locale: 'ru', paths }, d);
+    expect(blockedLocales(saved, rows())).toEqual([]);
+    const before = structuredClone(rows());
+    // Hebrew, the source, removed and saved; the editor reads the translations in between
+    const removed = removeLocale(saved, 'he');
+    d.draft = vi.fn(async () => removed);
+    await listTranslations(USER, ID, d);
+    expect(rows()).toEqual(before);
+    expect(rows().every((r) => r.status === 'approved')).toBe(true);
+    // ↶: the source is back as it was approved against
+    d.draft = vi.fn(async () => saved);
+    await listTranslations(USER, ID, d);
+    expect(blockedLocales(saved, rows())).toEqual([]);
+    expect((await publishWith(saved, rows())).status).toBe(200);
   });
 });

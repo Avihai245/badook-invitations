@@ -225,8 +225,11 @@ export function AiPhotoStudio({
 
   const people = useMemo(() => state?.people ?? [], [state]);
   const typed = useMemo(() => detectPeople(prompt, people), [prompt, people]);
-  // what the guest chose, else who their words name, else everyone
-  const selected = chosen ?? (typed.length ? typed : people.map((p) => p.id));
+  // what the guest chose (only who is still on the list: the hosts may remove someone meanwhile), else
+  // who their words name, else everyone
+  const selected =
+    chosen?.filter((id) => people.some((p) => p.id === id)) ??
+    (typed.length ? typed : people.map((p) => p.id));
   const names = (ids: readonly string[]) => {
     const list = people.filter((p) => ids.includes(p.id)).map((p) => nameIn(p.name, locale as Locale));
     return list.length > 1 ? `${list.slice(0, -1).join(', ')}${t.and}${list.at(-1)}` : (list[0] ?? '');
@@ -296,7 +299,8 @@ export function AiPhotoStudio({
     setBusy(null);
     if (!res.ok || !res.body?.id) {
       setError(errorText(res.status, res.body?.code, res.body?.limit));
-      if (res.body?.code === 'guest_limit' || res.body?.code === 'event_limit') void load();
+      // the limits, or who is on the list, changed meanwhile: the page catches up
+      if (['guest_limit', 'event_limit', 'no_people'].includes(res.body?.code ?? '')) void load();
       return;
     }
     const made: GuestAiPhoto = {

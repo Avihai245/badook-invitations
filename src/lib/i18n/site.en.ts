@@ -82,7 +82,8 @@ export const siteEn: typeof siteHe = {
   scenes: {
     names: 'Noa & Itay',
     namesOther: 'נועה & איתי',
-    date: '06.17.2027',
+    // day first, as the designs' posters beside the scenes show it (en-GB, like the app)
+    date: '17.06.2027',
     place: 'Ahuzat HaGefen',
     fields: { names: 'Names', date: 'Date', place: 'Venue' },
     chosen: 'Chosen',
@@ -234,7 +235,7 @@ export const siteEn: typeof siteHe = {
     subtitle:
       'A question, a request or something not working? Write to us and we’ll get back to you soon, usually within one business day.',
     assistant:
-      'A question about using the app? The smart assistant in the corner of the screen answers right away.',
+      'A question about using the app? Inside your account, the smart assistant in the corner of the screen answers right away.',
     name: 'Name',
     email: 'Email',
     phone: 'Phone',
@@ -264,7 +265,9 @@ export const siteEn: typeof siteHe = {
     details: 'Contact details',
     company: 'Company',
     address: 'Address',
-    privacy: 'Your details are used only to answer you, under the privacy policy.',
+    /** {link}: privacyLink, a link to the privacy policy */
+    privacy: 'Your details are used only to answer you, under the {link}.',
+    privacyLink: 'privacy policy',
   },
   legal: {
     updated: 'Last updated: {date}',

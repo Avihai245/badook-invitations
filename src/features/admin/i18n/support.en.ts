@@ -96,6 +96,8 @@ export const supportEn: typeof supportHe = {
   },
   ticket: {
     back: 'All tickets',
+    notFound: 'The ticket wasn’t found.',
+    notFoundBody: 'The link may be old, or the ticket was deleted.',
     number: 'Ticket #{n}',
     opened: 'Opened {date}',
     from: 'From: {source}',

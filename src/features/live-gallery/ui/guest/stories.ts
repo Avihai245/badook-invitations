@@ -1,3 +1,4 @@
+import { formatRelative } from '@/lib/i18n/relative-time';
 import type { FeedItem } from '../../types';
 
 /**
@@ -77,12 +78,12 @@ export function ago(iso: string, now: number, intl: string): string {
   const seconds = Math.max(0, Math.round((now - then) / 1000));
   try {
     const rtf = new Intl.RelativeTimeFormat(intl, { numeric: 'auto', style: 'short' });
-    if (seconds < 45) return rtf.format(0, 'second');
+    if (seconds < 45) return formatRelative(rtf, 0, 'second');
     const minutes = Math.round(seconds / 60);
-    if (minutes < 60) return rtf.format(-minutes, 'minute');
+    if (minutes < 60) return formatRelative(rtf, -minutes, 'minute');
     const hours = Math.round(minutes / 60);
-    if (hours < 24) return rtf.format(-hours, 'hour');
-    return rtf.format(-Math.round(hours / 24), 'day');
+    if (hours < 24) return formatRelative(rtf, -hours, 'hour');
+    return formatRelative(rtf, -Math.round(hours / 24), 'day');
   } catch {
     return '';
   }

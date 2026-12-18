@@ -45,6 +45,8 @@ function load(poster: HTMLElement) {
 }
 
 let observer: IntersectionObserver | null = null;
+/** The PosterArtLoaders on the page: the observer goes with the last one. */
+let loaders = 0;
 
 /**
  * Watches the posters under `root` (`[data-poster]`, LazyTemplatePoster): as each comes within a
@@ -73,15 +75,25 @@ export function observePosters(root: ParentNode) {
 /**
  * The lazy posters' loader (LazyTemplatePoster, app/poster-art.ts): once per page that shows such
  * posters; the posters present at load are watched here.
+ *
+ * A poster may be filled only once React has hydrated it. A <Suspense> boundary hydrates after the
+ * rest of the page and holds the server's HTML until then: a poster filled in there is markup React
+ * did not render, so it throws (#418), renders the boundary again, and the new posters stay empty,
+ * never watched. So a page whose posters sit in such boundaries puts one loader inside each, given the
+ * id of the element around its posters (`within`): its effect runs once that boundary has hydrated.
  */
-export function PosterArtLoader({ fontsUrl }: { fontsUrl: string | null }) {
+export function PosterArtLoader({ fontsUrl, within }: { fontsUrl: string | null; within?: string }) {
   useEffect(() => {
     fontsAt = fontsUrl;
-    observePosters(document);
+    loaders += 1;
+    const root = within ? document.getElementById(within) : document;
+    if (root) observePosters(root);
     return () => {
+      loaders -= 1;
+      if (loaders > 0) return;
       observer?.disconnect();
       observer = null;
     };
-  }, [fontsUrl]);
+  }, [fontsUrl, within]);
   return null;
 }

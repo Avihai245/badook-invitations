@@ -19,7 +19,7 @@ import { getAt } from '../paths';
 import { useEditor } from '../state/EditorProvider';
 import { CaptionsField } from './captions';
 import { FieldFrame } from './fields';
-import { prepareImage } from './prepare-image';
+import { looksLikeImage, prepareImage } from './prepare-image';
 import { prepareVideo } from './prepare-video';
 
 export const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/avif';
@@ -30,7 +30,7 @@ export type UploadKind = 'image' | 'video' | 'audio';
 
 export class UploadError extends Error {
   constructor(
-    readonly code: 'too_large' | 'unsupported_type' | 'failed',
+    readonly code: 'too_large' | 'unsupported_type' | 'unreadable' | 'failed',
     readonly max?: number,
   ) {
     super(code);
@@ -72,6 +72,10 @@ export async function uploadFile(
   original: Blob,
   onProgress?: (percent: number) => void,
 ): Promise<{ ref: AssetRef; kind: UploadKind; width?: number; height?: number }> {
+  // a "photo" that doesn't start like one (a text file or a page named photo.jpg) would be stored and
+  // shown as a broken picture: it is refused here, before anything goes up
+  if (IMAGE_TYPES.split(',').includes(original.type) && !(await looksLikeImage(original)))
+    throw new UploadError('unreadable');
   // a photo goes up ready for phones: upright, ≤ 2560px, WebP (prepare-image.ts), with its size
   const photo = await prepareImage(original);
   // and a video: 720p H.264 that starts at once on a phone (prepare-video.ts) — it takes about as long
@@ -133,7 +137,9 @@ export function useUploader() {
             ? fmt(u.tooLarge, { max: e.max ? fmt(u.mb, { n: Math.round(e.max / 1024 / 1024) }) : '' })
             : e.code === 'unsupported_type'
               ? u.badType
-              : u.failed,
+              : e.code === 'unreadable'
+                ? u.unreadable
+                : u.failed,
         );
         return null;
       } finally {
@@ -355,8 +361,10 @@ function Thumb({
  * video) with a focal-point picker. `path` = the section's `data.media`.
  */
 export function HeroMediaField({ path, label }: { path: string; label: string }) {
-  const { doc, template, update, assetUrl, locale } = useEditor();
-  const { t, fmt } = useUi();
+  const { doc, template, update, assetUrl } = useEditor();
+  // the design's names for its backgrounds are labels of the editor: in the UI's language, not the
+  // invitation's
+  const { t, fmt, locale: ui } = useUi();
   const u = t.editor.upload;
   const media = getAt(doc, path) as Media;
   const { run, progress, error } = useUploader();
@@ -401,7 +409,7 @@ export function HeroMediaField({ path, label }: { path: string; label: string })
     <FieldFrame path={path} label={label}>
       <div className="grid grid-cols-3 gap-2">
         {template.hero.options.map((o) => {
-          const name = o.name[locale] ?? o.name.en ?? o.id;
+          const name = o.name[ui] ?? o.name.en ?? o.id;
           const poster =
             assetUrl(o.media.poster) ?? (o.media.kind === 'image' ? assetUrl(o.media.src) : null);
           return (
@@ -534,10 +542,13 @@ function VideoLinkDialog({
         </>
       }
     >
+      {/* noValidate: Enter checks the link as "Save" does (the app's words, a link without https taken),
+          not with the browser's own URL check */}
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          save();
+          if (!saving && value.trim()) save();
         }}
       >
         <Field

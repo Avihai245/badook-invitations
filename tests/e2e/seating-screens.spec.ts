@@ -314,7 +314,14 @@ test.describe('seating screens', () => {
       await expect(page.getByTestId('table-inspector')).toBeVisible();
       await shot('table', lang);
       await page.keyboard.press('Escape');
-      if (mobile) await page.keyboard.press('Escape');
+      await expect(page.getByTestId('table-inspector')).toHaveCount(0);
+      if (mobile) {
+        // one step back at a time: the table's panel closed, full screen stays for the next Esc
+        const exitFull = page.getByRole('button', { name: /יציאה ממסך מלא|Exit full screen/ }).first();
+        await expect(exitFull).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(exitFull).toBeHidden();
+      }
       // a family's settings (from the list)
       if (mobile) await tabs(page).getByRole('radio').nth(1).click();
       const grandma = page.locator('[data-unit-name="סבתא אסתר"]');

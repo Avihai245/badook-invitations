@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { Button, Dialog, Field, Input, Select, Skeleton, cn, rovingKeyDown } from '@/components/app';
 import type { AppDict } from '@/lib/i18n/app.he';
@@ -78,10 +78,13 @@ export function CreateWizard({
   seed,
   onClose,
   moreLanguages = true,
+  returnFocus,
 }: {
   seed: WizardSeed;
   onClose: () => void;
   moreLanguages?: boolean;
+  /** the gallery's card the design was opened from (Dialog's `returnFocus`) */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const { t, fmt, locale: ui } = useUi();
   const w = t.wizard;
@@ -214,8 +217,9 @@ export function CreateWizard({
             body: JSON.stringify(planInit(fromStart, templateKeyFor(eventType) ?? 'blank')),
           }).catch(() => null);
         clearAnswers();
-        // The skeleton stays up until the editor replaces this page.
-        router.push(`/app/invitations/${body.id}/edit`);
+        // The skeleton stays up until the editor replaces this page. The editor takes the wizard's
+        // step of the history (TemplateGallery): Back from it is the gallery, not this wizard again.
+        router.replace(`/app/invitations/${body.id}/edit`);
         return;
       }
       throw new Error(`create failed: ${res.status}`);
@@ -275,6 +279,7 @@ export function CreateWizard({
       <Dialog
         open
         onOpenChange={(open) => !open && !creating && onClose()}
+        returnFocus={returnFocus}
         keepOnOutside
         title={fmt(w.title, { template: templateName })}
         description={

@@ -26,14 +26,15 @@ export function MissingCard({ rows, onAdd }: { rows: MissingRow[]; onAdd: (categ
             {M.allClosed}
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          // one column on a phone: an implicit auto column grows to the longest name and widens the page
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((row) => {
               const name = t.planning.categories[row.category];
               const open = row.inProgress.length;
               return (
                 <li
                   key={row.category}
-                  className="flex items-center gap-3 rounded-card border border-line bg-surface px-3 py-2"
+                  className="flex min-w-0 items-center gap-3 rounded-card border border-line bg-surface px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold">{name}</p>

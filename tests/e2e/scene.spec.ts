@@ -497,6 +497,34 @@ test.describe('on a computer', () => {
     expect(fab.x + fab.width).toBeLessThanOrEqual(frame.x + frame.width);
     expect(errors).toEqual([]);
   });
+
+  test('"Add to calendar" at the end of "where": its menu lies over the next section — every item takes the mouse', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the frame is a computer’s');
+    await open(page, demo('celestial', 'open=1'));
+    const menu = page.locator('.sc-sec[data-type="where"] .dd');
+    const button = menu.locator('button');
+    await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expect(menu.locator('xpath=..')).toHaveClass(/\bin\b/);
+    await button.click();
+    // what a click at each item's centre would land on: the item, not the section after it
+    const covered = await menu.locator('.dd-menu a').evaluateAll((els) =>
+      els
+        .filter((a) => {
+          const r = a.getBoundingClientRect();
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return !top || !a.contains(top);
+        })
+        .map((a) => a.textContent?.trim()),
+    );
+    expect(covered).toEqual([]);
+    const [tab] = await Promise.all([
+      page.context().waitForEvent('page'),
+      menu.locator('.dd-menu a').last().click(),
+    ]);
+    await tab.close();
+  });
 });
 
 // ─── the editor: "Animated invitation" on any design ────────────────────────────────────────────

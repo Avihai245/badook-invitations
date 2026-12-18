@@ -9,17 +9,15 @@ import { useUi } from '@/lib/i18n/client';
 
 /**
  * Seating isn't on for this event: the host switched it off (a button switches it back on), or the
- * owner's package doesn't include it (the package that does, and the way to the plans).
+ * owner's plan doesn't include it (the plan that does, and the way to the plans).
  */
 export function SeatingOff({
   id,
   reason,
-  packageName,
   planName,
 }: {
   id: string;
   reason: 'switched_off' | 'plan';
-  packageName: string;
   planName: string;
 }) {
   const { t, fmt } = useUi();
@@ -33,7 +31,7 @@ export function SeatingOff({
         titleAs="h1"
         illustration={<Armchair aria-hidden className="size-14 text-brand" strokeWidth={1.4} />}
         title={o.planTitle}
-        description={fmt(o.planBody, { package: packageName, plan: planName })}
+        description={fmt(o.planBody, { plan: planName })}
         action={
           <Button icon={<Sparkles />} asChild>
             <Link href="/app/billing" data-testid="upgrade-link">

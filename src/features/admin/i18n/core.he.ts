@@ -45,6 +45,15 @@ export const coreHe = {
     connecting: 'מתחבר…',
     polling: 'מתעדכן כל דקה',
     pollingHelp: 'החיבור החי לא זמין כרגע, אז המסך בודק שינויים כל דקה.',
+    stale: 'לא מתעדכן',
+    staleHelp:
+      'לערוץ החי יש שם חדש, אז הדף הזה כבר לא מתעדכן מעצמו. טענו אותו מחדש כדי לקבל שוב עדכונים חיים.',
+  },
+  /** a page of the console that isn't there (an old link, something deleted since) */
+  notFound: {
+    title: 'הדף הזה לא נמצא בניהול',
+    body: 'אולי הקישור ישן, או שמה שהוא הוביל אליו כבר לא קיים.',
+    back: 'לסקירה',
   },
   denied: 'אין לך הרשאה לאזור הזה. בעלים או אדמין יכולים לשנות את התפקיד שלך ב"צוות והרשאות".',
   errors: {
@@ -88,6 +97,11 @@ export const coreHe = {
     reasonHelp: 'חובה, 3 עד 200 תווים. נשמרת ביומן הפעולות עם שמך.',
     reasonPlaceholder: 'למשל: פיצוי על תקלה בשליחה',
     page: 'עמוד {page} מתוך {pages}',
+    pastEnd: {
+      title: 'אין עמוד {page} ברשימה',
+      body: { one: 'ברשימה יש עכשיו עמוד אחד.', other: 'ברשימה יש עכשיו {count} עמודים.' },
+      toLast: 'לעמוד האחרון',
+    },
     results: { one: 'תוצאה אחת', other: '{count} תוצאות' },
     noResults: 'לא נמצא כלום. נסו חיפוש אחר או הסירו סינון.',
     clearFilters: 'ניקוי הסינון',
@@ -98,5 +112,9 @@ export const coreHe = {
     noPermission: 'לתפקיד שלך אין הרשאה לפעולה הזו.',
     never: 'אף פעם',
     cancelHelp: 'סוגר בלי לשנות כלום',
+    /** the ? of a card of actions (a phone has no tooltips: why a button is off is there too) */
+    actionsHelpLabel: 'הסבר על הפעולות באזור הזה',
+    actionsHelpTitle: 'מה כל פעולה עושה',
+    offNow: 'כבויה עכשיו: {why}',
   },
 };

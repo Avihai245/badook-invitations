@@ -50,7 +50,11 @@ const EXT_TYPES: Record<string, string> = {
 
 const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
 
-/** The type from the file's first bytes; the browser's word or the name when the bytes don't say. */
+/**
+ * The type from the file's first bytes; the browser's word or the name when the bytes don't say — for
+ * a video only (an old QuickTime file may start with another box than `ftyp`). Every photo type starts
+ * with its own signature, so a "photo" without one isn't a photo (a page or a PDF named party.jpg).
+ */
 export function sniffType(head: Uint8Array, declared: string, name: string): string | null {
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
   if (head[0] === 0x89 && ascii(head, 1, 4) === 'PNG') return 'image/png';
@@ -67,9 +71,9 @@ export function sniffType(head: Uint8Array, declared: string, name: string): str
     return 'video/mp4';
   }
   const t = declared.toLowerCase();
-  if (Object.prototype.hasOwnProperty.call(ORIGINAL_TYPES, t)) return t;
   const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase();
-  return ext ? (EXT_TYPES[ext] ?? null) : null;
+  const said = Object.prototype.hasOwnProperty.call(ORIGINAL_TYPES, t) ? t : ext ? EXT_TYPES[ext] : undefined;
+  return said?.startsWith('video/') ? said : null;
 }
 
 const readBytes = async (blob: Blob, start: number, end: number) =>

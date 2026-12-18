@@ -1,6 +1,6 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { lockedTools, offeredTools } from '../../lib/tools';
 import type { InvitationSummary } from '../../server/host-db';
@@ -18,6 +18,7 @@ import type { WorkspaceCaps } from './stages';
  */
 export function InvitationWorkspace({
   item,
+  timeZone,
   caps,
   plan = null,
   seating = null,
@@ -27,6 +28,8 @@ export function InvitationWorkspace({
   children,
 }: {
   item: InvitationSummary;
+  /** the event's own time zone: the days to it are counted there */
+  timeZone?: string;
   caps: WorkspaceCaps;
   /** the plan's open tasks, this week's and its budget (null: no plan yet, or no planning) */
   plan?: { open: number; week: number; totalBudget?: number | null } | null;
@@ -40,7 +43,7 @@ export function InvitationWorkspace({
   thumb?: ReactNode;
   children: ReactNode;
 }) {
-  const data = { item, caps, plan, seating, thumb };
+  const data = { item, timeZone, caps, plan, seating, thumb };
   const [toolsOpen, setToolsOpen] = useState(false);
   const openTools = useCallback(() => setToolsOpen(true), []);
   const info = useMemo(
@@ -89,13 +92,16 @@ export function InvitationWorkspace({
 /** `?tools=1` (a link from outside the event's frame, or an older bookmark): opens the tools, once. */
 function ToolsFromLink({ onOpen }: { onOpen: () => void }) {
   const params = useSearchParams();
+  const router = useRouter();
   const asked = params.has('tools');
   useEffect(() => {
     if (!asked) return;
     onOpen();
     const url = new URL(window.location.href);
     url.searchParams.delete('tools');
-    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  }, [asked, onOpen]);
+    // through the router: a bare history.replaceState leaves ?tools=1 in the router's own address, and
+    // the next router.refresh() (saving the tools) puts it back, so a reload opens the dialog again
+    router.replace(url.pathname + url.search + url.hash, { scroll: false });
+  }, [asked, onOpen, router]);
   return null;
 }

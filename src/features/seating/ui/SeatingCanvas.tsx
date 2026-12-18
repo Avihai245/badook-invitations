@@ -51,6 +51,9 @@ type Gesture =
   | { kind: 'calibrate'; pointerId: number; a: Point; b: Point };
 
 const DRAG_THRESHOLD = 4;
+/** The two presses of a double click: this quick (ms) and this close (px; a finger: three times) */
+const DOUBLE_MS = 500;
+const DOUBLE_PX = 8;
 
 /**
  * The seating map (SVG, meters): the floor plan under a grid, the landmarks and the tables. Mouse:
@@ -118,6 +121,63 @@ export function SeatingCanvas({
   };
   const [line, setLine] = useState<{ a: Point; b: Point } | null>(null);
   const selected = useMemo(() => new Set(selection), [selection]);
+
+  // A double click opens its table even when the first click moved things: it picks the table, whose
+  // panel opens over that spot, and the map pans the table out from under the pointer (SeatingScreen).
+  // The second press then lands on the panel or on the floor: it still belongs to the table the first
+  // one was on, and presses nothing that is there now (a button of the panel; the floor's "unpick").
+  const firstPress = useRef<{ id: string; x: number; y: number; at: number } | null>(null);
+  // the table of the press just made, when it was the second of a double click
+  const secondOf = useRef<string | null>(null);
+  const onOpenRef = useRef(onOpenTable);
+  onOpenRef.current = onOpenTable;
+  useEffect(() => {
+    let swallow = false;
+    const stop = (e: Event) => {
+      if (!swallow) return;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const onDown = (e: PointerEvent) => {
+      swallow = false;
+      secondOf.current = null;
+      const first = firstPress.current;
+      firstPress.current = null;
+      if (!first || e.isPrimary === false) return;
+      const near = e.pointerType === 'mouse' ? DOUBLE_PX : DOUBLE_PX * 3;
+      if (performance.now() - first.at > DOUBLE_MS) return;
+      if (Math.hypot(e.clientX - first.x, e.clientY - first.y) > near) return;
+      secondOf.current = first.id;
+      const on = e.target instanceof Element ? e.target.closest<SVGGElement>('[data-table-id]') : null;
+      // on the table itself: the map handles the press as usual
+      if (on?.dataset.tableId === first.id && svg.current?.contains(on)) return;
+      swallow = true;
+      stop(e);
+    };
+    // a click from the keyboard (detail 0) is never the second press
+    const onClick = (e: MouseEvent) => {
+      if (e.detail > 0) stop(e);
+    };
+    const onDouble = (e: MouseEvent) => {
+      const id = secondOf.current;
+      secondOf.current = null;
+      swallow = false;
+      if (!id) return;
+      e.stopPropagation();
+      onOpenRef.current(id);
+    };
+    const swallowed = ['pointerup', 'mousedown', 'mouseup'] as const;
+    window.addEventListener('pointerdown', onDown, true);
+    for (const type of swallowed) window.addEventListener(type, stop, true);
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('dblclick', onDouble, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      for (const type of swallowed) window.removeEventListener(type, stop, true);
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('dblclick', onDouble, true);
+    };
+  }, []);
 
   // the size the map last had on screen (while the phone shows the guest list instead, it has none)
   const dims = useRef({ w: 0, h: 0 });
@@ -230,6 +290,9 @@ export function SeatingCanvas({
     const target = (e.target as Element).closest<SVGGElement>('[data-item-id]');
     const id = target?.dataset.itemId;
     const touch = e.pointerType === 'touch';
+    // maybe the first press of a double click (not when it is the second one)
+    if (target?.dataset.tableId && id && !secondOf.current)
+      firstPress.current = { id, x: e.clientX, y: e.clientY, at: performance.now() };
     if (id) {
       const already = selected.has(id);
       const ids = e.shiftKey
@@ -274,6 +337,8 @@ export function SeatingCanvas({
     const dx = p.x - g.start.x;
     const dy = p.y - g.start.y;
     if (!g.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    // a press that moves the map or a table is no first click of a double click
+    if (!g.moved) firstPress.current = null;
     g.moved = true;
     if (g.kind === 'pan') {
       setView({ ...g.view, tx: g.view.tx + dx, ty: g.view.ty + dy });
@@ -339,6 +404,8 @@ export function SeatingCanvas({
       e.preventDefault();
       onOpenTable(id);
     } else if (e.key === 'Escape') {
+      // the table's own: the screen doesn't step back further on the same press (useEscapeBack)
+      e.preventDefault();
       onSelect([]);
       (e.currentTarget as SVGGElement).blur();
     }
@@ -376,7 +443,11 @@ export function SeatingCanvas({
         onPointerUp={(e) => finish(e, false)}
         onPointerCancel={(e) => finish(e, true)}
         onDoubleClick={(e) => {
-          const id = (e.target as Element).closest<SVGGElement>('[data-table-id]')?.dataset.tableId;
+          // (a double click whose first press was on a table opened it already, above)
+          // the map holds the pointer while pressed (setPointerCapture), so the browser aims the
+          // click at the map itself: the table is the one under the pointer
+          const under = document.elementFromPoint(e.clientX, e.clientY) ?? (e.target as Element);
+          const id = under.closest<SVGGElement>('[data-table-id]')?.dataset.tableId;
           if (id) onOpenTable(id);
         }}
       >

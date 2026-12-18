@@ -16,6 +16,7 @@ import { buildRenderContext } from '../../renderer/context';
 import { InvitationBody } from '../../renderer/InvitationBody';
 import { motionOff, resolveFontPair, themedDoc, themeMode, themeVars } from '../../renderer/theme';
 import {
+  caretAt,
   closestRenderedPath,
   isEnvelope,
   PREVIEW_CHANNEL,
@@ -125,15 +126,21 @@ export function PreviewFrame({
       const msg = e.data;
       if (msg.type === 'ping') post({ type: 'ready' });
       else if (msg.type === 'reveal') {
-        const found = closestRenderedPath(
-          msg.path,
-          (p) => !!document.querySelector(`[data-edit-path="${CSS.escape(p)}"]`),
-        );
-        const el = found
-          ? document.querySelector<HTMLElement>(`[data-edit-path="${CSS.escape(found)}"]`)
-          : null;
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        const reveal = () => {
+          const found = closestRenderedPath(
+            msg.path,
+            (p) => !!document.querySelector(`[data-edit-path="${CSS.escape(p)}"]`),
+          );
+          const el = found
+            ? document.querySelector<HTMLElement>(`[data-edit-path="${CSS.escape(found)}"]`)
+            : null;
+          const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          el?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        };
+        // like a play: a section just added (or a phone's preview shown again) is on the page only once
+        // the document sent with it is (a play waiting there places the page itself)
+        if (rendering.current) afterRender.current ??= reveal;
+        else reveal();
       } else if (msg.type === 'doc') {
         rendering.current = true;
         setState({ doc: msg.doc, locale: msg.locale, cinematic: msg.cinematic ?? true });
@@ -240,7 +247,10 @@ export function PreviewFrame({
       // a control the page itself answers — a reply-form choice, a field, a question that opens — is
       // being tried, not picked for editing: a phone stays on the page instead of flipping to the form
       const trying = !!target?.closest(TRYING);
-      if (path) post({ type: 'select', path, ...(trying ? { trying: true } : {}) });
+      // on its text: the form's box puts the caret where the click was, as in any text box
+      const caret = node && !trying ? caretAt(node, e.clientX, e.clientY) : null;
+      if (path)
+        post({ type: 'select', path, ...(trying ? { trying: true } : {}), ...(caret ? { caret } : {}) });
     };
     const onSubmit = (e: Event) => e.preventDefault();
     document.addEventListener('click', onClick, true);

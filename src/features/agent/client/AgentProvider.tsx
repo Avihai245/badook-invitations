@@ -182,13 +182,18 @@ export function scriptedReply(
               : fill(S.ambiguous_guest_plain, { name: d.name })
           : d.reason === 'nobody' || d.reason === 'unknown_guest' || d.reason === 'ambiguous_guest'
             ? S.nobody
-            : d.reason === 'too_many'
-              ? S.too_many
-              : d.reason === 'bad_phone'
-                ? S.bad_phone
-                : d.reason === 'unavailable'
-                  ? S.unavailable
-                  : S.invalid;
+            : // tables past a cap: the card has the most there may be, and says how many that is
+              d.kind === 'add_tables' && d.reason === 'too_many'
+              ? fill(S.tablesMany, { max: AGENT.newTables })
+              : d.kind === 'add_tables' && d.reason === 'too_large'
+                ? fill(S.tableSeats, { max: AGENT.tableSeats })
+                : d.reason === 'too_many' || d.reason === 'too_large'
+                  ? S.too_many
+                  : d.reason === 'bad_phone'
+                    ? S.bad_phone
+                    : d.reason === 'unavailable'
+                      ? S.unavailable
+                      : S.invalid;
     if (!seen.has(line)) {
       seen.add(line);
       lines.push(line);

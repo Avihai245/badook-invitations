@@ -59,7 +59,7 @@ function YesNo({ on }: { on: boolean }) {
  * channel with "a new name" for owners.
  */
 export function SystemScreen({ state, deployment: dep }: { state: SystemState; deployment: Deployment }) {
-  const { t, fmt, number, dateTime, can } = useAdminUi();
+  const { t, fmt, number, dateTime, can, followChannel } = useAdminUi();
   const S = t.system;
   const [renaming, setRenaming] = useState(false);
   const now = Date.parse(state.now);
@@ -114,6 +114,11 @@ export function SystemScreen({ state, deployment: dep }: { state: SystemState; d
     [S.services.names.templateInvitation, dep.services.templates.invitation],
     [S.services.names.templateTable, dep.services.templates.table],
     [S.services.names.templateGallery, dep.services.templates.gallery],
+    [S.services.names.templateReminder, dep.services.templates.reminder],
+    [S.services.names.templateEventReminder, dep.services.templates.eventReminder],
+    [S.services.names.templateThanks, dep.services.templates.thanks],
+    [S.services.names.templateAlbum, dep.services.templates.album],
+    [S.services.names.templateHostAlert, dep.services.templates.hostAlert],
     [
       dep.services.tranzila
         ? `${S.services.names.tranzila} · ${S.services.keySource[dep.services.tranzila]}`
@@ -313,7 +318,12 @@ export function SystemScreen({ state, deployment: dep }: { state: SystemState; d
         confirmLabel={S.channel.confirm}
         confirmHelp={S.channel.confirmHelp}
         success={S.channel.done}
-        onConfirm={() => adminCall('/api/admin/system/channel', {})}
+        onConfirm={async () => {
+          const answer = await adminCall('/api/admin/system/channel', {});
+          // this page goes over to the new name (the dialog's refresh brings it); the others keep the old
+          if (answer.ok) followChannel();
+          return answer;
+        }}
       />
     </>
   );

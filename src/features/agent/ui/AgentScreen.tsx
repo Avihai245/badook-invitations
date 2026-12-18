@@ -7,7 +7,7 @@ import { Button, Dialog, IconButton, cn, useMedia } from '@/components/app';
 import { wasSent } from '@/features/invitations/lib/guest-status';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
-import { AgentProvider, useAgent, type AgentEvent } from '../client/AgentProvider';
+import { AgentProvider, useAgent, type AgentEvent, type CanvasTab } from '../client/AgentProvider';
 import { AgentMark } from './AgentMark';
 import { Canvas } from './Canvas';
 import { Composer, type ComposerHandle } from './Composer';
@@ -45,7 +45,8 @@ function useVisibleHeight(ref: React.RefObject<HTMLElement | null>) {
     const el = ref.current;
     if (!view || !el) return;
     const fit = () => {
-      el.style.height = `${view.height}px`;
+      // from where the screen starts (below the remote-support bar while staff act as the host)
+      el.style.height = `${view.height - (el.getBoundingClientRect().top + window.scrollY)}px`;
       // the browser may have scrolled the page to bring the field into view: the screen is the page
       if (window.scrollY) window.scrollTo(0, 0);
     };
@@ -60,6 +61,50 @@ function useVisibleHeight(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+/** Where the event is shown beside the chat (below it, it opens over the chat: the CSS's `lg`). */
+const WIDE = '(min-width: 1024px)';
+const CANVAS_TABS: readonly CanvasTab[] = ['invitation', 'guests', 'tables'];
+
+/**
+ * Below WIDE the event opens over the chat like a screen of its own, and the phone's Back closes it
+ * (and does not leave the agent): opening it adds a step to the browser's history, closing it by its
+ * button takes that step back, and coming back to that step from a screen it led to opens it again, on
+ * the tab it showed.
+ */
+function useBackClosesCanvas(
+  /** the screen has an event (and so a canvas) */
+  on: boolean,
+  { canvasOpen: open, tab, showCanvas: show, closeCanvas: close }: ReturnType<typeof useAgent>,
+) {
+  const pushed = useRef(false);
+  useEffect(() => {
+    if (on && open && !window.matchMedia(WIDE).matches) {
+      // (the same address: the step is only this screen's; Next.js keeps its own state in it as well)
+      if (!pushed.current) window.history.pushState({ agentCanvas: tab }, '');
+      else window.history.replaceState({ ...window.history.state, agentCanvas: tab }, '');
+      pushed.current = true;
+    } else if (!open && pushed.current) {
+      // closed by its button: the step goes (the Back that this sets off finds it closed)
+      pushed.current = false;
+      window.history.back();
+    }
+  }, [on, open, tab]);
+  useEffect(() => {
+    const kept: unknown = window.history.state?.agentCanvas;
+    if (on && CANVAS_TABS.includes(kept as CanvasTab) && !window.matchMedia(WIDE).matches) {
+      pushed.current = true;
+      show(kept as CanvasTab);
+    }
+    const onPop = () => {
+      if (!pushed.current) return;
+      pushed.current = false;
+      close();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [on, show, close]);
+}
+
 function Screen({ persist }: { persist: boolean }) {
   const agent = useAgent();
   const { t } = useUi();
@@ -67,11 +112,12 @@ function Screen({ persist }: { persist: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
   // (the split itself is CSS: a phone never draws the wide layout, not even before this is known)
-  const wide = useMedia('(min-width: 1024px)', false);
+  const wide = useMedia(WIDE, false);
   const [hint, setHint] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const ev = agent.event;
   useVisibleHeight(root);
+  useBackClosesCanvas(!!ev, agent);
 
   // the first chips: what fits where the event stands
   const guests = ev && Array.isArray(ev.guests) ? ev.guests : null;
@@ -165,13 +211,14 @@ function Screen({ persist }: { persist: boolean }) {
           <IconButton
             label={A.top.newChat}
             tooltip
+            className="pointer-coarse:size-11"
             onClick={() => setConfirmNew(true)}
             data-testid="agent-new-chat"
           >
             <MessageSquarePlus />
           </IconButton>
         ) : null}
-        <IconButton label={A.top.help} tooltip onClick={() => openHelp()}>
+        <IconButton label={A.top.help} tooltip className="pointer-coarse:size-11" onClick={() => openHelp()}>
           <CircleHelp />
         </IconButton>
       </header>
@@ -210,7 +257,7 @@ function Screen({ persist }: { persist: boolean }) {
           ) : (
             <Thread onChip={onChip} />
           )}
-          <Composer ref={composer} hint={hint} />
+          <Composer ref={composer} hint={hint} onSent={() => setHint(null)} />
         </main>
         {ev ? (
           <div

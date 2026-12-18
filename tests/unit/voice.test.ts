@@ -19,7 +19,8 @@ vi.mock('server-only', () => ({}));
 const { voiceHash, ssml, synthesize, speechConfigured } = await import('@/features/voice/server/speech');
 const { voiceItems, queueVoice, processVoice, pageTracks, voicePath } =
   await import('@/features/voice/server/voice');
-const { getVoice } = await import('@/features/voice/server/host-api');
+const { getVoice, withChanges } = await import('@/features/voice/server/host-api');
+const { languageState } = await import('@/features/voice/ui/VoiceCard');
 
 const OPTIONS = {
   brand: 'Badook',
@@ -318,5 +319,69 @@ describe('the guest’s page and the host’s view', () => {
       (await getVoice('someone-else', INV, { featureInput: async () => input(), state, configured: true }))
         .status,
     ).toBe(404);
+  });
+});
+
+describe('the host’s card after an edit (M38)', () => {
+  const hashes = (d: InvitationDocument) =>
+    Object.fromEntries(voiceItems(d, template(d), OPTIONS).map((i) => [i.locale, i.hash]));
+  const published = doc();
+  const stored = hashes(published);
+  const ready = [
+    { locale: 'he', status: 'ready' as const, ready: true, updatedAt: '2026-09-26T10:00:00Z' },
+    { locale: 'en', status: 'ready' as const, ready: true, updatedAt: '2026-09-26T10:00:00Z' },
+  ];
+
+  it('only the language whose words changed is read again at the next publish', async () => {
+    const draft = doc();
+    const hero = draft.sections.find((x) => x.type === 'hero');
+    if (hero?.type !== 'hero') throw new Error('no hero');
+    hero.data.eyebrow = { ...hero.data.eyebrow, he: 'מתחתנים!' };
+    const res = await getVoice(OWNER, INV, {
+      featureInput: async () => ({
+        plan: 'pro' as const,
+        admin: false,
+        overrides: NO_OVERRIDES,
+        available: new Set(FEATURES),
+        ownerId: OWNER,
+      }),
+      state: async () => ready,
+      configured: true,
+      hashes: async () => ({ stored, draft: hashes(draft) }),
+    });
+    const languages = (res.body as { languages: { locale: string; changes?: boolean }[] }).languages;
+    expect(languages.map((l) => [l.locale, l.changes])).toEqual([
+      ['he', true],
+      ['en', false],
+    ]);
+  });
+
+  it('a change that isn’t in the words (the fonts, a section switched off) reads nothing again', () => {
+    const draft = doc();
+    draft.theme = { ...draft.theme, fontPairId: `${draft.theme.fontPairId}-other` };
+    const countdown = draft.sections.find((x) => x.type === 'countdown');
+    if (countdown) countdown.enabled = !countdown.enabled;
+    expect(withChanges(ready, { stored, draft: hashes(draft) }).map((l) => l.changes)).toEqual([
+      false,
+      false,
+    ]);
+    // not known: as before
+    expect(withChanges(ready, null)).toEqual(ready);
+  });
+
+  it('the card says "updated at the next publish" only of a language whose words changed', () => {
+    const on = { published: true, configured: true, unpublishedChanges: true };
+    const he = { locale: 'he', status: 'ready' as const, ready: true, changes: true };
+    const en = { ...he, locale: 'en', changes: false };
+    expect(languageState(he, on)).toBe('readyChanges');
+    expect(languageState(en, on)).toBe('ready');
+    // a server that doesn't say: every language while there are unpublished changes, as before
+    expect(languageState({ ...he, changes: undefined }, on)).toBe('readyChanges');
+    expect(languageState(he, { ...on, unpublishedChanges: false })).toBe('ready');
+    expect(languageState(undefined, on)).toBe('changes');
+    expect(languageState(he, { ...on, published: false })).toBe('unpublished');
+    expect(languageState(he, { ...on, configured: false })).toBe('device');
+    expect(languageState({ ...he, ready: false, status: 'failed' }, on)).toBe('failed');
+    expect(languageState({ ...he, ready: false, status: 'processing' }, on)).toBe('pending');
   });
 });

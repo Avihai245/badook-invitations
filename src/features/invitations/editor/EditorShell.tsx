@@ -1,10 +1,9 @@
 'use client';
 
-import { CloudOff, Eye, Palette, PenLine, Send, X } from 'lucide-react';
+import { CloudOff, Eye, Palette, PenLine, Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dialog, IconButton, cn, useDir, useMedia, useToast } from '@/components/app';
+import { Button, Dialog, TOAST_BOTTOM, cn, useMedia, useToast } from '@/components/app';
 import { ReviewDrawer } from '@/features/review/ui/host/ReviewDrawer';
 import { useReview } from '@/features/review/ui/host/ReviewProvider';
 import { useUi } from '@/lib/i18n/client';
@@ -17,10 +16,12 @@ import { AssistDialog } from './AssistDialog';
 import { Canvas, type Device } from './Canvas';
 import { OPEN_ASSIST_EVENT, OPEN_PUBLISH_EVENT } from './events';
 import { PreviewControlsProvider } from './fields/fields';
+import { EDITOR_FORM_ID } from './form-focus';
 import { FormPanel } from './FormPanel';
 import { usePreviewChannel } from './preview/usePreviewChannel';
 import { PublishDialog } from './PublishDialog';
 import { Rail } from './Rail';
+import { SectionsSheet } from './SectionsSheet';
 import { useEditor } from './state/EditorProvider';
 import { FlushContext } from './state/flush';
 import { useAutosave } from './state/useAutosave';
@@ -100,22 +101,38 @@ export function EditorShell({
   // Below 1024px the form and the preview take turns (and the rail lives in the bottom sheet).
   const desktop = useMedia('(min-width: 1024px)', true);
   const [mobileView, setMobileView] = useState<MobileView>('edit');
+  // While the tab bar shows (below 1024px), toasts sit above it: a failed save's stays until the save
+  // goes through, and would cover the tabs all that time.
+  useEffect(() => {
+    if (desktop) return;
+    const root = document.documentElement;
+    root.style.setProperty(TOAST_BOTTOM, TAB_BAR_HEIGHT);
+    return () => {
+      root.style.removeProperty(TOAST_BOTTOM);
+    };
+  }, [desktop]);
+  // The drawers (versions, comments) open from the top bar, not from a trigger of their own: closing
+  // one gives the focus back to the button it came from (a pin's: the preview it was in).
+  const drawerOpener = useRef<HTMLElement | null>(null);
   const channel = usePreviewChannel(frame, {
     doc,
     locale,
     cinematic: editor.features.cinematic ?? true,
     // the family's comments as numbered pins; a click on one opens it in the comments drawer
     pins: review?.previewPins ?? null,
-    onPin: (id) => review?.openDrawer(id),
+    onPin: (id) => {
+      drawerOpener.current = frame.current;
+      review?.openDrawer(id);
+    },
     paused: !desktop && mobileView !== 'preview',
-    onSelect: (path, trying) => {
+    onSelect: (path, trying, caret) => {
       const m = /^sections\.(\d+)/.exec(path);
       const section = m ? doc.sections[Number(m[1])] : undefined;
       if (section) {
         fromFrame.current = true;
         // trying the page (a reply-form choice, a field): its section is the one in hand, and no
         // field of the editor's form takes the keyboard from the one being typed in
-        select({ kind: 'section', id: section.id }, trying ? undefined : path);
+        select({ kind: 'section', id: section.id }, trying ? undefined : path, caret);
       }
       // a phone shows one of the two: it stays on the page while the host is trying it
       if (!trying) setMobileView('edit');
@@ -125,10 +142,19 @@ export function EditorShell({
   const controls = useMemo(
     () => ({
       highlight,
-      replay,
+      // the opening, played again; on a phone the editor shows the preview for it, as for a section
+      replay: () => {
+        // (the opening plays from the top: not the section chosen while the preview was hidden)
+        revealLater.current = false;
+        setMobileView('preview');
+        replay();
+      },
       // a section's motion, played in the phone; on a phone the editor shows the preview for it
       play: (path: string, ms: number, options?: { show?: boolean }) => {
-        if (options?.show !== false) setMobileView('preview');
+        if (options?.show !== false) {
+          revealLater.current = false;
+          setMobileView('preview');
+        }
         playSection(path, ms);
       },
     }),
@@ -136,7 +162,11 @@ export function EditorShell({
   );
 
   // Selecting a section scrolls the preview to it (not when the frame itself asked for it: it's in view).
+  // A phone on the form has the preview hidden, where nothing scrolls: the section chosen (or just
+  // added) there is shown when the host switches to the preview.
   const fromFrame = useRef(false);
+  const revealLater = useRef(false);
+  const previewShown = desktop || mobileView === 'preview';
   const selectedIndex =
     editor.selection.kind === 'section'
       ? doc.sections.findIndex((s) => s.id === (editor.selection as { id: string }).id)
@@ -144,11 +174,19 @@ export function EditorShell({
   useEffect(() => {
     if (fromFrame.current) {
       fromFrame.current = false;
+      revealLater.current = false;
       return;
     }
-    if (selectedIndex >= 0) channel.reveal(`sections.${selectedIndex}`);
+    revealLater.current = !previewShown && selectedIndex >= 0;
+    if (previewShown && selectedIndex >= 0) channel.reveal(`sections.${selectedIndex}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on selection changes only
   }, [editor.selection]);
+  useEffect(() => {
+    if (!previewShown || !revealLater.current) return;
+    revealLater.current = false;
+    if (selectedIndex >= 0) channel.reveal(`sections.${selectedIndex}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the preview comes into view
+  }, [previewShown]);
 
   const [device, setDevice] = useState<Device>('mobile');
   const [sheet, setSheet] = useState(false);
@@ -217,7 +255,9 @@ export function EditorShell({
     if (url.searchParams.get('publish') !== '1') return;
     setPublishing(true);
     url.searchParams.delete('publish');
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    // null, not window.history.state: Next's patched history takes its own state for an internal call and
+    // keeps the old address, so a refresh would bring ?publish=1 back and the window with it (dfcdd24)
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
   // Undo/redo from the keyboard (the document history, also inside text fields).
@@ -281,14 +321,31 @@ export function EditorShell({
       <PreviewControlsProvider value={controls}>
         {designFonts ? <style dangerouslySetInnerHTML={{ __html: designFonts }} /> : null}
         <div className="flex h-dvh flex-col bg-canvas">
+          {/* the keyboard's way past the top bar and the rail, straight to the form (its main landmark) */}
+          <a
+            href={`#${EDITOR_FORM_ID}`}
+            className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-3 focus:z-50 focus:rounded-btn focus:bg-surface focus:px-3 focus:py-2 focus:shadow-md"
+          >
+            {t.shell.skipToContent}
+          </a>
           <Topbar
             status={autosave.status}
             device={device}
             onDevice={setDevice}
             onPublish={() => setPublishing(true)}
-            onVersions={() => setVersions(true)}
+            onVersions={(opener) => {
+              drawerOpener.current = opener;
+              setVersions(true);
+            }}
             onPreview={openPreview}
-            onComments={review?.access ? () => review.openDrawer() : undefined}
+            onComments={
+              review?.access
+                ? (opener) => {
+                    drawerOpener.current = opener;
+                    review.openDrawer();
+                  }
+                : undefined
+            }
           />
           {canAssist && !desktop ? (
             // a phone: over the form and the page alike (a wide screen has it at the top of the form)
@@ -329,6 +386,7 @@ export function EditorShell({
 
           <MobileTabs
             view={mobileView}
+            changes={meta.status === 'published' && meta.unpublishedChanges}
             onEdit={() => {
               setMobileView('edit');
               setRailTab('sections');
@@ -353,6 +411,8 @@ export function EditorShell({
           {publishing ? (
             <PublishDialog
               onClose={() => setPublishing(false)}
+              // a row of its list goes to the field: a phone on the preview shows the form for it
+              onJump={() => setMobileView('edit')}
               flush={autosave.flush}
               onPublished={autosave.touched}
             />
@@ -368,6 +428,7 @@ export function EditorShell({
           {versions ? (
             <VersionsDrawer
               onClose={() => setVersions(false)}
+              returnFocus={drawerOpener}
               flush={autosave.flush}
               onRestored={(draft, updatedAt) => {
                 autosave.rebase(draft, updatedAt);
@@ -377,6 +438,7 @@ export function EditorShell({
           ) : null}
           {review?.drawer ? (
             <ReviewDrawer
+              returnFocus={drawerOpener}
               onShow={(comment) => {
                 // its section in the form, the preview scrolled to its pin (on a phone: the preview)
                 review.closeDrawer();
@@ -418,15 +480,24 @@ export function EditorShell({
 /** Marks "the next document is the one the approved changes made" (EditorShell's `assisted`). */
 const PENDING = {} as InvitationDocument;
 
-/** Below 1024px: [עריכה | תצוגה | עיצוב | פרסום] (§9B.3-D). */
+/** The phone's tab bar (MobileTabs, `h-14`): what the toasts keep clear of while it shows. */
+const TAB_BAR_HEIGHT = '3.5rem';
+
+/**
+ * Below 1024px: [עריכה | תצוגה | עיצוב | פרסום] (§9B.3-D). A live invitation with changes since its
+ * publish: "פרסום השינויים", with a dot — a phone's only sign of them (the top bar has no room for its
+ * badge there).
+ */
 function MobileTabs({
   view,
+  changes,
   onEdit,
   onPreview,
   onDesign,
   onPublish,
 }: {
   view: MobileView;
+  changes: boolean;
   onEdit: () => void;
   onPreview: () => void;
   onDesign: () => void;
@@ -434,17 +505,26 @@ function MobileTabs({
 }) {
   const { t } = useUi();
   const m = t.editor.mobileTabs;
-  const item = (label: string, Icon: typeof Eye, onClick: () => void, current = false) => (
+  const item = (label: string, Icon: typeof Eye, onClick: () => void, current = false, dot = false) => (
     <button
       type="button"
       onClick={onClick}
       aria-current={current || undefined}
       className={cn(
-        'flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+        'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-semibold',
         current ? 'text-ink' : 'text-muted',
       )}
     >
-      <Icon aria-hidden size={20} strokeWidth={1.75} className={Icon === Send ? 'icon-dir' : undefined} />
+      <span className="relative flex">
+        <Icon aria-hidden size={20} strokeWidth={1.75} className={Icon === Send ? 'icon-dir' : undefined} />
+        {dot ? (
+          <span
+            aria-hidden
+            data-testid="unpublished-dot"
+            className="absolute -end-1 -top-0.5 size-2 rounded-full bg-warning ring-2 ring-surface"
+          />
+        ) : null}
+      </span>
       {label}
     </button>
   );
@@ -456,51 +536,7 @@ function MobileTabs({
       {item(m.edit, PenLine, onEdit, view === 'edit')}
       {item(m.preview, Eye, onPreview, view === 'preview')}
       {item(m.design, Palette, onDesign)}
-      {item(m.publish, Send, onPublish)}
+      {item(changes ? t.editor.publishChanges : m.publish, Send, onPublish, false, changes)}
     </nav>
-  );
-}
-
-/** The rail as a bottom sheet on small screens. */
-function SectionsSheet({
-  open,
-  onOpenChange,
-  onNavigate,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onNavigate: () => void;
-}) {
-  const { t } = useUi();
-  const dir = useDir();
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDialog.Portal>
-        {/* The sheet is inside the overlay, as in components/app/Dialog: the overlay is what locks the
-            page's scroll, and only what is under it in the React tree — the "add section" list and the
-            help bubbles, which open in portals — may still be scrolled by touch. */}
-        <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden">
-          <RadixDialog.Content
-            dir={dir}
-            className="fixed inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none"
-          >
-            <div className="flex items-center justify-between border-b border-line px-4 py-2">
-              <RadixDialog.Title className="text-[15px] font-bold">
-                {t.editor.sectionsSheet}
-              </RadixDialog.Title>
-              <RadixDialog.Close asChild>
-                <IconButton label={t.common.close}>
-                  <X />
-                </IconButton>
-              </RadixDialog.Close>
-            </div>
-            <RadixDialog.Description className="sr-only">{t.editor.rail.label}</RadixDialog.Description>
-            <div className="flex min-h-0 flex-1 flex-col [&_aside]:min-h-0 [&_aside]:flex-1">
-              <Rail onNavigate={onNavigate} />
-            </div>
-          </RadixDialog.Content>
-        </RadixDialog.Overlay>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
   );
 }

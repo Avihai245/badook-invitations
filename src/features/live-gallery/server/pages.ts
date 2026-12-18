@@ -17,6 +17,7 @@ import { legalStatus } from '@/features/legal/context';
 import { GALLERY_RULES_VERSION } from '@/features/legal/versions';
 import { serverEnv } from '@/lib/env';
 import { GALLERY } from '../config';
+import { offByHosts } from '../state';
 import type { EventInfo, FeedResponse, FeedItem, GalleryState, HostItem, RealtimeInfo } from '../types';
 import { galleryDb, type TokenLookup } from './db';
 import { guestDeps, hostGalleryDeps } from './deps';
@@ -59,6 +60,11 @@ export interface GuestPageData {
   slug: string;
   event: EventInfo & { titles: Partial<Record<UiLocale, string>> };
   state: GalleryState;
+  /**
+   * Off because the hosts turned it off (state.ts offByHosts) — not because the event can't use it
+   * now (its plan): the page names the hosts only then. Absent: not known (a neutral text).
+   */
+  offByHosts?: boolean;
   mode: 'instant' | 'approval';
   opensAt: string | null;
   closesAt: string | null;
@@ -101,6 +107,7 @@ export async function guestPage(token: string): Promise<GuestPageData | null> {
     slug: r.lookup.invitation.slug,
     event: eventInfo(r.lookup.invitation),
     state: r.state,
+    offByHosts: offByHosts(r.state, r.features.has('live_gallery')),
     mode: g.mode,
     opensAt: g.opensAt,
     closesAt: g.closesAt,

@@ -44,6 +44,14 @@ export const coreEn: typeof coreHe = {
     polling: 'Updates every minute',
     pollingHelp:
       'The live connection isn’t available right now, so the screen checks for changes every minute.',
+    stale: 'Not updating',
+    staleHelp:
+      'The live channel has a new name, so this page no longer updates by itself. Reload it to get live updates again.',
+  },
+  notFound: {
+    title: 'This page isn’t in the console',
+    body: 'The link may be old, or what it led to is gone.',
+    back: 'To the overview',
   },
   denied:
     'You don’t have access to that area. An owner or an admin can change your role in "Staff & permissions".',
@@ -87,6 +95,11 @@ export const coreEn: typeof coreHe = {
     reasonHelp: 'Required, 3 to 200 characters. Kept in the audit log with your name.',
     reasonPlaceholder: 'e.g. compensation for a sending problem',
     page: 'Page {page} of {pages}',
+    pastEnd: {
+      title: 'There’s no page {page}',
+      body: { one: 'The list has 1 page now.', other: 'The list has {count} pages now.' },
+      toLast: 'Go to the last page',
+    },
     results: { one: 'One result', other: '{count} results' },
     noResults: 'Nothing found. Try another search or remove a filter.',
     clearFilters: 'Clear filters',
@@ -97,5 +110,8 @@ export const coreEn: typeof coreHe = {
     noPermission: 'Your role doesn’t have permission for this.',
     never: 'Never',
     cancelHelp: 'Closes without changing anything',
+    actionsHelpLabel: 'What the actions here do',
+    actionsHelpTitle: 'What each action does',
+    offNow: 'Off now: {why}',
   },
 };

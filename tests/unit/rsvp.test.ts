@@ -201,7 +201,39 @@ describe('RSVP endpoint rules', () => {
       yes({ adults: [adult({ phone: '0501234567', dietary: ['vegan'] as never[] })] }),
       deps(off),
     );
-    expect(notOffered.body.ok).toBe(false);
+    expect(notOffered.body).toMatchObject({ ok: false, fieldErrors: { 'a0.dietary': expect.any(String) } });
+  });
+
+  it('an invitation that no longer asks about dietary needs ignores them (nothing kept), as it does an email', async () => {
+    // the guest answered while the question was on; the hosts turned it off; an edit sends the old chips
+    const noDiet = invitation((doc) =>
+      doc.sections.forEach((s) => s.type === 'rsvp' && (s.data.dietary.enabled = false)),
+    );
+    const d = deps(noDiet);
+    const r = await call(
+      yes({
+        adults: [adult({ phone: '0501234567', dietary: ['nut_allergy'] as never[], dietaryNotes: null })],
+        children: [{ fullName: 'Noam', age: 6, dietary: ['vegan', 'none'], dietaryNotes: 'x' }],
+      }),
+      d,
+    );
+    expect(r.body.ok).toBe(true);
+    const { attendees } = d.submit.mock.calls[0]![0];
+    expect(attendees.map((a) => [a.dietary, a.dietary_notes])).toEqual([
+      [[], null],
+      [[], null],
+    ]);
+  });
+
+  it('children are still refused once the hosts stop asking: they count, so they are never dropped quietly', async () => {
+    const noKids = invitation((doc) =>
+      doc.sections.forEach((s) => s.type === 'rsvp' && (s.data.askChildren = false)),
+    );
+    const kids = await call(
+      yes({ children: [{ fullName: 'Noam', age: 6, dietary: [], dietaryNotes: null }] }),
+      deps(noKids),
+    );
+    expect(kids.body).toMatchObject({ ok: false, fieldErrors: { children: expect.any(String) } });
   });
 
   it('contact rules: required phone, formats, counts within the section limits (localized messages)', async () => {

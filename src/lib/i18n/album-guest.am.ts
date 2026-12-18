@@ -10,7 +10,11 @@ export const albumGuestAm: AlbumGuestDict = {
     title: 'ይህ ሊንክ አይሠራም',
     body: 'አዘጋጆቹ በአዲስ ሊንክ ቀይረውት ሊሆን ይችላል። የአሁኑን ሊንክ ይጠይቋቸው።',
   },
-  off: { title: 'አልበሙ ተዘግቷል', body: 'አዘጋጆቹ አልበሙን ዘግተውታል።' },
+  off: {
+    title: 'አልበሙ ተዘግቷል',
+    body: 'አዘጋጆቹ አልበሙን ዘግተውታል።',
+    inactive: 'የዝግጅቱ አልበም አሁን ንቁ አይደለም።',
+  },
   soon: {
     title: 'አልበሙ ሊዘጋጅ ጥቂት ቀርቶታል',
     body: 'የዝግጅቱ ጊዜያት ሁሉ በአንድ አልበም እየተደራጁ ነው። በ{date} ይከፈታል።',
@@ -47,7 +51,7 @@ export const albumGuestAm: AlbumGuestDict = {
     close: 'ዝጋ',
     next: 'ቀጣይ',
     previous: 'ቀዳሚ',
-    position: '{n} ከ{total}',
+    position: '{i} ከ{n}',
   },
   downloadOne: 'አውርድ',
   share: 'አልበሙን አጋራ',

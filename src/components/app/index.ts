@@ -33,7 +33,10 @@ export {
   HintProvider,
   InfoTip,
   isDisabledElement,
+  ModalScope,
+  useModalScope,
   type AreaHelpItem,
+  type ModalScopeValue,
 } from './Hint';
 export { IconButton, type IconButtonProps } from './IconButton';
 export {
@@ -57,6 +60,7 @@ export { StatusPage } from './StatusPage';
 export { Switch, type SwitchProps } from './Switch';
 export { Tabs, TabsPanel, type TabsItem, type TabsPanelProps, type TabsProps } from './Tabs';
 export {
+  TOAST_BOTTOM,
   ToastProvider,
   useToast,
   type ToastApi,

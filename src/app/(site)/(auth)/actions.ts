@@ -9,12 +9,20 @@ import { legalStatus } from '@/features/legal/context';
 import type { AppDict } from '@/lib/i18n/app';
 import { requestBaseUrl } from '@/lib/request-url';
 import { ACT_AS_COOKIE } from '@/lib/supabase/act-as-token';
-import { loginPath, RESET_PATH } from '@/lib/supabase/auth-paths';
+import { loginPath, RESET_PATH, signedInTarget } from '@/lib/supabase/auth-paths';
 import { googleSignInEnabled } from '@/lib/supabase/providers';
 import { getActingAs, safeNext, sessionDb } from '@/lib/supabase/session';
 
 export type AuthErrorKey = keyof AppDict['auth']['errors'] | keyof AppDict['accountPage']['auth']['errors'];
-export type AuthState = { error?: AuthErrorKey; sent?: boolean; email?: string } | null;
+/** `email` and `name` go back into the form after an error: React clears a form once its action ran. */
+export type AuthState = {
+  error?: AuthErrorKey;
+  sent?: boolean;
+  /** the new password is saved (the form says so, then offers the way on) */
+  updated?: boolean;
+  email?: string;
+  name?: string;
+} | null;
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MIN_PASSWORD = 8;
@@ -58,7 +66,7 @@ export async function signIn(_prev: AuthState, form: FormData): Promise<AuthStat
   const db = await sessionDb();
   const { error } = await db.auth.signInWithPassword({ email, password: field(form, 'password') });
   if (error) return { error: errorKey(error), email };
-  redirect(safeNext(form.get('next')));
+  redirect(signedInTarget(safeNext(form.get('next'))));
 }
 
 /**
@@ -69,19 +77,20 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   const email = field(form, 'email').trim();
   const password = field(form, 'password');
   const name = field(form, 'name').trim().slice(0, 80);
-  const next = safeNext(form.get('next'));
-  if (!EMAIL_RE.test(email)) return { error: 'invalid_email', email };
-  if (password.length < MIN_PASSWORD) return { error: 'weak_password', email };
+  // a hand-made ?next=/login would land on the events under the sign-in page's address
+  const next = signedInTarget(safeNext(form.get('next')));
+  if (!EMAIL_RE.test(email)) return { error: 'invalid_email', email, name };
+  if (password.length < MIN_PASSWORD) return { error: 'weak_password', email, name };
   // version 2 of the legal documents: no account without the box ticked (the form checks it too)
   const legal = legalStatus().active;
-  if (legal && form.get('accept') !== 'yes') return { error: 'terms_required', email };
+  if (legal && form.get('accept') !== 'yes') return { error: 'terms_required', email, name };
   const db = await sessionDb();
   const { data, error } = await db.auth.signUp({
     email,
     password,
     options: { data: name ? { name } : {}, emailRedirectTo: await callbackUrl(next) },
   });
-  if (error) return { error: errorKey(error), email };
+  if (error) return { error: errorKey(error), email, name };
   // a new account: the admin console's numbers and feed
   nudgeAfter('user');
   // the evidence of the acceptance; an address that already has an account comes back with no
@@ -143,7 +152,7 @@ export async function updatePassword(_prev: AuthState, form: FormData): Promise<
   if (!data.user) return { error: 'session_missing' };
   const { error } = await db.auth.updateUser({ password });
   if (error) return { error: errorKey(error) };
-  redirect('/app/invitations');
+  return { updated: true };
 }
 
 /** Hashed one-time tokens (Supabase's are hex; nothing else is sent on). */
@@ -156,7 +165,7 @@ const TOKEN_HASH_RE = /^[A-Za-z0-9_-]{16,256}$/;
  */
 export async function continueWithLink(form: FormData): Promise<void> {
   const tokenHash = field(form, 'token_hash');
-  const next = safeNext(form.get('next'));
+  const next = signedInTarget(safeNext(form.get('next')));
   let target = loginPath({ error: 'link_expired', next });
   if (TOKEN_HASH_RE.test(tokenHash)) {
     try {

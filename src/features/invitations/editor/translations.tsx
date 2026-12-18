@@ -98,9 +98,10 @@ export function TranslationsProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState<Locale | null>(null);
   const [reviewing, setReviewing] = useState<Locale | null>(null);
   const several = doc.locales.length > 1;
-  const localesKey = doc.locales.join(',');
 
-  // read once the invitation has another language (and again when its languages change)
+  // read once the invitation has another language. Not again on every change to its languages: the
+  // rows are checked against the document as it is now, so a language removed and brought back with ↶
+  // finds its rows as they were.
   useEffect(() => {
     if (!several) return;
     let live = true;
@@ -111,7 +112,7 @@ export function TranslationsProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false;
     };
-  }, [meta.id, several, localesKey]);
+  }, [meta.id, several]);
 
   const rows = useMemo(() => state?.rows ?? [], [state]);
   const pending = useCallback(

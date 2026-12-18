@@ -28,7 +28,7 @@ import {
 } from '../invitations/editor/presentation';
 import { insertAt, uniqueId } from '../invitations/editor/paths';
 import { findFontPair } from '../invitations/fonts/library';
-import { graphemes, visibleGlyphCount } from '../invitations/lib/text';
+import { graphemes, monogramCap, visibleGlyphCount } from '../invitations/lib/text';
 import type { TemplateEntry } from '../invitations/templates/registry';
 import { resolveEventDefaults, v2Section } from '../invitations/templates/seed-document';
 import { ART_DIRECTION } from './config';
@@ -108,7 +108,7 @@ export function rethemeDocument(
         ? seal
         : (t.cover.sealColors[0] ?? null)
       : null,
-    monogram: fitMonogram(doc.cover.monogram, t.cover.overlay.text.maxGlyphs),
+    monogram: fitMonogram(doc.cover.monogram, monogramCap(t.cover.overlay.text.maxGlyphs)),
     hint:
       doc.cover.hint && seededHints(from.defaults).some((h) => sameText(doc.cover.hint, h, locales))
         ? pick(toCopy.coverHint, locales)

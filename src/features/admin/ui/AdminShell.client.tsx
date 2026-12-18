@@ -153,11 +153,22 @@ function SidebarFooter() {
   );
 }
 
-/** "Live" / "connecting" / "updates every minute" — whether the screen follows the system by itself. */
+/**
+ * "Live" / "connecting" / "updates every minute" / "not updating" (the channel got a new name since
+ * the page opened) — whether the screen follows the system by itself.
+ */
 export function LiveBadge({ className }: { className?: string }) {
   const { t, live } = useAdminUi();
-  const label = live === 'live' ? t.live.live : live === 'connecting' ? t.live.connecting : t.live.polling;
-  const help = live === 'polling' ? t.live.pollingHelp : t.live.liveHelp;
+  const label =
+    live === 'live'
+      ? t.live.live
+      : live === 'connecting'
+        ? t.live.connecting
+        : live === 'stale'
+          ? t.live.stale
+          : t.live.polling;
+  const help =
+    live === 'polling' ? t.live.pollingHelp : live === 'stale' ? t.live.staleHelp : t.live.liveHelp;
   return (
     <Hint text={help}>
       <span
@@ -168,7 +179,9 @@ export function LiveBadge({ className }: { className?: string }) {
           'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium',
           live === 'live'
             ? 'border-success/30 bg-success-bg text-success'
-            : 'border-line bg-subtle text-muted',
+            : live === 'stale'
+              ? 'border-warning-line bg-warning-bg text-warning'
+              : 'border-line bg-subtle text-muted',
           className,
         )}
       >
@@ -178,7 +191,7 @@ export function LiveBadge({ className }: { className?: string }) {
             'size-2 rounded-full',
             live === 'live'
               ? 'bg-success motion-safe:animate-pulse'
-              : live === 'connecting'
+              : live === 'connecting' || live === 'stale'
                 ? 'bg-warning'
                 : 'bg-faint',
           )}

@@ -3,10 +3,16 @@
 import { BookOpen } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/app';
+import { navigate } from '@/components/app/NavEffects.client';
 import { useUi } from '@/lib/i18n/client';
 import { openSupport } from '@/features/support/open';
 import { GuideArticleView, GuideIndex, articleBySlug } from './GuideView';
 import { TourVideo } from '@/features/site/DemoVideo.client';
+
+/** A guide screen's move: the top bar shows at once, as for a link (a server-rendered screen can take a moment). */
+function go(router: ReturnType<typeof useRouter>, href: string) {
+  navigate(router, href);
+}
 
 /** /app/guide — the written guide as a page: its search, the stages' articles and the FAQ. */
 export function GuidePage() {
@@ -26,7 +32,7 @@ export function GuidePage() {
       />
       <TourVideo className="mt-6" />
       <div className="mt-6">
-        <GuideIndex onOpen={(slug) => router.push(`/app/guide/${slug}`)} onAsk={(q) => openSupport(q)} />
+        <GuideIndex onOpen={(slug) => go(router, `/app/guide/${slug}`)} onAsk={(q) => openSupport(q)} />
       </div>
     </div>
   );
@@ -41,8 +47,8 @@ export function GuideArticlePage({ slug }: { slug: string }) {
     <div className="mx-auto max-w-[760px] px-4 pt-6 pb-16 sm:px-6">
       <GuideArticleView
         article={article}
-        onOpen={(next) => router.push(`/app/guide/${next}`)}
-        onBack={() => router.push('/app/guide')}
+        onOpen={(next) => go(router, `/app/guide/${next}`)}
+        onBack={() => go(router, '/app/guide')}
       />
     </div>
   );

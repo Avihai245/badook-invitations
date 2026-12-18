@@ -88,7 +88,7 @@ export const insightsHe = {
     title: 'קישורים אישיים',
     body: 'מוזמנים שפתחו את הקישור האישי שלהם (מרשימת המוזמנים).',
     opened: '{opened} מתוך {guests} פתחו',
-    opens: '{n} פתיחות בסך הכל',
+    opens: { one: 'פתיחה אחת בסך הכל', other: '{n} פתיחות בסך הכל' },
     none: 'עוד אין מוזמנים ברשימה.',
     cta: 'לרשימת המוזמנים',
   },
@@ -102,7 +102,9 @@ export const insightsHe = {
   },
   replies: {
     title: 'כל אישורי ההגעה',
-    body: '{total} תשובות, {attending} מגיעים — כולל תשובות שלא דרך הדף (למשל שהקלדתם בעצמכם).',
+    body: '{total}, {attending} — כולל תשובות שלא דרך הדף (למשל שהקלדתם בעצמכם).',
+    total: { one: 'תשובה אחת', other: '{n} תשובות' },
+    attending: { one: 'מגיע אחד', other: '{n} מגיעים' },
     cta: 'לאישורי ההגעה',
   },
   empty: {

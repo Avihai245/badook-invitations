@@ -13,6 +13,7 @@ export const galleryGuestEs: GalleryGuestDict = {
   off: {
     title: 'La galería está cerrada',
     body: 'Los anfitriones han cerrado la galería de la celebración.',
+    inactive: 'La galería de la celebración no está activa en este momento.',
   },
   scheduled: 'La galería se abre para subir fotos el {date}. Mientras tanto, puedes echar un vistazo.',
   paused:
@@ -52,6 +53,7 @@ export const galleryGuestEs: GalleryGuestDict = {
     offline:
       'No hay conexión a internet. Todo está guardado en el móvil y la subida seguirá sola cuando vuelva la conexión.',
     retrying: 'Conexión débil: lo intentamos de nuevo…',
+    rate: 'Hay muchas subidas en este momento. Seguirá sola en unos minutos.',
     passive: 'La subida continúa en otra ventana de este navegador.',
     paused:
       'Los anfitriones han pausado la subida. Tus archivos esperan en la cola y se subirán al reanudarse.',

@@ -67,7 +67,7 @@ export const planningBudgetEn: PlanningBudgetDict = {
   },
   intro: {
     title: 'How the budget works — in three steps',
-    plan: 'What you planned: we already split the budget into categories. Change any amount.',
+    plan: 'What you planned: each category gets a planned amount out of the budget. Set or change it any time.',
     close: 'What you closed: a quote or a vendor you booked — add it as an expense in its category.',
     pay: 'What you paid: deposits and payments, marked when paid. We’ll remind you before each one.',
   },
@@ -84,6 +84,8 @@ export const planningBudgetEn: PlanningBudgetDict = {
     nothing: 'Nothing closed yet',
     open: 'Open the category {name}',
     meter: '{name}: {percent} of the plan',
+    unplanned: 'No plan',
+    unplannedMeter: '{name}: spending with nothing planned',
   },
   upcoming: {
     title: 'Next payments',
@@ -213,7 +215,7 @@ export const planningBudgetEn: PlanningBudgetDict = {
       per_guest: 'Price per guest',
       per_table: 'Price per table',
     },
-    childPrice: 'Price per child (if different)',
+    childPrice: 'Price per child (blank: no cost for children)',
     follows: 'Counted from {numbers}',
     notFollowingGuests: 'The budget does not follow your guest list, so these are the numbers you typed.',
     notFollowingSeating: 'The number of tables is what you typed, not what the seating plan has.',

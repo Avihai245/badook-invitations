@@ -13,6 +13,7 @@ export const galleryGuestEn: GalleryGuestDict = {
   off: {
     title: 'The gallery is closed',
     body: 'The hosts have closed the event’s gallery.',
+    inactive: 'The event’s gallery isn’t active right now.',
   },
   scheduled: 'The gallery opens for uploads on {date}. Meanwhile you can look around.',
   paused: 'The hosts have paused uploads for a moment. What you pick is saved and goes up when they resume.',
@@ -46,6 +47,7 @@ export const galleryGuestEn: GalleryGuestDict = {
     preparing: { one: 'Preparing 1 file…', other: 'Preparing {n} files…' },
     offline: 'No internet connection. Everything is saved on your phone and uploading resumes by itself.',
     retrying: 'Weak connection — trying again…',
+    rate: 'Lots of uploads right now. It will go on by itself in a few minutes.',
     passive: 'Uploading continues in another window of this browser.',
     paused: 'The hosts paused uploads. Your files wait in line and go up when they resume.',
     closed: 'Uploads to the gallery have closed; what didn’t go up stays on your phone.',

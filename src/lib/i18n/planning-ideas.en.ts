@@ -172,7 +172,6 @@ export const planningIdeasEn: PlanningIdeasDict = {
     undoAlt: 'Undo the delete and put the idea back on the board',
     restored: 'Idea restored',
     saveFailed: 'The idea was not saved',
-    restoreFailed: 'We could not bring the idea back',
     deleteFailed: 'The idea was not deleted',
     tooMany: 'The board already has 500 ideas. Delete a few older ones.',
     tooLarge: 'The checklist is too long. Shorten some lines or split it in two.',

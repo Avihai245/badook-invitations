@@ -108,7 +108,7 @@ export function failureParts(
     reason,
     what: t.what[send.kind],
     when,
-    city: zoneCity(send.timeZone),
+    city: zoneCity(send.timeZone, locale),
     why: fmt(t.reasons[reason], {
       needed: String(result.needed ?? '?'),
       balance: String(result.balance ?? 0),

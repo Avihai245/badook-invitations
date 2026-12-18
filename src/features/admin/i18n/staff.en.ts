@@ -40,6 +40,8 @@ export const staffEn: typeof staffHe = {
   changeHelp: 'Changes the role, and so what they may do in the console.',
   remove: 'Remove',
   removeHelp: 'Takes them off the staff: they can’t open the console anymore.',
+  /** the ? card's line on a row's actions that are off (a phone has no tooltips) */
+  whyOff: 'When “Change role” and “Remove” are off on a row',
   why: {
     self: 'You can’t change your own role.',
     env: 'One of the platform’s owners: changed in the server’s settings.',
@@ -110,6 +112,8 @@ export const staffEn: typeof staffHe = {
     invalid_note: 'The note is too long.',
     invalid_reason: 'Write a reason of 3 to 200 characters.',
     not_found: 'The staff member wasn’t found.',
+    already_staff:
+      'This email is already on the staff. To change their role, use “Change role” on their row.',
     forbidden: 'Your role may not manage this role.',
   } as Record<string, string>,
 };

@@ -141,6 +141,62 @@ test('tasks: add with Enter, tick with Undo, hide, and the details drawer keeps 
   await expect(row).toBeVisible();
 });
 
+test('deleting a ready-made task: Undo brings it back with its template link; without Undo it goes when the toast does, or as the host leaves', async ({
+  page,
+}) => {
+  const host = await planned(page, 'plan-delete');
+  type Row = { id: string; title: string | null; tpl_key: string; offset_days: number | null };
+  const ready = await sql<Row>(
+    `select id, title, tpl_key, offset_days from plan_tasks
+     where invitation_id = $1 and tpl_key is not null and system_key is null and status = 'todo'
+       and not suggest_hide
+     order by sort limit 3`,
+    [host.id],
+  );
+  const stored = async (id: string) =>
+    (await sql<Row>(`select id, title, tpl_key, offset_days from plan_tasks where id = $1`, [id]))[0] ?? null;
+  await open(page, plan(host, '/tasks'));
+  await content(page);
+  // the plain list: no group is folded away
+  await page.getByRole('radio', { name: 'רשימה' }).click();
+  const row = (id: string) => page.locator(`[data-task="${id}"]`);
+  const remove = async (id: string) => {
+    await row(id).getByRole('button', { name: 'פעולות' }).click();
+    await page.getByRole('menuitem', { name: 'מחיקה' }).click();
+    await expect(row(id)).toHaveCount(0);
+  };
+
+  // a template's task (no title of its own): deleted, then Undo — back as it was, and still there after a reload
+  const [first, second, third] = ready;
+  expect(first!.title).toBeNull();
+  await remove(first!.id);
+  await expect(page.getByText('המשימה נמחקה').first()).toBeVisible();
+  await page.getByRole('button', { name: 'ביטול', exact: true }).click();
+  await expect(row(first!.id)).toBeVisible();
+  await expect(page.getByText('המשימה הוחזרה').first()).toBeVisible();
+  await page.waitForTimeout(7_000);
+  expect(await stored(first!.id)).toEqual(first);
+  await page.reload();
+  await hydrated(page);
+  await content(page);
+  await page.getByRole('radio', { name: 'רשימה' }).click();
+  await expect(row(first!.id)).toBeVisible();
+
+  // no Undo: the delete waits for the toast ("saving" meanwhile), then reaches the server
+  await remove(second!.id);
+  await expect(page.getByText('שומרים…')).toBeVisible();
+  expect(await stored(second!.id)).not.toBeNull();
+  await expect.poll(() => stored(second!.id), { timeout: 15_000 }).toBeNull();
+  await expect(page.getByText('כל השינויים נשמרו')).toBeVisible();
+
+  // leaving the screen before the toast is gone still deletes it
+  await remove(third!.id);
+  await navTo(page, 'budget');
+  await expect(navItem(page, 'budget')).toHaveAttribute('aria-current', 'page');
+  // sent as the tasks screen went away, not when its window would have run out
+  await expect.poll(() => stored(third!.id), { timeout: 3_000 }).toBeNull();
+});
+
 test('a system task ticks itself when the invitation is published, and its button goes to the place', async ({
   page,
 }) => {

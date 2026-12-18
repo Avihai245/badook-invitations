@@ -10,6 +10,7 @@ export const enCore: SiteDict = {
   common: {
     close: 'Close',
     explain: 'Explanation',
+    explainOf: 'Explanation: {name}',
     cancel: 'Cancel',
     save: 'Save',
     delete: 'Delete',
@@ -98,8 +99,9 @@ export const enCore: SiteDict = {
     },
   },
   demoVideo: {
-    label: 'Badook in 45 seconds',
-    watch: 'Watch with sound',
+    // the demo and the tour are in Hebrew (one video for both languages): said where they show
+    label: 'Badook in 45 seconds (in Hebrew)',
+    watch: 'Watch with sound (in Hebrew)',
     tour: {
       title: 'A full tour of the system',
       body: 'Everything Badook does, step by step — from a new event to the film after it (in Hebrew).',
@@ -134,6 +136,11 @@ export const enCore: SiteDict = {
     updateTitle: 'Choose a new password',
     updateSubtitle: 'Enter a new password for your account.',
     updatePassword: 'Save password',
+    passwordUpdatedTitle: 'Password updated',
+    passwordUpdated: 'From now on, sign in with the new password.',
+    toEvents: 'To my events',
+    toAccount: 'Back to the account',
+    newLink: 'Ask for a new link',
     checkEmailTitle: 'Check your inbox',
     checkEmail: 'We sent a confirmation link to {email}. Click it to get started.',
     google: 'Continue with Google',

@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { navigate } from '@/components/app/NavEffects.client';
 import * as Popover from '@radix-ui/react-popover';
+import { useRef } from 'react';
 import { Badge, Button, Hint, IconButton, Menu, Segmented, cn, useDir } from '@/components/app';
 import { HelpFor } from '@/features/invitations/app/HelpFor';
 import { useReview } from '@/features/review/ui/host/ReviewProvider';
@@ -50,10 +52,14 @@ export function Topbar({
   device: Device;
   onDevice: (d: Device) => void;
   onPublish: () => void;
-  onVersions: () => void;
+  /**
+   * `opener`: the button it came from (on a phone, the ⋯ menu's): the drawer gives the focus back to it
+   * when it closes
+   */
+  onVersions: (opener: HTMLElement | null) => void;
   onPreview: () => void;
   /** the family's review (features/review) — absent when the event doesn't have it */
-  onComments?: () => void;
+  onComments?: (opener: HTMLElement | null) => void;
 }) {
   const { doc, meta, locale, setLocale, undo, redo, canUndo, canRedo } = useEditor();
   const { t, locale: ui, plural } = useUi();
@@ -63,12 +69,15 @@ export function Topbar({
     ? `${t.studio.review.button}, ${plural(t.studio.review.railBadge, openComments)}`
     : t.studio.review.button;
   const e = t.editor;
-  const names =
-    hostsText(doc, doc.locales.includes(ui) ? ui : doc.defaultLocale) || t.eventTypes[doc.eventType];
+  const title = titleNames(doc, ui);
   const published = meta.status === 'published';
+  const stage = t.status[meta.status];
+  const stageShort = e.statusShort[meta.status];
+  // what the drawers opened from the ⋯ menu give the focus back to (its items are gone by then)
+  const more = useRef<HTMLButtonElement>(null);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3 max-sm:gap-2 max-sm:px-2">
       <Link
         href={`/app/invitations/${meta.id}`}
         aria-label={e.back}
@@ -78,16 +87,36 @@ export function Topbar({
         <ArrowLeft aria-hidden size={18} strokeWidth={1.75} className="icon-dir" />
       </Link>
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold">
+        {/* a phone: a closer, slimmer badge — the hosts' names keep their room ("נועה & איתי" at 360px) */}
+        <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold max-sm:gap-1">
           <h1 className="truncate">
-            <bdi>{names}</bdi>
-            <span className="max-sm:hidden">
-              {e.titleSeparator}
-              {t.eventTypes[doc.eventType]}
-            </span>
+            {title ? (
+              <>
+                <bdi lang={title.lang}>{title.names}</bdi>
+                <span className="max-sm:hidden">
+                  {e.titleSeparator}
+                  {t.eventTypes[doc.eventType]}
+                </span>
+              </>
+            ) : (
+              t.eventTypes[doc.eventType]
+            )}
           </h1>
-          <Badge variant={published ? 'live' : 'draft'}>
-            {published ? t.status.published : t.status.draft}
+          {/* an archived invitation says so (not "not published yet"): publishing brings it back. A
+              phone has a word for it, so the hosts' names keep their room; the narrowest, none (it is
+              still read out) — it would run over the buttons */}
+          <Badge
+            variant={published ? 'live' : meta.status === 'archived' ? 'neutral' : 'draft'}
+            className="max-[359px]:sr-only max-sm:px-1.5"
+          >
+            {stage === stageShort ? (
+              stage
+            ) : (
+              <>
+                <span className="max-sm:hidden">{stage}</span>
+                <span className="sm:hidden">{stageShort}</span>
+              </>
+            )}
           </Badge>
           {published && meta.unpublishedChanges ? (
             <Badge variant="warning" className="max-md:hidden">
@@ -156,7 +185,7 @@ export function Topbar({
           >
             <MessageCircleQuestion />
           </IconButton>
-          <IconButton label={e.versions} tooltip onClick={onVersions}>
+          <IconButton label={e.versions} tooltip onClick={(ev) => onVersions(ev.currentTarget)}>
             <History />
           </IconButton>
           {onComments ? (
@@ -165,7 +194,7 @@ export function Topbar({
                 variant="secondary"
                 size="sm"
                 icon={<MessageSquareText />}
-                onClick={onComments}
+                onClick={(ev) => onComments(ev.currentTarget)}
                 aria-label={commentsLabel}
                 data-testid="review-button"
               >
@@ -188,16 +217,22 @@ export function Topbar({
         <div className="md:hidden">
           <Menu
             trigger={
-              <IconButton label={e.moreActions}>
+              <IconButton ref={more} label={e.moreActions}>
                 <MoreHorizontal />
               </IconButton>
             }
             items={[
               { label: e.preview, icon: <Eye />, onSelect: onPreview },
               { label: e.redo, icon: <Redo2 className="icon-dir" />, onSelect: redo, disabled: !canRedo },
-              { label: e.versions, icon: <History />, onSelect: onVersions },
+              { label: e.versions, icon: <History />, onSelect: () => onVersions(more.current) },
               ...(onComments
-                ? [{ label: commentsLabel, icon: <MessageSquareText />, onSelect: onComments }]
+                ? [
+                    {
+                      label: commentsLabel,
+                      icon: <MessageSquareText />,
+                      onSelect: () => onComments(more.current),
+                    },
+                  ]
                 : []),
               { label: t.support.open, icon: <MessageCircleQuestion />, onSelect: () => openSupport() },
               { type: 'separator' as const },
@@ -205,7 +240,7 @@ export function Topbar({
               {
                 label: e.toGuests,
                 icon: <Users />,
-                onSelect: () => router.push(`/app/invitations/${meta.id}/guests`),
+                onSelect: () => navigate(router, `/app/invitations/${meta.id}/guests`),
               },
             ]}
           />
@@ -222,6 +257,19 @@ export function Topbar({
       </div>
     </header>
   );
+}
+
+/**
+ * The hosts' names for the editor's title: in the UI's language, else in the invitation's default
+ * language (a language just added has no names yet). null: no names yet, so the title is the event
+ * type alone.
+ */
+export function titleNames(doc: InvitationDocument, ui: Locale): { names: string; lang: Locale } | null {
+  for (const lang of doc.locales.includes(ui) ? [ui, doc.defaultLocale] : [doc.defaultLocale]) {
+    const names = hostsText(doc, lang);
+    if (names) return { names, lang };
+  }
+  return null;
 }
 
 /**
@@ -314,6 +362,15 @@ function SaveLine({ status }: { status: SaveStatus }) {
           : status === 'invalid'
             ? s.invalid
             : s.failed;
+  // the narrowest phones: a word or two that fit beside the names (the whole line is still read out)
+  const short =
+    status === 'saved'
+      ? s.short.saved
+      : busy
+        ? s.saving
+        : status === 'offline'
+          ? s.short.offline
+          : s.short.failed;
   const Icon =
     status === 'saved' ? Check : busy ? LoaderCircle : status === 'offline' ? CloudOff : CircleAlert;
   return (
@@ -328,7 +385,10 @@ function SaveLine({ status }: { status: SaveStatus }) {
         strokeWidth={1.75}
         className={cn('shrink-0', busy && 'motion-safe:animate-spin')}
       />
-      <span className="truncate">{text}</span>
+      <span className="truncate max-[360px]:sr-only">{text}</span>
+      <span aria-hidden className="truncate min-[360px]:hidden">
+        {short}
+      </span>
     </div>
   );
 }

@@ -82,7 +82,9 @@ export function DataTable<T>({
     c.cell ? c.cell(row, index) : defaultCell(row, c.key);
 
   return (
-    <div className={cn('overflow-x-auto', className)}>
+    // relative: what is positioned in a cell (a header's sr-only text) stays in the scrolling box, not
+    // past the page's edge (in RTL a wide table's last column would widen the whole page)
+    <div className={cn('relative overflow-x-auto', className)}>
       <table className="w-full border-collapse text-[13px]" aria-busy={loading || undefined}>
         {caption != null && <caption className="sr-only">{caption}</caption>}
         <thead>

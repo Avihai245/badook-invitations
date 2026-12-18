@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/features/support/tickets/admin/shared';
 import { isFinalRequestStatus, LEGAL_REQUESTS, REQUEST_SET_STATUSES, type RequestStatus } from '../config';
 import type { AdminRequest } from '../types';
 import { Fact, Notices, Timeline, Typed, type NoticeState } from './parts';
-import { useLegalAction, type AdminStrings } from './shared';
+import { useFocusAfterDecision, useLegalAction, type AdminStrings } from './shared';
 
 /**
  * One privacy request: what is asked, by whom (contact details only for roles with users.pii), the due
@@ -32,6 +32,9 @@ export function RequestDetail({
   const [includeNote, setIncludeNote] = useState(false);
   const [confirm, setConfirm] = useState<RequestStatus | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  // the status just set has no button any more: the focus goes to the decisions' heading
+  const heading = useRef<HTMLHeadingElement>(null);
+  const decisions = useFocusAfterDecision(heading);
   const mayAct = can('support.reply');
   const open = ['new', 'verifying', 'in_progress'].includes(r.status);
 
@@ -128,7 +131,12 @@ export function RequestDetail({
 
       <Card padding="md" asChild>
         <section aria-labelledby="request-actions">
-          <h3 id="request-actions" className="text-[14px] font-bold">
+          <h3
+            id="request-actions"
+            ref={heading}
+            tabIndex={-1}
+            className="text-[14px] font-bold outline-hidden"
+          >
             {s.request.title}
           </h3>
           {mayAct ? (
@@ -158,13 +166,14 @@ export function RequestDetail({
                 <p className="ps-6 text-[12px] text-muted">{s.request.includeNoteHelp}</p>
               </div>
               <p className="mt-2 text-[12px] text-muted">{s.request.finalMail}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2" {...decisions}>
                 {REQUEST_SET_STATUSES.filter((st) => st !== r.status).map((st) => (
                   <Button
                     key={st}
                     variant="secondary"
                     size="sm"
                     onClick={() => choose(st)}
+                    data-action={st}
                     data-testid={`request-status-${st}`}
                   >
                     {s.status.request[st]}

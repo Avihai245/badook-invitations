@@ -108,6 +108,11 @@ test.describe('the event’s stages', () => {
     await dialog.getByTestId('tools-save').click();
     await expect(page.getByTestId('home-budget')).toBeVisible();
     await expect(navItem(page, 'budget')).toHaveCount(1);
+    // ?tools=1 is gone for good: the refresh after saving doesn't bring it back, and a reload doesn't reopen
+    await expect(page).toHaveURL(new RegExp(`/app/invitations/${host.id}$`));
+    await open(page, page.url());
+    await page.waitForTimeout(500);
+    await expect(dialog).toHaveCount(0);
   });
 
   test('"add or remove tools" opens on any of the event’s screens; a new screen starts at its top', async ({

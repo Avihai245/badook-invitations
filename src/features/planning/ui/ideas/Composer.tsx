@@ -8,8 +8,8 @@ import { MAX_BODY, parseComposer } from './model';
 import type { IdeasApi } from './useIdeas';
 
 /**
- * The one-line composer at the top of the board: a pasted link becomes a link card (and its preview is
- * asked for), anything else a note; Enter adds it. "More options" opens the full editor. The line empties
+ * The one-line composer at the top of the board: a pasted or typed address (with or without https://)
+ * becomes a link card (and its preview is asked for), anything else a note; Enter adds it. "More options" opens the full editor. The line empties
  * at once and gets its text back if the card was refused.
  */
 export function Composer({

@@ -67,6 +67,11 @@ describe('stageStatus', () => {
     expect(stageStatus('invite', facts)).toEqual({ kind: 'toSend', n: 40 });
     expect(stageStatus('invite', { ...facts, sent: 40 })).toEqual({ kind: 'done' });
     expect(stageStatus('invite', { ...facts, status: 'draft' })).toEqual({ kind: 'draft' });
+    // in the archive: says so, not "not published yet"
+    expect(stageStatus('invite', { ...facts, status: 'archived' })).toEqual({ kind: 'archived' });
+    // no list (council m20-d0): nothing yet is "not started"; replies through the general link are not
+    expect(stageStatus('invite', { ...facts, guests: 0 })).toEqual({ kind: 'notStarted' });
+    expect(stageStatus('invite', { ...facts, guests: 0, responses: 1 })).toEqual({ kind: 'inProgress' });
     expect(stageStatus('arrange', facts)).toEqual({ kind: 'notStarted' });
     expect(stageStatus('arrange', { ...facts, seating: { tables: 4, unseated: 2 } })).toEqual({
       kind: 'open',
@@ -94,6 +99,7 @@ describe('the sidebar’s stages as steps that open and close', () => {
     expect(stageProgress({ kind: 'draft' })).toBe('active');
     expect(stageProgress({ kind: 'today' })).toBe('active');
     expect(stageProgress({ kind: 'notStarted' })).toBe('waiting');
+    expect(stageProgress({ kind: 'archived' })).toBe('waiting');
     expect(stageProgress({ kind: 'startsIn', n: 57 })).toBe('waiting');
     expect(stageProgress(null)).toBe('waiting');
   });

@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import type { PlanTask, TaskView } from '../../model/plan';
 import { reorderWithin } from '../../model/tasks-view';
 import { usePlan } from '../PlanProvider';
+import { DELETE_UNDO_MS, useDeferredDelete } from '../useDeferredDelete';
+
+export { DELETE_UNDO_MS };
 
 /** The fields a save may carry (the route's TaskPatch). */
 export type TaskChange = Partial<
@@ -27,7 +30,8 @@ export type TaskChange = Partial<
 
 /**
  * Every change to the tasks, optimistic: the screen changes at once, the server follows, a failure puts
- * the task back and says so, and the changes worth taking back come with an Undo.
+ * the task back and says so, and the changes worth taking back come with an Undo. A delete waits out
+ * its Undo window before it is sent (sooner when the host leaves).
  */
 export function useTaskActions() {
   const plan = usePlan();
@@ -35,6 +39,11 @@ export function useTaskActions() {
   const { t } = useUi();
   const P = t.planning;
   const T = P.tasks;
+  // the tasks as they are now: an Undo can be pressed long after its toast was made
+  const latest = useRef(plan.view.tasks);
+  useEffect(() => {
+    latest.current = plan.view.tasks;
+  });
 
   const failed = useCallback(
     () => toast({ title: P.common.failed, variant: 'danger' }),
@@ -46,35 +55,57 @@ export function useTaskActions() {
       plan.patch((v) => ({ ...v, tasks: v.tasks.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
     [plan],
   );
+  const drop = useCallback(
+    (id: string) => plan.patch((v) => ({ ...v, tasks: v.tasks.filter((x) => x.id !== id) })),
+    [plan],
+  );
+
+  const undoable = useCallback(
+    (title: string, undo: () => void, duration?: number) =>
+      toast({
+        title,
+        variant: 'success',
+        duration,
+        action: { label: P.common.undo, altText: P.common.undo, onClick: undo },
+      }),
+    [toast, P.common.undo],
+  );
+
+  // A delete waits out its Undo window before it is sent, so Undo re-creates nothing: a template's task
+  // keeps its template link (and with no name of its own it could not be made again).
+  const { remove, isWaiting } = useDeferredDelete('tasks', {
+    offer: (_task, undo) => undoable(T.toast.deleted, undo, DELETE_UNDO_MS),
+    restored: () => toast({ title: T.toast.restored }),
+    failed,
+  });
 
   /** Saves a change to one task. True when it went through. */
   const update = useCallback(
     async (task: TaskView, change: TaskChange): Promise<boolean> => {
+      // deleted meanwhile (an older toast's Undo): there is nothing to change, and a save for an id
+      // the server no longer has would try to make a task with no name
+      if (isWaiting(task.id) || !latest.current.some((x) => x.id === task.id)) return false;
       setTask(task.id, change);
-      const res = await plan.call<{ task?: PlanTask }>('/tasks', {
+      const res = await plan.call<{ task?: PlanTask; code?: string }>('/tasks', {
         op: 'save',
         task: { id: task.id, ...change },
       });
       if (!res.ok || !res.body?.task) {
-        setTask(task.id, task);
-        failed();
+        // deleted on the server (another tab or device): it leaves this list too
+        if (res.body?.code === 'task_not_found') {
+          drop(task.id);
+          toast({ title: T.toast.gone });
+        } else {
+          setTask(task.id, task);
+          failed();
+        }
         return false;
       }
       // the server's word on what it stored (the time it was done, the dates it kept)
       setTask(task.id, res.body.task);
       return true;
     },
-    [plan, setTask, failed],
-  );
-
-  const undoable = useCallback(
-    (title: string, undo: () => void) =>
-      toast({
-        title,
-        variant: 'success',
-        action: { label: P.common.undo, altText: P.common.undo, onClick: undo },
-      }),
-    [toast, P.common.undo],
+    [plan, isWaiting, setTask, drop, failed, toast, T.toast.gone],
   );
 
   const complete = useCallback(
@@ -154,46 +185,6 @@ export function useTaskActions() {
       return true;
     },
     [plan, setTask, failed],
-  );
-
-  const remove = useCallback(
-    async (task: TaskView) => {
-      plan.patch((v) => ({ ...v, tasks: v.tasks.filter((x) => x.id !== task.id) }));
-      const res = await plan.call('/tasks', { op: 'delete', ids: [task.id] });
-      if (!res.ok) {
-        plan.patch((v) => ({ ...v, tasks: [...v.tasks, task] }));
-        failed();
-        return;
-      }
-      undoable(T.toast.deleted, () => {
-        plan.patch((v) => ({ ...v, tasks: [...v.tasks, task] }));
-        void plan
-          .call<{ task?: PlanTask }>('/tasks', {
-            op: 'save',
-            task: {
-              id: task.id,
-              title: task.title ?? undefined,
-              notes: task.notes,
-              dueDate: task.dueDate,
-              dueIsManual: task.dueIsManual,
-              status: task.status,
-              category: task.category,
-              priority: task.priority,
-              assignee: task.assignee,
-              vendorId: task.vendorId,
-              budgetItemId: task.budgetItemId,
-              sort: task.sort,
-            },
-          })
-          .then((r) => {
-            if (!r.ok) {
-              plan.patch((v) => ({ ...v, tasks: v.tasks.filter((x) => x.id !== task.id) }));
-              failed();
-            } else toast({ title: T.toast.restored });
-          });
-      });
-    },
-    [plan, failed, undoable, toast, T.toast.deleted, T.toast.restored],
   );
 
   /** After a drag: `moved` is the group's new order; the whole list keeps every other task where it was. */

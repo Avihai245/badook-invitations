@@ -13,6 +13,7 @@ export const galleryGuestFr: GalleryGuestDict = {
   off: {
     title: 'La galerie est fermée',
     body: 'Les hôtes ont fermé la galerie de l’événement.',
+    inactive: 'La galerie de l’événement n’est pas active pour le moment.',
   },
   scheduled: 'La galerie ouvre aux envois le {date}. En attendant, vous pouvez regarder.',
   paused:
@@ -52,6 +53,7 @@ export const galleryGuestFr: GalleryGuestDict = {
     offline:
       'Pas de connexion Internet. Tout est gardé sur le téléphone et l’envoi reprendra tout seul au retour du réseau.',
     retrying: 'Connexion faible — nouvel essai…',
+    rate: 'Beaucoup d’envois en ce moment. L’envoi reprendra tout seul dans quelques minutes.',
     passive: 'L’envoi continue dans une autre fenêtre de ce navigateur.',
     paused: 'Les hôtes ont mis les envois en pause. Vos fichiers attendent et partiront à la reprise.',
     closed: 'Les envois sont fermés ; ce qui n’est pas parti reste sur votre téléphone.',

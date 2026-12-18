@@ -146,6 +146,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
       body: 'When and roughly how many — you can change everything later.',
       date: 'Event date',
       dateRequired: 'Choose a date',
+      datePast: 'This date has passed. Choose today or a later date.',
       guests: 'About how many guests?',
       guestsHint: 'Doesn’t have to be exact. The budget follows it until there’s a list.',
       budget: 'Estimated budget (₪)',
@@ -298,6 +299,11 @@ export const enMore: Pick<AppDict, MoreKey> = {
             body: 'Replies through the general link. Matching one to a guest updates their status.',
             cta: 'Match replies',
           },
+          closed: {
+            title: 'The RSVP deadline has passed',
+            body: 'Guests can’t reply anymore. To reopen replies, extend the deadline in the invitation’s editor.',
+            cta: 'See RSVPs',
+          },
           done: { title: 'Every guest answered', body: 'All the replies in one place.', cta: 'See RSVPs' },
         },
         plan: {
@@ -365,6 +371,12 @@ export const enMore: Pick<AppDict, MoreKey> = {
             title: 'Your moments film is waiting',
             body: 'Every guest photo in one film — share it with everyone.',
             cta: 'The film',
+          },
+          /** after the event, on a package without the film */
+          over: {
+            title: 'The event took place',
+            body: 'Look back at the replies and the event’s numbers.',
+            cta: 'Insights',
           },
         },
       },
@@ -568,7 +580,9 @@ export const enMore: Pick<AppDict, MoreKey> = {
       unarchive: 'Restore from archive',
       followUp: 'Create the full invitation',
     },
+    moreFor: 'More options: {name}',
     duplicated: 'Copy created: {slug}',
+    copy: 'Copy',
     archived: 'Invitation archived',
     unarchived: 'Invitation restored',
     confirmArchive: {
@@ -580,6 +594,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
     showArchived: { one: 'Archive (1)', other: 'Archive ({n})' },
     hideArchived: 'Back to invitations',
     emptyTitle: 'No invitations yet',
+    emptyTitleNoActive: 'No active invitations',
     emptyBody: 'Pick a design and you’ll have a moving invitation in minutes',
     emptyStart: 'New event',
     emptyCta: 'Choose a design',
@@ -587,6 +602,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
     greeting: 'Hi, {name}',
     greetingNoName: 'Hi there!',
     summaryEmpty: 'Let’s create your first invitation.',
+    summaryNoActive: 'No active invitations right now.',
     active: { one: '1 active invitation', other: '{n} active invitations' },
     responsesTotal: { one: '1 response', other: '{n} responses' },
     attendingTotal: { one: '1 attending', other: '{n} attending' },
@@ -604,7 +620,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
     enterHint: 'Everything about the event in one place: your path, guests and RSVPs.',
     nextLabel: 'Next step',
     nothingNext: 'All going well',
-    pathProgress: '{done} of {total} steps',
+    pathProgress: { one: '{done} of 1 step', other: '{done} of {total} steps' },
     newCard: { title: 'New event', body: 'An invitation, a plan or seating — whatever you need.' },
     archiveHint:
       'Invitations you archived: off the list and not counted toward your plan. Bring one back from its ⋯ menu.',
@@ -722,6 +738,11 @@ export const enMore: Pick<AppDict, MoreKey> = {
     error: 'Something went wrong. Try sending again.',
     createError: 'We couldn’t create the invitation. Please try again.',
     ageInvalid: 'A number from 1 to 120',
+    nameOnly: {
+      one: 'That doesn’t look like a name. Write only the name here (up to 1 character); we’ll ask for the other details next.',
+      other:
+        'That doesn’t look like a name. Write only the name here (up to {n} characters); we’ll ask for the other details next.',
+    },
   },
   wizard: {
     title: 'New invitation · {template}',

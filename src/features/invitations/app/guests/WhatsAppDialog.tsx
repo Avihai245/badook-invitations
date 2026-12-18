@@ -160,7 +160,9 @@ export function WhatsAppDialog({
   const blocked = !data.whatsapp.configured
     ? w.blocked.notConfigured
     : !data.published
-      ? w.blocked.notPublished
+      ? data.archived
+        ? w.blocked.archived
+        : w.blocked.notPublished
       : !n
         ? w.blocked.nobody
         : short > 0
@@ -197,7 +199,9 @@ export function WhatsAppDialog({
         res.body?.code === 'not_configured'
           ? w.notConfigured
           : res.body?.code === 'not_published'
-            ? w.notPublished
+            ? data.archived
+              ? w.archived
+              : w.notPublished
             : res.body?.code === 'nobody'
               ? w.nobody
               : t.guests.toast.error,
@@ -341,7 +345,7 @@ export function WhatsAppDialog({
               role="alert"
               className="rounded-card border border-warning-line bg-warning-bg px-3 py-2.5 text-[13px] text-warning"
             >
-              {w.notPublished}
+              {data.archived ? w.archived : w.notPublished}
             </p>
           ) : null}
 

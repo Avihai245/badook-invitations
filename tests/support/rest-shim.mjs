@@ -1,6 +1,8 @@
 // Local stand-in for the parts of Supabase the app uses, for the end-to-end stack (never deployed):
 //   · REST  POST /rest/v1/rpc/<fn> — the API key picks the database role exactly like Supabase maps its
 //     keys (publishable → anon, secret → service_role), so grants and RLS are enforced by Postgres;
+//   · REST  GET /rest/v1/<table> — table reads the way PostgREST answers them (select with JSON paths,
+//     filters, or=, order, limit/offset, a single object on request), with the same role mapping;
 //   · Auth  /auth/v1 — email + password sign-up (auto-confirmed), password / refresh-token grants,
 //     GET/PUT /user, logout, recover; HS256 access tokens; users live in auth.users; "Continue with
 //     Google" through a stand-in account chooser (authorize → code → the PKCE grant); /settings;
@@ -28,6 +30,7 @@ const FUNCTIONS = new Set([
   'publish_invitation',
   'restore_invitation_version',
   'owner_invitations',
+  'owner_link_response',
   'owner_invitation',
   'create_invitation',
   'save_invitation_draft',
@@ -127,6 +130,7 @@ const FUNCTIONS = new Set([
   'gallery_uploader_items',
   'gallery_guest_delete',
   'gallery_rate_hit',
+  'gallery_rate_peek',
   'gallery_trash_claim',
   'gallery_trash_done',
   'gallery_maintenance',
@@ -389,6 +393,14 @@ const FUNCTIONS = new Set([
   'whatsapp_notice_queue',
   'whatsapp_notice_result',
   'whatsapp_notice_claim',
+  // the WhatsApp count replies (20261218000700, 20261218000800)
+  'whatsapp_rsvp_count',
+  'whatsapp_count_asked',
+  'whatsapp_count_ask_claim',
+  'whatsapp_count_ask_result',
+  // templates queued to be submitted to Meta (20261218000900)
+  'whatsapp_template_submit_claim',
+  'whatsapp_template_submit_result',
   'whatsapp_notice_requeue',
   'whatsapp_notice_status',
   'whatsapp_notice_pending',
@@ -415,6 +427,45 @@ const FUNCTIONS = new Set([
   'ai_photo_fail',
   'ai_photo_retry',
   'ai_photo_maintenance',
+  // main's WhatsApp hardening, scheduled sends and the acting agent (supabase/migrations/202612*)
+  'agent_action_claim',
+  'agent_action_create',
+  'agent_action_finish',
+  'agent_action_get',
+  'agent_actions_list',
+  'agent_message_add',
+  'agent_messages_list',
+  'agent_purge',
+  'agent_thread_lease',
+  'agent_thread_open',
+  'agent_thread_release',
+  'agent_upload_add',
+  'agent_upload_get',
+  'whatsapp_delivery_report_due',
+  'whatsapp_delivery_report_take',
+  'whatsapp_inbound_done',
+  'whatsapp_inbound_record',
+  'whatsapp_inbound_release',
+  'whatsapp_inbound_replied',
+  'whatsapp_rsvp_guest',
+  'whatsapp_schedule_checked',
+  'whatsapp_schedule_shift',
+  'whatsapp_scheduled_cancel',
+  'whatsapp_scheduled_claim',
+  'whatsapp_scheduled_list',
+  'whatsapp_send_counts',
+  'whatsapp_stage_alert_target',
+  'whatsapp_stage_defer',
+  'whatsapp_status_orphan_add',
+  'whatsapp_status_orphan_done',
+  'billing_tranzila_stuck',
+  'whatsapp_rsvp_button',
+  'whatsapp_rsvp_guest_by_id',
+  'whatsapp_scheduled_add',
+  'whatsapp_scheduled_done',
+  'whatsapp_scheduled_expire',
+  'whatsapp_schedules_to_check',
+  'whatsapp_status_orphans_take',
 ]);
 const IDENT = /^p_[a-z0-9_]+$/;
 const JWT_SECRET = process.env.SHIM_JWT_SECRET ?? 'local-shim-jwt-secret-for-tests-only';
@@ -485,6 +536,204 @@ async function rpc(req, res, fn) {
   } catch (err) {
     await client.query('rollback').catch(() => {});
     send(res, /permission denied/.test(err.message) ? 403 : 400, { code: err.code, message: err.message });
+  } finally {
+    client.release();
+  }
+}
+
+// ─── REST (table reads) ─────────────────────────────────────────────────────────────────────────
+// Like PostgREST, for the reads the app makes on tables (service-role server code): GET with select
+// (columns, alias:col->key / ->>key JSON paths), filters (eq, neq, gt, gte, lt, lte, like, ilike, is,
+// in, and not.), or=(…), order, limit and offset; Accept: application/vnd.pgrst.object+json for a single
+// row. The role comes from the key and Postgres grants decide what each role can read, as there.
+
+const COLUMN = /^[a-z_][a-z0-9_]*$/;
+const JSON_KEY = /^[A-Za-z0-9_]+$/;
+const TABLE_PARAMS = new Set(['select', 'order', 'limit', 'offset', 'or', 'and', 'columns', 'on_conflict']);
+const OPS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=', like: 'like', ilike: 'ilike' };
+
+class BadQuery extends Error {}
+
+const quoted = (name) => {
+  if (!COLUMN.test(name)) throw new BadQuery(`bad column: ${name}`);
+  return `"${name}"`;
+};
+
+/** col, col->key, col->>key (any depth) as SQL, and the name PostgREST gives the result. */
+function columnPath(expr) {
+  const parts = expr.split(/(->>?)/);
+  let sql = quoted(parts[0]);
+  let name = parts[0];
+  for (let i = 1; i < parts.length; i += 2) {
+    const key = parts[i + 1];
+    if (!JSON_KEY.test(key ?? '')) throw new BadQuery(`bad json key: ${key}`);
+    sql += `${parts[i]}'${key}'`;
+    name = key;
+  }
+  return { sql, name };
+}
+
+function selectList(select) {
+  if (!select || select === '*') return '*';
+  return select
+    .split(',')
+    .map((item) => {
+      if (item === '*') return '*';
+      const at = item.indexOf(':');
+      const alias = at > 0 && item[at + 1] !== ':' ? item.slice(0, at) : null;
+      const { sql, name } = columnPath(alias ? item.slice(at + 1) : item);
+      const as = alias ?? name;
+      if (!JSON_KEY.test(as)) throw new BadQuery(`bad alias: ${as}`);
+      return `${sql} as "${as}"`;
+    })
+    .join(', ');
+}
+
+/** Split on the commas outside parentheses and double quotes. */
+function splitTop(text) {
+  const out = [];
+  let depth = 0;
+  let inQuote = false;
+  let cur = '';
+  for (const ch of text) {
+    if (ch === '"') inQuote = !inQuote;
+    else if (!inQuote && ch === '(') depth++;
+    else if (!inQuote && ch === ')') depth--;
+    if (ch === ',' && depth === 0 && !inQuote) {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+const unquote = (v) => (v.length >= 2 && v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v);
+
+/** One filter: a column, and its operator with the value ("eq.x", "not.in.(a,b)", "is.null"). */
+function condition(column, rest, values) {
+  const col = columnPath(column).sql;
+  let negate = false;
+  if (rest.startsWith('not.')) {
+    negate = true;
+    rest = rest.slice(4);
+  }
+  const dot = rest.indexOf('.');
+  if (dot < 0) throw new BadQuery(`bad filter: ${column}=${rest}`);
+  const op = rest.slice(0, dot);
+  const raw = rest.slice(dot + 1);
+  let sql;
+  if (op === 'is') {
+    const v = raw.toLowerCase();
+    if (!['null', 'true', 'false', 'unknown'].includes(v)) throw new BadQuery(`bad is: ${raw}`);
+    sql = `${col} is ${v}`;
+  } else if (op === 'in') {
+    if (!raw.startsWith('(') || !raw.endsWith(')')) throw new BadQuery(`bad in: ${raw}`);
+    const inner = raw.slice(1, -1);
+    values.push(inner === '' ? [] : splitTop(inner).map(unquote));
+    sql = `${col} = any($${values.length})`;
+  } else if (OPS[op]) {
+    const v = unquote(raw);
+    values.push(op === 'like' || op === 'ilike' ? v.replaceAll('*', '%') : v);
+    sql = `${col} ${OPS[op]} $${values.length}`;
+  } else throw new BadQuery(`unsupported operator: ${op}`);
+  return negate ? `not (${sql})` : sql;
+}
+
+/** or=(a.eq.1,b.in.(x,y)) and and=(…): each part is column.operator.value, or a nested group. */
+function group(text, joiner, values) {
+  if (!text.startsWith('(') || !text.endsWith(')')) throw new BadQuery(`bad ${joiner}: ${text}`);
+  const parts = splitTop(text.slice(1, -1)).map((part) => {
+    const nested = /^(or|and)(\(.*\))$/.exec(part);
+    if (nested) return group(nested[2], nested[1], values);
+    const dot = part.indexOf('.');
+    if (dot < 0) throw new BadQuery(`bad condition: ${part}`);
+    return condition(part.slice(0, dot), part.slice(dot + 1), values);
+  });
+  return `(${parts.join(` ${joiner} `)})`;
+}
+
+function orderBy(order) {
+  return order
+    .split(',')
+    .map((item) => {
+      const [column, ...mods] = item.split('.');
+      let sql = columnPath(column).sql;
+      for (const mod of mods) {
+        if (mod === 'asc' || mod === 'desc') sql += ` ${mod}`;
+        else if (mod === 'nullsfirst') sql += ' nulls first';
+        else if (mod === 'nullslast') sql += ' nulls last';
+        else throw new BadQuery(`bad order: ${item}`);
+      }
+      return sql;
+    })
+    .join(', ');
+}
+
+/** The SQL and its parameters for a GET on a table. */
+function tableQuery(table, params) {
+  if (!COLUMN.test(table)) throw new BadQuery(`bad table: ${table}`);
+  const values = [];
+  const where = [];
+  for (const [key, value] of params) {
+    if (key === 'or' || key === 'and') where.push(group(value, key, values));
+    else if (!TABLE_PARAMS.has(key)) where.push(condition(key, value, values));
+  }
+  let sql = `select ${selectList(params.get('select'))} from public."${table}"`;
+  if (where.length) sql += ` where ${where.join(' and ')}`;
+  if (params.get('order')) sql += ` order by ${orderBy(params.get('order'))}`;
+  for (const key of ['limit', 'offset']) {
+    const v = params.get(key);
+    if (v === null) continue;
+    if (!/^\d+$/.test(v)) throw new BadQuery(`bad ${key}: ${v}`);
+    sql += ` ${key} ${Number(v)}`;
+  }
+  return { sql, values };
+}
+
+async function tableRead(req, res, table, params) {
+  if (req.method !== 'GET' && req.method !== 'HEAD')
+    return send(res, 405, { message: 'the local shim reads tables only (writes go through RPCs)' });
+  const role = ROLES[req.headers.apikey];
+  if (!role) return send(res, 401, { message: 'invalid api key' });
+  let query;
+  try {
+    query = tableQuery(table, params);
+  } catch (err) {
+    if (err instanceof BadQuery) return send(res, 400, { code: 'PGRST100', message: err.message });
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('begin read only');
+    await client.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ role })]);
+    await client.query(`set local role ${role}`);
+    const { rows } = await client.query(query.sql, query.values);
+    await client.query('commit');
+    if (String(req.headers.accept ?? '').startsWith('application/vnd.pgrst.object+json')) {
+      if (rows.length !== 1)
+        return send(res, 406, {
+          code: 'PGRST116',
+          details: `The result contains ${rows.length} rows`,
+          hint: null,
+          message: 'JSON object requested, multiple (or no) rows returned',
+        });
+      return send(res, 200, rows[0]);
+    }
+    const offset = Number(params.get('offset') ?? 0);
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      'content-range': rows.length ? `${offset}-${offset + rows.length - 1}/*` : '*/*',
+      ...CORS,
+    });
+    res.end(req.method === 'HEAD' ? '' : JSON.stringify(rows));
+  } catch (err) {
+    await client.query('rollback').catch(() => {});
+    const missing = err.code === '42P01';
+    send(res, /permission denied/.test(err.message) ? 403 : missing ? 404 : 400, {
+      code: missing ? 'PGRST205' : err.code,
+      message: err.message,
+    });
   } finally {
     client.release();
   }
@@ -1440,6 +1689,8 @@ createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     let m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(url.pathname);
     if (m) return await rpc(req, res, m[1]);
+    m = /^\/rest\/v1\/([a-z_][a-z0-9_]*)$/.exec(url.pathname);
+    if (m) return await tableRead(req, res, m[1], url.searchParams);
     m = /^\/auth\/v1\/([a-z_]+(?:\/[A-Za-z0-9_-]+)*)$/.exec(url.pathname);
     if (m) return await auth(req, res, m[1], url.searchParams);
     m = /^\/storage\/v1\/(.+)$/.exec(url.pathname);

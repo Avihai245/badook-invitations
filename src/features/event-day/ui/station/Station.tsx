@@ -121,12 +121,51 @@ function StationBody({
     };
   }, []);
 
+  /** `what` says what didn't happen ("not checked in") before the reason. */
   const fail = useCallback(
-    (status: number) => {
-      if (status === 404) setGone(true);
-      else setNotice({ text: status === 429 ? s.rate : status === 0 ? s.offline : s.failed, tone: 'danger' });
+    (status: number, what?: string) => {
+      if (status === 404) return setGone(true);
+      const why = status === 429 ? s.rate : status === 0 ? s.offline : s.failed;
+      setNotice({ text: what ? `${what} ${why}` : why, tone: 'danger' });
     },
     [s],
+  );
+
+  // the open card's family, for the live refresh; `changed` counts this station's own check-ins and
+  // undos, so a refresh that started before one of them never puts the older family back
+  const openRef = useRef<Party | null>(null);
+  openRef.current = party;
+  const changed = useRef(0);
+  // the staff member set how many arrive now: a newer read of the family no longer changes it
+  const countSet = useRef(false);
+
+  /**
+   * A family as the server just said: its row in the search results and, when its card is open, the
+   * card — whose number arriving now follows it until the staff member sets one.
+   */
+  const showFamily = useCallback((fresh: Party) => {
+    setResults((list) => withFamily(list, fresh));
+    if (openRef.current?.unitId !== fresh.unitId) return;
+    setParty((now) => (now?.unitId === fresh.unitId ? fresh : now));
+    if (!countSet.current) setCount(arrivingDefault(fresh));
+  }, []);
+
+  /**
+   * A family read again: another station may have checked them in (the card then warns before they
+   * are counted twice) or undone it, or the host gave them another table. Dropped when this station
+   * changed something since it was asked.
+   */
+  const reread = useCallback(
+    async (family: Party) => {
+      const q = openQuery(family);
+      if (!q) return;
+      const at = changed.current;
+      const found = await stationApi<{ parties: Party[] }>('search', { t: token, q });
+      const fresh = found.body?.ok ? found.body.parties.find((p) => p.unitId === family.unitId) : undefined;
+      if (!fresh || at !== changed.current) return;
+      showFamily(fresh);
+    },
+    [token, showFamily],
   );
 
   // ── the hall's numbers and the latest arrivals (live) ──
@@ -137,15 +176,24 @@ function StationBody({
     setTotals(res.body.totals);
     setRecent(res.body.recent);
     setRealtime(res.body.realtime);
-  }, [token]);
+    // the family whose card is open, again
+    const open = openRef.current;
+    if (open) await reread(open);
+  }, [token, reread]);
   const live = useLiveRefresh(gone ? null : realtime, () => void refresh(), EVENT_DAY.pollStationMs);
 
   // ── a family's card ──
   const openParty = (p: Party) => {
+    changed.current++;
+    countSet.current = false;
     setParty(p);
     setDone(null);
-    setCount(Math.max(1, p.seats - p.arrived));
+    setCount(arrivingDefault(p));
     setNotice(null);
+  };
+  const setArriving = (next: (n: number) => number) => {
+    countSet.current = true;
+    setCount(next);
   };
   const lastCode = useRef<{ code: string; at: number } | null>(null);
   const onScan = useCallback(
@@ -196,6 +244,9 @@ function StationBody({
   const checkIn = async () => {
     if (!party || busy) return;
     setBusy(true);
+    // an earlier failure's message goes; a new one is said again
+    setNotice(null);
+    changed.current++;
     const id = crypto.randomUUID();
     const res = await stationApi<ArriveAnswer>('arrive', {
       t: token,
@@ -205,21 +256,24 @@ function StationBody({
       station,
     });
     setBusy(false);
-    if (!res.body?.ok) return fail(res.status);
+    if (!res.body?.ok) return fail(res.status, s.notCheckedIn);
     navigator.vibrate?.([30, 40, 30]);
     setDone({ checkinId: res.body.checkinId, party: res.body.party });
     setParty(res.body.party);
     setTotals(res.body.totals);
-    setResults(
-      (list) => list?.map((p) => (p.unitId === res.body!.party.unitId ? res.body!.party : p)) ?? null,
-    );
+    const after = res.body.party;
+    setResults((list) => withFamily(list, after));
     void refresh();
   };
   const undo = async (checkinId: string) => {
+    setNotice(null);
+    changed.current++;
     const res = await stationApi<{ party: Party; totals: Totals }>('undo', { t: token, id: checkinId });
-    if (!res.body?.ok) return fail(res.status);
+    if (!res.body?.ok) return fail(res.status, s.notUndone);
     setTotals(res.body.totals);
-    if (party?.unitId === res.body.party.unitId) setParty(res.body.party);
+    // the family's row in the results too, and its card when open (from the welcome, the card's own
+    // list or the latest arrivals)
+    showFamily(res.body.party);
     setDone(null);
     setNotice({ text: s.undone, tone: 'muted' });
     void refresh();
@@ -255,6 +309,15 @@ function StationBody({
     );
 
   const pct = totals.expected ? Math.min(100, Math.round((totals.arrived / totals.expected) * 100)) : 0;
+  const noticeLine = notice ? (
+    <p
+      role={notice.tone === 'danger' ? 'alert' : 'status'}
+      className={`mt-3 rounded-[12px] px-3 py-2 text-[13.5px] ${notice.tone === 'danger' ? 'bg-danger-bg text-danger' : 'bg-subtle text-ink'}`}
+      data-testid="station-notice"
+    >
+      {notice.text}
+    </p>
+  ) : null;
   const zone = knownZone(data.timezone);
   const timeOf = (at: string) => date(at, { hour: '2-digit', minute: '2-digit', timeZone: zone });
   const stationLabel = (name: string) => (name === 'host' ? s.host : name);
@@ -347,15 +410,8 @@ function StationBody({
             <p className="mt-1.5 text-center text-[12.5px] text-muted">{s.scanHint}</p>
           </div>
         )}
-        {notice ? (
-          <p
-            role={notice.tone === 'danger' ? 'alert' : 'status'}
-            className={`mt-3 rounded-[12px] px-3 py-2 text-[13.5px] ${notice.tone === 'danger' ? 'bg-danger-bg text-danger' : 'bg-subtle text-ink'}`}
-            data-testid="station-notice"
-          >
-            {notice.text}
-          </p>
-        ) : null}
+        {/* with a family's card open, the card says it (this part of the page is behind it) */}
+        {party ? null : noticeLine}
 
         <section className="mt-5" aria-labelledby="station-search">
           <label id="station-search" htmlFor="station-q" className="text-[14px] font-bold">
@@ -388,7 +444,11 @@ function StationBody({
                   <li key={p.unitId}>
                     <button
                       type="button"
-                      onClick={() => openParty(p)}
+                      onClick={() => {
+                        openParty(p);
+                        // the row may be older than what another station did since: read it again
+                        void reread(p);
+                      }}
                       className="flex w-full items-center gap-3 px-3.5 py-3 text-start hover:bg-subtle"
                       data-party={p.name}
                     >
@@ -565,6 +625,7 @@ function StationBody({
                   {done.party.table ? fill(s.welcomeTable, { number: done.party.table.number }) : ''}
                 </p>
                 {!done.party.table ? <p className="text-[14px] text-warning">{s.welcomeNoTable}</p> : null}
+                {noticeLine}
                 <div className="mt-5 flex gap-2">
                   <Button
                     variant="secondary"
@@ -601,7 +662,13 @@ function StationBody({
                 </div>
                 <p className="mt-2 text-[13px] text-muted">
                   {plural(s.expected, party.seats)}
-                  {party.phoneTail ? <span dir="ltr"> · ··{party.phoneTail}</span> : null}
+                  {/* only the digits read left to right: the separator stays between them and the seats */}
+                  {party.phoneTail ? (
+                    <>
+                      {' · '}
+                      <span dir="ltr">··{party.phoneTail}</span>
+                    </>
+                  ) : null}
                 </p>
                 {party.status !== 'confirmed' ? (
                   <p className="mt-1 text-[13px] font-semibold text-warning">
@@ -642,7 +709,7 @@ function StationBody({
                     <button
                       type="button"
                       aria-label={s.less}
-                      onClick={() => setCount((n) => Math.max(1, n - 1))}
+                      onClick={() => setArriving((n) => Math.max(1, n - 1))}
                       disabled={count <= 1}
                       className="grid size-11 place-items-center rounded-full border border-line bg-surface disabled:opacity-40"
                     >
@@ -658,7 +725,7 @@ function StationBody({
                     <button
                       type="button"
                       aria-label={s.more}
-                      onClick={() => setCount((n) => Math.min(EVENT_DAY.maxCount, n + 1))}
+                      onClick={() => setArriving((n) => Math.min(EVENT_DAY.maxCount, n + 1))}
                       className="grid size-11 place-items-center rounded-full border border-line bg-surface"
                     >
                       <Plus aria-hidden className="size-5" />
@@ -674,6 +741,7 @@ function StationBody({
                     {plural(s.over, party.seats)}
                   </p>
                 ) : null}
+                {noticeLine}
                 <Button
                   size="lg"
                   className="mt-4 h-13 w-full text-[16px]"
@@ -690,6 +758,25 @@ function StationBody({
       ) : null}
     </main>
   );
+}
+
+/**
+ * What the station searches for to read an open card's family again: its name as the search reads
+ * names (spaces folded, at most 60 characters); null when too short to search.
+ */
+export function openQuery(party: Pick<Party, 'name'>): string | null {
+  const q = party.name.trim().replace(/\s+/g, ' ').slice(0, 60);
+  return q.length >= 2 ? q : null;
+}
+
+/** How many a family's card offers to check in: those of them still to come, at least one. */
+export function arrivingDefault(party: Pick<Party, 'seats' | 'arrived'>): number {
+  return Math.max(1, party.seats - party.arrived);
+}
+
+/** The search results with one family as just read (the others as they were). */
+export function withFamily(list: Party[] | null, family: Party): Party[] | null {
+  return list?.map((p) => (p.unitId === family.unitId ? family : p)) ?? null;
 }
 
 /** The camera, reading codes until closed. */

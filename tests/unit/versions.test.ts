@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { migrateDocument } from '@/features/invitations/contracts/migrate';
 import type { InvitationDocument, Locale, Section } from '@/features/invitations/contracts/types';
 import { describeChanges, sectionFields } from '@/features/invitations/lib/doc-diff';
-import { VERSIONS } from '@/features/invitations/lib/versions';
+import { hasUnpublishedChanges, VERSIONS } from '@/features/invitations/lib/versions';
 import {
   getEntry,
   listHistory,
@@ -259,6 +259,45 @@ describe('the history API', () => {
       (await snapshotDraft(USER, ID, { reason: 'concept' }, deps({ snapshot: vi.fn(async () => null) })))
         .status,
     ).toBe(404);
+  });
+
+  it('a restore says whether the draft is now what guests see (the editor’s "unpublished changes")', async () => {
+    const live = doc();
+    const published = (over: Partial<OwnerInvitation> = {}) =>
+      vi.fn(async () => invitation({ status: 'published', version: 1, published: live, ...over }));
+    // the live version brought back: the draft is the published document again
+    const back = deps({ get: published() });
+    expect((await restoreEntry(USER, ID, 7, back)).body).toMatchObject({
+      ok: true,
+      unpublishedChanges: false,
+    });
+    expect(back.db.get).toHaveBeenCalledWith(ID, USER);
+    // an older save: it differs from what guests see
+    const older = doc();
+    older.event = { ...older.event, startTime: '21:15' };
+    const other = deps({
+      get: published(),
+      restoreEntry: vi.fn(async () => ({ draft: older, updatedAt: 'restored', reviewChannel: null })),
+    });
+    expect((await restoreEntry(USER, ID, 7, other)).body).toMatchObject({ unpublishedChanges: true });
+    // never published: nothing is unpublished
+    expect((await restoreEntry(USER, ID, 7, deps())).body).toMatchObject({ unpublishedChanges: false });
+    // the restore is done even when the read after it fails: it only goes unsaid
+    const failed = deps({ get: vi.fn(async () => Promise.reject(new Error('db'))) });
+    const res = await restoreEntry(USER, ID, 7, failed);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, updatedAt: 'restored' });
+    expect(res.body).not.toHaveProperty('unpublishedChanges');
+  });
+
+  it('unpublished changes: a published invitation whose draft is not its published document', () => {
+    const d = doc();
+    expect(hasUnpublishedChanges({ status: 'published', draft: d, published: doc() })).toBe(false);
+    const changed = doc();
+    changed.hosts = { ...changed.hosts, primary: { he: 'שירה', en: 'Shira' } };
+    expect(hasUnpublishedChanges({ status: 'published', draft: changed, published: d })).toBe(true);
+    expect(hasUnpublishedChanges({ status: 'draft', draft: changed, published: null })).toBe(false);
+    expect(hasUnpublishedChanges({ status: 'archived', draft: changed, published: d })).toBe(false);
   });
 });
 

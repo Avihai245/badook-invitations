@@ -38,7 +38,7 @@ import { suggestedQuality } from '../client/render';
 import { FILM, filmSize, type FilmLength, type FilmQuality, type FilmShape } from '../config';
 import { NO_CHOICE, selectShots, usable, type FilmCandidate, type FilmChoice } from '../select';
 import type { FilmView } from '../server/api';
-import { planFilm, shotCount } from '../timeline';
+import { planFilm, shotCount, whyShort } from '../timeline';
 import { MakeCard } from './MakeCard';
 import { ShotsCard } from './ShotsCard';
 import { useFilmTrack, type MusicSource } from './useFilmTrack';
@@ -201,7 +201,6 @@ export function FilmStudio({ initial }: { initial: FilmView }) {
 
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
       title={F.help.title}
       items={(Object.keys(F.help.items) as (keyof Help)[]).map((key) => {
         const Icon = HELP_ICONS[key];
@@ -299,21 +298,28 @@ export function FilmStudio({ initial }: { initial: FilmView }) {
     { value: 'upload' as const, label: S.musicUpload },
     { value: 'none' as const, label: S.musicNone },
   ];
-  const shortSong = ready && plan.duration < length - 8;
+  // shorter than chosen: because of the song, or because there are too few shots (not the song's fault)
+  const short = whyShort(plan, length, ready ? ready.buffer.duration : Infinity);
   const musicStatus =
     track.status === 'reading'
       ? S.reading
       : track.status === 'failed'
         ? track.reason === 'size'
           ? fmt(S.tooBig, { mb: Math.round(FILM.audio.uploadBytes / 1024 / 1024) })
-          : S.failed
+          : track.source === 'invitation' && view.music.url
+            ? S.invitationFailed
+            : track.source === 'invitation'
+              ? S.noInvitationSong
+              : S.failed
         : ready
           ? fmt(S.ready, { bpm: Math.round(ready.analysis.bpm) })
           : music === 'none'
             ? S.silent
             : music === 'invitation' && !view.music.url
               ? S.noInvitationSong
-              : null;
+              : music === 'upload'
+                ? S.pickFile
+                : null;
 
   const settings = (
     <Card padding="lg" className="flex flex-col gap-4" data-testid="film-settings">
@@ -410,13 +416,22 @@ export function FilmStudio({ initial }: { initial: FilmView }) {
           {musicStatus}
         </p>
       ) : null}
-      {shortSong ? (
-        <p className="text-[12.5px] text-muted">{fmt(S.short, { n: Math.round(plan.duration) })}</p>
+      {short ? (
+        <p className="text-[12.5px] text-muted" data-testid="film-short">
+          {fmt(short === 'song' ? S.short : S.fewShots, { n: Math.round(plan.duration) })}
+        </p>
       ) : null}
     </Card>
   );
 
   const musicPending = music !== 'none' && !ready;
+  // why the film can't be made (or played) now, said next to the buttons
+  const blocked =
+    plan.shots.filter((s) => s.kind === 'item').length < FILM.select.minItems
+      ? fmt(F.make.tooFew, { n: FILM.select.minItems })
+      : musicPending
+        ? (musicStatus ?? S.reading)
+        : null;
   return wrap(
     <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
       <div className="grid gap-5 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
@@ -430,7 +445,7 @@ export function FilmStudio({ initial }: { initial: FilmView }) {
           card={card}
           fontsReady={fontsReady}
           track={ready?.buffer ?? null}
-          blocked={musicPending || plan.shots.filter((s) => s.kind === 'item').length < FILM.select.minItems}
+          blocked={blocked}
           fresh={fresh}
         />
       </div>

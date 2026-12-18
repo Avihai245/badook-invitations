@@ -2,7 +2,8 @@
 
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Info, Upload } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState, type DragEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { Fragment, useEffect, useRef, useState, useTransition, type DragEvent } from 'react';
 import { Button, Dialog, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { guestPhone } from '../../lib/guest-list';
@@ -13,6 +14,7 @@ import {
   csvCell,
   decodeCsv,
   isLegacyExcel,
+  issuesByRow,
   MAX_IMPORT_ROWS,
   parseCsv,
   readGuestRows,
@@ -60,6 +62,8 @@ export function downloadSample(rows: string[][], fileName: string) {
  * Import guests from Excel or CSV: pick or drop a file → the columns found, the rows it can't use
  * (and any past the 5,000-row limit), landlines WhatsApp can't reach, and a sample of the guests →
  * import (in batches). A guest already on the list (by phone, or by name without one) is updated.
+ * When the plan's limit stops it after some batches went in, the dialog stays open and says what was
+ * added and what was not (the list behind it already shows the guests who went in).
  */
 export function ImportDialog({
   id,
@@ -76,18 +80,28 @@ export function ImportDialog({
   const g = t.guests;
   const im = g.import;
   const { toast } = useToast();
+  const router = useRouter();
+  const [, startRefresh] = useTransition();
   const input = useRef<HTMLInputElement>(null);
+  const result = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'reading' | 'importing'>('idle');
   const [limit, setLimit] = useState<number | null>(null);
+  /** the batches that went in before the plan's limit stopped the rest */
+  const [partial, setPartial] = useState<{ summary: string; left: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  // the limit's message is at the end of the dialog: on a phone it would be below the fold
+  useEffect(() => {
+    if (limit !== null) result.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [limit]);
 
   const read = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
     setLimit(null);
+    setPartial(null);
     setPreview(null);
     setFileName(file.name);
     setState('reading');
@@ -122,7 +136,10 @@ export function ImportDialog({
       if (res.status === 402) {
         setLimit(res.body?.max ?? maxGuests);
         setState('idle');
-        if (added + updated) onImported(summary(added, updated));
+        if (added + updated) {
+          setPartial({ summary: summary(added, updated), left: preview.guests.length - i });
+          startRefresh(() => router.refresh());
+        }
         return;
       }
       if (!res.ok || !res.body) {
@@ -137,13 +154,16 @@ export function ImportDialog({
     onImported(summary(added, updated));
   };
 
-  const summary = (added: number, updated: number) =>
-    fmt(preview?.truncated ? im.doneTruncated : im.done, {
-      added: number(added),
-      updated: number(updated),
-      n: number(preview?.truncated ?? 0),
-      max: number(MAX_IMPORT_ROWS),
+  const summary = (added: number, updated: number) => {
+    const done = fmt(im.done, {
+      added: plural(im.added, added, { n: number(added) }),
+      updated: plural(im.updated, updated, { n: number(updated) }),
     });
+    const truncated = preview?.truncated ?? 0;
+    return truncated
+      ? plural(im.doneTruncated, truncated, { done, n: number(truncated), max: number(MAX_IMPORT_ROWS) })
+      : done;
+  };
 
   const mappingLabels = preview
     ? (Object.entries(preview.mapping) as [ColumnKey, number][])
@@ -151,6 +171,7 @@ export function ImportDialog({
         .map(([key]) => im.columns[key])
     : [];
   const count = preview?.guests.length ?? 0;
+  const issueRows = preview ? issuesByRow(preview.issues) : [];
   const landlines = preview?.guests.filter((x) => x.phone && !whatsappCapable(x.phone)).length ?? 0;
 
   return (
@@ -165,7 +186,7 @@ export function ImportDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={state === 'importing'}>
-            {t.common.cancel}
+            {partial ? t.common.close : t.common.cancel}
           </Button>
           <Button onClick={() => void submit()} disabled={!count || state !== 'idle' || limit !== null}>
             {state === 'importing' ? im.importing : plural(im.confirm, count, { n: number(count) })}
@@ -181,7 +202,7 @@ export function ImportDialog({
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
-          className={`flex cursor-pointer flex-col items-center gap-2 rounded-card border-2 border-dashed px-4 py-7 text-center transition-colors ${
+          className={`flex cursor-pointer flex-col items-center gap-2 rounded-card border-2 border-dashed px-4 py-7 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${
             dragging ? 'border-brand bg-brand-soft' : 'border-line bg-canvas hover:border-brand-line'
           }`}
         >
@@ -269,27 +290,37 @@ export function ImportDialog({
           </div>
         ) : null}
 
-        {preview?.issues.length ? (
+        {issueRows.length ? (
           <div className="rounded-card border border-warning-line bg-warning-bg px-3 py-2.5 text-[13px]">
             <p className="flex items-center gap-2 font-semibold text-warning">
               <AlertTriangle aria-hidden className="size-4" />
-              {plural(im.issues, preview.issues.length, { n: number(preview.issues.length) })}
+              {plural(im.issues, issueRows.length, { n: number(issueRows.length) })}
             </p>
             <ul className="mt-1.5 flex flex-col gap-0.5 text-ink">
-              {preview.issues.slice(0, SHOWN_ISSUES).map((issue) => (
-                <li key={`${issue.row}-${issue.code}`}>
-                  <span className="font-medium">{fmt(im.row, { n: issue.row })}</span> —{' '}
-                  {im.issueCodes[issue.code]}
-                  {issue.value ? (
-                    <span className="text-muted" dir="auto">
-                      {' '}
-                      ({issue.value})
-                    </span>
-                  ) : null}
+              {issueRows.slice(0, SHOWN_ISSUES).map(({ row, issues }) => (
+                <li key={row}>
+                  <span className="font-medium">{fmt(im.row, { n: row })}</span> —{' '}
+                  {issues.map((issue, k) => (
+                    <Fragment key={issue.code}>
+                      {k ? ' · ' : null}
+                      {im.issueCodes[issue.code]}
+                      {/* (the space outside the value's own direction: an English value doesn't take it to its far end) */}
+                      {issue.value ? (
+                        <>
+                          {' '}
+                          <bdi className="text-muted">({issue.value})</bdi>
+                        </>
+                      ) : null}
+                    </Fragment>
+                  ))}
                 </li>
               ))}
-              {preview.issues.length > SHOWN_ISSUES ? (
-                <li className="text-muted">{plural(im.more, preview.issues.length - SHOWN_ISSUES)}</li>
+              {issueRows.length > SHOWN_ISSUES ? (
+                <li className="text-muted">
+                  {plural(im.more, issueRows.length - SHOWN_ISSUES, {
+                    n: number(issueRows.length - SHOWN_ISSUES),
+                  })}
+                </li>
               ) : null}
             </ul>
           </div>
@@ -313,12 +344,25 @@ export function ImportDialog({
         ) : null}
 
         {limit !== null ? (
-          <p role="alert" className="rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger">
-            {fmt(im.limit, { max: number(limit) })}{' '}
-            <Link href="/app/billing" className="font-semibold underline">
-              {im.upgrade}
-            </Link>
-          </p>
+          <div ref={result} className="flex flex-col gap-2" data-testid="import-limit">
+            {partial ? (
+              <p
+                role="status"
+                className="flex items-start gap-2 rounded-card bg-success-bg px-3 py-2.5 text-[13px] text-success"
+              >
+                <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
+                {partial.summary}
+              </p>
+            ) : null}
+            <p role="alert" className="rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger">
+              {partial
+                ? plural(im.leftOut, partial.left, { n: number(partial.left), max: number(limit) })
+                : fmt(im.limit, { max: number(limit) })}{' '}
+              <Link href="/app/billing" className="font-semibold underline">
+                {im.upgrade}
+              </Link>
+            </p>
+          </div>
         ) : null}
       </div>
     </Dialog>

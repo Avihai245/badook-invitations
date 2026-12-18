@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { messagesEn } from '@/features/admin/i18n/messages.en';
+import { messagesHe } from '@/features/admin/i18n/messages.he';
 import {
   daysBetween,
   emailDays,
   emailGroupOf,
   emailTotals,
+  israelDay,
+  noticesSince,
+  viewEmail,
+  WA_KINDS,
   waDays,
   waTotals,
+  withNotices,
+  type FailureRaw,
   type MessagesRaw,
+  type NoticeRow,
 } from '@/features/admin/messages/model';
+import type { EmailKind } from '@/features/invitations/server/email';
 
 // The console's messages (features/admin/messages/model.ts): WhatsApp's totals and rates by kind, the
 // days of the chart, the emails by group — from the database's counts (the seeded month of
@@ -103,5 +113,217 @@ describe('emails', () => {
       { kind: 'review', sent: 2, failed: 0, skipped: 0 },
       { kind: 'billing_alert', sent: 0, failed: 0, skipped: 1 },
     ]);
+  });
+});
+
+describe('the messages the database function doesn’t count (reminders, thank-yous, the album)', () => {
+  // 13 Dec 2026, noon in Israel (UTC+2)
+  const NOW = Date.parse('2026-12-13T10:00:00Z');
+  const failure = (id: string, kind: FailureRaw['kind'], at: string): FailureRaw => ({
+    id,
+    kind,
+    at,
+    error: 'rate limit',
+    invitationId: 'inv-1',
+    slug: 'dana-and-yoni',
+    hosts: null,
+    locale: 'he',
+    ownerId: 'owner-1',
+    ownerName: 'Dana',
+    ownerEmail: 'd***@example.com',
+  });
+  const RAW: MessagesRaw = {
+    from: '2026-11-14',
+    to: '2026-12-13',
+    days: [{ day: '2026-12-13', kind: 'invitation', status: 'read', n: 2 }],
+    totals: [{ kind: 'invitation', status: 'read', n: 2, usd: 0.0706 }],
+    monthUsd: 0.0706,
+    queue: [
+      { kind: 'invitation', queued: 1, retrying: 0, sending: 0, stuck: 0, oldestAt: '2026-12-13T09:00:00Z' },
+    ],
+    errors: [{ error: 'rate limit', n: 3, lastAt: '2026-12-09T00:00:00Z', invitation: 3 }],
+    failures: [failure('f-inv', 'invitation', '2026-12-11T08:00:00Z')],
+    optOuts: { total: 0, last30: 0, reply: 0, meta: 0 },
+    emails: [],
+  };
+  const notice = (
+    n: Partial<NoticeRow> & Pick<NoticeRow, 'id' | 'kind' | 'status' | 'createdAt'>,
+  ): NoticeRow => ({
+    priceUsd: 0,
+    updatedAt: n.createdAt,
+    error: null,
+    claimedAt: null,
+    nextAttemptAt: null,
+    ...n,
+  });
+  const ROWS: NoticeRow[] = [
+    // after Israel's midnight: the 13th there
+    notice({
+      id: 'r1',
+      kind: 'reminder',
+      status: 'delivered',
+      createdAt: '2026-12-12T22:30:00Z',
+      priceUsd: 0.0353,
+    }),
+    notice({
+      id: 'r2',
+      kind: 'reminder',
+      status: 'read',
+      createdAt: '2026-12-01T08:00:00Z',
+      priceUsd: 0.0353,
+    }),
+    notice({
+      id: 't1',
+      kind: 'thanks',
+      status: 'failed',
+      createdAt: '2026-12-10T09:00:00Z',
+      updatedAt: '2026-12-10T09:05:00Z',
+      error: ' rate limit ',
+    }),
+    // last month: in the 30 days, not in this month's cost
+    notice({
+      id: 'e1',
+      kind: 'event_reminder',
+      status: 'sent',
+      createdAt: '2026-11-20T09:00:00Z',
+      priceUsd: 0.03,
+    }),
+    // being sent for 20 minutes: stuck
+    notice({
+      id: 'e2',
+      kind: 'event_reminder',
+      status: 'sending',
+      createdAt: '2026-12-13T09:30:00Z',
+      claimedAt: '2026-12-13T09:40:00Z',
+    }),
+    // queued long ago (read because it still waits), waiting for another try: not in the 30 days
+    notice({
+      id: 'a1',
+      kind: 'album',
+      status: 'queued',
+      createdAt: '2026-11-01T09:00:00Z',
+      nextAttemptAt: '2026-12-13T10:05:00Z',
+    }),
+  ];
+
+  it('reads from a day before the 30 days’ first (or this month’s, the earlier) — in Israel', () => {
+    expect(israelDay('2026-12-12T22:30:00Z')).toBe('2026-12-13');
+    expect(israelDay('2026-07-12T21:30:00Z')).toBe('2026-07-13');
+    expect(noticesSince(NOW)).toBe('2026-11-13T00:00:00.000Z');
+    // the 31st: the month's first is the earlier
+    expect(noticesSince(Date.parse('2026-12-31T10:00:00Z'))).toBe('2026-11-30T00:00:00.000Z');
+  });
+
+  it('are counted with the others: by day and kind, the totals, this month’s cost, the queue, the errors and the failures', () => {
+    const all = withNotices(
+      RAW,
+      { rows: ROWS, failures: [failure('f-th', 'thanks', '2026-12-10T09:05:00Z')] },
+      NOW,
+    );
+    expect(all.days).toEqual(
+      expect.arrayContaining([
+        { day: '2026-12-13', kind: 'reminder', status: 'delivered', n: 1 },
+        { day: '2026-12-01', kind: 'reminder', status: 'read', n: 1 },
+        { day: '2026-12-10', kind: 'thanks', status: 'failed', n: 1 },
+        { day: '2026-11-20', kind: 'event_reminder', status: 'sent', n: 1 },
+        { day: '2026-12-13', kind: 'event_reminder', status: 'sending', n: 1 },
+      ]),
+    );
+    expect(all.days.some((d) => d.kind === 'album')).toBe(false);
+    expect(waTotals(all.totals)).toMatchObject({
+      total: 7,
+      pending: 1,
+      sent: 5,
+      delivered: 4,
+      read: 3,
+      failed: 1,
+    });
+    expect(waTotals(all.totals, 'reminder')).toMatchObject({ total: 2, delivered: 2, read: 1 });
+    expect(waDays(all, 'reminder').at(-1)).toMatchObject({ day: '2026-12-13', delivered: 1 });
+    // this month: the database's, the two reminders; not last month's, not the failed one
+    expect(all.monthUsd).toBeCloseTo(0.0706 + 0.0353 * 2, 6);
+
+    expect(all.queue.map((q) => q.kind)).toEqual([
+      'invitation',
+      'reminder',
+      'event_reminder',
+      'thanks',
+      'album',
+    ]);
+    expect(all.queue.find((q) => q.kind === 'album')).toEqual({
+      kind: 'album',
+      queued: 1,
+      retrying: 1,
+      sending: 0,
+      stuck: 0,
+      oldestAt: '2026-11-01T09:00:00Z',
+    });
+    expect(all.queue.find((q) => q.kind === 'event_reminder')).toMatchObject({
+      sending: 1,
+      stuck: 1,
+      queued: 0,
+    });
+
+    // one error text, whatever the kind
+    expect(all.errors).toEqual([
+      { error: 'rate limit', n: 4, invitation: 3, thanks: 1, lastAt: '2026-12-10T09:05:00Z' },
+    ]);
+    expect(all.failures.map((f) => f.id)).toEqual(['f-inv', 'f-th']);
+    // nothing else changed
+    expect(withNotices(RAW, { rows: [], failures: [] }, NOW)).toEqual({ ...RAW, queue: expect.any(Array) });
+  });
+
+  it('keep the ten most common errors and the 50 latest failures', () => {
+    const rows = Array.from({ length: 12 }, (_, i) =>
+      notice({
+        id: `x${i}`,
+        kind: 'thanks',
+        status: 'failed',
+        createdAt: '2026-12-12T09:00:00Z',
+        error: `error ${i}`,
+      }),
+    );
+    const failures = Array.from({ length: 60 }, (_, i) =>
+      failure(`n${String(i).padStart(2, '0')}`, 'reminder', new Date(NOW - i * 60_000).toISOString()),
+    );
+    const all = withNotices(RAW, { rows, failures }, NOW);
+    expect(all.errors).toHaveLength(10);
+    expect(all.errors[0]).toMatchObject({ error: 'rate limit', n: 3 });
+    expect(all.failures).toHaveLength(50);
+    expect(all.failures[0]!.id).toBe('n00');
+  });
+
+  it('show an owner’s email as the role may see it', () => {
+    expect(viewEmail('dana@example.com', true)).toBe('dana@example.com');
+    expect(viewEmail('dana@example.com', false)).toBe('d***@example.com');
+    expect(viewEmail(null, false)).toBeNull();
+  });
+
+  it('each kind has a name on the screen, in both languages', () => {
+    for (const k of WA_KINDS) {
+      expect(messagesHe.kinds[k]).toBeTruthy();
+      expect(messagesEn.kinds[k]).toBeTruthy();
+    }
+  });
+});
+
+describe('the emails’ kinds', () => {
+  // every kind the app logs (features/invitations/server/email.ts)
+  const KINDS: Record<EmailKind, true> = {
+    rsvp_reply: true,
+    rsvp_digest: true,
+    plan_reminder: true,
+    scheduled_send: true,
+    review: true,
+    billing_alert: true,
+    contact: true,
+    support: true,
+    other: true,
+  };
+  it('have a name in both languages, never the raw key', () => {
+    for (const k of Object.keys(KINDS)) {
+      expect((messagesHe.emails.kinds as Record<string, string>)[k], k).toBeTruthy();
+      expect((messagesEn.emails.kinds as Record<string, string>)[k], k).toBeTruthy();
+    }
   });
 });

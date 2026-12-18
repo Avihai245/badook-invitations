@@ -27,16 +27,19 @@ const fromLocalInput = (value: string): string | null => (value ? new Date(value
 /**
  * The gallery's settings: on/off, what happens to a new photo (instant or after approval), pause,
  * an access code (set / replace / remove — never shown back), the upload window, and the automatic
- * check (a feature switch of the event, when the plan has it).
+ * check (a feature switch of the event, when the plan has it). While the event can't use the gallery
+ * (`locked`: why) it can't be turned on here, and shows as off — as guests find it.
  */
 export function SettingsCard({
   view,
   onPatch,
   onAi,
+  locked = null,
 }: {
   view: HostGalleryView;
   onPatch(patch: SettingsPatch, done?: string): Promise<boolean>;
   onAi(on: boolean): Promise<void>;
+  locked?: string | null;
 }) {
   const { t, fmt } = useUi();
   const s = t.liveGallery.settings;
@@ -82,12 +85,12 @@ export function SettingsCard({
         {s.title}
       </CardTitle>
 
-      <Row label={s.enabled} help={s.enabledHelp}>
-        <Hint text={h.enabled}>
+      <Row label={s.enabled} help={locked ?? s.enabledHelp}>
+        <Hint text={h.enabled} disabledText={locked}>
           <Switch
             label={s.enabled}
-            checked={g.enabled}
-            disabled={busy === 'enabled'}
+            checked={g.enabled && !locked}
+            disabled={!!locked || busy === 'enabled'}
             onCheckedChange={(on) => void run('enabled', { enabled: on }, s.saved)}
           />
         </Hint>

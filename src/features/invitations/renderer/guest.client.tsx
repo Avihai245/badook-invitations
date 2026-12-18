@@ -6,7 +6,8 @@ import { useEffect, useSyncExternalStore } from 'react';
  * The guest behind a personal link (/i/<slug>?g=<token>). The page itself is static (ISR), so the
  * browser asks who the token belongs to, then the greeting shows their name and the RSVP form comes
  * prefilled — and the reply is linked to them. Kept for the visit (sessionStorage), so the live
- * language switch and a reload keep it.
+ * language switch and a reload keep it; a reload shows the kept guest at once, then the server's fresh
+ * details replace it — or take it away, once the link leads to no guest (deleted).
  */
 export interface GuestInfo {
   token: string;
@@ -84,7 +85,22 @@ export function GuestLink({ slug }: { slug: string }) {
       body: JSON.stringify({ slug, token }),
       signal: ctrl.signal,
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        // no guest behind the link any more (the hosts deleted them): nothing kept for the visit stays —
+        // no greeting, no prefill, no party size. A network error (or a server error) keeps them.
+        if (res.status === 404) {
+          setGuest(null);
+          if (stored?.token === token) {
+            try {
+              window.sessionStorage.removeItem(storageKey(slug));
+            } catch {
+              // storage unavailable: there was nothing kept either
+            }
+          }
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((body: { guest?: Omit<GuestInfo, 'token'> } | null) => {
         if (!body?.guest) return;
         const guest: GuestInfo = { token, ...body.guest };

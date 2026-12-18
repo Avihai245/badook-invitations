@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AreaHelp,
   Bars,
@@ -86,8 +86,11 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
   const router = useRouter();
   const id = initial.id;
   const [view, setView] = useState<InsightsView | null>(initial.view);
-  const [range, setRange] = useState<number>(initial.view?.range ?? 30);
-  const [loading, setLoading] = useState(false);
+  // the range asked for while it loads; then the range shown — after a failure too, so the control never
+  // names a range the numbers aren't for, and choosing it again tries again
+  const [asked, setAsked] = useState<number | null>(null);
+  const latest = useRef(0);
+  const loading = asked !== null;
   const [table, setTable] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -103,9 +106,12 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
 
   const load = useCallback(
     async (r: number) => {
-      setLoading(true);
+      const request = ++latest.current;
+      setAsked(r);
       const res = await hostApi<{ view?: InsightsView }>(`/api/invitations/${id}/insights?range=${r}`);
-      setLoading(false);
+      // another range was chosen meanwhile: its answer decides
+      if (request !== latest.current) return;
+      setAsked(null);
       if (res.status === 401) return window.location.assign(loginUrl());
       if (!res.ok || !res.body?.view) return toast({ title: t.common.error, variant: 'danger' });
       setView(res.body.view);
@@ -128,7 +134,6 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
 
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
       title={I.help.title}
       items={(Object.keys(I.help.items) as (keyof Help)[]).map((key) => {
         const Icon = HELP_ICONS[key];
@@ -182,13 +187,34 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
     date(`${day}T12:00:00Z`, { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
   const dayLong = (day: string) =>
     date(`${day}T12:00:00Z`, { day: 'numeric', month: 'long', timeZone: 'UTC' });
-  const duration = (sec: number) => {
-    if (sec < 60) return fmt(I.duration.seconds, { s: number(sec) });
+  // the KPI's duration: the numbers in the card's size and their units small, a number never apart
+  // from its unit — "1 דק׳ 13 שנ׳" stays on one line in a phone's half-width card
+  const duration = (sec: number): ReactNode => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
-    return s
-      ? fmt(I.duration.minutesSeconds, { m: number(m), s: number(s) })
-      : fmt(I.duration.minutes, { m: number(m) });
+    const [template, vars]: [string, Record<string, number>] =
+      sec < 60
+        ? [I.duration.seconds, { s: sec }]
+        : s
+          ? [I.duration.minutesSeconds, { m, s }]
+          : [I.duration.minutes, { m }];
+    const unit = (text: string) =>
+      text.trim() ? <span className="text-[0.5em] font-semibold">{text.trimEnd()}</span> : null;
+    // "{m} דק׳ {s} שנ׳" → [m, " דק׳"], [s, " שנ׳"]
+    return (
+      <>
+        {unit(template.slice(0, template.indexOf('{')))}
+        {[...template.matchAll(/\{(\w+)\}([^{]*)/g)].map(([, key = '', after = ''], i) => (
+          <Fragment key={key}>
+            {i > 0 ? ' ' : null}
+            <span className="whitespace-nowrap">
+              {number(vars[key] ?? 0)}
+              {unit(after)}
+            </span>
+          </Fragment>
+        ))}
+      </>
+    );
   };
   const rangeFilter = (
     <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -196,12 +222,8 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
         <span>
           <Segmented
             label={I.range.label}
-            value={String(range)}
-            onValueChange={(value) => {
-              const r = Number(value);
-              setRange(r);
-              void load(r);
-            }}
+            value={String(asked ?? v.range)}
+            onValueChange={(value) => void load(Number(value))}
             options={INSIGHTS.ranges.map((r) => ({
               value: String(r),
               label: I.range[String(r) as '7' | '30' | '0'],
@@ -513,7 +535,7 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
                   />
                 </span>
                 <p className="mt-2 text-[12.5px] text-muted">
-                  {fmt(I.personal.opens, { n: number(v.personal.opens) })}
+                  {plural(I.personal.opens, v.personal.opens, { n: number(v.personal.opens) })}
                 </p>
               </>
             ) : (
@@ -533,8 +555,10 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
             </CardTitle>
             <p className="mt-2 text-[13.5px]">
               {fmt(I.replies.body, {
-                total: number(v.responses.total),
-                attending: number(v.responses.attending),
+                total: plural(I.replies.total, v.responses.total, { n: number(v.responses.total) }),
+                attending: plural(I.replies.attending, v.responses.attending, {
+                  n: number(v.responses.attending),
+                }),
               })}
             </p>
             <Hint text={I.hints.replies}>

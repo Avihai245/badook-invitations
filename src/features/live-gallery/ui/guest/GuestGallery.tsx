@@ -56,6 +56,7 @@ import { MediaViewer } from '../MediaViewer';
 import { GuestTextProvider, fmt, useGuestText, type GuestLocale } from '../guest-text';
 import { ackKey, legalPage, privacyRequestLink, readAck, reportLink, writeAck } from '../legal';
 import { ReportLink } from '../ReportLink';
+import { ConfirmSheet } from './ConfirmSheet';
 import { FeedGrid } from './FeedGrid';
 import { FeedPost } from './FeedPost';
 import { groupPosts, isStory, mergeLikes, toggled, type Post } from './posts';
@@ -473,7 +474,15 @@ function GalleryBody({
     if (asked.current) pick(to);
     else setNameSheet({ mode: 'first', to });
   };
+  // the button that started a share or the name change: the name sheet gives the focus back to it (it
+  // may open after the notice, when the focus is nowhere)
+  const sheetOpener = useRef<HTMLElement | null>(null);
+  const rememberOpener = () => {
+    const el = document.activeElement;
+    sheetOpener.current = el instanceof HTMLElement && el !== document.body ? el : null;
+  };
   const share = (to: Placement) => {
+    rememberOpener();
     if (seenNotice()) {
       // a lost acknowledgement is sent once more at the next share; the upload doesn't wait for it
       if (unsent.current) {
@@ -637,7 +646,10 @@ function GalleryBody({
           {canUpload && asked.current ? (
             <button
               type="button"
-              onClick={() => setNameSheet({ mode: 'edit', to: 'feed' })}
+              onClick={() => {
+                rememberOpener();
+                setNameSheet({ mode: 'edit', to: 'feed' });
+              }}
               aria-label={`${name.trim() ? fmt(t.name.as, { name: name.trim() }) : t.name.anonymous}. ${t.name.edit}`}
               title={t.name.edit}
               data-testid="name-edit"
@@ -727,7 +739,12 @@ function GalleryBody({
         {phase === 'invalid' ? (
           <Notice icon={<CircleAlert />} title={t.invalid.title} body={t.invalid.body} />
         ) : phase === 'off' ? (
-          <Notice icon={<Lock />} title={t.off.title} body={t.off.body} />
+          <Notice
+            icon={<Lock />}
+            title={t.off.title}
+            // the hosts are named only when they closed it: off for its plan, it is just not active now
+            body={data.offByHosts ? t.off.body : t.off.inactive}
+          />
         ) : phase === 'code' ? (
           <CodeGate
             token={token}
@@ -1112,6 +1129,7 @@ function GalleryBody({
         onClose={() => setNameSheet(null)}
         onDone={onNameDone}
         style={accent}
+        returnFocus={sheetOpener}
       />
 
       {legal ? (
@@ -1333,69 +1351,5 @@ function CodeGate({ token, onAccepted }: { token: string; onAccepted(code: strin
         {t.code.submit}
       </button>
     </form>
-  );
-}
-
-/** A small confirmation (no big dialog library on guests' phones). */
-function ConfirmSheet({
-  title,
-  body,
-  confirm,
-  cancel,
-  onConfirm,
-  onCancel,
-}: {
-  title: string;
-  body: string;
-  confirm: string;
-  cancel: string;
-  onConfirm(): void;
-  onCancel(): void;
-}) {
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    first.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-  return (
-    <div
-      className="fixed inset-0 z-[95] grid items-end bg-black/40 p-3 sm:place-items-center"
-      onClick={onCancel}
-    >
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="gallery-confirm-title"
-        aria-describedby="gallery-confirm-body"
-        className="w-full max-w-[420px] rounded-[18px] bg-surface p-5 text-ink shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="gallery-confirm-title" className="text-[17px] font-bold">
-          {title}
-        </h2>
-        <p id="gallery-confirm-body" className="mt-1 text-[14px] text-muted">
-          {body}
-        </p>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <button
-            ref={first}
-            type="button"
-            onClick={onCancel}
-            className="h-11 rounded-[10px] border border-line font-semibold"
-          >
-            {cancel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="h-11 rounded-[10px] bg-danger-strong font-semibold text-white"
-          >
-            {confirm}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

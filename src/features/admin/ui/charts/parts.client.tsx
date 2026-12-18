@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Card, cn, Hint, KpiCard } from '@/components/app';
 import { useAdminUi } from '../AdminUi.client';
 
@@ -95,7 +95,8 @@ export function Section({
       <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id={`${id}-title`} className="text-[16px] font-bold text-ink">
+            {/* focusable from a script: where a pager's new page puts the focus */}
+            <h2 id={`${id}-title`} tabIndex={-1} className="text-[16px] font-bold text-ink outline-hidden">
               {title}
             </h2>
             {intro ? <p className="mt-0.5 text-[13px] text-muted">{intro}</p> : null}
@@ -174,10 +175,9 @@ export function useReportFormat() {
       maximumFractionDigits: 1,
     });
   return {
-    /** to the agora: ₪39.20 */
-    exact: (n: number) =>
-      number(n, { style: 'currency', currency: 'ILS', minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    /** a tile's value: the console's money (whole shekels from ₪1,000), short above ₪100K */
+    /** to the agora: ₪39.20 (the console's money) */
+    exact: (n: number) => money(n),
+    /** a tile's value: the console's money, short above ₪100K */
     money: (n: number) => (Math.abs(n) >= 100_000 ? compactMoney(n) : money(n)),
     compactMoney,
     usd: (n: number) =>
@@ -198,7 +198,12 @@ export function useReportFormat() {
   };
 }
 
-/** Previous / next page links with where they lead. */
+/**
+ * Previous / next page links with where they lead. Their address ends with the list's section
+ * (`#accounts`): another page starts at the top of the list, not where the old one was scrolled to (a
+ * shorter last page would leave the screen below it). The focus, lost when "next" turns into a disabled
+ * button on the last page, goes to the list's heading.
+ */
 export function Pager({
   page,
   pages,
@@ -215,17 +220,28 @@ export function Pager({
   nextHelp: string;
 }) {
   const { t, dir } = useAdminUi();
+  // the section a link of this pager went to (its address's #…), until the new page is shown
+  const went = useRef<string | null>(null);
+  useEffect(() => {
+    const id = went.current;
+    went.current = null;
+    const active = document.activeElement;
+    if (!id || (active && active !== document.body)) return;
+    document.getElementById(`${id}-title`)?.focus({ preventScroll: true });
+  }, [page]);
   if (pages <= 1) return null;
   const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft;
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight;
+  const link = (to: number) => {
+    const url = href(to);
+    return { href: url, onClick: () => (went.current = url.split('#')[1] || null) };
+  };
   return (
     <nav aria-label={label} className="mt-4 flex items-center justify-between gap-3">
       <Hint text={previousHelp}>
         {page > 1 ? (
           <Button asChild variant="secondary" size="sm" icon={<Prev />}>
-            <Link href={href(page - 1)} scroll={false}>
-              {t.common.previous}
-            </Link>
+            <Link {...link(page - 1)}>{t.common.previous}</Link>
           </Button>
         ) : (
           <Button variant="secondary" size="sm" icon={<Prev />} disabled>
@@ -237,9 +253,7 @@ export function Pager({
       <Hint text={nextHelp}>
         {page < pages ? (
           <Button asChild variant="secondary" size="sm" icon={<Next />}>
-            <Link href={href(page + 1)} scroll={false}>
-              {t.common.next}
-            </Link>
+            <Link {...link(page + 1)}>{t.common.next}</Link>
           </Button>
         ) : (
           <Button variant="secondary" size="sm" icon={<Next />} disabled>

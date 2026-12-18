@@ -1,14 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { HintProvider, ToastProvider } from '@/components/app';
-import { BillingScreen } from '@/features/billing/BillingScreen.client';
+import { BillingScreen, creditReasons } from '@/features/billing/BillingScreen.client';
 import { PLAN_LIMITS, effectivePlan, type PlanId } from '@/features/billing/plans';
 import type { BillingPageData } from '@/features/billing/server/billing';
 import { UiProvider } from '@/lib/i18n/provider';
 
 // The customer's billing screen (/app/billing) and what the Badook team gave them from the admin
 // console: a plan as a gift (it shows as one, has nothing to cancel, and ends by itself), credits
-// added or removed by the team, a discount from the team.
+// added or removed by the team, a discount from the team. And the plan's status as the screen tells
+// it — following the plan in force (a paid plan whose time is up reads as Free), the last day to pay
+// after a failed charge, buying a canceled plan again — and a renewal's credits in the history.
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
@@ -149,5 +151,153 @@ describe('the team’s credits and discounts', () => {
     expect(html).toContain('20% off the plans');
     expect(html).toContain('From the Badook team');
     expect(html).not.toContain('Courtesy of Badook Events');
+  });
+});
+
+// ─── the plan's status follows the plan in force ─────────────────────────────────────────────────
+
+const DAY = 86_400_000;
+const at = (days: number) => new Date(NOW + days * DAY).toISOString();
+const pro = (over: Partial<BillingPageData['account']> = {}, more: Partial<BillingPageData> = {}) =>
+  page(
+    {
+      plan: 'pro',
+      planStatus: 'active',
+      planRenewsAt: at(16),
+      billingProvider: 'tranzila',
+      hasSubscription: true,
+      ...over,
+    },
+    more,
+  );
+// the action at the bottom of a plan's card
+const card = (html: string, plan: PlanId) => {
+  const start = html.indexOf(`data-plan="${plan}"`);
+  expect(start).toBeGreaterThan(-1);
+  const end = html.indexOf('data-plan=', start + 10);
+  return html.slice(start, end === -1 ? undefined : end);
+};
+// the "Your plan" box under the plans (not the heading of the plan in force above them)
+const marked = (html: string, plan: PlanId) => card(html, plan).includes('>Your plan<');
+
+describe('a paid plan in force', () => {
+  it('renews on its date and can be canceled; the higher plan is a switch', () => {
+    const html = render(pro());
+    expect(html).toContain('Renews on 13 October 2026');
+    expect(html).toContain('Cancel subscription');
+    expect(marked(html, 'pro')).toBe(true);
+    expect(card(html, 'business')).toContain('Switch to Business');
+    expect(card(html, 'free')).toContain('Move to Free');
+  });
+});
+
+describe('a paid plan whose time is up reads as Free (m86-d1)', () => {
+  it('canceled, and its period over: Free with no date, no "Canceled", nothing to cancel', () => {
+    const html = render(pro({ planStatus: 'canceled', planRenewsAt: at(-1) }));
+    expect(html).toContain('Free, with no time limit');
+    expect(html).not.toContain('Canceled');
+    expect(html).not.toContain('26 September 2026');
+    expect(html).not.toContain('Cancel subscription');
+    expect(marked(html, 'free')).toBe(true);
+    expect(card(html, 'pro')).toContain('Upgrade to Pro');
+    expect(card(html, 'business')).toContain('Upgrade to Business');
+  });
+
+  it('a renewal that never came, past the grace days: Free, no renewal date, no cancel button', () => {
+    const html = render(pro({ planRenewsAt: at(-20), planPrice: 39.2 }));
+    expect(html).toContain('Free, with no time limit');
+    expect(html).not.toContain('Renews on');
+    expect(html).not.toContain('Cancel subscription');
+    expect(html).not.toContain('Move to Free');
+    // nor the monthly price of a plan that is not charged any more
+    expect(html).not.toContain('data-testid="plan-price"');
+    expect(marked(html, 'free')).toBe(true);
+    expect(card(html, 'pro')).toContain('Upgrade to Pro');
+  });
+
+  it('a failed charge, past the grace days: Free, no "Failed" badge, nothing to pay again', () => {
+    const html = render(pro({ planStatus: 'past_due', planRenewsAt: at(-20) }));
+    expect(html).toContain('Free, with no time limit');
+    expect(html).not.toContain('Failed');
+    expect(html).not.toContain('Pay again');
+    expect(html).not.toContain('Cancel subscription');
+  });
+});
+
+describe('a failed monthly charge, in its grace days (m86-d2)', () => {
+  it('the last day to pay is the end of the grace days, not the renewal date that passed', () => {
+    // renewed on 25 September; 14 grace days: in force until 9 October
+    const html = render(pro({ planStatus: 'past_due', planRenewsAt: at(-2) }));
+    expect(html).toContain(
+      'The last charge didn’t go through. Try again or update your payment method by 9 October 2026.',
+    );
+    expect(html).not.toContain('25 September 2026');
+    expect(html).toContain('Failed');
+    expect(card(html, 'pro')).toContain('Pay again');
+  });
+});
+
+describe('a canceled plan, still in force (m86-d3)', () => {
+  it('its card still says it is the plan in force, and offers to buy it again — as a new payment', () => {
+    const html = render(pro({ planStatus: 'canceled' }));
+    expect(html).toContain('Canceled: active until 13 October 2026, then free');
+    expect(html).not.toContain('Cancel subscription');
+    const own = card(html, 'pro');
+    expect(own).toContain('data-testid="plan-renew"');
+    expect(own).toContain('>Your plan<');
+    expect(own).toContain('Renew Pro (new payment)');
+    expect(card(html, 'business')).toContain('Upgrade to Business');
+    expect(card(html, 'free')).not.toContain('Move to Free');
+  });
+
+  it('a canceled Business: the lower plan is a switch, not an upgrade', () => {
+    const html = render(pro({ plan: 'business', planStatus: 'canceled' }));
+    expect(card(html, 'business')).toContain('Renew Business (new payment)');
+    expect(card(html, 'pro')).toContain('Switch to Pro');
+    expect(card(html, 'pro')).not.toContain('Upgrade to Pro');
+  });
+
+  it('a gift has nothing to buy again (it is not a canceled subscription)', () => {
+    const html = render(
+      pro({ plan: 'business', planStatus: 'canceled', billingProvider: 'gift', planRenewsAt: GIFT_ENDS }),
+    );
+    expect(html).not.toContain('Renew Business');
+    expect(marked(html, 'business')).toBe(true);
+  });
+});
+
+describe('a renewal’s credits in the history (m86-d0)', () => {
+  // billing_apply records a renewal's credits as a 'purchase', written with the renewal itself
+  const renewedAt = '2026-09-26T10:00:00.123456+00:00';
+  const history: BillingPageData['history'] = {
+    checkouts: [],
+    renewals: [
+      { product: 'pro', amount: 49, status: 'paid', at: renewedAt },
+      { product: 'pro', amount: 49, status: 'failed', at: '2026-09-20T10:00:00.5+00:00' },
+    ],
+    credits: [
+      { delta: 50, reason: 'purchase', at: renewedAt },
+      { delta: 100, reason: 'purchase', at: '2026-09-21T08:00:00.25+00:00' },
+      // nothing paid at the failed renewal's moment, but a purchase that happened then stays one
+      { delta: 300, reason: 'purchase', at: '2026-09-20T10:00:00.5+00:00' },
+      { delta: -1, reason: 'whatsapp_send', at: '2026-09-19T08:00:00+00:00' },
+      { delta: 50, reason: 'plan_grant', at: '2026-08-26T10:00:00+00:00' },
+    ],
+  };
+
+  it('a paid renewal’s credits are the plan’s monthly credits; packs stay purchases', () => {
+    expect(creditReasons(history)).toEqual([
+      'plan_grant',
+      'purchase',
+      'purchase',
+      'whatsapp_send',
+      'plan_grant',
+    ]);
+  });
+
+  it('the history says so', () => {
+    const html = render(pro({}, { history }));
+    expect(html.match(/>Monthly plan credits</g)).toHaveLength(2);
+    expect(html.match(/>Purchase</g)).toHaveLength(2);
   });
 });

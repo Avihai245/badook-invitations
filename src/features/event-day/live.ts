@@ -55,6 +55,31 @@ export function liveSeats(seats: number, arrived: number, isReleased: boolean): 
 /** Who a table expects: families coming, and those seated before replying (never those who declined). */
 const expects = (p: Party) => p.status !== 'declined' && p.seats > 0;
 
+/**
+ * The hall's "families arrived … of …": the families it expects — coming, or seated before they
+ * replied, with seats (the hall's numbers, checkin_totals in *_event_day.sql) — and how many of THEM
+ * arrived, at least in part. A family that declined and came anyway, or one never seated that didn't
+ * reply, is in the people who arrived but not here: it was never one of the families expected, and
+ * counting it would show a family still on its way as here.
+ */
+export function familyTotals(parties: readonly Party[]): { parties: number; arrivedParties: number } {
+  const expected = parties.filter(
+    (p) => p.seats > 0 && (p.status === 'confirmed' || (p.status === 'pending' && p.table !== null)),
+  );
+  return { parties: expected.length, arrivedParties: expected.filter((p) => p.arrived > 0).length };
+}
+
+/**
+ * Does a family's phone answer the digits the host typed on the live screen? It knows only the
+ * phone's last four digits: up to four typed digits are their end; more — the last five or seven, or
+ * the whole number, with or without dashes or +972 — end in them.
+ */
+export function phoneMatches(tail: string | null, typed: string): boolean {
+  const digits = typed.replace(/[\s()+.-]/g, '');
+  if (!tail || !/^\d{2,}$/.test(digits)) return false;
+  return digits.length <= tail.length ? tail.endsWith(digits) : digits.endsWith(tail);
+}
+
 export interface TableFill {
   table: HallTable;
   /** people expected at it (their seats) */

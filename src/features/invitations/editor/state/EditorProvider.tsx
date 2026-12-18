@@ -24,6 +24,7 @@ import { resolveAsset, type AssetBases } from '../../renderer/assets';
 import { getTemplate } from '../../templates/registry';
 import { commit, createHistory, redo, replacePresent, undo, type History } from '../history';
 import { setAt } from '../paths';
+import type { PreviewCaret } from '../preview/protocol';
 
 const PANEL_IDS = [
   'template',
@@ -106,6 +107,12 @@ export interface EditorFeatures {
   artDirection?: StudioAccess;
   /** the invitation read aloud to guests (feature `voice`) */
   voice?: StudioAccess;
+  /**
+   * the machine translation (feature `translate_ai`): 'plan' when the owner's plan doesn't include it
+   * (the languages panel offers the plan that does); whether it can run now is the translations' own
+   * answer (useTranslations().available)
+   */
+  translate?: StudioAccess;
   /** the event has the `live_gallery` feature: the gallery section can be added */
   liveGallery?: boolean;
   /** the event's live gallery is on (the gallery section's form says when it isn't) */
@@ -136,9 +143,12 @@ export interface EditorContextValue {
   selection: Selection;
   railTab: RailTab;
   setRailTab: (tab: RailTab) => void;
-  /** select a section or panel; `focusPath` asks the panel to focus (and reveal) that field */
-  select: (selection: Selection, focusPath?: string) => void;
-  focusRequest: { path: string; nonce: number } | null;
+  /**
+   * select a section or panel; `focusPath` asks the panel to focus (and reveal) that field — `caret`:
+   * where in its text the host clicked it in the preview
+   */
+  select: (selection: Selection, focusPath?: string, caret?: PreviewCaret) => void;
+  focusRequest: { path: string; nonce: number; caret?: PreviewCaret } | null;
   /** set a value by document path (one undo step per `key`, coalesced while typing) */
   update: (path: string, value: unknown, key?: string | null) => void;
   /** any other change, as a pure function of the current document */
@@ -256,10 +266,12 @@ export function EditorProvider({
   const deferred = useDeferredValue(doc);
   const issues = useMemo(() => validateDocument(deferred, template, { mode: 'edit' }), [deferred, template]);
 
-  const select = useCallback((next: Selection, focusPath?: string) => {
+  const select = useCallback((next: Selection, focusPath?: string, caret?: PreviewCaret) => {
     setSelection(next);
     setRailTab((tab) => railTabFor(next, tab));
-    setFocusRequest(focusPath ? { path: focusPath, nonce: ++nonce.current } : null);
+    setFocusRequest(
+      focusPath ? { path: focusPath, nonce: ++nonce.current, ...(caret ? { caret } : {}) } : null,
+    );
   }, []);
 
   const value = useMemo<EditorContextValue>(

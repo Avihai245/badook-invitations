@@ -86,6 +86,8 @@ test('the free plan’s limit, upgrading, credits, a failed payment, a renewal a
   await page.getByRole('menuitem', { name: 'שכפול' }).click();
   const upgrade = page.getByRole('dialog', { name: 'הגעתם למספר ההזמנות בחבילה' });
   await expect(upgrade).toBeVisible();
+  // one invitation, in words that fit one
+  await expect(upgrade).toContainText('בחבילה שלכם אפשר הזמנה פעילה אחת בו־זמנית.');
   await upgrade.getByTestId('upgrade-link').click();
   await page.waitForURL(/\/app\/billing$/);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
@@ -141,14 +143,31 @@ test('the free plan’s limit, upgrading, credits, a failed payment, a renewal a
   await expect(kpi(page, 'קרדיטים לוואטסאפ')).toContainText('200');
   // the monthly charge is in the payments too
   await expect(page.getByTestId('payments')).toContainText('חידוש חודשי');
+  // and its credits are the plan's monthly credits, like the first month's (not a purchase)
+  await expect(page.getByText('קרדיטים חודשיים של החבילה', { exact: true })).toHaveCount(2);
 
   // canceling: no more charges, the plan stays until the paid period ends
-  await current.getByRole('button', { name: 'ביטול המנוי' }).click();
+  const cancelButton = current.getByRole('button', { name: 'ביטול המנוי' });
   const confirm = page.getByRole('dialog', { name: 'לבטל את המנוי?' });
+  // from the keyboard: closing the dialog gives the focus back to its button
+  await cancelButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(cancelButton).toBeFocused();
+  await cancelButton.click();
   await confirm.getByRole('button', { name: 'ביטול המנוי' }).click();
   await expect(current).toContainText('בוטלה: פעילה עד');
   await expect(current).toContainText('Pro');
   expect((await api(page, '/api/billing/cancel', {})).status).toBe(409);
+  // the canceled plan can be bought again — said as the new payment it is; Business is still an upgrade
+  await expect(
+    page.locator('[data-plan="pro"]').getByRole('button', { name: 'חידוש Pro (תשלום חדש)' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-plan="business"]').getByRole('button', { name: 'שדרוג ל־Business' }),
+  ).toBeVisible();
 
   if (!LOCAL) return;
   // a plan whose renewal never came, past the grace period: free again — and Pro can be bought again
@@ -165,7 +184,14 @@ test('the free plan’s limit, upgrading, credits, a failed payment, a renewal a
   }
   await page.reload();
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  await expect(current).toContainText('חינם');
+  // it reads as Free: no renewal date that passed, nothing to cancel (and the server agrees)
+  await expect(current).toContainText('חינם, בלי הגבלת זמן');
+  await expect(current).not.toContainText('מתחדשת');
+  await expect(current.getByRole('button', { name: 'ביטול המנוי' })).toHaveCount(0);
+  expect(await api(page, '/api/billing/cancel', {})).toEqual({
+    status: 409,
+    body: { ok: false, code: 'nothing_to_cancel' },
+  });
   await pay(page, page.getByRole('button', { name: 'שדרוג ל־Pro' }), 'תשלום (בדיקה)');
   await expect(page.getByTestId('billing-returned')).toContainText('התשלום התקבל');
   await expect(current).toContainText('Pro');

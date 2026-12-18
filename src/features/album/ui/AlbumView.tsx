@@ -122,7 +122,10 @@ export function AlbumView({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const share = async () => {
-    const url = window.location.href;
+    // the album's link from its cover: not where this page was scrolled to ("#album-letter")
+    const link = new URL(window.location.href);
+    link.hash = '';
+    const url = link.toString();
     const shareText = fill(t.shareText, { event: phrase });
     try {
       if (navigator.share) {

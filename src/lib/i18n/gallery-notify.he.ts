@@ -40,7 +40,10 @@ export const galleryNotifyHe = {
   notReady:
     'השליחה מהמספר הרשמי תהיה זמינה אחרי שתבנית ההודעה של הגלריה תאושר. עד אז: מהוואטסאפ שלכם, או בהעתקת ההודעה עם הקישור.',
   noGallery: 'קודם מפעילים את הגלריה — אחר כך אפשר לשלוח לאורחים את הקישור.',
-  cost: '{n} הודעות · יש לכם {credits} קרדיטים',
+  /** the plan doesn't include the gallery (it ended after the gallery was opened, say) */
+  plan: 'הגלריה החיה כלולה בחבילת {plan}. אחרי השדרוג אפשר לשלוח לאורחים את הקישור.',
+  cost: { one: 'הודעה אחת', other: '{n} הודעות' },
+  credits: { one: 'יש לכם קרדיט אחד', other: 'יש לכם {n} קרדיטים' },
   byLanguage: { one: '{language}: הודעה אחת', other: '{language}: {n} הודעות' },
   fallback: 'עוד אין הודעת גלריה מאושרת ב{language}: האורחים האלה יקבלו אותה ב{fallback}.',
   preview: 'כך ההודעה תיראה',

@@ -18,6 +18,7 @@ import { EVENT_DAY } from '../config';
 import { eventStartMs, released } from '../live';
 import {
   readHall,
+  withFailures,
   type DayInvitation,
   type Hall,
   type NoticeRow,
@@ -74,6 +75,7 @@ export interface DayHostDeps {
     | 'undoChange'
     | 'changes'
     | 'notices'
+    | 'failedNotices'
     | 'queueNotices'
     | 'markNotices'
     | 'noticesPending'
@@ -454,8 +456,9 @@ export interface NoticesView {
 
 /**
  * GET /api/invitations/:id/seating/notices — every family with a seat to tell (with the guest's
- * language), and what it was told; whether the system's number can send; and what a message from the
- * host's own WhatsApp needs in each of the invitation's languages (the hosts, the guides' address).
+ * language), what it was told, and why its last message failed if it did; whether the system's number
+ * can send; and what a message from the host's own WhatsApp needs in each of the invitation's
+ * languages (the hosts, the guides' address).
  */
 export async function noticesState(
   userId: string,
@@ -465,10 +468,15 @@ export async function noticesState(
 ): Promise<ApiResult> {
   const g = await gate(userId, id, 'seating_guide', deps);
   if ('refused' in g) return g.refused;
-  const [state, owned, account] = await Promise.all([
+  const [state, owned, account, failures] = await Promise.all([
     deps.db.notices(id, userId),
     deps.db.ownerGet(id, userId),
     deps.notify.account(userId),
+    // the failed messages only mark their families' rows: when they can't be read, the dialog still opens
+    deps.db.failedNotices(id).catch((err: unknown) => {
+      console.error('[seating notices] failed messages', err);
+      return [];
+    }),
   ]);
   if (!state || !owned) return notFound;
   const inv = owned.invitation;
@@ -477,7 +485,8 @@ export async function noticesState(
   const hosts: Partial<Record<Locale, string>> = {};
   for (const l of locales.length ? locales : [locale]) hosts[l] = inv.hosts ? hostsLine(inv.hosts, l) : '';
   return ok({
-    rows: state.rows,
+    // a failed message shows on its family's row (the database's list leaves it out)
+    rows: withFailures(state.rows, failures),
     ready: deps.notify.ready(),
     credits: account.credits,
     unlimited: account.admin,

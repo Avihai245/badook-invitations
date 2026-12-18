@@ -1,25 +1,57 @@
 'use client';
 
-import { Crown, Headphones } from 'lucide-react';
+import { Headphones } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Hint, Switch, cn, useToast } from '@/components/app';
-import { packageFor } from '@/features/flags/features';
+import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { hostApi } from '@/features/invitations/app/api';
 import { PanelCard } from '@/features/invitations/editor/fields/fields';
 import { useEditor } from '@/features/invitations/editor/state/EditorProvider';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 
+interface VoiceLanguage {
+  locale: string;
+  status: 'pending' | 'processing' | 'ready' | 'failed';
+  ready: boolean;
+  /** the draft's words differ from the audio's: the next publish reads it again (absent: not known) */
+  changes?: boolean;
+}
+
 interface VoiceState {
   on: boolean;
   configured: boolean;
-  languages: { locale: string; status: 'pending' | 'processing' | 'ready' | 'failed'; ready: boolean }[];
+  languages: VoiceLanguage[];
+}
+
+export type VoiceLanguageState =
+  'unpublished' | 'device' | 'changes' | 'ready' | 'readyChanges' | 'failed' | 'pending';
+
+/**
+ * What the card says of one language: before the first publish, read by the guest's device, its audio
+ * ready — and, when its own words changed in the draft, that the next publish reads it again (a
+ * language whose words are the same keeps its audio, whatever else changed) — failed, or on its way.
+ */
+export function languageState(
+  l: VoiceLanguage | undefined,
+  {
+    published,
+    configured,
+    unpublishedChanges,
+  }: { published: boolean; configured: boolean; unpublishedChanges: boolean },
+): VoiceLanguageState {
+  if (!published) return 'unpublished';
+  if (!configured) return 'device';
+  if (!l) return 'changes';
+  if (l.ready) return unpublishedChanges && l.changes !== false ? 'readyChanges' : 'ready';
+  return l.status === 'failed' ? 'failed' : 'pending';
 }
 
 /**
  * The invitation read aloud, in the editor's sharing settings (feature `voice`): offered to guests or
  * not (the event's switch), and how each language is read — its audio ready or being prepared, or the
- * guest's own device reading it. The plan without it: which package has it.
+ * guest's own device reading it. The plan without it: which plan has it, and the way there.
  */
 export function VoiceCard() {
   const { meta, doc, features } = useEditor();
@@ -51,15 +83,19 @@ export function VoiceCard() {
   }, [preparing, load, state]);
 
   if (!features.voice) return null;
-  if (features.voice === 'plan')
+  if (features.voice === 'plan') {
+    const plan = planForPackage(packageFor('voice'));
     return (
       <PanelCard title={v.title}>
-        <p className="flex items-center gap-2 text-[13px] text-muted" data-testid="voice-upsell">
-          <Crown aria-hidden className="size-4 shrink-0 text-[#b08d2e]" />
-          {fmt(v.offPlan, { package: t.seating.packages[packageFor('voice')] })}
-        </p>
+        <PlanUpsell
+          text={fmt(v.offPlan, { plan: t.billing.upgrade.planNames[plan] })}
+          plan={plan}
+          newTab
+          testId="voice-upsell"
+        />
       </PanelCard>
     );
+  }
 
   const toggle = async (on: boolean) => {
     setBusy(true);
@@ -73,12 +109,15 @@ export function VoiceCard() {
   };
 
   const stateText = (locale: string) => {
-    if (meta.status !== 'published') return v.states.unpublished;
-    if (!state?.configured) return v.states.device;
-    const l = state.languages.find((x) => x.locale === locale);
-    if (!l) return v.states.changes;
-    if (l.ready) return meta.unpublishedChanges ? `${v.states.ready} · ${v.states.changes}` : v.states.ready;
-    return l.status === 'failed' ? v.states.failed : v.states.pending;
+    const said = languageState(
+      state?.languages.find((x) => x.locale === locale),
+      {
+        published: meta.status === 'published',
+        configured: !!state?.configured,
+        unpublishedChanges: !!meta.unpublishedChanges,
+      },
+    );
+    return said === 'readyChanges' ? `${v.states.ready} · ${v.states.changes}` : v.states[said];
   };
 
   return (

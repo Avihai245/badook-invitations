@@ -47,6 +47,28 @@ function phoneDigits(digits: string, groups: readonly string[], plus: boolean): 
   return groups.length === 3 && groups[0]!.length === 3 && groups[1]!.length === 3 && groups[2]!.length === 4;
 }
 
+/**
+ * Whether these digits are an Israeli number with a digit too few or too many ("050-123456",
+ * "052-76543210"): meant as a phone, though it is none.
+ */
+function nearPhoneDigits(digits: string, groups: readonly string[], plus: boolean): boolean {
+  if (digits.startsWith('00972')) return nearPhoneDigits(digits.slice(2), groups, true);
+  // a count written after it ("050-12345 2") is the count, not the phone's last digits
+  const last = groups.at(-1)!;
+  if (
+    groups.length > 1 &&
+    last.length <= 2 &&
+    nearPhoneDigits(digits.slice(0, -last.length), groups.slice(0, -1), plus)
+  )
+    return false;
+  const n = digits.length;
+  if (digits.startsWith('972')) return n >= 10 && n <= 14;
+  if (plus) return false;
+  if (/^0[57]/.test(digits)) return n >= 7 && n <= 12;
+  if (/^0[23489]/.test(digits)) return n >= 7 && n <= 10;
+  return false;
+}
+
 export interface FoundPhone {
   start: number;
   end: number;
@@ -59,7 +81,19 @@ export interface FoundPhone {
  * nine digits and more in one piece. A date ("17.06.2027 19:30"), a count next to a phone
  * ("כהן 4 0521234567") and two phones side by side are told apart.
  */
-export function findPhones(text: string): FoundPhone[] {
+export const findPhones = (text: string): FoundPhone[] => scan(text, phoneDigits);
+
+/**
+ * Every number in the text meant as an Israeli phone but with a digit too few or too many (run it on
+ * text whose phones are already out): a pasted list's row keeps it as its phone, which the card marks
+ * as invalid, and not as a part of the name.
+ */
+export const findNearPhones = (text: string): FoundPhone[] => scan(text, nearPhoneDigits);
+
+function scan(
+  text: string,
+  accept: (digits: string, groups: readonly string[], plus: boolean) => boolean,
+): FoundPhone[] {
   const out: FoundPhone[] = [];
   for (const m of text.matchAll(DIGIT_RUN)) {
     const run = m[2]!;
@@ -92,7 +126,7 @@ export function findPhones(text: string): FoundPhone[] {
         if (dated) continue;
         const digits = part.map((g) => g.text).join('');
         if (
-          phoneDigits(
+          accept(
             digits,
             part.map((g) => g.text),
             plus,
@@ -184,6 +218,12 @@ export function showPhonesDeep<T>(value: T, book: PhoneBook): T {
 
 const BULLET = /^\s*(?:[-–—*•·▪◦]+|\d{1,3}[.)]|\(\d{1,3}\))\s*/;
 const SEPARATORS = /[\t,;|]+|\s[-–—]\s/g;
+/** A cell in quotes, as a CSV writes one with a comma in it ("Cohen, Avi"): its commas are the name's. */
+const QUOTED_CELL = /(^|[\t,;|]\s*)"((?:[^"]|"")*)"(?=\s*(?:[\t,;|]|$))/g;
+/** The separators inside a quoted cell, kept apart until the line is split (and put back after). */
+const SHIELD: Record<string, string> = { ',': '\ue000', ';': '\ue001', '|': '\ue002', '\t': '\ue003' };
+const unshield = (s: string) =>
+  s.replace(/[\ue000-\ue003]/g, (c) => [',', ';', '|', ' '][c.charCodeAt(0) - 0xe000]!);
 
 interface PastedRow extends NewGuestRow {
   /** the line had a phone */
@@ -238,17 +278,31 @@ function isTitleRow(line: string): boolean {
     cells.filter((c) => HEADING_WORD.test(c)).length >= 2
   );
 }
+/**
+ * A row's number at the start of a line: a column of its own ("1\t", "1,"), before the name
+ * ("1 - דנה", "1-דנה", "1 דנה"), or as a list's bullet ("1.", "2)", "(3)") — one list may mix them.
+ * (A phone never starts with 1-9 and a name after it; "1.5" and a date are no row's number.)
+ */
+const ROW_NUMBER =
+  /^(\d{1,3})\s*[\t,;|]+\s*|^([1-9]\d{0,2})(?:\s*[-–—]\s*|\s+)(?=[^\d\s])|^(?:(\d{1,3})[.)]|\((\d{1,3})\))(?:\s+|(?=[^\d\s]))/;
 const FIRST_NAME = /^(?:שם פרטי|פרטי|first name|first)$/i;
 const LAST_NAME = /^(?:שם משפחה|משפחה|last name|surname|last)$/i;
 
 /** One line of a list: the name, the phone as typed, how many are invited. null: not a guest's line. */
 function readLine(line: string, twoNames = false): PastedRow | null {
-  const clean = seen(line);
+  const clean = seen(line).replace(
+    QUOTED_CELL,
+    (_, lead: string, cell: string) => `${lead}"${cell.replace(/[,;|\t]/g, (c) => SHIELD[c]!)}"`,
+  );
   // the phones first (a line that opens with one is not a numbered item), then the bullet
   const phones = findPhones(clean);
-  const phone = (phones[0]?.text ?? '').replace(/^\((?![^)]*\))/, '');
   let rest = clean;
   for (const found of [...phones].reverse()) rest = `${rest.slice(0, found.start)} ${rest.slice(found.end)}`;
+  // a phone with a digit too few or too many is the row's phone all the same (the card says it is
+  // invalid): never a part of the name
+  const near = findNearPhones(rest);
+  for (const found of [...near].reverse()) rest = `${rest.slice(0, found.start)} ${rest.slice(found.end)}`;
+  const phone = ((phones[0] ?? near[0])?.text ?? '').replace(/^\((?![^)]*\))/, '');
   // "נייד:", "tel:" before the number is a label, not a part of the name
   rest = rest
     .replace(/(?:^|[\s,;|(])(?:טלפון|טל|נייד|פלאפון|tel|phone|mobile|cell)\s*[:：]/gi, ' ')
@@ -257,9 +311,9 @@ function readLine(line: string, twoNames = false): PastedRow | null {
   if (!rest) return null;
   let partySize: number | null = null;
   // a small number standing alone: how many are invited ("משפחת כהן 4", "דנה לוי, 2", "x3", "+1",
-  // "2 אנשים") — "+1" is the guest and one more
+  // "2 אנשים", "party of 4") — "+1" is the guest and one more
   rest = rest.replace(
-    /(?:^|[\s,;|(])(x|×|\+)?\s?(\d{1,2})(?:\s?(?:אנשים|מוזמנים|אורחים|נפשות|people|guests|pax))?(?=$|[\s,;|)])/i,
+    /(?:^|[\s,;|(])(?:(?:a\s+)?(?:party|family|group)\s+of\s+)?(x|×|\+)?\s?(\d{1,2})(?:\s?(?:אנשים|מוזמנים|אורחים|נפשות|people|guests|pax))?(?=$|[\s,;|)])/i,
     (whole, sign: string | undefined, n: string) => {
       const count = Number(n) + (sign === '+' ? 1 : 0);
       if (partySize !== null || count < 1 || count > 50) return whole;
@@ -276,6 +330,7 @@ function readLine(line: string, twoNames = false): PastedRow | null {
         // (what is left of "דנה לוי - 052…" once the number is out)
         .replace(/^[\s\-–—:/]+|[\s\-–—:/]+$/g, ''),
     )
+    .map(unshield)
     .filter(Boolean);
   // a table with a column for each of the two names: the name is both
   const joined = twoNames && parts.length >= 2 && !/[\d@]/.test(parts[1]!);
@@ -331,10 +386,18 @@ export function readPastedGuests(text: string): { rows: NewGuestRow[]; skipped: 
     twoNames = FIRST_NAME.test(titles[0] ?? '') && LAST_NAME.test(titles[1] ?? '');
     lines = lines.slice(1);
   }
-  // a column of row numbers (1, 2, 3…) is not how many are invited
-  const numbered = lines.map((l) => /^(\d{1,3})\s*[\t,;|]/.exec(l)?.[1]);
-  if (lines.length >= 3 && numbered.every((n, i) => n !== undefined && Number(n) === Number(numbered[0]) + i))
-    lines = lines.map((l) => l.replace(/^\d{1,3}\s*[\t,;|]+\s*/, ''));
+  // row numbers (1, 2, 3…, one row taken out on the way included) are not how many are invited
+  const numbered = lines.map((l) => {
+    const m = ROW_NUMBER.exec(l);
+    return m ? Number(m[1] ?? m[2] ?? m[3] ?? m[4]) : undefined;
+  });
+  const steps = numbered.slice(1).filter((n, i) => n === numbered[i]! + 1).length;
+  if (
+    lines.length >= 3 &&
+    numbered.every((n, i) => n !== undefined && (i === 0 || n > numbered[i - 1]!)) &&
+    steps * 2 >= lines.length - 1
+  )
+    lines = lines.map((l) => l.replace(ROW_NUMBER, ''));
   if (lines.length < 3) return null;
   const rows: PastedRow[] = [];
   let skipped = 0;

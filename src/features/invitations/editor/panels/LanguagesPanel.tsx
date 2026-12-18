@@ -13,13 +13,15 @@ import {
   Textarea,
   useToast,
 } from '@/components/app';
+import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { AiNote } from '@/features/legal/notices/AiNote.client';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import type { Locale } from '../../contracts/types';
 import { isFreeLocale, nativeName } from '../../lib/locales';
 import { showsHebrewDate } from '../../lib/hebrew-date';
-import { textFields } from '../../translate/fields';
+import { missingTexts } from '../../translate/fields';
 import { PanelCard } from '../fields/fields';
 import { addLocale, removeLocale } from '../locales';
 import { moveAt } from '../paths';
@@ -31,7 +33,8 @@ import { useTranslations } from '../translations';
  * menu lists them — move, remove, the one it opens in — and the ones to add (beyond Hebrew and
  * English only with the `languages` feature: the others aren't offered when it's off). Each other
  * language shows what is missing or waits for review, with the machine translation (translate_ai)
- * and the side-by-side review; and the glossary the machine never translates.
+ * and the side-by-side review; and the glossary the machine never translates. A plan without the
+ * machine translation says so once, with the way to the plan that has it.
  */
 export function LanguagesPanel() {
   const { doc, template, defaults, apply, update, setLocale, features } = useEditor();
@@ -42,13 +45,10 @@ export function LanguagesPanel() {
   const l = e.f.languages;
   const [removing, setRemoving] = useState<Locale | null>(null);
   const moreLanguages = features.languages ?? true;
+  const translatePlan = planForPackage(packageFor('translate_ai'));
   const addable = template.supportsLocales.filter(
     (locale) => !doc.locales.includes(locale) && (moreLanguages || isFreeLocale(locale)),
   );
-  const fields = textFields(doc);
-  const missingIn = (locale: Locale) =>
-    fields.filter((f) => !(f.value[locale] ?? '').trim() && Object.values(f.value).some((v) => v?.trim()))
-      .length;
 
   const move = (from: number, to: number) => apply((d) => moveAt(d, 'locales', from, to), null);
 
@@ -58,7 +58,10 @@ export function LanguagesPanel() {
         <p className="-mt-1 text-[12px] text-muted">{l.order}</p>
         <ul className="flex flex-col gap-2" data-testid="invitation-languages">
           {doc.locales.map((locale, i) => {
-            const missing = locale === doc.defaultLocale ? 0 : missingIn(locale);
+            // names apart: the machine never writes them, so they alone don't offer "translate"
+            const { texts, names } =
+              locale === doc.defaultLocale ? { texts: [], names: [] } : missingTexts(doc, locale);
+            const missing = texts.length;
             const pending = tr?.pending(locale).length ?? 0;
             return (
               <li
@@ -99,9 +102,12 @@ export function LanguagesPanel() {
                 </div>
                 {locale !== doc.defaultLocale ? (
                   <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                    <span className={missing || pending ? 'text-warning' : 'text-success'}>
+                    <span className={missing || names.length || pending ? 'text-warning' : 'text-success'}>
                       {[
                         missing ? plural(l.missingCount, missing, { n: number(missing) }) : null,
+                        names.length
+                          ? plural(l.missingNames, names.length, { n: number(names.length) })
+                          : null,
                         pending ? plural(l.reviewCount, pending, { n: number(pending) }) : null,
                       ]
                         .filter(Boolean)
@@ -135,6 +141,13 @@ export function LanguagesPanel() {
         </ul>
         {tr?.available ? (
           <AiNote kind="text" provider="Anthropic" className="text-[12px] text-muted" />
+        ) : features.translate === 'plan' && doc.locales.length > 1 ? (
+          <PlanUpsell
+            text={fmt(l.translateLocked, { plan: t.billing.upgrade.planNames[translatePlan] })}
+            plan={translatePlan}
+            newTab
+            testId="translate-upsell"
+          />
         ) : null}
         {doc.locales.length > 1 ? (
           <>

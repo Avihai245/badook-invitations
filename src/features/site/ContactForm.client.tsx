@@ -31,6 +31,17 @@ export function ContactForm({
 }) {
   const { t, locale, fmt } = useUi();
   const c = t.site.contact;
+  // the privacy policy it names is a link, so nobody has to look for it in the footer
+  const [beforeLink, afterLink = ''] = c.privacy.split('{link}');
+  const privacyLine = (
+    <>
+      {beforeLink}
+      <Link href="/privacy" className="font-semibold text-ink underline underline-offset-2">
+        {c.privacyLink}
+      </Link>
+      {afterLink}
+    </>
+  );
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [errors, setErrors] = useState<Errors>({});
   // the support ticket the message opened (the team answers it; a signed-in visitor follows it in the app)
@@ -148,7 +159,7 @@ export function ContactForm({
         <Button type="submit" size="lg" icon={<Send className="icon-dir" />} loading={state === 'sending'}>
           {state === 'sending' ? c.sending : c.send}
         </Button>
-        {notice ? null : <p className="text-[13px] text-muted">{c.privacy}</p>}
+        {notice ? null : <p className="text-[13px] text-muted">{privacyLine}</p>}
       </div>
     </form>
   );

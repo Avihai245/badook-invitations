@@ -21,8 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Badge,
   Bars,
@@ -58,17 +57,16 @@ import {
   exportFileName,
   matchesSearch,
   questionBreakdown,
+  replyAnswer,
   replyDietary,
   responseStats,
   type NotifyMode,
 } from '../../lib/responses';
 import type { DashboardData, DashboardQuestion, DashboardResponse } from '../../server/responses';
 import { HelpFor } from '../HelpFor';
+import { useServerRefresh } from './useServerRefresh';
 
 type Status = 'all' | 'attending' | 'declined';
-
-/** How often the dashboard asks the server for new replies while the tab is visible ("live stats"). */
-const REFRESH_MS = 30_000;
 
 /**
  * The responses dashboard (§9B.3-G, app-responses.png): KPIs, dietary and custom-question bars, the
@@ -88,7 +86,6 @@ export function ResponsesDashboard({
   const toSeating = seatingInUse(useEventInfo()?.caps);
   const { t, fmt, plural, number } = ui;
   const r = t.responses;
-  const router = useRouter();
   const { toast } = useToast();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<Status>('all');
@@ -96,23 +93,11 @@ export function ResponsesDashboard({
   const [withDietary, setWithDietary] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [notify, setNotify] = useState<NotifyMode>(data.notify);
-  const [, startRefresh] = useTransition();
   const { now } = data;
 
-  // live stats: refresh while the tab is visible, and when the host comes back to it
-  useEffect(() => {
-    const refresh = () => {
-      // offline, a refresh falls back to a full page load — the browser's "no internet" page
-      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-      startRefresh(() => router.refresh());
-    };
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [router]);
+  // live stats: refresh while the tab is visible, and when the host comes back to it (a refresh that
+  // doesn't arrive is asked again)
+  const refresh = useServerRefresh(now);
 
   // replies deleted here disappear at once, before the refreshed page arrives
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
@@ -135,12 +120,14 @@ export function ResponsesDashboard({
   );
   const open = list.find((x) => x.id === openId) ?? null;
 
+  // what the reply holds — a dash when it holds no answer (a reply set by the host, one from before
+  // the question was added), as in the export: never the first option or "no" in its place
   const answerLabel = (q: DashboardQuestion, x: DashboardResponse) => {
-    if (!x.attending) return '—';
-    const v = x.answers[q.id];
-    if (q.type === 'boolean') return v === true ? r.yes : r.no;
-    const value = v === undefined ? q.options[0]?.value : String(v);
-    return q.options.find((o) => o.value === value)?.label ?? '—';
+    const v = replyAnswer(x, q);
+    if (v === null) return '—';
+    if (q.type === 'boolean') return v === 'true' ? r.yes : r.no;
+    if (q.type === 'text') return v;
+    return q.options.find((o) => o.value === v)?.label ?? '—';
   };
   const dietLabel = (k: DietaryKey) => r.diet[k];
 
@@ -158,7 +145,7 @@ export function ResponsesDashboard({
 
   let deadlineValue = r.kpi.none;
   if (data.deadline) {
-    const days = daysUntil(data.deadline.endUtc, now);
+    const days = daysUntil(data.deadline.date, now, data.timeZone);
     deadlineValue = days < 0 ? r.kpi.closed : days === 0 ? r.kpi.today : plural(r.kpi.days, days);
   }
 
@@ -657,7 +644,7 @@ export function ResponsesDashboard({
             onDeleted={(deleted) => {
               setOpenId(null);
               setRemoved((ids) => new Set(ids).add(deleted));
-              startRefresh(() => router.refresh());
+              refresh();
             }}
           />
         ) : null}
@@ -714,6 +701,10 @@ function ResponseDrawer({
   const { toast } = useToast();
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // the drawer opens from a reply's row or card, not a trigger: focus goes back to it
+  const opener = useRef<HTMLElement | null>(
+    typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null),
+  );
   const when = (iso: string) =>
     date(iso, {
       day: 'numeric',
@@ -740,6 +731,7 @@ function ResponseDrawer({
       <Drawer
         open
         onOpenChange={(o) => !o && onClose()}
+        returnFocus={opener}
         title={x.name}
         description={
           <span className="flex flex-wrap items-center gap-2">
@@ -844,7 +836,7 @@ function ResponseDrawer({
                 {data.questions.map((q) => (
                   <div key={q.id}>
                     <dt className="text-[13px] text-muted">{q.label}</dt>
-                    <dd>{q.type === 'text' ? String(x.answers[q.id] ?? '—') : answerLabel(q, x)}</dd>
+                    <dd>{answerLabel(q, x)}</dd>
                   </div>
                 ))}
               </dl>

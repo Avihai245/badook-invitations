@@ -2,7 +2,6 @@ import 'server-only';
 import { featuresFor } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
-import type { Locale } from '../contracts/types';
 import type { HostDeps } from '../server/host-api';
 import { hostDb } from '../server/host-db';
 import type { TranslationRow } from './fields';
@@ -24,15 +23,6 @@ export const translationsDb: TranslationsDb = {
     }),
   save: (id, ownerId, rows: NewRow[]) =>
     rpc<number | null>('translations_save', { p_id: id, p_owner_id: ownerId, p_rows: rows }),
-  markStale: (id, ownerId, ids) =>
-    rpc<number | null>('translations_mark_stale', { p_id: id, p_owner_id: ownerId, p_ids: ids }),
-  discard: (id, ownerId, locale: Locale, paths) =>
-    rpc<number | null>('translations_discard', {
-      p_id: id,
-      p_owner_id: ownerId,
-      p_locale: locale,
-      p_paths: paths,
-    }),
   glossary: (id, ownerId, terms) =>
     rpc<string[] | null>('translation_glossary_set', { p_id: id, p_owner_id: ownerId, p_terms: terms }),
   runBegin: (id, ownerId, locale, limit, windowSeconds) =>

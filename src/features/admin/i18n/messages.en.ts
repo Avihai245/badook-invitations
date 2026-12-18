@@ -7,13 +7,18 @@ export const messagesEn: typeof messagesHe = {
   kinds: {
     all: 'All',
     invitation: 'Invitations',
+    reminder: 'RSVP reminders',
+    event_reminder: 'Reminders before the event',
     table: 'Table numbers',
     gallery: 'Gallery links',
+    thanks: 'Thank-yous',
+    album: 'Thank-yous with the album',
   },
   kindsLabel: 'Kind of messages',
+  explain: 'Explanation: {name}',
   kpi: {
     total: 'WhatsApp messages',
-    totalSub: '{invitation} invitations · {table} table numbers · {gallery} gallery links',
+    totalSubKind: '{n} {kind}',
     delivered: 'Delivered',
     deliveredSub: '{delivered} of {finished} that went out',
     read: 'Read',
@@ -60,7 +65,8 @@ export const messagesEn: typeof messagesHe = {
     retrying: 'To retry',
     sending: 'Sending',
     stuck: 'Stuck',
-    stuckHelp: 'Sending for more than 10 minutes: the system tries again, up to 3 times.',
+    stuckHelp:
+      'Sending for more than 10 minutes: the queue’s next turn marks it failed (timeout) and gives the credit back to the hosts. It isn’t sent again, as WhatsApp may already have it.',
     oldest: 'Oldest',
     empty: 'Empty',
   },
@@ -107,6 +113,8 @@ export const messagesEn: typeof messagesHe = {
     kinds: {
       rsvp_reply: 'A guest’s reply to the host',
       rsvp_digest: 'The host’s daily summary',
+      plan_reminder: 'A planning reminder to the host',
+      scheduled_send: 'A scheduled send that didn’t go out, to the host',
       review: 'Comments on a draft',
       billing_alert: 'A payment alert to the team',
       contact: 'Contact form',
@@ -118,7 +126,7 @@ export const messagesEn: typeof messagesHe = {
   definitions: {
     title: 'How the numbers are counted',
     lines: [
-      'Three kinds go out from the system’s number: the invitations, the table numbers on the event day and the gallery links.',
+      'From the system’s number go out: the invitations, the RSVP reminders, the reminders before the event, the table numbers on the event day, the gallery links, the thank-yous and the thank-yous with the album.',
       'A message counts on the day it was queued (Israel time), with the status it has now.',
       'Went out: sent, delivered, read or failed. Delivered: delivered or read, of those that went out. Read: of those delivered.',
       'Cost: the price of the messages Meta charges for (sent, delivered or read), at ₪{rate} to the dollar.',

@@ -36,7 +36,7 @@ import { useLiveRefresh } from '@/lib/live/client';
 import { REVIEW } from '../config';
 import { reviewText } from '../text';
 import { pinsOf, type ReviewComment, type ReviewState } from '../model';
-import { PIN_CSS, PinLayer, spotAt } from './PinLayer';
+import { PIN_CSS, PIN_ROOM, PinLayer, freeSpot, spotAt } from './PinLayer';
 import { ReviewGone, type ReviewGoneState } from './ReviewGone';
 
 type Text = LocaleText<ReviewGuestDict>;
@@ -320,6 +320,29 @@ export function ReviewScreen({
     return doc.sections.findIndex((s) => s.enabled);
   };
 
+  /**
+   * A spot of its own in a part, for a comment whose place wasn't tapped (its part picked from the
+   * form's list): clear of the part's other pins and of the "draft" mark over the page's top, so
+   * each pin can be seen and tapped (PinLayer freeSpot).
+   */
+  const spotIn = (index: number): { x: number; y: number } => {
+    const id = doc.sections[index]?.id;
+    const taken = state.comments.filter((c) => c.sectionId === id);
+    const el = document.querySelector<HTMLElement>(`[data-edit-path="sections.${index}"]`);
+    const r = el?.getBoundingClientRect();
+    let fixed = 0;
+    for (const over of document.querySelectorAll('.rv-banner, .fab-lang')) {
+      const b = over.getBoundingClientRect();
+      if (b.height && b.top < window.innerHeight / 3) fixed = Math.max(fixed, b.bottom);
+    }
+    const box =
+      r && r.width && r.height
+        ? { width: r.width, height: r.height, top: r.top + window.scrollY }
+        : { width: window.innerWidth || 390, height: window.innerHeight || 700, top: 0 };
+    // a pin stands above its spot: its whole height under what is fixed there, and a gap
+    return freeSpot(taken, box, fixed ? fixed + PIN_ROOM.height + 8 : 0);
+  };
+
   const flash = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast((m) => (m === message ? null : m)), 3500);
@@ -393,12 +416,7 @@ export function ReviewScreen({
           >
             <MessagesSquare aria-hidden />
             {state.comments.length ? t.plural(x.list, state.comments.length) : x.listEmpty}
-            {open ? (
-              <span className="rv-sr">
-                {' '}
-                ({open} {x.open})
-              </span>
-            ) : null}
+            {open ? <span className="rv-sr"> ({t.plural(x.open, open)})</span> : null}
           </button>
           {/* "pause the animations" (WCAG 2.2.2) — the guest's page has it as a floating button */}
           <MotionPause
@@ -414,7 +432,8 @@ export function ReviewScreen({
               className="rv-link"
               onClick={() => {
                 setPicking(false);
-                setCompose({ index: partInView(), x: 0.5, y: 0.08 });
+                const index = partInView();
+                setCompose({ index, ...spotIn(index) });
               }}
             >
               {x.pickingKeyboard}
@@ -439,6 +458,7 @@ export function ReviewScreen({
           doc={doc}
           locale={locale}
           t={t}
+          spotIn={spotIn}
           onClose={() => setCompose(null)}
           onSend={async (fields) => {
             const id = crypto.randomUUID();
@@ -528,7 +548,9 @@ export function ReviewScreen({
                   setState((s) => ({ ...s, comments: s.comments.filter((c) => c.id !== comment.id) }));
                   setThread(null);
                   flash(x.removed);
+                  return null;
                 }
+                return x.errors.failed;
               }}
             />
           ) : null}
@@ -570,11 +592,13 @@ export function ReviewScreen({
                             {c.number}
                           </span>
                           <span className="rv-sr">{fill(x.pin, { n: c.number })}</span>
-                          <span className="rv-name">{c.name}</span>
+                          <bdi className="rv-name">{c.name}</bdi>
                           {section ? <span>· {partName(section, locale, x)}</span> : null}
                           {c.status === 'handled' ? <span className="rv-tag">{x.handled}</span> : null}
                         </span>
-                        <span className="rv-body">{c.body}</span>
+                        <span className="rv-body">
+                          <bdi>{c.body}</bdi>
+                        </span>
                       </button>
                     </li>
                   );
@@ -594,6 +618,7 @@ function Composer({
   doc,
   locale,
   t,
+  spotIn,
   onClose,
   onSend,
 }: {
@@ -601,6 +626,8 @@ function Composer({
   doc: InvitationDocument;
   locale: Locale;
   t: Text;
+  /** a free spot in a part (one picked from the list, not tapped) */
+  spotIn: (index: number) => { x: number; y: number };
   onClose: () => void;
   /** null: sent; else the error to show */
   onSend: (fields: {
@@ -621,13 +648,13 @@ function Composer({
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setName((n) => n || (store.get(NAME_KEY) ?? '')), []);
   const parts = doc.sections.map((s, i) => ({ s, i })).filter(({ s }) => s.enabled);
-  // a spot tapped keeps its place; a part picked from the list gets its top
-  const place = spot && index === spot.index ? { x: spot.x, y: spot.y } : { x: 0.5, y: 0.08 };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (!name.trim() || !body.trim()) return;
+    // a spot tapped keeps its place; another part picked from the list gets a free spot near its top
+    const place = spot && index === spot.index ? { x: spot.x, y: spot.y } : spotIn(index);
     setBusy(true);
     setError(await onSend({ index, ...place, name: name.trim(), body: body.trim() }));
     setBusy(false);
@@ -699,6 +726,22 @@ function Composer({
   );
 }
 
+/**
+ * How long a tap waits to count once a comment's thread, or the question before deleting it, is on
+ * screen. The thread opens in the sheet the comment was just sent from, so a phone's double tap (or an
+ * impatient second tap) on "send" lands on it (council r37-n0): such a tap does nothing.
+ */
+export const SETTLE_MS = 1000;
+
+/** Since when something has been on screen: `settled()` says whether a tap on it now was meant for it. */
+function useSettled(on = true) {
+  const since = useRef(0);
+  useEffect(() => {
+    since.current = on ? Date.now() : 0;
+  }, [on]);
+  return useCallback(() => since.current > 0 && Date.now() - since.current >= SETTLE_MS, []);
+}
+
 function Thread({
   comment,
   updatedAt,
@@ -712,14 +755,30 @@ function Thread({
   t: Text;
   mine: boolean;
   onReply: (name: string, body: string) => Promise<string | null>;
-  onRemove: () => Promise<void>;
+  /** null: deleted; else the error to show */
+  onRemove: () => Promise<string | null>;
 }) {
   const x = t.t;
-  const ids = { name: useId(), body: useId() };
+  const ids = { name: useId(), body: useId(), confirm: useId() };
   const [name, setName] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // deleting one's own comment asks first, away from the reply's "send" (where a stray tap falls)
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const settled = useSettled();
+  const confirmSettled = useSettled(confirming);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    // the question takes the focus to its safe answer; answered "keep", it goes back to "delete"
+    if (confirming) keepButton.current?.focus();
+    else if (asked.current) removeButton.current?.focus();
+    asked.current = confirming;
+  }, [confirming]);
   useEffect(() => setName((n) => n || (store.get(NAME_KEY) ?? '')), []);
   const earlier = comment.draftUpdatedAt && Date.parse(comment.draftUpdatedAt) < Date.parse(updatedAt);
   const when = (iso: string) =>
@@ -730,29 +789,91 @@ function Thread({
         <span className="rv-num" aria-hidden>
           {comment.number}
         </span>
-        <span className="rv-name">{comment.name}</span>
+        <bdi className="rv-name">{comment.name}</bdi>
         <span>· {when(comment.createdAt)}</span>
         {comment.status === 'handled' ? <span className="rv-tag">{x.handled}</span> : null}
       </div>
-      <p className="rv-body">{comment.body}</p>
+      {/* what the family typed, in its own direction (an English comment on a Hebrew page) */}
+      <p className="rv-body">
+        <bdi>{comment.body}</bdi>
+      </p>
       {earlier ? <p className="rv-help">{x.earlier}</p> : null}
       {comment.replies.length ? (
         <ul className="rv-replies">
           {comment.replies.map((r) => (
             <li key={r.id}>
               <span className="rv-by">
-                <strong>{r.by === 'host' ? x.hosts : r.name}</strong> · {when(r.at)}
+                <strong>{r.by === 'host' ? x.hosts : <bdi>{r.name}</bdi>}</strong> · {when(r.at)}
               </span>
-              <p className="rv-body">{r.body}</p>
+              <p className="rv-body">
+                <bdi>{r.body}</bdi>
+              </p>
             </li>
           ))}
         </ul>
+      ) : null}
+      {mine ? (
+        confirming ? (
+          <div className="rv-confirm" role="group" aria-labelledby={ids.confirm}>
+            <p id={ids.confirm}>{x.removeConfirm}</p>
+            {removeError ? (
+              <p className="rv-error" role="alert">
+                {removeError}
+              </p>
+            ) : null}
+            <div className="rv-actions">
+              <button
+                type="button"
+                className="rv-btn"
+                data-danger=""
+                disabled={removing}
+                onClick={async () => {
+                  if (!confirmSettled()) return;
+                  setRemoving(true);
+                  const failed = await onRemove();
+                  setRemoving(false);
+                  setRemoveError(failed);
+                }}
+              >
+                <Trash2 aria-hidden />
+                {x.removeYes}
+              </button>
+              <button
+                ref={keepButton}
+                type="button"
+                className="rv-btn"
+                onClick={() => {
+                  setRemoveError(null);
+                  setConfirming(false);
+                }}
+              >
+                {x.removeNo}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="rv-actions" style={{ marginTop: 10 }}>
+            <button
+              ref={removeButton}
+              type="button"
+              className="rv-btn"
+              onClick={() => {
+                if (settled()) setConfirming(true);
+              }}
+            >
+              <Trash2 aria-hidden />
+              {x.remove}
+            </button>
+          </div>
+        )
       ) : null}
       <form
         style={{ marginTop: 14 }}
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          // a tap meant for the sheet's "send" before this thread took its place
+          if (!settled()) return;
           if (!name.trim() || !body.trim()) return setError(x.required);
           setBusy(true);
           const failed = await onReply(name.trim(), body.trim());
@@ -790,12 +911,6 @@ function Thread({
           <button type="submit" className="rv-btn" data-primary="" disabled={busy}>
             {x.replySend}
           </button>
-          {mine ? (
-            <button type="button" className="rv-btn" onClick={() => void onRemove()}>
-              <Trash2 aria-hidden />
-              {x.remove}
-            </button>
-          ) : null}
         </div>
       </form>
     </div>

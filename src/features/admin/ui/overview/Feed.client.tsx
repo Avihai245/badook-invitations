@@ -48,6 +48,22 @@ export function activityHref(item: ActivityItem): string | null {
 
 type Ui = ReturnType<typeof useAdminUi>;
 
+const FSI = '\u2068';
+const PDI = '\u2069';
+
+/**
+ * A name, a title or a subject inside a line, in its own direction (Unicode's first-strong isolate):
+ * a Latin or digit run at its edge ("M91 owner", "לקוחה84ezpr") would otherwise join the words
+ * around it and scramble the sentence's order.
+ */
+export const isolate = (text: string) => `${FSI}${text}${PDI}`;
+
+/** A line on screen: each isolated part as a <bdi> (the same isolation, with no hidden characters). */
+export function LineText({ text }: { text: string }) {
+  const parts = text.split(/\u2068([^\u2068\u2069]*)\u2069/);
+  return parts.map((part, i) => (i % 2 ? <bdi key={i}>{part}</bdi> : part));
+}
+
 /** One line of the feed in words (no emails, no phone numbers: the lines carry none). */
 export function activityText(
   item: ActivityItem,
@@ -57,10 +73,11 @@ export function activityText(
   const arrow = ui.dir === 'rtl' ? '←' : '→';
   const f = t.overview.feed;
   const d = item.detail ?? {};
-  const name = item.subject ?? f.noName;
-  const person = item.actor ?? f.noName;
-  const title = item.subject ?? f.untitled;
-  const staff = item.actor ?? f.someone;
+  const name = isolate(item.subject ?? f.noName);
+  const person = isolate(item.actor ?? f.noName);
+  const title = isolate(item.subject ?? f.untitled);
+  const staff = isolate(item.actor ?? f.someone);
+  const by = item.actor ? ` · ${isolate(item.actor)}` : '';
   const roleName = (r: unknown) => (isStaffRole(r) ? t.roles[r] : String(r ?? ''));
   switch (item.kind) {
     case 'signup': {
@@ -69,9 +86,7 @@ export function activityText(
       return `${fmt(f.signup, { name: person })} · ${via}`;
     }
     case 'invitation_created':
-      return item.actor
-        ? `${fmt(f.invitationCreated, { title })} · ${item.actor}`
-        : fmt(f.invitationCreated, { title });
+      return `${fmt(f.invitationCreated, { title })}${by}`;
     case 'invitation_published':
       return fmt(f.invitationPublished, { title });
     case 'rsvp':
@@ -83,10 +98,9 @@ export function activityText(
       return plural(f.batch[channel], item.amount ?? 0, { title, count: number(item.amount ?? 0) });
     }
     case 'payment': {
-      const product = f.products[item.subject ?? ''] ?? item.subject ?? '';
+      const product = isolate(f.products[item.subject ?? ''] ?? item.subject ?? '');
       const line = fmt(d.renewal ? f.renewal : f.payment, { product });
-      const who = item.actor ? ` · ${item.actor}` : '';
-      return item.amount !== null ? `${line} · ${money(Number(item.amount))}${who}` : `${line}${who}`;
+      return item.amount !== null ? `${line} · ${isolate(money(Number(item.amount)))}${by}` : `${line}${by}`;
     }
     case 'credits': {
       const n = item.amount ?? 0;
@@ -107,14 +121,12 @@ export function activityText(
     case 'team_action':
       return teamActionText(d, { actor: staff, name, title }, t, fmt);
     case 'ticket_opened':
-      return item.actor
-        ? `${fmt(f.ticketOpened, { subject: item.subject ?? '' })} · ${item.actor}`
-        : fmt(f.ticketOpened, { subject: item.subject ?? '' });
+      return `${fmt(f.ticketOpened, { subject: isolate(item.subject ?? '') })}${by}`;
     case 'ticket_reply':
-      return fmt(f.ticketReply, { subject: item.subject ?? '' });
+      return fmt(f.ticketReply, { subject: isolate(item.subject ?? '') });
     case 'partner_provision':
       return item.subject
-        ? `${fmt(f.partnerProvision, { name: person })} · ${item.subject}`
+        ? `${fmt(f.partnerProvision, { name: person })} · ${isolate(item.subject)}`
         : fmt(f.partnerProvision, { name: person });
   }
 }
@@ -127,7 +139,8 @@ export function teamActionText(
   fmt: Ui['fmt'],
 ): string {
   const f = t.overview.feed;
-  const planName = (p: unknown) => (p === 'business' ? 'Business' : p === 'pro' ? 'Pro' : String(p ?? ''));
+  const planName = (p: unknown) =>
+    isolate(p === 'business' ? 'Business' : p === 'pro' ? 'Pro' : String(p ?? ''));
   switch (d.action) {
     case 'users.plan_gift':
       return d.plan ? fmt(f.gift, { ...who, plan: planName(d.plan) }) : fmt(f.giftRemoved, who);
@@ -187,7 +200,7 @@ export function Feed({ items }: { items: ActivityItem[] }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13.5px] leading-[1.45] text-ink [overflow-wrap:anywhere]">
-                    {text}
+                    <LineText text={text} />
                   </span>
                   <span className="mt-0.5 block text-[12px] text-muted">
                     {t.overview.feed.kinds[item.kind]} · <TimeAgo at={item.at} />

@@ -24,3 +24,24 @@ describe('visualLine (UAX #9, one line)', () => {
     expect(visualLine('Noa & נועה', 'ltr')).toBe('Noa & העונ');
   });
 });
+
+describe('visualLine: the direction marks have no glyph (m13-d2)', () => {
+  it('drops the RLM that Intl puts in an Arabic date: no bar after each slash in the link image', () => {
+    const intl = new Intl.DateTimeFormat('ar-IL-u-nu-latn', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(2027, 5, 17)));
+    expect(intl).toMatch(/\u200f/); // what the image was given
+    const line = visualLine(intl, 'rtl');
+    expect(line).not.toMatch(/[\u200e\u200f\u061c]/);
+    expect(line).toBe('2027/06/17'); // read right to left: 17/06/2027
+  });
+  it('drops LRM, ALM and isolates, in either direction', () => {
+    const rtl = visualLine('\u2067נועה\u2069 \u200e&\u200e Noa', 'rtl');
+    expect(rtl).not.toMatch(/[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/);
+    expect(rtl).toContain('העונ');
+    expect(visualLine('Noa\u200e \u061c& \u2068Tom\u2069', 'ltr')).toBe('Noa & Tom');
+  });
+});

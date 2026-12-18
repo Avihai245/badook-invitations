@@ -4,13 +4,15 @@ import { DAY_MONTH_YEAR, formatDate } from '../../lib/dates';
 import { googleMapsEmbedUrl, googleMapsUrl, hasLocation, wazeUrl } from '../../lib/maps';
 import { calendarLabels, calendarLinks } from '../../renderer/calendar-event';
 import { Icon } from '../../ui/Icon';
-import { Decoration, SecHead, editPath, iv, type SectionViewProps } from '../shared';
+import { Decoration, SecHead, TimeRange, editPath, iv, type SectionViewProps } from '../shared';
 import { CalendarMenu } from './CalendarMenu.client';
 import { MapEmbed } from './MapEmbed.client';
 
 export function VenuesView({ section, ctx }: SectionViewProps<SectionOf<'venues'>>) {
+  // One box around the venues, carrying the section's own path as every other section's root does:
+  // the editor scrolls to it and plays its motion there, and review pins are placed on it.
   return (
-    <>
+    <div className="vn" data-edit-path={editPath(ctx, section)}>
       {section.data.items.map((v, idx) => {
         const date = v.date ?? ctx.doc.event.date;
         const path = editPath(ctx, section, `data.items.${idx}`);
@@ -36,7 +38,7 @@ export function VenuesView({ section, ctx }: SectionViewProps<SectionOf<'venues'
                   <span>{formatDate(date, ctx.locale, DAY_MONTH_YEAR)}</span>
                 </p>
                 <p className="v-when reveal" style={iv(3)}>
-                  <Icon name="clock" size={18} /> <span dir="auto">{ctx.time(v.startTime)}</span>
+                  <Icon name="clock" size={18} /> <TimeRange start={v.startTime} end={v.endTime} ctx={ctx} />
                 </p>
                 {v.showMap && located ? (
                   <MapEmbed
@@ -85,6 +87,6 @@ export function VenuesView({ section, ctx }: SectionViewProps<SectionOf<'venues'
           </Fragment>
         );
       })}
-    </>
+    </div>
   );
 }

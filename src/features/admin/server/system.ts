@@ -19,7 +19,17 @@ export interface Deployment {
     supabase: boolean;
     whatsapp: boolean;
     whatsappWebhook: boolean;
-    templates: { invitation: boolean; table: boolean; gallery: boolean };
+    /** each WhatsApp template the system's number sends (src/lib/env.ts): set or not */
+    templates: {
+      invitation: boolean;
+      table: boolean;
+      gallery: boolean;
+      reminder: boolean;
+      eventReminder: boolean;
+      thanks: boolean;
+      album: boolean;
+      hostAlert: boolean;
+    };
     /** Tranzila's API keys: where they were found (null: nowhere) */
     tranzila: 'env' | 'vault' | null;
     /** whether Tranzila's form is asked to show Apple Pay / Google Pay (false when Tranzila isn't set up) */
@@ -65,6 +75,11 @@ export async function deployment(now = new Date()): Promise<Deployment> {
         invitation: !!env.INVITES_WHATSAPP_TEMPLATE,
         table: !!env.INVITES_WHATSAPP_TABLE_TEMPLATE,
         gallery: !!env.INVITES_WHATSAPP_GALLERY_TEMPLATE,
+        reminder: !!env.INVITES_WHATSAPP_REMINDER_TEMPLATE,
+        eventReminder: !!env.INVITES_WHATSAPP_EVENT_TEMPLATE,
+        thanks: !!env.INVITES_WHATSAPP_THANKS_TEMPLATE,
+        album: !!env.INVITES_WHATSAPP_ALBUM_TEMPLATE,
+        hostAlert: !!env.INVITES_WHATSAPP_HOST_ALERT_TEMPLATE,
       },
       tranzila: tranzila?.source ?? null,
       applePay: !!tranzila && wallets.applePay,

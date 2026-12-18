@@ -8,7 +8,8 @@ export const liveGalleryEn: LiveGalleryDict = {
     share: { title: 'Share with guests', body: 'Link, QR code, WhatsApp and the venue screen' },
     photos: {
       title: 'Photos & videos',
-      body: '{n} in the gallery',
+      body: '{n} in all',
+      empty: 'Nothing uploaded yet',
       pending: '{n} waiting for your approval',
     },
     extras: { title: 'Album, film & AI', body: 'The album after, a moments film, AI photos and face search' },
@@ -36,6 +37,9 @@ export const liveGalleryEn: LiveGalleryDict = {
     body: 'One link and a QR code for your guests: they shoot and upload, the photos show up for everyone in real time, and at the end you download them all.',
     cta: 'Upgrade to {plan}',
     compare: 'Compare plans',
+    lapsed:
+      'Guests can’t upload to the gallery or see it until you upgrade. Every photo and video already uploaded is kept.',
+    ctaAlt: 'You can also upgrade from the card at the top of the gallery.',
   },
   switchedOff: {
     title: 'The live gallery is switched off for this invitation',
@@ -61,6 +65,8 @@ export const liveGalleryEn: LiveGalleryDict = {
     open: 'Open for uploads',
     paused: 'Uploads paused',
     scheduled: 'Opens {date}',
+    /** the same, on a device whose clock isn't the event's (a host abroad) */
+    scheduledClock: 'Opens {date} ({city} time)',
     ended: 'Uploads closed',
     off: 'Off',
   },
@@ -94,11 +100,15 @@ export const liveGalleryEn: LiveGalleryDict = {
     rotateConfirm: 'Create a new link',
     rotated: 'A new link was created',
     lost: 'This link can’t be shown (the server’s key was replaced). Links already sent keep working; to share again, create a new link.',
+    locked: 'Without the {plan} plan, the link doesn’t open the gallery for guests.',
+    off: 'The gallery is switched off, so the link doesn’t open it for guests.',
   },
   settings: {
     title: 'Settings',
     enabled: 'Gallery on',
     enabledHelp: 'When it’s off, guests and the venue screen see nothing. Photos are kept.',
+    enabledPlan: 'The live gallery comes with the {plan} plan. After you upgrade, it works again as it was.',
+    enabledOff: 'The live gallery is switched off for this invitation. Switch it on in the card above.',
     mode: 'What happens to a new photo',
     instant: 'Shows right away',
     approval: 'After you approve',
@@ -192,6 +202,10 @@ export const liveGalleryEn: LiveGalleryDict = {
       reject: { one: '1 item rejected', other: '{n} items rejected' },
       delete: { one: '1 item deleted', other: '{n} items deleted' },
     },
+    held: {
+      one: '1 item was hidden after a report and stays hidden. You can only delete it.',
+      other: '{n} items were hidden after a report and stay hidden. You can only delete them.',
+    },
     status: {
       pending: 'Awaiting approval',
       published: 'In the gallery',
@@ -279,8 +293,13 @@ export const liveGalleryEn: LiveGalleryDict = {
     body: 'Deletes every photo and video — the originals too — and the links. This can’t be undone.',
     button: 'Delete the gallery',
     confirmTitle: 'Delete the whole gallery?',
-    confirmBody:
-      'All {n} photos and videos will be deleted for good, from storage too. Guests and the screen will see the gallery is closed.',
+    confirmBody: {
+      one: 'The one item in it will be deleted for good, from storage too. Guests and the screen will see the gallery is closed.',
+      other:
+        'All {n} photos and videos will be deleted for good, from storage too. Guests and the screen will see the gallery is closed.',
+    },
+    confirmEmpty:
+      'The gallery and its links will be deleted. Guests and the screen will see the gallery is closed.',
     confirm: 'Delete for good',
     deleted: 'Gallery deleted',
   },
@@ -318,6 +337,7 @@ export const liveGalleryEn: LiveGalleryDict = {
     projectorRotate: 'Creates a new screen link; the old one stops updating.',
   },
   help: {
+    label: 'About the live gallery’s buttons',
     title: 'What each button does',
     items: {
       link: {

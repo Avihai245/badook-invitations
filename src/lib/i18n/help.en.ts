@@ -39,7 +39,7 @@ export const helpEn: typeof helpHe = {
       },
       duplicate: {
         label: 'Duplicate',
-        text: 'A copy of the invitation as a new draft, for another event in the same style.',
+        text: 'A copy of the invitation as a new draft, for another event in the same style. Its card says “Copy” until you give it an address of its own.',
       },
       archive: {
         label: 'Archive',
@@ -47,7 +47,7 @@ export const helpEn: typeof helpHe = {
       },
       archiveView: {
         label: 'The “Archive (number)” button',
-        text: 'At the top, next to “New invitation”: shows your archived invitations. “Back to invitations” returns to the usual list.',
+        text: 'At the top of the page, once something is archived: shows your archived invitations. “Back to invitations” returns to the usual list.',
       },
       followUp: {
         label: 'Create the full invitation',
@@ -112,6 +112,14 @@ export const helpEn: typeof helpHe = {
         label: 'Live demo',
         text: 'Opens a sample invitation in a new tab, exactly as guests will see it.',
       },
+      ai: {
+        label: 'Quick create with AI',
+        text: 'At the bottom of the preview: a few short questions (or one message with it all), and the invitation is made on the design. Then the editor opens with everything ready.',
+      },
+      manual: {
+        label: 'Fill in manually',
+        text: 'A short wizard instead of the questions: event type, names and date, and language. Then the editor opens with everything ready.',
+      },
       use: {
         label: 'Use this design',
         text: 'A short wizard: event type, names and date, and language. Then the editor opens with everything ready.',
@@ -137,6 +145,14 @@ export const helpEn: typeof helpHe = {
       demo: {
         label: 'Live demo in a new tab',
         text: 'The sample invitation full screen, with the envelope, the music and the animations.',
+      },
+      ai: {
+        label: 'Quick create with AI',
+        text: 'A few short questions (or one message with it all), and the invitation is made on this design, with the colors and fonts you picked here.',
+      },
+      manual: {
+        label: 'Fill in manually',
+        text: 'Continues to the short wizard (event type, names and date, and language), with the colors and fonts you picked here.',
       },
       use: {
         label: 'Use this design',

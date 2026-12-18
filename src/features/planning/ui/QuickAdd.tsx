@@ -1,16 +1,15 @@
 'use client';
 
 import { CircleDollarSign, ClipboardPlus, Lightbulb, ListChecks, Store } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button, Dialog, Field, Input, Menu, Select, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { CATEGORY_KEYS, isCategoryKey } from '../model/categories';
+import { parseComposer } from './ideas/model';
 import { usePlan } from './PlanProvider';
 import { useTaskActions } from './tasks/useTaskActions';
 
 type Kind = 'task' | 'expense' | 'vendor' | 'idea';
-
-const isUrl = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
 
 /**
  * The quick-add button — a phone's floating "+": a task, an expense, a vendor or an idea in one small
@@ -30,12 +29,18 @@ export function QuickAdd() {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
   const [phone, setPhone] = useState('');
+  // an expense without a sum: said at the field, which gets the focus
+  const [noAmount, setNoAmount] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
+  // the footer's button submits the form (Enter in any field adds, as in a task or an idea)
+  const formId = useId();
 
   const open = (k: Kind) => {
     setText('');
     setDate('');
     setAmount('');
     setPhone('');
+    setNoAmount(false);
     setCategory(k === 'expense' ? (plan.view.categories[0]?.id ?? '') : '');
     setKind(k);
   };
@@ -48,7 +53,15 @@ export function QuickAdd() {
 
   const submit = async () => {
     const value = text.trim();
-    if (!kind || !value) return;
+    if (!kind || !value || busy) return;
+    if (kind === 'expense') {
+      const n = Number.parseFloat(amount.replace(/,/g, ''));
+      if (!Number.isFinite(n) || n <= 0) {
+        setNoAmount(true);
+        amountRef.current?.focus();
+        return;
+      }
+    }
     setBusy(true);
     try {
       if (kind === 'task') {
@@ -76,9 +89,12 @@ export function QuickAdd() {
         void plan.refresh();
         done();
       } else {
+        // as the board's own line reads it: an address (with or without https://) is a link
+        const idea = parseComposer(value);
+        if (!idea) return;
         const res = await plan.call('/ideas', {
           op: 'save',
-          idea: isUrl(value) ? { type: 'link', url: value.trim() } : { type: 'note', body: value },
+          idea: idea.type === 'link' ? { type: 'link', url: idea.url } : { type: 'note', body: idea.body },
         });
         if (!res.ok) return void failed();
         void plan.refresh();
@@ -96,7 +112,8 @@ export function QuickAdd() {
 
   return (
     <>
-      <div className="fixed end-4 bottom-[88px] z-50 sm:hidden">
+      {/* toasts sit above the button, not over it (Toast.tsx) */}
+      <div data-toast-above className="fixed end-4 bottom-[88px] z-50 sm:hidden">
         <Menu
           align="end"
           trigger={
@@ -120,6 +137,9 @@ export function QuickAdd() {
       <Dialog
         open={kind !== null}
         onOpenChange={(o) => !o && close()}
+        // what was typed is not thrown away by a tap on the dimmed page (on a phone, how the keyboard
+        // is put away); Esc, the X and "cancel" still close
+        keepOnOutside={!!(text.trim() || date || amount || phone.trim())}
         title={title}
         closeLabel={P.common.close}
         footer={
@@ -127,13 +147,15 @@ export function QuickAdd() {
             <Button variant="ghost" onClick={close}>
               {P.common.cancel}
             </Button>
-            <Button loading={busy} disabled={!text.trim() || noCategories} onClick={() => void submit()}>
+            <Button type="submit" form={formId} loading={busy} disabled={!text.trim() || noCategories}>
               {Q.add}
             </Button>
           </>
         }
       >
         <form
+          id={formId}
+          noValidate
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -164,14 +186,22 @@ export function QuickAdd() {
               <p className="text-[13.5px] text-muted">{Q.expense.none}</p>
             ) : (
               <>
-                <Field label={Q.expense.amount}>
+                <Field
+                  label={Q.expense.amount}
+                  required
+                  error={noAmount ? Q.expense.amountMissing : undefined}
+                >
                   <Input
+                    ref={amountRef}
                     inputMode="decimal"
                     dir="ltr"
                     textAlign="start"
                     placeholder="₪"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, '').slice(0, 12))}
+                    onChange={(e) => {
+                      setAmount(e.target.value.replace(/[^\d.,]/g, '').slice(0, 12));
+                      setNoAmount(false);
+                    }}
                   />
                 </Field>
                 <Field label={Q.expense.category}>

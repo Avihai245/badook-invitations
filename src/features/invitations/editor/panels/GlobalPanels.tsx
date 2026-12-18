@@ -12,6 +12,7 @@ import {
   Select,
   SwatchGroup,
   cn,
+  rovingKeyDown,
   useToast,
 } from '@/components/app';
 import { StudioPanel } from '@/features/art-direction/ui/StudioPanel';
@@ -30,10 +31,11 @@ import {
 import { fontStack } from '../../fonts';
 import { contrastRatio } from '../../lib/contrast';
 import { LOCALE_INFO } from '../../lib/locales';
-import { visibleGlyphCount } from '../../lib/text';
+import { monogramCap, visibleGlyphCount } from '../../lib/text';
 import { timezoneOptions } from '../../lib/timezones';
 import { templateFileUrl, withStartAt } from '../../renderer/assets';
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
+import { setEventTime } from '../event-time';
 import { openPublishDialog } from '../events';
 import {
   BoolField,
@@ -48,7 +50,7 @@ import {
   hostsText,
   usePreviewControls,
 } from '../fields/fields';
-import { LibraryFontPairs } from '../fields/font-library';
+import { LibraryFontPairs, isLibraryFont } from '../fields/font-library';
 import { AUDIO_TYPES, UploadTile, useUploader } from '../fields/media';
 import { useEditor, type PanelId } from '../state/EditorProvider';
 import { FontSuggestions, OpeningPicker, PhotoPaletteCard, ScenePanel, StylePanel } from './DesignCinematic';
@@ -103,7 +105,7 @@ function CoverPanel() {
   const c = e.f.cover;
   const { replay } = usePreviewControls();
   const overlay = template.cover.overlay;
-  const max = overlay.text.maxGlyphs;
+  const max = monogramCap(overlay.text.maxGlyphs);
   return (
     <>
       <PanelCard>
@@ -320,8 +322,14 @@ function FontsPanel() {
       <FontSuggestions />
       <PanelCard>
         <FieldFrame path="theme.fontPairId" label={e.names.fonts}>
-          <div role="radiogroup" aria-label={e.names.fonts} className="flex flex-col gap-2">
-            {template.fontPairs.map((pair) => {
+          {/* one Tab stop; the arrows move between the pairs (and pick them), as in any radio group */}
+          <div
+            role="radiogroup"
+            aria-label={e.names.fonts}
+            className="flex flex-col gap-2"
+            onKeyDown={rovingKeyDown}
+          >
+            {template.fontPairs.map((pair, index) => {
               const on = doc.theme.fontPairId === pair.id;
               return (
                 <button
@@ -329,6 +337,15 @@ function FontsPanel() {
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  data-roving-item=""
+                  tabIndex={
+                    on ||
+                    (index === 0 &&
+                      !isLibraryFont(doc.theme.fontPairId) &&
+                      !template.fontPairs.some((p) => p.id === doc.theme.fontPairId))
+                      ? 0
+                      : -1
+                  }
                   onClick={() => update('theme.fontPairId', pair.id, null)}
                   className={cn(
                     'flex items-center justify-between gap-3 rounded-card border bg-surface px-3 py-3 text-start',
@@ -671,9 +688,19 @@ function EventPanel() {
       </PanelCard>
       <PanelCard title={e.cards.when}>
         <DateField path="event.date" label={f.event.date} />
+        {/* the venues and the "where" place at the event's times move along (event-time.ts) */}
         <div className="grid grid-cols-2 gap-3">
-          <TimeField path="event.startTime" label={f.event.startTime} />
-          <TimeField path="event.endTime" label={f.event.endTime} nullable />
+          <TimeField
+            path="event.startTime"
+            label={f.event.startTime}
+            onValueChange={(v) => v && apply((d) => setEventTime(d, 'startTime', v), 'event.startTime')}
+          />
+          <TimeField
+            path="event.endTime"
+            label={f.event.endTime}
+            nullable
+            onValueChange={(v) => apply((d) => setEventTime(d, 'endTime', v), 'event.endTime')}
+          />
         </div>
         <p className="-mt-2 text-[12px] text-muted">{f.event.endTimeHelp}</p>
         <Field label={f.event.timezone}>

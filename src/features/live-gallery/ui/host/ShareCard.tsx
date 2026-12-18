@@ -1,7 +1,7 @@
 'use client';
 
 import { Copy, Download, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Card, CardTitle, Dialog, Hint, Input, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import type { HostGalleryView } from '../../server/host-api';
@@ -9,14 +9,17 @@ import { SendLinkDialog } from './SendLinkDialog';
 
 /**
  * The guests' link: copy it, open it, send it on WhatsApp, the QR code (PNG / SVG) for the tables,
- * and "new link" (the old one stops working — asked first).
+ * and "new link" (the old one stops working — asked first). While the event can't use the gallery
+ * (`locked`: why, and the way to the plan) none of it is offered: the link opens nothing for guests.
  */
 export function ShareCard({
   view,
   onRotate,
+  locked = null,
 }: {
   view: HostGalleryView;
   onRotate(which: 'upload' | 'projector'): Promise<boolean>;
+  locked?: ReactNode;
 }) {
   const { t } = useUi();
   const s = t.liveGallery.share;
@@ -32,6 +35,16 @@ export function ShareCard({
     navigator.clipboard.writeText(url).then(
       () => toast({ title: s.copied, variant: 'success' }),
       () => toast({ title: s.copyFailed, variant: 'danger' }),
+    );
+
+  if (locked)
+    return (
+      <Card padding="lg" className="flex flex-col gap-4" data-testid="gallery-share">
+        <CardTitle as="h2" className="mb-0">
+          {s.title}
+        </CardTitle>
+        {locked}
+      </Card>
     );
 
   return (

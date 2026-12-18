@@ -40,8 +40,8 @@ export interface GuidePageData {
   table: { id: string; number: number; label: string | null } | null;
   /** the hall: the plan (a public image), landmarks and every table's place and number */
   hall: Hall & { planUrl: string | null };
-  /** the walk from the entrance to the table (null: no entrance drawn, or no table) */
-  route: { points: Point[]; length: number } | null;
+  /** the walk from the entrance to the table (null: no entrance drawn, or no table), and that entrance */
+  route: { points: Point[]; length: number; entranceId: string } | null;
   /** their entrance code and its QR (when the event checks guests in at the door) */
   checkin: { code: string; qr: string } | null;
   /** back to their invitation (their personal link) */
@@ -88,7 +88,7 @@ export async function guidePage(
       arrived: row.arrived,
       table: table ? { id: table.id, number: table.number, label: table.label ?? null } : null,
       hall: { ...hall, planUrl: hall.background && base ? `${base}/${hall.background.path}` : null },
-      route: route ? { points: route.points, length: route.length } : null,
+      route: route ? { points: route.points, length: route.length, entranceId: route.entranceId } : null,
       checkin: code ? { code, qr: await qrSvg(qrPayload(code)) } : null,
       inviteUrl: `/i/${row.invitation.slug}?g=${token}`,
     },

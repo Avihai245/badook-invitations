@@ -113,6 +113,8 @@ export const eventDayGuestEn: EventDayGuestDict = {
     next: 'Next guest',
     undo: 'Undo',
     undone: 'Check-in undone',
+    notCheckedIn: 'They weren’t checked in.',
+    notUndone: 'The check-in wasn’t undone.',
     close: 'Close',
     recent: 'Just arrived',
     recentEmpty: 'Nobody checked in yet.',

@@ -91,7 +91,7 @@ export const insightsEn: InsightsDict = {
     title: 'Personal links',
     body: 'Guests who opened their personal link (from the guest list).',
     opened: '{opened} of {guests} opened',
-    opens: '{n} opens in total',
+    opens: { one: '1 open in total', other: '{n} opens in total' },
     none: 'No guests on the list yet.',
     cta: 'To the guest list',
   },
@@ -105,7 +105,9 @@ export const insightsEn: InsightsDict = {
   },
   replies: {
     title: 'All RSVPs',
-    body: '{total} replies, {attending} coming — including replies that didn’t come through the page (for example ones you typed in).',
+    body: '{total}, {attending} — including replies that didn’t come through the page (for example ones you typed in).',
+    total: { one: '1 reply', other: '{n} replies' },
+    attending: { one: '1 coming', other: '{n} coming' },
     cta: 'To the RSVPs',
   },
   empty: {

@@ -14,6 +14,8 @@ export const editorHe = {
     offline: 'אין חיבור לאינטרנט — השינויים יישמרו כשהחיבור יחזור',
     invalid: 'אחד הערכים לא תקין, ולכן השינויים לא נשמרו',
     leave: 'יש שינויים שעוד לא נשמרו. לצאת בכל זאת?',
+    /** the narrowest phones (under 360px): the line beside the names, in a word or two */
+    short: { saved: 'נשמר', offline: 'אין חיבור', failed: 'לא נשמר' },
   },
   undo: 'ביטול',
   redo: 'ביצוע מחדש',
@@ -68,6 +70,8 @@ export const editorHe = {
     am: 'העתקה מהאמהרית',
   },
   unpublishedChanges: 'יש שינויים שלא פורסמו',
+  /** the invitation's status in a phone's top bar (one word, beside the hosts' names) */
+  statusShort: { draft: 'טיוטה', published: 'פורסמה', archived: 'בארכיון' },
   /** a premium design on a plan without premium designs (the top bar's badge) */
   premium: {
     badge: 'פרימיום',
@@ -98,6 +102,8 @@ export const editorHe = {
     /** the dots next to a section (their tooltips) */
     issueWarning: 'יש כאן משהו לבדוק',
     issueError: 'צריך לתקן כאן משהו לפני הפרסום',
+    /** a hidden section's row (its tooltip) */
+    hidden: 'מוסתר בהזמנה',
     dnd: {
       instructions:
         'כדי להזיז סקשן: לחצו רווח או Enter, הזיזו עם החצים, ולחצו שוב רווח או Enter כדי להניח. Esc מבטל.',
@@ -421,7 +427,8 @@ export const editorHe = {
     before: 'לפני האירוע ובמהלכו',
     beforeHelp: 'מזמין את האורחים להעלות תמונות. בלי טקסט משלכם מופיע טקסט מוכן.',
     after: 'אחרי האירוע',
-    afterHelp: 'מהבוקר שאחרי האירוע הסקשן מוביל לאלבום.',
+    afterHelp:
+      'מהבוקר שאחרי האירוע הסקשן מוביל לאלבום, עם הטקסט הזה. כשאין אלבום הוא מוביל לגלריה, עם טקסט מוכן.',
     display: 'תצוגה',
     showQr: 'קוד QR ליד הכפתור',
     showQrHelp: 'במסך מחשב: אורח שקורא את ההזמנה במחשב סורק ומעלה מהטלפון.',
@@ -443,6 +450,7 @@ export const editorHe = {
     deleted: 'הסקשן "{name}" נמחק',
     duplicated: 'הסקשן "{name}" שוכפל',
     undo: 'ביטול',
+    undoGone: 'מאז נוסף סקשן "{name}" אחר, אז הסקשן שנמחק לא הוחזר. אפשר לחזור אחורה בכפתור "ביטול" שלמעלה.',
   },
   canvas: {
     live: 'תצוגה חיה',
@@ -451,6 +459,7 @@ export const editorHe = {
     replayHint: 'מציג שוב את פתיחת המעטפה ואת האנימציות, כמו שהאורחים יראו כשיפתחו את הקישור.',
     openTabHint: 'הטיוטה השמורה במסך מלא בלשונית חדשה — לבדיקה כמו אורח, בלי העורך מסביב.',
     frameTitle: 'תצוגה מקדימה של ההזמנה',
+    loading: 'טוענים את התצוגה המקדימה…',
   },
   assist: {
     bar: 'כתבו מה לשנות בהזמנה…',
@@ -609,6 +618,7 @@ export const editorHe = {
       dateHelp: 'ריק = תאריך האירוע',
       startTime: 'שעת התחלה',
       endTime: 'שעת סיום',
+      timeHelp: 'שעה זהה לשעת האירוע משתנה יחד איתה',
       showMap: 'הצגת מפה',
       buttons: 'כפתורים',
       maps: 'Google Maps',
@@ -735,9 +745,10 @@ export const editorHe = {
       timeFormats: { auto: 'לפי השפה', '24h': '24 שעות', '12h': '12 שעות (AM/PM)' },
       rsvpDeadline: 'תאריך אחרון לאישור הגעה',
       deadlineHelp: 'תאריך האירוע: {date} · ריק = בלי תאריך אחרון',
+      deadlineHelpRequired: 'תאריך האירוע: {date} · אחרי התאריך הזה הטופס נסגר',
       deadlineAfterEvent: 'מאוחר מתאריך האירוע ({date}). אם האירוע זז — משנים את התאריך ב"פרטי האירוע".',
       deadlinePassed:
-        'התאריך הזה כבר עבר — האורחים רואים הודעת סגירה במקום טופס אישור ההגעה. כדי לפתוח: בוחרים תאריך עתידי או מוחקים אותו.',
+        'התאריך הזה כבר עבר — האורחים רואים הודעת סגירה במקום טופס אישור ההגעה. כדי לפתוח את הטופס שוב, בוחרים תאריך עתידי.',
     },
     cover: {
       enabled: 'מעטפת פתיחה',
@@ -807,10 +818,13 @@ export const editorHe = {
       more: 'שפות נוספות',
       locked: 'שפות מעבר לעברית ולאנגלית לא זמינות בהזמנה הזו.',
       missingCount: { one: 'חסר טקסט אחד', other: 'חסרים {n} טקסטים' },
+      missingNames: { one: 'שם אחד לכתוב בעצמכם', other: '{n} שמות לכתוב בעצמכם' },
       reviewCount: { one: 'אחד לבדיקה', other: '{n} לבדיקה' },
       complete: 'הכל מתורגם',
       translate: 'תרגום ל{language}',
       translating: 'מתרגמים ל{language}…',
+      /** the plan doesn't include the automatic translation */
+      translateLocked: 'תרגום אוטומטי לשפות האחרות כלול בחבילת {plan}.',
       translated: {
         one: 'טקסט אחד תורגם ל{language} — בדקו אותו לפני הפרסום',
         other: '{n} טקסטים תורגמו ל{language} — בדקו אותם לפני הפרסום',
@@ -861,6 +875,15 @@ export const editorHe = {
       pendingChanges: 'יש שינויים שעוד לא פורסמו — הקישור מציג את הגרסה הקודמת.',
     },
   },
+  /** the live tokens a text may hold, named under its field */
+  liveTokens: {
+    help: 'מתחלף אוטומטית: {list}',
+    primary: 'השם הראשון',
+    secondary: 'השם השני',
+    date: 'תאריך האירוע',
+    hebrewDate: 'התאריך העברי',
+    deadline: 'התאריך האחרון לאישור הגעה',
+  },
   list: {
     add: 'הוספה',
     empty: 'עוד אין פריטים',
@@ -875,6 +898,14 @@ export const editorHe = {
     expand: 'פתיחה',
     collapse: 'סגירה',
     max: 'אפשר עד {max}',
+    dnd: {
+      instructions:
+        'כדי להזיז פריט: לחצו רווח או Enter, הזיזו עם החצים, ולחצו שוב רווח או Enter כדי להניח. Esc מבטל.',
+      picked: 'הרמתם את {name}.',
+      over: '{name} במקום {n} מתוך {total}.',
+      dropped: '{name} הונח במקום {n} מתוך {total}.',
+      cancelled: 'ההזזה בוטלה. {name} חזר למקומו.',
+    },
   },
   upload: {
     imageOrVideo: 'העלאת תמונה או וידאו',
@@ -884,6 +915,7 @@ export const editorHe = {
     failed: 'ההעלאה נכשלה. נסו שוב.',
     tooLarge: 'הקובץ גדול מדי (עד {max})',
     badType: 'סוג הקובץ לא נתמך',
+    unreadable: 'הקובץ הזה לא נפתח כתמונה. בחרו תמונה אחרת.',
     replace: 'החלפה',
     remove: 'הסרה',
     focal: 'נקודת מיקוד',
@@ -1014,13 +1046,17 @@ export const editorHe = {
   publishDialog: {
     title: 'פרסום ההזמנה',
     titleUpdate: 'פרסום השינויים',
+    /** the invitation is in the archive: publishing brings it back */
+    fromArchive: 'ההזמנה בארכיון. הפרסום יחזיר אותה מהארכיון, והאורחים יוכלו לפתוח אותה שוב.',
     slug: 'כתובת ההזמנה',
     slugHelp: 'אותיות באנגלית, מספרים ומקפים',
     checking: 'בודקים…',
     available: 'פנוי',
     current: 'הכתובת הנוכחית',
     taken: 'הכתובת תפוסה — נסו אחרת',
-    invalid: '3–60 תווים: a-z, 0-9 ומקף',
+    invalid: '3–60 תווים: אותיות באנגלית (a-z) וספרות, עם מקף בודד ביניהן — לא בהתחלה ולא בסוף',
+    /** the field's help when a live invitation is given another address */
+    relink: 'הקישור הקודם, וכל קישור שכבר שלחתם, יפסיקו לעבוד מיד.',
     errors: { one: 'צריך לתקן דבר אחד לפני הפרסום', other: 'צריך לתקן {n} דברים לפני הפרסום' },
     warnings: { one: 'כדאי לבדוק דבר אחד', other: 'כדאי לבדוק {n} דברים' },
     ready: 'הכל מוכן לפרסום',
@@ -1043,7 +1079,8 @@ export const editorHe = {
     nextTitle: 'השלב הבא: המוזמנים',
     nextBody: 'מוסיפים את רשימת המוזמנים, וכל אחד מקבל הזמנה אישית בוואטסאפ ומאשר הגעה בשמו.',
     toGuests: 'ממשיכים למוזמנים',
-    published: 'ההזמנה פורסמה',
+    /** the published link's box in the window that says it's live */
+    link: 'הקישור להזמנה',
     translations: {
       one: 'תרגום אוטומטי אחד ב{language} מחכה לבדיקה שלכם',
       other: '{n} תרגומים אוטומטיים ב{language} מחכים לבדיקה שלכם',

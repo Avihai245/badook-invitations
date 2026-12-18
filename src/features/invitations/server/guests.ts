@@ -9,7 +9,7 @@ import { getSessionUser } from '@/lib/supabase/session';
 import { buttonKinds, configuredTemplateLanguages, templateValues } from '@/features/whatsapp/sender';
 import { LOCALES, type EventType, type Locale } from '../contracts/types';
 import { formatEventDate } from '../lib/dates';
-import { MAX_IMPORT_ROWS, NAME_MAX, normalizeGuestPhone } from '../lib/guest-import';
+import { MAX_IMPORT_ROWS, NAME_MAX, normalizeGuestPhone, phoneFills } from '../lib/guest-import';
 import { hostsLine } from '../lib/text';
 import type { ApiResult } from './host-api';
 import { hostDb, isUuid } from './host-db';
@@ -235,9 +235,60 @@ export function saveGuests(userId: string, id: string, raw: unknown): Promise<Ap
     : importGuests(userId, id, raw);
 }
 
+/** How many phones are written onto guests at once (see fillPhones). */
+const FILL_AT_ONCE = 8;
+
 /**
- * Adds a spreadsheet's guests: rows re-validated here; a guest already on the list (by phone, or by
- * name when there is no phone) is updated; the plan's list size is enforced.
+ * Guests on the list by name only whose row now brings a phone (phoneFills): the phone is written onto
+ * them first, so the import then finds them by it and updates them instead of adding them again. A
+ * guest that can't take it (their phone was just taken, a reply above their party size) stays as is,
+ * and the row is added as before. Returns the guests filled, as they were (null: not the owner's).
+ */
+async function fillPhones(
+  userId: string,
+  id: string,
+  rows: readonly CleanGuest[],
+): Promise<(CleanGuest & { id: string })[] | null> {
+  if (!rows.some((r) => r.phone)) return [];
+  const list = await guestsDb.list(id, userId);
+  if (!list) return null;
+  const fills = [...phoneFills(rows, list)];
+  const filled: (CleanGuest & { id: string })[] = [];
+  for (let i = 0; i < fills.length; i += FILL_AT_ONCE)
+    await Promise.all(
+      fills.slice(i, i + FILL_AT_ONCE).map(async ([row, g]) => {
+        const was: CleanGuest = {
+          name: g.name,
+          phone: g.phone,
+          email: g.email,
+          partySize: g.partySize,
+          group: g.group,
+          language: g.language,
+        };
+        const res = await guestsDb
+          .update(id, userId, g.id, { ...was, phone: rows[row]!.phone })
+          // (a fill that fails leaves the guest as they were: the row is added, as it would have been)
+          .catch(() => null);
+        if (res?.ok) filled.push({ id: g.id, ...was });
+      }),
+    );
+  return filled;
+}
+
+/** The phones fillPhones wrote for an import that didn't go through, taken back: it changes nothing. */
+async function unfillPhones(userId: string, id: string, filled: readonly (CleanGuest & { id: string })[]) {
+  for (let i = 0; i < filled.length; i += FILL_AT_ONCE)
+    await Promise.all(
+      filled
+        .slice(i, i + FILL_AT_ONCE)
+        .map(({ id: guestId, ...was }) => guestsDb.update(id, userId, guestId, was).catch(() => null)),
+    );
+}
+
+/**
+ * Adds a spreadsheet's (or a pasted list's) guests: rows re-validated here; a guest already on the
+ * list is updated — found by phone, or by name when the guest has no phone (a row that brings one
+ * gives it to them); the plan's list size is enforced.
  */
 export async function importGuests(userId: string, id: string, raw: unknown): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
@@ -254,14 +305,23 @@ export async function importGuests(userId: string, id: string, raw: unknown): Pr
   }
   const account = await accountOf(userId);
   const max = account.limits.guestsPerInvitation;
+  const filled = await fillPhones(userId, id, rows);
+  if (!filled) return fail(404, 'not_found');
+  // all or nothing: an import that fails (the plan's list size) rolls back its own rows, and the phones
+  // written onto guests for it go back too
+  let result: Awaited<ReturnType<typeof guestsDb.import>>;
   try {
-    const result = await guestsDb.import(id, userId, rows, max);
-    if (!result) return fail(404, 'not_found');
-    return ok({ ok: true, ...result });
+    result = await guestsDb.import(id, userId, rows, max);
   } catch (err) {
+    await unfillPhones(userId, id, filled);
     if (guestLimit(err)) return fail(402, 'guest_limit', { max, plan: account.effective });
     throw err;
   }
+  if (!result) {
+    await unfillPhones(userId, id, filled);
+    return fail(404, 'not_found');
+  }
+  return ok({ ok: true, ...result });
 }
 
 /**
@@ -401,12 +461,16 @@ export interface GuestsPageReply {
   children: number;
   guestId: string | null;
   createdAt: string;
+  /** how many of its people the guest filled in details for (a name, food): a host's "fewer" drops them */
+  details?: number;
 }
 
 export interface GuestsPageData {
   id: string;
   slug: string;
   published: boolean;
+  /** in the archive: not "not published yet" — its links open again once it is brought back */
+  archived?: boolean;
   /** "נועה & איתי" · "יום חמישי, 17 ביוני 2027" in the host's language when the invitation has it */
   title: string;
   dateLine: string;
@@ -472,6 +536,7 @@ export async function loadGuestsPage(
     id: inv.id,
     slug: inv.slug,
     published: inv.status === 'published',
+    archived: inv.status === 'archived',
     title: hostsLine(doc.hosts, locale),
     dateLine: formatEventDate(doc, locale),
     eventType: inv.eventType,
@@ -488,6 +553,10 @@ export async function loadGuestsPage(
       children: r.children,
       guestId: r.guestId ?? null,
       createdAt: r.createdAt,
+      details: (r.attendees ?? []).filter(
+        (a) =>
+          a.firstName || a.lastName || a.fullName || a.age != null || a.dietary?.length || a.dietaryNotes,
+      ).length,
     })),
     greeting: greeting || null,
     plan: account.effective,

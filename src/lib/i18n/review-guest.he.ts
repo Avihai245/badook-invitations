@@ -46,7 +46,8 @@ export const reviewGuestHe = {
   pinLabel: 'הערה {n} מאת {name}',
   pinsLabel: 'ההערות על ההזמנה',
   handled: 'טופלה',
-  open: 'פתוחה',
+  // how many of them are open (the list button's words for screen readers: "3 הערות (2 פתוחות)")
+  open: { one: 'אחת פתוחה', other: '{n} פתוחות' } as PluralEntry,
   earlier: 'נכתבה על גרסה קודמת',
   hosts: 'המארחים',
   reply: 'תשובה',
@@ -55,6 +56,10 @@ export const reviewGuestHe = {
   replySend: 'שליחת התשובה',
   remove: 'מחיקת ההערה שלי',
   removed: 'ההערה נמחקה',
+  // a stray tap (a double tap on "send" lands on the thread that opens) deletes nothing: it asks first
+  removeConfirm: 'למחוק את ההערה? המארחים כבר לא יראו אותה.',
+  removeYes: 'כן, למחוק',
+  removeNo: 'לא, להשאיר',
   showOnPage: 'הצגה בהזמנה',
   updated: 'הטיוטה עודכנה',
   newComments: 'יש הערות חדשות',

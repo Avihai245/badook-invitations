@@ -248,7 +248,8 @@
   color: var(--album-muted);
 }
 
-/* the best moments: a mosaic, the first one large */
+/* the best moments: a mosaic, the first one large. Nine (ALBUM.highlights.count) fill it without a hole:
+   on a phone 4 + 8 cells in 2 columns, from 720px 4 + 8 cells in 4 columns (3 full rows) */
 .album-mosaic {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -265,9 +266,6 @@
   .album-mosaic {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-auto-rows: min(22vw, 270px);
-  }
-  .album-mosaic > :nth-child(6) {
-    grid-column: span 2;
   }
 }
 

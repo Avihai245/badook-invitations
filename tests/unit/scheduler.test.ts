@@ -65,6 +65,11 @@ describe('a date and a time in a time zone', () => {
     expect(isTimeZone('Mars/Olympus')).toBe(false);
     expect(isTimeZone('Europe/Paris')).toBe(true);
     expect(zoneCity('America/New_York')).toBe('New York');
+    // in Hebrew, the cities hosts use most (m49-d2); any other zone keeps its own name
+    expect(zoneCity('Asia/Jerusalem', 'he')).toBe('ירושלים');
+    expect(zoneCity('America/Los_Angeles', 'he')).toBe('לוס אנג׳לס');
+    expect(zoneCity('Asia/Jerusalem', 'en')).toBe('Jerusalem');
+    expect(zoneCity('America/Argentina/Ushuaia', 'he')).toBe('Ushuaia');
   });
 });
 
@@ -249,10 +254,11 @@ describe('a scheduled send that didn’t go out: the host’s email', () => {
     const e = email.failedEmail({ send: failed, doc, ...urls, brand: 'Badook' });
     expect(e.subject).toBe('השליחה המתוזמנת לא יצאה — נועה & איתי');
     expect(e.text).toContain('התודה עם האלבום');
-    // 15:00 New York time — not Israel's 22:00
+    // 15:00 New York time — not Israel's 22:00; a Hebrew email names the city in Hebrew (m49-d2)
     expect(e.text).toContain('15:00');
     expect(e.text).not.toContain('22:00');
-    expect(e.text).toContain('New York');
+    expect(e.text).toContain('ניו יורק');
+    expect(e.text).not.toContain('New York');
     expect(e.text).toContain('היה צריך 40, היו 3');
     expect(e.text).toContain('https://x.test/app/billing');
     expect(e.html).toContain(urls.sendUrl);
@@ -344,7 +350,7 @@ describe('a scheduled send that didn’t go out: the host’s WhatsApp message',
       lang: 'he',
       body: [
         'התודה עם האלבום',
-        expect.stringMatching(/15:00.*\(לפי שעון New York\)$/),
+        expect.stringMatching(/15:00.*\(לפי שעון ניו יורק\)$/),
         'לא היו מספיק קרדיטים (היה צריך 40, היו 3)',
       ],
       button: `${INV}/gallery?view=extras`,

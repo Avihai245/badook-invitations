@@ -49,7 +49,7 @@ export const seatingEn: SeatingDict = {
   actions: {
     auto: 'Auto-seat',
     autoHint: 'Seats everyone who is coming by your rules and wishes. Undo takes it back.',
-    autoLockedHint: 'Included in the {package} package. Click to see the packages.',
+    autoLockedHint: 'Included in the {plan} plan. Click to see the plans.',
     arrange: 'Write what to change',
     arrangeHint:
       'Write what to change: add tables, name them, seat a family or clear a table. You see what will change before anything happens.',
@@ -89,7 +89,7 @@ export const seatingEn: SeatingDict = {
     apply: { one: 'Approve', other: 'Approve {n} changes' },
     done: { one: 'The change was made', other: '{n} changes were made' },
     upgradeBody:
-      'Writing what to change is included in the {package} package ({plan} plan) and up, together with auto-seating. Every package can arrange by dragging and clicking, print and export.',
+      'Writing what to change is included in the {plan} plan and up, together with auto-seating. Every plan can arrange by dragging and clicking, print and export.',
     errors: {
       not_understood:
         'We could not understand what to change. Try other words, with table numbers and names as they are in the list.',
@@ -370,7 +370,11 @@ export const seatingEn: SeatingDict = {
     tooMany: 'More than the seats left',
   },
   blocked: {
-    full: 'Table {number} has {free} seats left, and {name} are {needed}. Pick another table or add seats.',
+    full: {
+      one: 'Table {number} has 1 seat left, and {name} are {needed}. Pick another table or add seats.',
+      other: 'Table {number} has {n} seats left, and {name} are {needed}. Pick another table or add seats.',
+    },
+    fullNone: 'Table {number} is full, and {name} are {needed}. Pick another table or add seats.',
     declined: '{name} said they won’t come.',
     seated: '{name} sit at table {number}',
     moved: '{name} moved to table {number}',
@@ -406,7 +410,8 @@ export const seatingEn: SeatingDict = {
   },
   rules: {
     title: 'Seating rules',
-    subtitle: 'Who must sit together and who mustn’t. Add rules from each family’s settings.',
+    subtitle:
+      'Who must sit together and who mustn’t. Add rules from each family’s settings, or just say in words who sits with whom.',
     empty: 'No rules yet. Open a family in the list and choose “Settings and wishes”.',
     together: '{a} and {b} together',
     apart: '{a} and {b} not together',
@@ -420,7 +425,7 @@ export const seatingEn: SeatingDict = {
       'A picture or PDF of the hall’s floor plan (ask the venue for it), under the tables — or a ready-made hall.',
     upload: 'Upload an image or a PDF',
     replace: 'Replace the plan',
-    types: 'PNG, JPG, WebP or PDF (its first page), up to 15 MB',
+    types: 'PNG, JPG or WebP up to 15 MB, or PDF (its first page) up to 40 MB',
     remove: 'Remove the plan',
     removeHint: 'The map keeps just the grid. Tables don’t move.',
     venue: '{venue}’s plan',
@@ -429,7 +434,8 @@ export const seatingEn: SeatingDict = {
     current: 'In use',
     uploading: 'Uploading… {percent}%',
     rendering: 'Turning the PDF into an image…',
-    tooLarge: 'The file is too big (up to 15 MB).',
+    tooLarge: 'The file is too big (an image up to 15 MB).',
+    tooLargePdf: 'The file is too big (a PDF up to 40 MB).',
     badType: 'You can upload PNG, JPG, WebP or PDF.',
     failed: 'The upload didn’t work. Please try again.',
     pdfFailed: 'We couldn’t read that PDF. Try another file, or an image.',
@@ -470,6 +476,7 @@ export const seatingEn: SeatingDict = {
     failed: 'The seating didn’t work. Please try again.',
     resultTitle: 'The seating is ready',
     score: 'Score: {score}',
+    scoreName: 'the score',
     scoreHint: 'Penalty points for what didn’t work out. 0 is perfect; what matters more weighs more.',
     seated: { one: '1 person seated', other: '{n} people seated' },
     perfect: 'Everything worked out: all rules and wishes are kept.',
@@ -538,19 +545,18 @@ export const seatingEn: SeatingDict = {
     },
     upgradeTitle: 'Auto-seat',
     upgradeBody:
-      'Auto-seating is included from the {package} package ({plan} plan). Every package can seat guests by dragging and tapping, print and export.',
-    upgradeCta: 'See the packages',
+      'Auto-seating is included from the {plan} plan. Every plan can seat guests by dragging and tapping, print and export.',
+    upgradeCta: 'See the plans',
     later: 'Not now',
   },
-  packages: { basic: 'Basic', premium: 'Premium', vip: 'VIP' },
   plans: { free: 'Free', pro: 'Pro', business: 'Business' },
   off: {
     title: 'Seating is switched off for this invitation',
     body: 'Switch it on to seat your guests at tables, print a map and export to Excel.',
     turnOn: 'Switch seating on',
     planTitle: 'Seating',
-    planBody: 'Seating is included from the {package} package ({plan} plan).',
-    planCta: 'See the packages',
+    planBody: 'Seating is included from the {plan} plan.',
+    planCta: 'See the plans',
   },
   print: {
     title: 'Seating',
@@ -595,8 +601,9 @@ export const seatingEn: SeatingDict = {
   },
   toasts: {
     removed: { one: 'Table {number} deleted', other: '{n} items deleted' },
+    removedLandmark: 'The “{name}” marker was deleted',
     undo: 'Undo',
-    declinedFreed: { one: '1 seat freed', other: '{n} seats freed' },
+    declinedFreed: { one: '1 family taken off its table', other: '{n} families taken off their tables' },
     uploaded: 'The hall picture was updated',
   },
 };

@@ -47,7 +47,7 @@ export const seatingHe = {
   actions: {
     auto: 'סידור אוטומטי',
     autoHint: 'המערכת מושיבה את כל מאשרי ההגעה לפי הכללים והבקשות שלכם. אפשר לבטל ב"ביטול".',
-    autoLockedHint: 'כלול בחבילת {package}. לחצו כדי לראות את החבילות.',
+    autoLockedHint: 'כלול בחבילת {plan}. לחצו כדי לראות את החבילות.',
     arrange: 'כתבו מה לשנות',
     arrangeHint:
       'כתבו מה לשנות: להוסיף שולחנות, לתת שם, להושיב משפחה או לפנות שולחן. תראו מה ישתנה לפני שמשהו קורה.',
@@ -85,7 +85,7 @@ export const seatingHe = {
     apply: { one: 'לאשר', other: 'לאשר {n} שינויים' },
     done: { one: 'השינוי בוצע', other: '{n} שינויים בוצעו' },
     upgradeBody:
-      'האפשרות לכתוב מה לשנות כלולה בחבילת {package} (תוכנית {plan}) ומעלה, יחד עם הסידור האוטומטי. בכל חבילה אפשר לסדר בגרירה ובלחיצה, להדפיס ולייצא.',
+      'האפשרות לכתוב מה לשנות כלולה בחבילת {plan} ומעלה, יחד עם הסידור האוטומטי. בכל חבילה אפשר לסדר בגרירה ובלחיצה, להדפיס ולייצא.',
     errors: {
       not_understood: 'לא הצלחנו להבין מה לשנות. נסו לנסח אחרת, עם מספרי השולחנות והשמות כמו ברשימה.',
       rate_limited: 'הגעתם למספר הבקשות להיום. אפשר להמשיך לערוך ידנית, ולנסות שוב מחר.',
@@ -360,7 +360,11 @@ export const seatingHe = {
     tooMany: 'גדולים מהמקום שנשאר',
   },
   blocked: {
-    full: 'בשולחן {number} נשארו {free} מקומות, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
+    full: {
+      one: 'בשולחן {number} נשאר מקום אחד, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
+      other: 'בשולחן {number} נשארו {n} מקומות, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
+    },
+    fullNone: 'שולחן {number} מלא, ו{name} הם {needed}. בחרו שולחן אחר או הוסיפו מקומות.',
     declined: '{name} הודיעו שלא יגיעו.',
     seated: '{name} יושבים בשולחן {number}',
     moved: '{name} עברו לשולחן {number}',
@@ -396,7 +400,7 @@ export const seatingHe = {
   },
   rules: {
     title: 'כללי הושבה',
-    subtitle: 'מי חייב לשבת יחד ומי לא. את הכללים מוסיפים מההגדרות של כל משפחה.',
+    subtitle: 'מי חייב לשבת יחד ומי לא. מוסיפים כללים מההגדרות של כל משפחה, או פשוט כותבים במילים מי עם מי.',
     empty: 'עוד אין כללים. פתחו משפחה ברשימה ובחרו "הגדרות ובקשות".',
     together: '{a} ו{b} יחד',
     apart: '{a} ו{b} לא יחד',
@@ -409,7 +413,7 @@ export const seatingHe = {
     subtitle: 'תמונה או PDF של מפת האולם (מבקשים אותה מהאולם), מתחת לשולחנות — או אולם מוכן.',
     upload: 'העלאת תמונה או PDF',
     replace: 'החלפת התוכנית',
-    types: 'PNG, JPG, WebP או PDF (העמוד הראשון), עד 15MB',
+    types: 'PNG, JPG או WebP עד 15MB, או PDF (העמוד הראשון) עד 40MB',
     remove: 'הסרת התוכנית',
     removeHint: 'המפה נשארת עם הרשת בלבד. השולחנות לא זזים.',
     venue: 'התוכנית של {venue}',
@@ -418,7 +422,8 @@ export const seatingHe = {
     current: 'בשימוש עכשיו',
     uploading: 'מעלה… {percent}%',
     rendering: 'ממירים את ה־PDF לתמונה…',
-    tooLarge: 'הקובץ גדול מדי (עד 15MB).',
+    tooLarge: 'הקובץ גדול מדי (תמונה עד 15MB).',
+    tooLargePdf: 'הקובץ גדול מדי (PDF עד 40MB).',
     badType: 'אפשר להעלות PNG, JPG, WebP או PDF.',
     failed: 'ההעלאה לא הצליחה. נסו שוב.',
     pdfFailed: 'לא הצלחנו לקרוא את ה־PDF. נסו קובץ אחר, או תמונה.',
@@ -459,6 +464,8 @@ export const seatingHe = {
     failed: 'הסידור לא הצליח. נסו שוב.',
     resultTitle: 'הסידור מוכן',
     score: 'ציון: {score}',
+    /** what the score's ⓘ explains (its name) */
+    scoreName: 'הציון',
     scoreHint: 'נקודות קנס על מה שלא הסתדר. 0 זה מושלם, ומה שחשוב יותר שוקל יותר.',
     seated: { one: 'הושב אדם אחד', other: 'הושבו {n} אנשים' },
     perfect: 'הכל הסתדר: כל הכללים והבקשות נשמרו.',
@@ -519,19 +526,18 @@ export const seatingHe = {
     },
     upgradeTitle: 'סידור אוטומטי',
     upgradeBody:
-      'הסידור האוטומטי כלול בחבילת {package} (תוכנית {plan}) ומעלה. בכל חבילה אפשר לסדר בגרירה ובלחיצה, להדפיס ולייצא.',
+      'הסידור האוטומטי כלול בחבילת {plan} ומעלה. בכל חבילה אפשר לסדר בגרירה ובלחיצה, להדפיס ולייצא.',
     upgradeCta: 'לחבילות',
     later: 'לא עכשיו',
   },
-  /** the packages and plans an upgrade prompt names (docs/features.md) */
-  packages: { basic: 'Basic', premium: 'Premium', vip: 'VIP' },
+  /** the plans an upgrade prompt names, as the billing page shows them */
   plans: { free: 'חינם', pro: 'Pro', business: 'Business' },
   off: {
     title: 'סידור השולחנות כבוי בהזמנה הזו',
     body: 'הפעילו אותו כדי לסדר את האורחים בשולחנות, להדפיס מפה ולייצא ל־Excel.',
     turnOn: 'הפעלת סידור השולחנות',
     planTitle: 'סידור שולחנות',
-    planBody: 'סידור השולחנות כלול בחבילת {package} (תוכנית {plan}) ומעלה.',
+    planBody: 'סידור השולחנות כלול בחבילת {plan} ומעלה.',
     planCta: 'לחבילות',
   },
   print: {
@@ -577,8 +583,10 @@ export const seatingHe = {
   },
   toasts: {
     removed: { one: 'שולחן {number} נמחק', other: '{n} פריטים נמחקו' },
+    removedLandmark: 'הסימון „{name}” נמחק',
     undo: 'ביטול',
-    declinedFreed: { one: 'פונה מקום אחד', other: 'פונו {n} מקומות' },
+    // families that said they won't come took no seats: what changes is who sits at a table
+    declinedFreed: { one: 'משפחה אחת הוסרה מהשולחן', other: '{n} משפחות הוסרו מהשולחנות' },
     uploaded: 'תמונת האולם עודכנה',
   },
 };

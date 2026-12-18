@@ -3,7 +3,7 @@
 import { purgeThreads } from '@/features/agent/client/store';
 import { CreditCard, KeyRound, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button, Card, Checkbox, Dialog, Field, Hint, Input, PageTitle, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { HelpFor } from '@/features/invitations/app/HelpFor';
@@ -26,6 +26,13 @@ export function AccountScreen({ data }: { data: AccountScreenData }) {
   const [confirming, setConfirming] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // the dialog has no trigger of its own: focus goes back to the button that opened it
+  const opener = useRef<HTMLElement | null>(null);
+  const closeConfirm = () => {
+    setConfirming(false);
+    // each opening asks again
+    setUnderstood(false);
+  };
 
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -54,7 +61,7 @@ export function AccountScreen({ data }: { data: AccountScreenData }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ confirm: true }),
     }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { chargeStopped?: boolean } | null;
+    const body = (await res?.json().catch(() => null)) as { chargeStopped?: boolean; code?: string } | null;
     // the sign-in page confirms it (and says so when the monthly charge is left to support)
     if (res?.ok) {
       // the conversations with the smart agent that this browser keeps go with the account
@@ -62,7 +69,8 @@ export function AccountScreen({ data }: { data: AccountScreenData }) {
       return window.location.assign(`/login?deleted=${body?.chargeStopped === false ? 'charge' : '1'}`);
     }
     setDeleting(false);
-    toast({ title: a.error, variant: 'danger' });
+    // staff viewing as the customer: refused on purpose, and trying again won't help
+    toast({ title: body?.code === 'acting_as' ? a.actingAs : a.error, variant: 'danger' });
   };
 
   return (
@@ -135,7 +143,15 @@ export function AccountScreen({ data }: { data: AccountScreenData }) {
             <h2 className="text-[17px] font-bold text-danger">{a.danger}</h2>
             <p className="mt-2 text-[14px] text-pretty text-muted">{a.dangerBody}</p>
             <Hint text={a.help.delete}>
-              <Button variant="danger" className="mt-4" icon={<Trash2 />} onClick={() => setConfirming(true)}>
+              <Button
+                variant="danger"
+                className="mt-4"
+                icon={<Trash2 />}
+                onClick={(e) => {
+                  opener.current = e.currentTarget;
+                  setConfirming(true);
+                }}
+              >
                 {a.delete}
               </Button>
             </Hint>
@@ -146,13 +162,14 @@ export function AccountScreen({ data }: { data: AccountScreenData }) {
       {confirming ? (
         <Dialog
           open
-          onOpenChange={(open) => !open && !deleting && setConfirming(false)}
+          onOpenChange={(open) => !open && !deleting && closeConfirm()}
+          returnFocus={opener}
           title={a.confirmTitle}
           description={a.dangerBody}
           closeLabel={t.common.close}
           footer={
             <>
-              <Button variant="ghost" disabled={deleting} onClick={() => setConfirming(false)}>
+              <Button variant="ghost" disabled={deleting} onClick={closeConfirm}>
                 {a.keep}
               </Button>
               <Button

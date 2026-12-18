@@ -319,6 +319,23 @@ export function planFilm(input: PlanInput): FilmPlan {
   };
 }
 
+/** Seconds under the chosen length from which the film counts as short (it ends on a bar, near it). */
+export const SHORT_BY = 8;
+
+/**
+ * Why the film comes out clearly shorter than the length chosen: the song ran out (the film ends at
+ * its last bar, near what is left of it from where the film starts), or there are too few shots to
+ * fill it (it ends sooner than the song would let it, or there is no song); null: it isn't short.
+ */
+export function whyShort(
+  plan: Pick<FilmPlan, 'duration' | 'musicOffset'>,
+  length: number,
+  trackDuration: number,
+): 'song' | 'shots' | null {
+  if (plan.duration >= length - SHORT_BY) return null;
+  return plan.duration >= trackDuration - plan.musicOffset - SHORT_BY ? 'song' : 'shots';
+}
+
 /** The shots showing at film time t: the one on screen, and the next one while a transition runs. */
 export function shotsAt(
   plan: Pick<FilmPlan, 'shots'>,

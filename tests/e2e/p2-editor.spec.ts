@@ -164,7 +164,9 @@ test.describe('host: create → edit → publish', () => {
     await expect(dialog.getByRole('heading', { name: 'ההזמנה באוויר!' })).toBeVisible({ timeout: 20_000 });
     const url = await dialog.getByRole('textbox').inputValue();
     expect(url).toMatch(/\/i\/noa-and-[a-z0-9-]+$/); // transliterated from the Hebrew names
-    await dialog.getByRole('button', { name: 'סגירה' }).click();
+    // one Escape closes it: no toast of its own over it to take the first one (m34-d2)
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await expect(page.getByText('פורסמה', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'פתיחת ההזמנה' })).toHaveAttribute('href', url);
 
@@ -249,8 +251,9 @@ test.describe('hero background', () => {
       .click();
     await saved(page);
     const video = frame.locator('.hero-media video');
-    // the still goes up like any photo: WebP (JPEG where the browser can't write it)
-    await expect(video).toHaveAttribute('poster', /\/invitation-media\/.+\.(webp|jpg)$/);
+    // the still goes up like any photo: WebP (JPEG where the browser can't write it) — as it is, or
+    // through the image optimizer when the build allows the storage's host (a build with the Supabase URL)
+    await expect(video).toHaveAttribute('poster', /(?:\/|%2F)invitation-media(?:\/|%2F).+\.(?:webp|jpg)(?:$|&)/);
     await expect(video).toHaveAttribute('muted', '');
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
 
@@ -464,6 +467,12 @@ test.describe('from the list to publishing, a premium design, a wrong address', 
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     const dialog = page.getByRole('dialog', { name: 'פרסום ההזמנה' });
     await expect(dialog).toBeVisible();
+    // the link card shows the image WhatsApp will show (the share screen's), not a drawing of its own
+    await expect(dialog.getByTestId('publish-card-image')).toHaveAttribute(
+      'src',
+      /\/api\/invitations\/[^/]+\/share-image\?lang=he/,
+      { timeout: 20_000 },
+    );
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 

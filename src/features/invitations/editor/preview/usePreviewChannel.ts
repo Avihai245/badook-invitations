@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { LabeledPin } from '@/features/review/model';
 import type { InvitationDocument, Locale } from '../../contracts/types';
-import { isEnvelope, PREVIEW_CHANNEL, type FrameToParent, type ParentToFrame } from './protocol';
+import {
+  isEnvelope,
+  PREVIEW_CHANNEL,
+  type FrameToParent,
+  type ParentToFrame,
+  type PreviewCaret,
+} from './protocol';
 
 /**
  * Editor side of the preview iframe: posts the document (debounced, §9B.3-D: 150ms) once the frame is
@@ -26,8 +32,11 @@ export function usePreviewChannel(
     locale: Locale;
     /** the event has the `cinematic` feature: the preview shows what its guests will see */
     cinematic?: boolean;
-    /** `trying`: the click was on a control of the page itself (protocol TRYING) */
-    onSelect?: (path: string, trying: boolean) => void;
+    /**
+     * `trying`: the click was on a control of the page itself (protocol TRYING); `caret`: where in the
+     * element's text the click was
+     */
+    onSelect?: (path: string, trying: boolean, caret?: PreviewCaret) => void;
     /** the review's comment pins to draw (null: none) and the layer's name */
     pins?: { pins: LabeledPin[]; label: string } | null;
     onPin?: (id: string) => void;
@@ -56,9 +65,13 @@ export function usePreviewChannel(
     [iframe],
   );
 
+  // what the frame was last sent (a reveal sends the document first when it is newer)
+  const sent = useRef<unknown[]>([]);
   const sendDoc = useCallback(() => {
     const { doc: d, locale: l, cinematic: c } = latest.current;
-    if (d) send({ type: 'doc', doc: d, locale: l, cinematic: c });
+    if (!d) return;
+    sent.current = [d, l, c];
+    send({ type: 'doc', doc: d, locale: l, cinematic: c });
   }, [send]);
 
   const sendPins = useCallback(() => {
@@ -75,7 +88,9 @@ export function usePreviewChannel(
         sendDoc();
         sendPins();
       } else if (e.data.type === 'select') {
-        onSelectRef.current?.(e.data.path, e.data.trying === true);
+        const c = e.data.caret;
+        const caret = c && typeof c.offset === 'number' && typeof c.text === 'string' ? c : undefined;
+        onSelectRef.current?.(e.data.path, e.data.trying === true, caret);
       } else if (e.data.type === 'pin') {
         onPinRef.current?.(e.data.id);
       }
@@ -118,7 +133,17 @@ export function usePreviewChannel(
       [send],
     ),
     replay: useCallback(() => send({ type: 'replay' }), [send]),
-    reveal: useCallback((path: string) => send({ type: 'reveal', path }), [send]),
+    // a section just shown (an edit in words, a switch) is in the frame only once the document is:
+    // the document goes first when its debounced send is still waiting
+    reveal: useCallback(
+      (path: string) => {
+        const { doc: d, locale: l, cinematic: c } = latest.current;
+        const [sd, sl, sc] = sent.current;
+        if (d !== sd || l !== sl || c !== sc) sendDoc();
+        send({ type: 'reveal', path });
+      },
+      [send, sendDoc],
+    ),
     // the document as it is now first (its debounced send may still be waiting): the section plays
     // the motion just chosen
     play: useCallback(

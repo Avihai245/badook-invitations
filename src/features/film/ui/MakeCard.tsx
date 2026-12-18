@@ -78,7 +78,8 @@ export function MakeCard({
   card: CardStyle;
   fontsReady: boolean;
   track: AudioBuffer | null;
-  blocked: boolean;
+  /** why the film can't be made (or played) now — said under the button; null: it can */
+  blocked: string | null;
   fresh(): Promise<FilmView>;
 }) {
   const { t, fmt, number, locale } = useUi();
@@ -284,13 +285,13 @@ export function MakeCard({
             />
           ) : null}
         </div>
-        <Hint text={P.hint}>
+        <Hint text={P.hint} disabledText={blocked ?? undefined}>
           <Button
             size="sm"
             variant="secondary"
             icon={playing ? <Square /> : <Play />}
             loading={playing === 'loading'}
-            disabled={blocked || busy}
+            disabled={!!blocked || busy}
             onClick={() => void play()}
             data-testid="film-preview-play"
           >
@@ -426,16 +427,21 @@ export function MakeCard({
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">
-            <Hint text={M.hint}>
+            <Hint text={M.hint} disabledText={blocked ?? undefined}>
               <Button
                 icon={<Clapperboard />}
-                disabled={blocked}
+                disabled={!!blocked}
                 onClick={() => void make()}
                 data-testid="film-make-button"
               >
                 {M.cta}
               </Button>
             </Hint>
+            {blocked ? (
+              <p className="text-[12.5px] text-muted" role="status" data-testid="film-blocked">
+                {blocked}
+              </p>
+            ) : null}
             {making.phase === 'failed' ? (
               <p className="text-[13px] text-danger" role="alert" data-testid="film-error">
                 {making.reason === 'unsupported' ? M.unsupported : M.failed}

@@ -25,8 +25,13 @@ export type AdminNudgeKind =
   | 'staff'
   | 'system';
 
-/** The channel as this server last read it (a renamed one reaches every server within this). */
-const CHANNEL_TTL_MS = 5 * 60_000;
+/**
+ * The channel as this part of the server last read it: a burst of hints (an import, a sending run)
+ * makes one read. Short, because only the part that renamed the channel knows at once — every other
+ * one (pages, routes, actions each keep their own copy) sends to the old name until it reads again,
+ * where only the pages opened before the rename listen.
+ */
+export const CHANNEL_TTL_MS = 5_000;
 let cached: { channel: string | null; at: number } | null = null;
 
 async function channel(): Promise<string | null> {

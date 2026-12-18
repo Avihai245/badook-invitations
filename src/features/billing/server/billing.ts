@@ -717,10 +717,17 @@ export async function chargeRenewals(now = Date.now()): Promise<{ paid: number; 
 
 // ─── canceling ───────────────────────────────────────────────────────────────────────────────────
 
-/** POST /api/billing/cancel — no more monthly charges; the plan stays until the paid period ends. */
+/**
+ * POST /api/billing/cancel — no more monthly charges; the plan stays until the paid period ends. A
+ * plan whose time is already up (its renewal never came, past the grace days: the account is on Free)
+ * has nothing to cancel either — no charge of ours will come for it (billing_renewals_due stops after
+ * the grace days) — unless PayPlus still holds its monthly charge: that one is stopped, as before.
+ */
 export async function cancelPlan(user: Pick<User, 'id' | 'email'>): Promise<ApiResult> {
   const account = await loadAccount(user);
   if (account.plan === 'free' || account.planStatus === 'canceled') return fail(409, 'nothing_to_cancel');
+  const payplusCharge = account.billingProvider === 'payplus' && !!account.billingSubscriptionId;
+  if (account.effective === 'free' && !payplusCharge) return fail(409, 'nothing_to_cancel');
   if (account.billingProvider === 'payplus' && account.billingSubscriptionId) {
     const stopped = await cancelRecurring(account.billingSubscriptionId);
     if (!stopped)

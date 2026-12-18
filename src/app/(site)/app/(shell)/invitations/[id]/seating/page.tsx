@@ -27,23 +27,19 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 /**
  * /app/invitations/[id]/seating — the seating editor (feature `seating`; the automatic seating is
  * `seating_auto`). Off for the event: switched off by the host → a way to switch it back on; not in the
- * owner's package → the package that has it; not offered here at all → 404 (the tab isn't shown either).
+ * owner's plan → the plan that has it; not offered here at all → 404 (the tab isn't shown either).
  */
 export default async function SeatingPage({ params }: { params: Params }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}/seating`);
   const [input, { t }] = await Promise.all([seatingDeps.access(id), getUi()]);
   if (!input || input.ownerId !== user.id) notFound();
-  const names = (feature: 'seating' | 'seating_auto') => {
-    const pkg = packageFor(feature);
-    return { name: t.seating.packages[pkg], plan: t.seating.plans[planForPackage(pkg)] };
-  };
+  /** the plan that has a feature, by the name the billing page shows */
+  const planName = (feature: 'seating' | 'seating_auto') =>
+    t.seating.plans[planForPackage(packageFor(feature))];
   const why = whyOff('seating', input);
   if (why === 'unavailable') notFound();
-  if (why) {
-    const { name, plan } = names('seating');
-    return <SeatingOff id={id} reason={why} packageName={name} planName={plan} />;
-  }
+  if (why) return <SeatingOff id={id} reason={why} planName={planName('seating')} />;
   const [raw, day] = await Promise.all([seatingDeps.state(id, user.id), seatingDayInfo(user.id, id)]);
   if (!raw) notFound();
   const autoWhy = whyOff('seating_auto', input);
@@ -52,7 +48,7 @@ export default async function SeatingPage({ params }: { params: Params }) {
       id={id}
       initial={readState(raw)}
       auto={autoWhy === null ? 'on' : autoWhy === 'plan' ? 'plan' : 'off'}
-      autoPackage={names('seating_auto')}
+      autoPlan={planName('seating_auto')}
       planBase={planBaseUrl()}
       day={day}
       wordsAi={autoWhy === null && seatingDeps.ai !== null}

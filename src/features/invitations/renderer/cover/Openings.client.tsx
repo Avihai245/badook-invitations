@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
-import { visibleGlyphCount } from '../../lib/text';
+import { monogramLines, visibleGlyphCount } from '../../lib/text';
 import { burstFrom } from '../fx/burst';
 import { seeded } from '../fx/motion';
 import { fireworks, goldDust } from '../fx/sparks';
@@ -185,19 +185,24 @@ export function CinematicCover({
   const cls = ['cover', 'co', phase !== 'idle' ? 'opening' : '', phase === 'gone' ? 'gone' : '']
     .filter(Boolean)
     .join(' ');
+  // a long monogram ("איתן חוגג 13") on two even lines
+  const monoLines = monogram.map((v) => ({ ...v, text: monogramLines(v.text, v.locales[0]).join('\n') }));
   const style = {
     '--co-color': opening.color,
     '--co-light': opening.light,
     '--co-deep': opening.deep,
     '--co-gold': opening.gold,
     '--co-seal': opening.seal,
-    // a longer monogram (a name and an age: "DANA 30") sets smaller on the medal and the crest — the
-    // longest of its languages
-    '--co-glyphs': Math.max(3, ...monogram.map((v) => visibleGlyphCount(v.text))),
+    // a longer monogram (a name and an age: "DANA 30") sets smaller on the medal and the crest, by
+    // its longest line — of its longest language
+    '--co-glyphs': Math.max(
+      3,
+      ...monoLines.flatMap((v) => v.text.split('\n').map((l) => visibleGlyphCount(l))),
+    ),
   } as CSSProperties;
   const mono = monogram.some((v) => v.text) ? (
     <span className="co-mono">
-      <Localized variants={monogram} />
+      <Localized variants={monoLines} />
     </span>
   ) : null;
 

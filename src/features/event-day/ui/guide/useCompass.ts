@@ -23,6 +23,27 @@ export function headingOf(e: OrientationEvent, screenAngle = 0): number | null {
   return (((h + screenAngle) % 360) + 360) % 360;
 }
 
+/** The event that carries a compass heading where there is one (Chrome's absolute one, else the plain one). */
+const orientationEvent = (w: object) =>
+  'ondeviceorientationabsolute' in w ? 'deviceorientationabsolute' : 'deviceorientation';
+
+/**
+ * Whether to offer turning the map. Desktop browsers have the API too but no compass, so the API
+ * alone isn't enough: a phone or tablet (a touch screen as the main pointer — an iPad with a trackpad
+ * too, which asks for permission like an iPhone) is offered it at once; any other device only once it
+ * gives a real heading ('probe').
+ */
+export function compassOffer(w: {
+  DeviceOrientationEvent?: unknown;
+  matchMedia?: (query: string) => { matches: boolean };
+}): 'yes' | 'probe' | 'no' {
+  if (!('DeviceOrientationEvent' in w) || !w.DeviceOrientationEvent) return 'no';
+  const media = (q: string) => !!w.matchMedia?.(q).matches;
+  const asks = typeof (w.DeviceOrientationEvent as PermissionApi).requestPermission === 'function';
+  if (media('(pointer: coarse)') || (asks && media('(any-pointer: coarse)'))) return 'yes';
+  return 'probe';
+}
+
 /** Angles average on the circle (359° and 1° make 0°, not 180°). */
 function blend(prev: number | null, next: number, weight = 0.25): number {
   if (prev === null) return next;
@@ -37,7 +58,22 @@ export function useCompass() {
   const cleanup = useRef<(() => void) | null>(null);
   // known after the first render (the server's page has no window: the same first render on both)
   const [supported, setSupported] = useState(false);
-  useEffect(() => setSupported('DeviceOrientationEvent' in window), []);
+  useEffect(() => {
+    const offer = compassOffer(window);
+    if (offer !== 'probe') {
+      setSupported(offer === 'yes');
+      return;
+    }
+    // a computer: offered once its sensor gives a heading (most have none, and say nothing)
+    const kind = orientationEvent(window);
+    const probe = (e: Event) => {
+      if (headingOf(e as OrientationEvent) === null) return;
+      setSupported(true);
+      window.removeEventListener(kind, probe);
+    };
+    window.addEventListener(kind, probe);
+    return () => window.removeEventListener(kind, probe);
+  }, []);
 
   const stop = useCallback(() => {
     cleanup.current?.();
@@ -65,7 +101,7 @@ export function useCompass() {
         return;
       }
     }
-    const kind = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    const kind = orientationEvent(window);
     let frame = 0;
     let latest: number | null = null;
     const onEvent = (e: Event) => {

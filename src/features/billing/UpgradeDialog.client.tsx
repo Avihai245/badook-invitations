@@ -24,7 +24,7 @@ export function upgradeReason(status: number, body: unknown): UpgradeReason | nu
 
 /** "Your plan doesn't include this": what it allows, and the way to the plans. */
 export function UpgradeDialog({ reason, onClose }: { reason: UpgradeReason; onClose: () => void }) {
-  const { t, fmt, number } = useUi();
+  const { t, fmt, plural, number } = useUi();
   const u = t.billing.upgrade;
   const title =
     reason.code === 'premium_template'
@@ -36,7 +36,7 @@ export function UpgradeDialog({ reason, onClose }: { reason: UpgradeReason; onCl
           : u.planLimitTitle;
   const body =
     reason.code === 'plan_limit'
-      ? fmt(u.planLimitBody, { limit: number(reason.limit) })
+      ? plural(u.planLimitBody, reason.limit, { n: number(reason.limit) })
       : reason.code === 'guest_limit'
         ? fmt(u.guestsBody, { max: number(reason.max) })
         : reason.code === 'premium_scene'

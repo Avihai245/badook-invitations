@@ -137,8 +137,11 @@ export function validateAgainstConfig(
   const L = sub.locale;
   const e: Record<string, string> = {};
   const req = t(L, 'rsvp.error.required');
-  const allowedDiet = new Set<DietaryKey>(config.dietary.enabled ? config.dietary.options : []);
+  const allowedDiet = new Set<DietaryKey>(config.dietary.options);
   const checkDiet = (path: string, dietary: DietaryKey[], notes: string | null) => {
+    // an invitation that doesn't ask about dietary needs ignores them (toRows keeps none), as it does
+    // an email: the guest has no chips to see or change
+    if (!config.dietary.enabled) return;
     if (dietary.some((k) => !allowedDiet.has(k)) || (dietary.includes('none') && dietary.length > 1)) {
       e[`${path}.dietary`] = req;
     }
@@ -236,6 +239,8 @@ export function toRows(
   }
   const details = config.perAttendeeDetails;
   const full = config.nameFormat === 'full';
+  // dietary needs the invitation doesn't ask about are not kept (validateAgainstConfig ignores them)
+  const diet = config.dietary.enabled;
   const adults: AttendeeRow[] = sub.adults.map((a, i) => ({
     kind: 'adult',
     position: i,
@@ -245,8 +250,8 @@ export function toRows(
     age: null,
     phone: i === 0 ? cleanPhone(a.phone) : null,
     email: i === 0 && config.askEmail ? clean(a.email) : null,
-    dietary: a.dietary,
-    dietary_notes: clean(a.dietaryNotes),
+    dietary: diet ? a.dietary : [],
+    dietary_notes: diet ? clean(a.dietaryNotes) : null,
   }));
   const children: AttendeeRow[] = sub.children.map((c, i) => ({
     kind: 'child',
@@ -257,8 +262,8 @@ export function toRows(
     age: details ? c.age : null,
     phone: null,
     email: null,
-    dietary: c.dietary,
-    dietary_notes: clean(c.dietaryNotes),
+    dietary: diet ? c.dietary : [],
+    dietary_notes: diet ? clean(c.dietaryNotes) : null,
   }));
   const p0 = adults[0]!;
   return {

@@ -95,13 +95,19 @@ export function ComingSplit({ adults, kids }: { adults: number; kids: number }) 
 export function AnswerDialog({
   invitationId,
   guest,
+  details = 0,
   onClose,
   onSaved,
+  onStale,
 }: {
   invitationId: string;
   guest: GuestRecord;
+  /** how many people of their reply the guest filled in details for (names, food): what fewer would drop */
+  details?: number;
   onClose: () => void;
   onSaved: (guest: GuestRecord) => void;
+  /** the guest answered meanwhile (the list is behind): the dialog closes and the list catches up */
+  onStale: () => void;
 }) {
   const { t, fmt, plural, number } = useUi();
   const A = t.guests.answer;
@@ -113,6 +119,9 @@ export function AnswerDialog({
   const [busy, setBusy] = useState(false);
   const guestOwn = !!r && r.source !== 'host';
   const extra = r?.attending ? (r.extraRequested ?? 0) : 0;
+  // "not coming" (or no reply), or fewer than are coming now, deletes what the guest filled in for them
+  const coming = r?.attending ? r.adults + r.children : 0;
+  const drops = details > 0 && (choice !== 'coming' || count < coming);
 
   const send = async (body: unknown, done: string) => {
     setBusy(true);
@@ -122,7 +131,10 @@ export function AnswerDialog({
     );
     setBusy(false);
     if (res.status === 401) return window.location.assign(loginUrl());
-    if (res.body?.code === 'guest_reply') return toast({ title: A.guestReply, variant: 'danger' });
+    if (res.body?.code === 'guest_reply') {
+      toast({ title: A.guestReply, variant: 'danger' });
+      return onStale();
+    }
     if (!res.ok || !res.body?.guest) return toast({ title: t.guests.toast.error, variant: 'danger' });
     toast({ title: done, variant: 'success' });
     onSaved(res.body.guest);
@@ -199,6 +211,14 @@ export function AnswerDialog({
           fullWidth
         />
         {guestOwn ? <p className="-mt-2 text-[12.5px] text-muted">{A.guestAnswered}</p> : null}
+        {drops ? (
+          <p
+            className="rounded-btn bg-warning-bg px-3 py-2 text-[12.5px] text-warning"
+            data-testid="answer-drops-details"
+          >
+            {choice === 'coming' ? A.dropsSomeDetails : A.dropsDetails}
+          </p>
+        ) : null}
 
         {choice === 'coming' ? (
           <div className="flex flex-col gap-2">

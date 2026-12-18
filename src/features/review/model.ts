@@ -3,6 +3,8 @@
  * replies (the host's and the family's), and what the host's screen and the review page get.
  */
 import type { InvitationDocument, TemplateManifest } from '../invitations/contracts/types';
+import type { PlanId } from '../billing/plans';
+import { packageFor, planForPackage, planRefusal } from '../flags/features';
 import type { RealtimeInfo } from '@/lib/live/types';
 
 export interface ReviewReply {
@@ -96,3 +98,29 @@ export const pinsOf = (comments: readonly ReviewComment[], active: string | null
     status: c.status,
     active: c.id === active,
   }));
+
+/**
+ * Why the host's editor can't use the review now, and the plan that has it (by the billing page's
+ * names: free, pro, business): not in the plan (the way is an upgrade), switched off for this event
+ * (the way is to turn it on again), or not offered here right now (nothing for the host to do).
+ */
+export interface ReviewOff {
+  reason: 'plan' | 'switched_off' | 'unavailable';
+  plan: PlanId;
+}
+
+/** The plan that includes the review (what an upgrade offers when the server didn't say). */
+export const reviewPlan = (): PlanId => planForPackage(packageFor('draft_review'));
+
+/**
+ * A host's call refused because the event doesn't have the review now — 403 feature_off, with the
+ * server's reason (host-api) — as ReviewOff. null for any other answer (a failure the screen reports).
+ */
+export function reviewOff(status: number, body: unknown): ReviewOff | null {
+  if (status !== 403 || !body || typeof body !== 'object') return null;
+  const b = body as { code?: unknown; reason?: unknown };
+  if (b.code !== 'feature_off') return null;
+  const plan = planRefusal(status, body, reviewPlan());
+  if (plan) return { reason: 'plan', plan };
+  return { reason: b.reason === 'switched_off' ? 'switched_off' : 'unavailable', plan: reviewPlan() };
+}

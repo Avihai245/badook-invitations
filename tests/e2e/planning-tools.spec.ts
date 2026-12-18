@@ -236,6 +236,53 @@ test('an idea is written in one line, kept, and turned into a task that keeps th
   expect(linked[0]!.title).toContain('חופה');
   // the card links to the task
   await expect(page.getByRole('link', { name: /משימה:/ }).first()).toBeVisible();
+
+  // deleted, then Undo: nothing was sent, so the card is back with its link to the task (M61), and
+  // "turn into…" offers no second task
+  await page.getByRole('button', { name: 'פעולות לרעיון' }).first().click();
+  await page.getByRole('menuitem', { name: 'מחיקה' }).click();
+  await expect(page.getByRole('link', { name: /משימה:/ })).toHaveCount(0);
+  await expect(page.getByText('שומרים…')).toBeVisible();
+  await page.getByRole('button', { name: 'ביטול', exact: true }).click();
+  await expect(page.getByText('הרעיון הוחזר').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /משימה:/ }).first()).toBeVisible();
+  await page.waitForTimeout(7_000);
+  const kept = await sql<{ linked_task_id: string | null }>(
+    `select linked_task_id from plan_ideas where invitation_id = $1`,
+    [host.id],
+  );
+  expect(kept).toHaveLength(1);
+  expect(kept[0]!.linked_task_id).not.toBeNull();
+  await page
+    .getByRole('button', { name: /הפיכת הרעיון/ })
+    .first()
+    .click();
+  await expect(page.getByRole('menuitem', { name: 'ספק' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'משימה' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // the full editor takes a link typed without https:// (the browser's own check does not block it)
+  await page.getByRole('button', { name: 'עוד אפשרויות' }).first().click();
+  const editor = page.getByRole('dialog', { name: 'רעיון חדש' });
+  await editor.getByRole('radio', { name: 'קישור' }).click();
+  await editor.getByLabel('כתובת הקישור').fill('gan-hall.example.com/he');
+  await editor.getByRole('button', { name: 'להוספה' }).click();
+  await expect(editor).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      (
+        await sql<{ url: string }>(`select url from plan_ideas where invitation_id = $1 and type = 'link'`, [
+          host.id,
+        ])
+      ).map((r) => r.url),
+    )
+    .toEqual(['https://gan-hall.example.com/he']);
+  // its page cannot be read in the test stack: the host hears of it once, not again on every visit
+  await expect(page.getByText('לא הצלחנו לטעון תצוגה מקדימה', { exact: false }).first()).toBeVisible();
+  await page.reload();
+  await content(page);
+  await page.waitForTimeout(2_000);
+  await expect(page.getByText('לא הצלחנו לטעון תצוגה מקדימה', { exact: false })).toHaveCount(0);
 });
 
 test('the assistant summarizes an idea and its ticked steps become tasks (Pro); the free plan sees a gentle lock', async ({

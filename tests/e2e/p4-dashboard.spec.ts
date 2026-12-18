@@ -131,6 +131,20 @@ test.describe('responses dashboard', () => {
     const desktop = testInfo.project.name === 'desktop';
     await signUp(page);
     const { id } = await createInvitation(page);
+    // a card per guest in the reply (a new invitation starts without: the host turns it on), so each
+    // guest's name is kept and shown
+    await page.evaluate(async (invitationId) => {
+      const url = `/api/invitations/${invitationId}`;
+      const { draft, updatedAt } = await (await fetch(url)).json();
+      for (const section of draft.sections)
+        if (section.type === 'rsvp') section.data.perAttendeeDetails = true;
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ draft, updatedAt }),
+      });
+      if (!res.ok) throw new Error(`per-guest details not saved: ${res.status}`);
+    }, id);
     const slug = await publishWithVenue(page, id);
 
     // no replies yet: nothing to export, and the button says why
@@ -324,6 +338,8 @@ test.describe('responses dashboard', () => {
     const planning = { sent: expect.any(Number), failed: expect.any(Number), skipped: expect.any(Number) };
     // …and the AI photos': the people's photos and the guests' pictures 30 days after the event
     const aiPhotos = { people: expect.any(Number), photos: expect.any(Number) };
+    // …and the agent chat's files and conversations past their keeping: the acting agent is off here
+    const agent = null;
     // …and the legal ones (reports and privacy requests past their keeping), only once version 2 is on
     const legal = process.env.PW_LEGAL_V2
       ? { reports: expect.any(Number), requests: expect.any(Number), hashes: expect.any(Number) }
@@ -344,6 +360,7 @@ test.describe('responses dashboard', () => {
       admin,
       support,
       planning,
+      agent,
       aiPhotos,
       legal,
       hostEvents: expect.any(Number),
@@ -365,6 +382,7 @@ test.describe('responses dashboard', () => {
       admin,
       support,
       planning,
+      agent,
       aiPhotos,
       legal,
       hostEvents: expect.any(Number),

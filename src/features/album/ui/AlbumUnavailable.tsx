@@ -2,10 +2,14 @@ import { CircleAlert, Lock } from 'lucide-react';
 import { RTL_LOCALES, type Locale } from '@/features/invitations/contracts/types';
 import { ALBUM_GUEST } from '@/lib/i18n/album-guest';
 
-/** An album link that opens nothing (wrong, replaced, or the album was closed): said kindly. */
-export function AlbumUnavailable({ locale, off = false }: { locale: Locale; off?: boolean }) {
+/**
+ * An album link that opens nothing (wrong, replaced, or the album is off): said kindly. Off by the
+ * hosts (`hosts`) says they closed it; off because the event can't use it now (`inactive`: its plan
+ * ended, the site doesn't offer it) says only that it isn't active — the hosts didn't close it.
+ */
+export function AlbumUnavailable({ locale, off }: { locale: Locale; off?: 'hosts' | 'inactive' }) {
   const t = ALBUM_GUEST[locale];
-  const text = off ? t.off : t.invalid;
+  const text = off ? { title: t.off.title, body: off === 'hosts' ? t.off.body : t.off.inactive } : t.invalid;
   const Icon = off ? Lock : CircleAlert;
   return (
     <main

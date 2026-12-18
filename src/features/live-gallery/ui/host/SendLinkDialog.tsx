@@ -14,6 +14,9 @@ import {
   type TemplateLanguage,
 } from '@/features/whatsapp/languages';
 import { ALBUM_MESSAGE, albumLinkIn } from '@/features/album/messages';
+import type { PlanId } from '@/features/billing/plans';
+import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
+import { packageFor, planForPackage, planRefusal } from '@/features/flags/features';
 import { ScheduleSend } from '@/features/scheduler/ui/ScheduleSend';
 import { ALBUM_TEMPLATE_TEXT, fillTemplate, GALLERY_TEMPLATE_TEXT } from '@/features/whatsapp/template-text';
 import { fmt as format } from '@/lib/i18n/app';
@@ -125,7 +128,11 @@ export function SendLinkDialog({
   const tid = album ? 'album-notices' : 'gallery-notices';
   const { toast } = useToast();
   const [data, setData] = useState<NoticesState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // why the list couldn't be read: the plan doesn't include it (the way to the plan — trying again
+  // wouldn't help), it is off, or something else (try again)
+  const [error, setError] = useState<{ text: string; plan?: PlanId; retry?: boolean } | null>(null);
+  /** the plan that has what is sent: an answer that doesn't name its package offers this one */
+  const fallbackPlan = planForPackage(packageFor(album ? 'album' : 'live_gallery'));
   const [tab, setTab] = useState<Tab | null>(null);
   const [busy, setBusy] = useState<'send' | 'mark' | null>(null);
 
@@ -133,14 +140,20 @@ export function SendLinkDialog({
     const res = await hostApi<NoticesState & { code?: string }>(endpoint);
     if (res.status === 401) return window.location.assign(loginUrl());
     if (!res.ok || !res.body) {
+      const plan = planRefusal(res.status, res.body, fallbackPlan);
+      const code = res.body?.code;
       setError(
-        res.body?.code === 'no_gallery' || res.body?.code === 'no_album' ? N.noGallery : N.errors.failed,
+        plan
+          ? { text: format(N.plan, { plan: t.billing.upgrade.planNames[plan] }), plan }
+          : code === 'no_gallery' || code === 'no_album' || code === 'feature_off'
+            ? { text: N.noGallery }
+            : { text: N.errors.failed, retry: true },
       );
       return;
     }
     setError(null);
     setData(res.body);
-  }, [endpoint, N.noGallery, N.errors.failed]);
+  }, [endpoint, fallbackPlan, N.noGallery, N.plan, N.errors.failed, t.billing.upgrade.planNames]);
 
   useEffect(() => {
     if (!open) return;
@@ -248,8 +261,10 @@ export function SendLinkDialog({
     const body = res.body;
     if (!res.ok || !body) {
       const code = body?.code;
-      const title =
-        code === 'credits'
+      const plan = planRefusal(res.status, body, fallbackPlan);
+      const title = plan
+        ? fmt(N.plan, { plan: t.billing.upgrade.planNames[plan] })
+        : code === 'credits'
           ? fmt(N.errors.credits, { needed: number(body?.needed ?? 0), balance: number(body?.balance ?? 0) })
           : code === 'nobody' || code === 'no_gallery' || code === 'no_album'
             ? N.errors[code === 'no_album' ? 'no_gallery' : code]
@@ -365,12 +380,18 @@ export function SendLinkDialog({
       }
     >
       {!data ? (
-        error ? (
+        error?.plan ? (
+          <PlanUpsell text={error.text} plan={error.plan} testId={`${tid}-plan`} />
+        ) : error ? (
           <div className="flex flex-col items-start gap-3">
-            <p className="text-[13.5px] text-danger">{error}</p>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              {t.common.retry}
-            </Button>
+            <p className={error.retry ? 'text-[13.5px] text-danger' : 'text-[13.5px] text-muted'}>
+              {error.text}
+            </p>
+            {error.retry ? (
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                {t.common.retry}
+              </Button>
+            ) : null}
           </div>
         ) : (
           <div className="grid gap-2" aria-busy="true">
@@ -463,7 +484,7 @@ export function SendLinkDialog({
                 ? N.unlimited
                 : short
                   ? shortText
-                  : fmt(N.cost, { n: number(toSend.length), credits: number(data.credits) })}
+                  : `${plural(N.cost, toSend.length, { n: number(toSend.length) })} · ${plural(N.credits, data.credits, { n: number(data.credits) })}`}
             </p>
           ) : null}
           {data.ready && toSend.length ? (

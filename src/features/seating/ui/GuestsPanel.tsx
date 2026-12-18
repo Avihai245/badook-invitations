@@ -219,7 +219,7 @@ export function GuestsPanel({
             <Switch label={g.showPending} checked={showPending} onCheckedChange={onShowPending} />
             <span>{g.showPending}</span>
           </label>
-          <InfoTip text={g.showPendingHint} label={t.common.explain} />
+          <InfoTip text={g.showPendingHint} label={fmt(t.common.explainOf, { name: g.showPending })} />
         </div>
       </div>
 
@@ -252,7 +252,7 @@ export function GuestsPanel({
                     type="button"
                     aria-label={fmt(g.dragAria, { name: u.name })}
                     tabIndex={-1}
-                    className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-[6px] text-faint hover:bg-subtle hover:text-muted active:cursor-grabbing"
+                    className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-[6px] text-faint hover:bg-subtle hover:text-muted active:cursor-grabbing max-lg:hidden"
                     onPointerDown={(e) => startDrag(e, u.id)}
                     onPointerMove={moveDrag}
                     onPointerUp={(e) => endDrag(e, false)}

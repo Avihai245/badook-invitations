@@ -1,6 +1,6 @@
 /**
  * Scheduling a send for later (features/scheduler) — Hebrew. {when}: a date and a time, {city}: a time
- * zone's city ("ניו יורק" stays as the zone names it: "New York").
+ * zone's city ("ניו יורק" for the zones hosts use most, else as the zone names it: zoneCity).
  */
 export const scheduleHe = {
   open: 'תזמון לשליחה מאוחרת',
@@ -31,6 +31,8 @@ export const scheduleHe = {
     one: 'השליחה המתוזמנת יצאה ב־{when}: הודעה אחת',
     other: 'השליחה המתוזמנת יצאה ב־{when}: {n} הודעות',
   },
+  /** the send ran, and everyone it was for already had it */
+  doneNobody: 'השליחה המתוזמנת ל־{when} רצה, אבל לא היה למי לשלוח.',
   failed: 'השליחה המתוזמנת ל־{when} לא יצאה: {reason}',
   reasons: {
     credits: 'לא היו מספיק קרדיטים',

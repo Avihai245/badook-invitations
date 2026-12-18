@@ -254,7 +254,7 @@ describe('the contact form', () => {
       'en',
     );
     expect(screen.getByTestId('slot')).toBeTruthy();
-    expect(screen.queryByText(t.site.contact.privacy)).toBeNull();
+    expect(screen.queryByRole('link', { name: t.site.contact.privacyLink })).toBeNull();
     const form = screen.getByTestId('contact-form');
     const slot = form.querySelector('[data-testid="slot"]')!;
     const button = form.querySelector('button[type="submit"]')!;
@@ -262,7 +262,12 @@ describe('the contact form', () => {
     unmount();
     show(<ContactForm sent={sent} />, false, 'en');
     expect(screen.queryByTestId('slot')).toBeNull();
-    expect(screen.getByText(t.site.contact.privacy)).toBeTruthy();
+    // the one-line text, with the privacy policy it names as a link to it
+    const policy = screen.getByRole('link', { name: t.site.contact.privacyLink });
+    expect(href(policy)).toBe('/privacy');
+    expect(policy.parentElement!.textContent).toBe(
+      t.site.contact.privacy.replace('{link}', t.site.contact.privacyLink),
+    );
   });
 });
 

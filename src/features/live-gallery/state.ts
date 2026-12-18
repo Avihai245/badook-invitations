@@ -16,5 +16,13 @@ export function galleryState(
   return 'open';
 }
 
+/**
+ * The gallery is off for guests because its hosts turned it off (or archived the invitation) — not
+ * because the event can't use it now (its plan ended, the site doesn't offer it). Only then may the
+ * guests' page say the hosts closed it; otherwise it says, neutrally, that it isn't active now.
+ */
+export const offByHosts = (state: GalleryState, eventHasGallery: boolean): boolean =>
+  state === 'off' && eventHasGallery;
+
 /** Guests may look at the photos in every state but off. */
 export const feedVisible = (state: GalleryState): boolean => state !== 'off';

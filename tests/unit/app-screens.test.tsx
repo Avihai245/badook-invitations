@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DataTable, Hint, HintProvider, isDisabledElement } from '@/components/app';
+import { DataTable, Hint, HintProvider, L10nTabs, isDisabledElement } from '@/components/app';
 import { countdownState, daysUntilEvent } from '@/features/invitations/app/countdown';
 import {
   eventTypeFilters,
@@ -13,8 +13,9 @@ import {
   type InvitationDocument,
   type TemplateManifest,
 } from '@/features/invitations/contracts/types';
-import { premiumLocked } from '@/features/invitations/editor/Topbar';
+import { premiumLocked, titleNames } from '@/features/invitations/editor/Topbar';
 import { trackLicense } from '@/features/invitations/editor/panels/GlobalPanels';
+import { FIXTURES } from '@/features/invitations/templates/demo';
 import { TEMPLATES, requireTemplate } from '@/features/invitations/templates/registry';
 import { plural } from '@/lib/i18n/app';
 import { dictFor } from '@/lib/i18n/dict';
@@ -105,6 +106,27 @@ describe('the editor', () => {
     );
   });
 
+  it('titles the editor with the names in the UI’s language, else the default language’s, else none', () => {
+    const doc = FIXTURES['wedding-he-en'];
+    expect(titleNames(doc, 'en')).toMatchObject({ lang: 'en' });
+    expect(titleNames(doc, 'he')).toMatchObject({ lang: 'he' });
+    // English just added: no English names yet
+    const noEnglish = {
+      ...doc,
+      defaultLocale: 'he' as const,
+      hosts: {
+        ...doc.hosts,
+        primary: { he: doc.hosts.primary.he },
+        secondary: doc.hosts.secondary ? { he: doc.hosts.secondary.he } : null,
+      },
+    } as InvitationDocument;
+    expect(titleNames(noEnglish, 'en')).toEqual(titleNames(noEnglish, 'he'));
+    expect(titleNames(noEnglish, 'en')?.names).toContain(doc.hosts.primary.he!.trim());
+    // no names at all: the title is the event type alone, not "Wedding · Wedding"
+    const none = { ...doc, hosts: { ...doc.hosts, primary: {}, secondary: null } } as InvitationDocument;
+    expect(titleNames(none, 'en')).toBeNull();
+  });
+
   it('never shows a placeholder music licence', () => {
     expect(trackLicense('TBD — must be royalty-free for commercial use')).toBeNull();
     expect(trackLicense('  ')).toBeNull();
@@ -129,6 +151,29 @@ describe('primitives', () => {
     );
     expect(html).toContain('<button type="button" aria-label="Details of Dana"');
     expect(html).not.toMatch(/<tr[^>]*tabindex/i);
+  });
+
+  it('a field’s language tabs keep their desktop size and are 44px to a finger', () => {
+    const html = renderToStaticMarkup(
+      <L10nTabs
+        label="Field language"
+        value="he"
+        onValueChange={() => {}}
+        options={[
+          { value: 'he', label: 'עב' },
+          { value: 'en', label: 'EN' },
+        ]}
+      />,
+    );
+    const tabs = html.match(/<button[^>]*role="radio"[^>]*>/g) ?? [];
+    expect(tabs).toHaveLength(2);
+    for (const tab of tabs) {
+      expect(tab).toContain('h-[22px]');
+      // 44px wide, 36px tall with a 4px invisible band above and below
+      expect(tab).toMatch(/pointer-coarse:min-w-11\b/);
+      expect(tab).toMatch(/pointer-coarse:h-9\b/);
+      expect(tab).toMatch(/pointer-coarse:before:-inset-y-1\b/);
+    }
   });
 
   it('a hint on a disabled button still has a trigger that takes hover and focus', () => {

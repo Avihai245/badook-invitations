@@ -18,9 +18,11 @@ export const albumEn: AlbumDict = {
     body: 'The morning after, every photo and video in the gallery becomes a designed album: a cover with your names, a thank-you letter, the best moments and chapters by the moments of the event.',
     noGallery:
       'The album is made from the gallery — once it is on, the album is ready by itself the morning after.',
-    photos: '{photos} photos · {videos} videos in the album',
+    photoCount: { one: '1 photo', other: '{n} photos' },
+    videoCount: { one: '1 video', other: '{n} videos' },
+    counts: '{items} in the album',
     open: 'View the album',
-    openHint: 'Opens the album as your guests will see it (even before it opens to them).',
+    openHint: 'Opens the album as your guests see it now. Before it opens, they see when it will.',
     edit: 'Edit the album',
     editHint: 'Cover, thank-you letter, hiding photos, when it opens and the link.',
     send: 'Thank your guests',
@@ -37,7 +39,7 @@ export const albumEn: AlbumDict = {
     opened: 'The album is open to guests',
   },
   plan: {
-    title: 'The album comes with {plan}',
+    title: 'The album comes with the {plan} plan',
     body: 'The day after — a designed album of all your guests’ photos, a link to share and a WhatsApp thank-you to every guest.',
     cta: 'Upgrade to {plan}',
   },
@@ -129,7 +131,9 @@ export const albumEn: AlbumDict = {
     notReady:
       'Sending from the official number opens once the album’s thank-you template is approved. Until then: from your own WhatsApp, or copy the message.',
     noGallery: 'The album is off — turn it on in the album’s settings, then you can send it.',
-    cost: '{n} messages · you have {credits} credits',
+    plan: 'The album comes with the {plan} plan. After you upgrade, you can send guests the thank-you.',
+    cost: { one: '1 message', other: '{n} messages' },
+    credits: { one: 'you have 1 credit', other: 'you have {n} credits' },
     byLanguage: { one: '{language}: one message', other: '{language}: {n} messages' },
     fallback: 'No approved thank-you template in {language} yet: these guests get it in {fallback}.',
     preview: 'How the message looks',

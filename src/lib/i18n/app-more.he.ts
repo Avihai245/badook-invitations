@@ -152,6 +152,7 @@ export const heMore = {
       body: 'מתי וכמה בערך — אפשר לשנות הכול אחר כך.',
       date: 'תאריך האירוע',
       dateRequired: 'בחרו תאריך',
+      datePast: 'התאריך הזה כבר עבר. בחרו את היום או תאריך מאוחר יותר.',
       guests: 'כמה אורחים בערך?',
       guestsHint: 'לא חייבים מדויק. התקציב מחושב לפיו עד שתהיה רשימה.',
       budget: 'תקציב משוער (₪)',
@@ -292,6 +293,11 @@ export const heMore = {
             body: 'תשובות מהקישור הכללי. שיוך למוזמן ברשימה מעדכן את הסטטוס שלו.',
             cta: 'לשיוך',
           },
+          closed: {
+            title: 'מועד אישורי ההגעה עבר',
+            body: 'האורחים כבר לא יכולים לענות. כדי לפתוח שוב, מאריכים את המועד בעריכת ההזמנה.',
+            cta: 'לאישורי ההגעה',
+          },
           done: { title: 'כל המוזמנים ענו', body: 'כל התשובות במקום אחד.', cta: 'לאישורי ההגעה' },
         },
         plan: {
@@ -355,6 +361,12 @@ export const heMore = {
             title: 'סרט הרגעים מחכה לכם',
             body: 'כל התמונות של האורחים בסרט אחד — לשתף עם כולם.',
             cta: 'לסרט',
+          },
+          /** after the event, on a package without the film */
+          over: {
+            title: 'האירוע התקיים',
+            body: 'אפשר להציץ בתשובות ובמספרים של האירוע.',
+            cta: 'לתובנות',
           },
         },
       },
@@ -555,7 +567,11 @@ export const heMore = {
       unarchive: 'החזרה מהארכיון',
       followUp: 'יצירת ההזמנה המלאה',
     },
+    /** the card's ⋯ (a screen reader tells the cards' menus apart by the event's name) */
+    moreFor: 'אפשרויות נוספות: {name}',
     duplicated: 'נוצר עותק: {slug}',
+    /** on a copy's card (its address still ends in -copy), until it gets one of its own */
+    copy: 'עותק',
     archived: 'ההזמנה הועברה לארכיון',
     unarchived: 'ההזמנה חזרה מהארכיון',
     confirmArchive: {
@@ -567,6 +583,8 @@ export const heMore = {
     showArchived: { one: 'ארכיון (1)', other: 'ארכיון ({n})' },
     hideArchived: 'חזרה להזמנות',
     emptyTitle: 'עוד אין הזמנות',
+    /** the same, when every invitation is in the archive */
+    emptyTitleNoActive: 'אין הזמנות פעילות',
     emptyBody: 'בחרו עיצוב ותוך דקות תהיה לכם הזמנה מרגשת',
     emptyStart: 'אירוע חדש',
     emptyCta: 'בחירת עיצוב',
@@ -574,6 +592,8 @@ export const heMore = {
     greeting: 'שלום, {name}',
     greetingNoName: 'שלום!',
     summaryEmpty: 'בואו ניצור את ההזמנה הראשונה שלכם.',
+    /** every invitation is in the archive */
+    summaryNoActive: 'אין כרגע הזמנות פעילות.',
     active: { one: 'הזמנה פעילה אחת', other: '{n} הזמנות פעילות' },
     responsesTotal: { one: 'תשובה אחת', other: '{n} תשובות' },
     attendingTotal: { one: 'מגיע אחד', other: '{n} מגיעים' },
@@ -594,7 +614,7 @@ export const heMore = {
     enterHint: 'הכול על האירוע במקום אחד: המסלול, המוזמנים, אישורי ההגעה.',
     nextLabel: 'הצעד הבא',
     nothingNext: 'הכול מתקדם יפה',
-    pathProgress: '{done} מתוך {total} שלבים',
+    pathProgress: { one: '{done} מתוך שלב אחד', other: '{done} מתוך {total} שלבים' },
     newCard: { title: 'אירוע חדש', body: 'הזמנה, תכנון או סידור שולחנות — מה שצריך.' },
     archiveHint: 'הזמנות שהעברתם לארכיון: לא מופיעות ברשימה ולא נספרות בחבילה. מחזירים אחת מהתפריט ⋯ שלה.',
     hideArchivedHint: 'חזרה לרשימת ההזמנות הפעילות.',
@@ -705,6 +725,11 @@ export const heMore = {
     error: 'משהו השתבש. נסו לשלוח שוב.',
     createError: 'לא הצלחנו ליצור את ההזמנה. נסו שוב.',
     ageInvalid: 'מספר בין 1 ל־120',
+    // typed as a name, but too long or with a date or time in it (the AI couldn't read the message)
+    nameOnly: {
+      one: 'זה לא נראה כמו שם. כתבו כאן רק את השם (עד תו אחד), ואת שאר הפרטים נשאל אחר כך.',
+      other: 'זה לא נראה כמו שם. כתבו כאן רק את השם (עד {n} תווים), ואת שאר הפרטים נשאל אחר כך.',
+    },
   },
   wizard: {
     title: 'הזמנה חדשה · {template}',

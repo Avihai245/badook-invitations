@@ -61,11 +61,12 @@ import { CanvasToolbar, SeatingHelp } from './CanvasToolbar';
 import { AddGuestsPicker, RulesDialog, SeatPicker, UnitDialog } from './dialogs';
 import { GuestsPanel, listedUnits } from './GuestsPanel';
 import { LandmarkInspector, TableInspector } from './Inspector';
-import { PlanFileError, preparePlanFile, renderStoredPdf, uploadTo } from './plan-file';
+import { PlanFileError, isPdf, preparePlanFile, renderStoredPdf, uploadTo } from './plan-file';
 import { LineLengthDialog, PlanDialog, type PlanBusy } from './PlanDialog';
 import { SeatingCanvas, type CanvasControls } from './SeatingCanvas';
 import { LearnCard, SeatingTutorial } from './SeatingTutorial';
 import { TemplatePicker } from './TemplatePicker';
+import { isTyping, useEscapeBack } from './useEscapeBack';
 import { useSeatingSave, type SaveStatus } from './useSeatingSave';
 
 export type AutoAccess = 'on' | 'plan' | 'off';
@@ -85,8 +86,8 @@ type DialogState =
 
 type Drag = { unitId: string; x: number; y: number; over: { tableId: string; ok: boolean } | null };
 
-const isTyping = (el: EventTarget | null) =>
-  el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+/** One toast for seating people: the next one takes its place, so a run of drops doesn't pile toasts over the map. */
+const SEAT_TOAST = 'seating-seat';
 
 /**
  * The seating screen (/app/invitations/[id]/seating): the map of the hall — floor plan, tables,
@@ -99,7 +100,7 @@ export function SeatingScreen({
   id,
   initial,
   auto,
-  autoPackage,
+  autoPlan,
   planBase,
   day = null,
   wordsAi = false,
@@ -112,8 +113,8 @@ export function SeatingScreen({
   wordsAi?: boolean;
   /** "change it in words" (arrange.ts): there, in a bigger package, or not offered */
   arrangeAi?: AutoAccess;
-  /** the package (and its plan) that has the automatic seating, for the upgrade prompt */
-  autoPackage: { name: string; plan: string };
+  /** the plan that has the automatic seating (by the billing page's name), for the upgrade prompt */
+  autoPlan: string;
   planBase: string;
   /** the event day's side of the seating: what families were told, telling them, the history */
   day?: SeatingDayInfo | null;
@@ -172,6 +173,7 @@ export function SeatingScreen({
   const [runs, setRuns] = useState(0);
   const cancelRun = useRef<(() => void) | null>(null);
   const controls = useRef<CanvasControls>(null);
+  const root = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
 
@@ -242,18 +244,15 @@ export function SeatingScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Esc steps back: out of calibrating, then the picked table's panel, then full screen (a dialog
-  // handles its own Esc)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || dialog || isTyping(e.target)) return;
-      if (calibrating) setCalibrating(false);
-      else if (selection.length) setSelection([]);
-      else if (full) setFull(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, calibrating, selection.length, full]);
+  // Esc steps back: out of calibrating, then the picked table's panel, then full screen — one step a
+  // press, and only the top layer's: a "?" card, an ⓘ, a menu or a dialog closes on its own Esc, and
+  // the map's table drops itself, without the screen stepping back too (useEscapeBack)
+  useEscapeBack(root, () => {
+    if (dialog) return;
+    if (calibrating) setCalibrating(false);
+    else if (selection.length) setSelection([]);
+    else if (full) setFull(false);
+  });
 
   // full screen: the page behind doesn't scroll
   useEffect(() => {
@@ -328,9 +327,11 @@ export function SeatingScreen({
     update(() => r.plan);
     select([r.id]);
   };
-  const patchTable = (tableId: string, patch: TablePatch) => {
+  const patchTable = (tableId: string, patch: TablePatch, leaving = false) => {
     const r = updateTable(plan, byId, tableId, patch);
     if (!r.ok) {
+      // typed in a panel that is closing: the refusal is not the next table's to show
+      if (leaving) return;
       setTableError(
         r.reason === 'number_taken'
           ? fmt(s.inspector.numberTaken, { number: r.number })
@@ -350,6 +351,7 @@ export function SeatingScreen({
   const removeSelected = (ids: readonly string[]) => {
     if (!ids.length) return;
     const first = plan.tables.find((x) => ids.includes(x.id));
+    const mark = ids.length === 1 ? plan.layout.landmarks.find((m) => m.id === ids[0]) : undefined;
     setSelection([]);
     edit(
       (p) => removeItems(p, new Set(ids)),
@@ -359,7 +361,9 @@ export function SeatingScreen({
           title:
             ids.length === 1 && first
               ? fmt(s.toasts.removed.one, { number: first.number })
-              : plural(s.toasts.removed, ids.length),
+              : mark
+                ? fmt(s.toasts.removedLandmark, { name: mark.label || s.landmarks[mark.kind] })
+                : plural(s.toasts.removed, ids.length),
           action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
         }),
     );
@@ -392,18 +396,19 @@ export function SeatingScreen({
     const check = canSeat(plan, byId, unitId, tableId);
     const unit = byId.get(unitId);
     if (!check.ok) {
-      if (check.reason === 'full')
+      if (check.reason === 'full') {
+        const vars = { number: check.table.number, name: unit?.name ?? '', needed: check.needed };
         toast({
+          id: SEAT_TOAST,
           variant: 'danger',
-          title: fmt(s.blocked.full, {
-            number: check.table.number,
-            free: check.free,
-            name: unit?.name ?? '',
-            needed: check.needed,
-          }),
+          title: check.free > 0 ? plural(s.blocked.full, check.free, vars) : fmt(s.blocked.fullNone, vars),
         });
-      else if (check.reason === 'declined')
-        toast({ variant: 'danger', title: fmt(s.blocked.declined, { name: unit?.name ?? '' }) });
+      } else if (check.reason === 'declined')
+        toast({
+          id: SEAT_TOAST,
+          variant: 'danger',
+          title: fmt(s.blocked.declined, { name: unit?.name ?? '' }),
+        });
       return false;
     }
     const moved = !!plan.assignments[unitId] && plan.assignments[unitId]!.tableId !== tableId;
@@ -412,6 +417,7 @@ export function SeatingScreen({
     dayTools.guard(fn, () => {
       update(fn);
       toast({
+        id: SEAT_TOAST,
         variant: 'success',
         title: fmt(moved ? s.blocked.moved : s.blocked.seated, {
           name: unit?.name ?? '',
@@ -438,11 +444,7 @@ export function SeatingScreen({
   ) => update((p) => ({ ...p, layout: { ...p.layout, background, source, venuePlan, metersPerPixel: mpp } }));
   const onPlanFile = async (file: File) => {
     setPlanError(null);
-    setPlanBusy(
-      /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
-        ? { kind: 'rendering' }
-        : { kind: 'uploading', percent: 0 },
-    );
+    setPlanBusy(isPdf(file) ? { kind: 'rendering' } : { kind: 'uploading', percent: 0 });
     try {
       const image = await preparePlanFile(file);
       setPlanBusy({ kind: 'uploading', percent: 0 });
@@ -456,7 +458,10 @@ export function SeatingScreen({
       const code = err instanceof PlanFileError ? err.code : 'failed';
       setPlanError(
         code === 'too_large'
-          ? s.plan.tooLarge
+          ? // a PDF may be larger than an image: each is told its own limit
+            isPdf(file)
+            ? s.plan.tooLargePdf
+            : s.plan.tooLarge
           : code === 'bad_type'
             ? s.plan.badType
             : code === 'pdf'
@@ -631,11 +636,7 @@ export function SeatingScreen({
 
   const autoButton =
     auto === 'off' ? null : (
-      <Hint
-        text={
-          auto === 'plan' ? fmt(s.actions.autoLockedHint, { package: autoPackage.name }) : s.actions.autoHint
-        }
-      >
+      <Hint text={auto === 'plan' ? fmt(s.actions.autoLockedHint, { plan: autoPlan }) : s.actions.autoHint}>
         <Button icon={<Sparkles />} onClick={openAuto} data-testid="auto-seat">
           {s.actions.auto}
         </Button>
@@ -646,9 +647,7 @@ export function SeatingScreen({
     arrangeAi === 'off' ? null : (
       <Hint
         text={
-          arrangeAi === 'plan'
-            ? fmt(s.actions.autoLockedHint, { package: autoPackage.name })
-            : s.actions.arrangeHint
+          arrangeAi === 'plan' ? fmt(s.actions.autoLockedHint, { plan: autoPlan }) : s.actions.arrangeHint
         }
       >
         <Button
@@ -690,7 +689,7 @@ export function SeatingScreen({
   const editorHeight = full ? 'min-h-0 flex-1' : 'h-[72dvh] min-h-[460px] lg:h-[min(76dvh,860px)]';
 
   return (
-    <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6">
+    <div ref={root} className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6">
       <PageHeader
         size="section"
         title={s.title}
@@ -1040,13 +1039,14 @@ export function SeatingScreen({
               ) : null}
               {selectedTable ? (
                 <TableInspector
+                  key={selectedTable.id}
                   table={selectedTable}
                   seated={taken.get(selectedTable.id) ?? 0}
                   people={unitsAt(plan, selectedTable.id).flatMap((uid) =>
                     byId.get(uid) ? [byId.get(uid)!] : [],
                   )}
                   error={tableError}
-                  onPatch={(patch) => patchTable(selectedTable.id, patch)}
+                  onPatch={(patch, leaving) => patchTable(selectedTable.id, patch, leaving)}
                   onDuplicate={() => {
                     const r = duplicateTable(plan, selectedTable.id);
                     if (!r) return;
@@ -1060,6 +1060,7 @@ export function SeatingScreen({
                 />
               ) : selectedLandmark ? (
                 <LandmarkInspector
+                  key={selectedLandmark.id}
                   landmark={selectedLandmark}
                   onPatch={(patch) =>
                     update(
@@ -1220,8 +1221,7 @@ export function SeatingScreen({
       ) : null}
       {dialog?.kind === 'upgrade' ? (
         <AutoUpgrade
-          packageName={autoPackage.name}
-          planName={autoPackage.plan}
+          planName={autoPlan}
           {...(dialog.tool === 'arrange' ? { title: s.actions.arrange, body: s.arrange.upgradeBody } : {})}
           onClose={() => setDialog(null)}
         />

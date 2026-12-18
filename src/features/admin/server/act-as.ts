@@ -50,13 +50,17 @@ export interface ActAsDeps {
     details: Record<string, unknown>,
   ): Promise<number>;
   secret: string;
+  /** the customer this staff member is acting as right now (their running claim), if any */
+  running?: string | null;
   now?: number;
 }
 
 /**
  * POST /api/admin/users/:id/act-as { reason } — the signed claim to put in the cookie, recorded first
  * (no access without a record). Never oneself, never another staff member (their console stays
- * theirs), never a suspended account.
+ * theirs), never a suspended account. Already acting as a customer (the console stays open while
+ * acting): that session ends here — its end is recorded before the new one starts, as "back to the
+ * console" would.
  */
 export async function startActingAs(
   staff: { userId: string },
@@ -76,6 +80,7 @@ export async function startActingAs(
   if (!target) return fail(404, 'not_found');
   if (isSuspended(target)) return fail(409, 'suspended');
   if (await deps.isStaff(userId)) return fail(409, 'staff');
+  if (deps.running) await deps.audit(staff.userId, 'users.act_as_end', 'user', deps.running, {});
   await deps.audit(staff.userId, 'users.act_as', 'user', userId, { reason: parsed.data.reason });
   return {
     result: { status: 200, body: { ok: true, redirect: '/app/invitations' } },

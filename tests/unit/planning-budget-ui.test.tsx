@@ -494,6 +494,19 @@ describe('the categories', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'GET')).toBe(true));
   });
 
+  it('switching a priced category to a fixed sum starts from what it plans now, not ₪0', async () => {
+    mount(makeView(raw()));
+    const cat = screen.getAllByTestId('budget-category')[0]!;
+    fireEvent.click(within(cat).getByRole('button', { name: /פתיחת קייטרינג/ }));
+    fireEvent.click(within(cat).getAllByRole('button', { name: 'שיטת חישוב' }).at(-1)!);
+    const form = within(cat).getByRole('form', { name: 'איך העלות נקבעת' });
+    fireEvent.change(within(form).getByRole('combobox'), { target: { value: 'fixed' } });
+    // 300 × 100 + 150 × 10: the plan the host had, not a ₪0 one tap away
+    const [amount] = within(form).getAllByRole('textbox') as HTMLInputElement[];
+    expect(amount!.value.replace(/\D/g, '')).toBe('31500');
+    expect(form.textContent).toContain('₪31,500');
+  });
+
   it('adds a standard category not yet used, or one of the host’s own', async () => {
     mount(makeView(raw()));
     fireEvent.click(screen.getAllByRole('button', { name: 'הוספת קטגוריה' }).at(-1)!);
@@ -811,6 +824,28 @@ describe('the chart and the Excel file', () => {
     expect(within(chart).getByRole('button', { name: 'הצגה כתרשים' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+  });
+
+  it('a category with spending and nothing planned says so, not a made-up percentage', () => {
+    const r = raw();
+    mount(
+      makeView({
+        ...r,
+        categories: r.categories.map((c) => (c.id === CAT2 ? { ...c, plannedAmount: 0 } : c)),
+        // the server's totals: the gifts plan nothing and have ₪1,500 booked
+        totals: {
+          ...r.totals,
+          byCategory: r.totals.byCategory.map((c) => (c.id === CAT2 ? { ...c, planned: 0 } : c)),
+        },
+      }),
+    );
+    const chart = screen.getByTestId('budget-cat-gauges');
+    const meters = within(chart).getAllByRole('meter');
+    // the gifts have a booked expense
+    const gifts = meters.find((m) => m.getAttribute('aria-label')?.startsWith('מתנות'));
+    expect(gifts?.getAttribute('aria-label')).toBe('מתנות: יש הוצאות ואין סכום מתוכנן');
+    expect(gifts?.textContent).toContain('לא תוכנן');
+    for (const m of meters) expect(m.textContent).not.toContain('130%');
   });
 
   it('Pro: a download button; otherwise a soft locked card with the way to Pro', () => {

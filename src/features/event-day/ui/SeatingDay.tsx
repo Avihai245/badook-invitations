@@ -14,7 +14,7 @@ import { FreezeDialog } from './FreezeDialog';
 import { HistoryList } from './HistoryList';
 import { dayApi } from './host-api';
 import { NoticesDialog } from './NoticesDialog';
-import { useNotifyOutcome } from './useNotifyOutcome';
+import { useNotifyOutcome, useSentToast } from './useNotifyOutcome';
 
 type SaveStatus = 'saved' | 'pending' | 'saving' | 'failed' | 'over';
 
@@ -52,6 +52,7 @@ export function useSeatingDay({
   const E = t.eventDay;
   const { toast } = useToast();
   const report = useNotifyOutcome();
+  const sentToast = useSentToast();
   const guide = day?.features.seating_guide;
   const canNotify = !!guide?.on;
   const notifyReady = !!day?.notifyReady;
@@ -60,6 +61,9 @@ export function useSeatingDay({
   const [freeze, setFreeze] = useState<{ changes: FrozenChange[]; apply(): void } | null>(null);
   const [pending, setPending] = useState<string[] | null>(null);
   const [notices, setNotices] = useState<{ only: string[] | null } | null>(null);
+  // the dialog opens from outside Radix: closing it gives the focus back to this button
+  const noticesButton = useRef<HTMLButtonElement>(null);
+  const historyButton = useRef<HTMLButtonElement>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [changes, setChanges] = useState<SeatingChange[] | null>(null);
 
@@ -104,11 +108,7 @@ export function useSeatingDay({
       const res = await dayApi.sendNotices(id, unitIds);
       if (res.status === 401) return window.location.assign(loginUrl());
       const body = res.body;
-      if (res.ok && body)
-        toast({
-          variant: 'success',
-          title: plural(E.notified.sent, body.queued, { n: number(body.queued) }),
-        });
+      if (res.ok && body) sentToast(body);
       else if (body?.code === 'credits') {
         toast({ variant: 'danger', title: E.notified.credits });
         setNotices({ only: unitIds });
@@ -122,7 +122,7 @@ export function useSeatingDay({
       }
       await refreshTold();
     })();
-  }, [pending, saveStatus, isStored, id, toast, plural, number, E, refreshTold]);
+  }, [pending, saveStatus, isStored, id, toast, sentToast, E, refreshTold]);
 
   const stale = staleUnits(plan, told).length;
 
@@ -131,6 +131,7 @@ export function useSeatingDay({
       {canNotify ? (
         <Hint text={E.notices.buttonHint}>
           <Button
+            ref={noticesButton}
             variant="secondary"
             icon={<Send className="icon-dir" />}
             onClick={() => setNotices({ only: null })}
@@ -149,7 +150,7 @@ export function useSeatingDay({
           </Button>
         </Hint>
       ) : guide?.why === 'plan' ? (
-        <Hint text={fmt(E.notices.lockedHint, { package: t.seating.packages[guide.package] })}>
+        <Hint text={fmt(E.notices.lockedHint, { plan: t.billing.upgrade.planNames[guide.plan] })}>
           <Button variant="secondary" icon={<Lock />} asChild>
             <Link href={`/app/billing?plan=${guide.plan}`} data-testid="seating-notices-locked">
               {E.notices.button}
@@ -160,6 +161,7 @@ export function useSeatingDay({
       {day ? (
         <Hint text={E.history.buttonHint}>
           <Button
+            ref={historyButton}
             variant="secondary"
             icon={<History />}
             onClick={() => {
@@ -200,6 +202,7 @@ export function useSeatingDay({
           open={!!notices}
           onOpenChange={(o) => !o && setNotices(null)}
           only={notices?.only ?? null}
+          returnFocus={noticesButton}
           onChanged={() => void refreshTold()}
         />
       ) : null}
@@ -207,6 +210,7 @@ export function useSeatingDay({
         <Drawer
           open={historyOpen}
           onOpenChange={setHistoryOpen}
+          returnFocus={historyButton}
           title={E.history.title}
           description={E.history.intro}
           closeLabel={t.common.close}

@@ -32,13 +32,16 @@
 }
 
 /* ── the start wizard ("New event") ─────────────────────────────────────────────────────────── */
-.start-bg {
+/* Its glow (.start-bg: the wizard and its loading screen) is painted on the app frame's <main> around
+   it, so it also covers the room the frame keeps for the floating buttons — the start edge on wide
+   screens, below the wizard — instead of stopping on a straight line there. */
+#main:has(.start-bg) {
   background:
     radial-gradient(60% 50% at 100% 0%, #fbeee0 0%, rgba(251, 238, 224, 0) 70%),
     radial-gradient(50% 45% at 0% 100%, #f6e6dc 0%, rgba(246, 230, 220, 0) 70%), var(--color-canvas);
 }
 @media screen {
-  html[data-theme='dark'] .start-bg {
+  html[data-theme='dark'] #main:has(.start-bg) {
     background:
       radial-gradient(60% 50% at 100% 0%, rgba(232, 203, 159, 0.1) 0%, rgba(232, 203, 159, 0) 70%),
       radial-gradient(50% 45% at 0% 100%, rgba(160, 112, 63, 0.08) 0%, rgba(160, 112, 63, 0) 70%),

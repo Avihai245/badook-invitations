@@ -11,7 +11,13 @@ import {
 } from '@/features/invitations/lib/dates';
 import { formatHebrewDate } from '@/features/invitations/lib/hebrew-date';
 import { cappedLength, interpolate } from '@/features/invitations/lib/l10n';
-import { suggestSlug, visibleGlyphCount } from '@/features/invitations/lib/text';
+import {
+  MONOGRAM_MAX_GLYPHS,
+  monogramCap,
+  monogramLines,
+  suggestSlug,
+  visibleGlyphCount,
+} from '@/features/invitations/lib/text';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
 
 const doc = {
@@ -119,6 +125,17 @@ describe('text helpers', () => {
   it('counts visible monogram glyphs as grapheme clusters without spaces', () => {
     expect(visibleGlyphCount('נ&א')).toBe(3);
     expect(visibleGlyphCount('DANA 30')).toBe(6);
+  });
+  it('lets any cover monogram reach 12 glyphs, and splits a long one into two even lines', () => {
+    expect(monogramCap(3)).toBe(MONOGRAM_MAX_GLYPHS);
+    expect(monogramCap(20)).toBe(20);
+    expect(monogramLines('13')).toEqual(['13']);
+    expect(monogramLines('נ&א')).toEqual(['נ&א']);
+    expect(monogramLines('איתן חוגג 13', 'he', 3)).toEqual(['איתן', 'חוגג 13']);
+    expect(monogramLines('  DANA   30 ', 'en')).toEqual(['DANA 30']);
+    expect(monogramLines('BAR MITZVAH NOAM', 'en')).toEqual(['BAR MITZVAH', 'NOAM']);
+    // one long word stays whole
+    expect(monogramLines('ABCDEFGHIJKL', 'en', 3)).toEqual(['ABCDEFGHIJKL']);
   });
   it('suggests valid slugs', () => {
     expect(suggestSlug(['Noa', 'Itay'])).toBe('noa-and-itay');

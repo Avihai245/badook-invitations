@@ -1,5 +1,6 @@
 import 'server-only';
-import type { DietaryKey, InvitationDocument, L10n, Locale } from '../contracts/types';
+import { formatRelative } from '@/lib/i18n/relative-time';
+import type { DietaryKey, InvitationDocument, ISODate, L10n, Locale } from '../contracts/types';
 import { endOfDayUtc, formatDate, formatEventDate } from '../lib/dates';
 import { formatPhone } from '../lib/phone';
 import type { CustomQuestion, NotifyMode, ResponseRecord } from '../lib/responses';
@@ -28,8 +29,8 @@ export interface DashboardData {
   /** "נועה & איתי" · "יום חמישי, 17 ביוני 2027" in the host's language when the invitation has it */
   title: string;
   dateLine: string;
-  /** the RSVP deadline: end of that day in the event's time zone, and its date for people */
-  deadline: { endUtc: number; label: string } | null;
+  /** the RSVP deadline: its day (counted in the event's time zone), the end of that day, its date for people */
+  deadline: { date: ISODate; endUtc: number; label: string } | null;
   notify: NotifyMode;
   responses: DashboardResponse[];
   /** the guest list, as much as the one RSVP count needs (lib/rsvp-summary): who has a reply of their own */
@@ -50,11 +51,11 @@ export function receivedLabel(iso: string, now: number, uiLocale: Locale, timeZo
   const rtf = new Intl.RelativeTimeFormat(uiLocale, { numeric: 'auto' });
   const s = (Date.parse(iso) - now) / 1000;
   const abs = Math.abs(s);
-  if (abs < 60) return rtf.format(0, 'second');
-  if (abs < 3600) return rtf.format(Math.round(s / 60), 'minute');
-  if (abs < 86_400) return rtf.format(Math.round(s / 3600), 'hour');
-  if (abs < 7 * 86_400) return rtf.format(Math.round(s / 86_400), 'day');
-  if (abs < 30 * 86_400) return rtf.format(Math.round(s / (7 * 86_400)), 'week');
+  if (abs < 60) return formatRelative(rtf, 0, 'second');
+  if (abs < 3600) return formatRelative(rtf, Math.round(s / 60), 'minute');
+  if (abs < 86_400) return formatRelative(rtf, Math.round(s / 3600), 'hour');
+  if (abs < 7 * 86_400) return formatRelative(rtf, Math.round(s / 86_400), 'day');
+  if (abs < 30 * 86_400) return formatRelative(rtf, Math.round(s / (7 * 86_400)), 'week');
   return new Intl.DateTimeFormat(uiLocale === 'he' ? 'he-IL' : 'en-GB', {
     day: 'numeric',
     month: 'short',
@@ -91,6 +92,7 @@ export async function loadDashboard(
     dateLine: formatEventDate(doc, locale),
     deadline: deadline
       ? {
+          date: deadline,
           endUtc: endOfDayUtc(deadline, doc.timezone).getTime(),
           label: formatDate(deadline, locale, { day: 'numeric', month: 'long', year: 'numeric' }),
         }

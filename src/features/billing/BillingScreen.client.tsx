@@ -14,12 +14,28 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { AreaHelp, Badge, Button, Card, Dialog, Hint, KpiCard, PageTitle, useToast } from '@/components/app';
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
-import { GIFT_PROVIDER, type PlanId, type Product } from './plans';
+import { GIFT_PROVIDER, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
 import type { BillingPageData } from './server/billing';
+
+const DAY = 86_400_000;
+
+/**
+ * The credit movements' reasons as the screen names them. A paid monthly renewal grants the plan's
+ * credits, and billing_apply records them as a 'purchase' (it says 'plan_grant' only when the event
+ * sets the plan, and a renewal's doesn't), so they would read as a purchase. The renewal and its
+ * credits are written together, in one transaction: a 'purchase' with the very time of a paid renewal
+ * is that renewal's monthly credits.
+ */
+export function creditReasons(history: BillingPageData['history']): string[] {
+  const renewed = new Set(history.renewals.filter((r) => r.status === 'paid').map((r) => Date.parse(r.at)));
+  return history.credits.map((c) =>
+    c.reason === 'purchase' && c.delta > 0 && renewed.has(Date.parse(c.at)) ? 'plan_grant' : c.reason,
+  );
+}
 
 const post = async (url: string, body: unknown) => {
   const res = await fetch(url, {
@@ -47,6 +63,7 @@ function PurchaseReview({
   price,
   plan,
   busy,
+  returnFocus,
   onConfirm,
   onClose,
 }: {
@@ -55,6 +72,8 @@ function PurchaseReview({
   price: string;
   plan: boolean;
   busy: boolean;
+  /** the button the purchase started from: the focus goes back to it when this closes */
+  returnFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -89,6 +108,7 @@ function PurchaseReview({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      returnFocus={returnFocus}
       title={r.title}
       description={line}
       closeLabel={t.common.close}
@@ -186,6 +206,15 @@ export function BillingScreen({
   const renews = a.planRenewsAt
     ? date(a.planRenewsAt, { day: 'numeric', month: 'long', year: 'numeric' })
     : '';
+  // a monthly charge that failed: the plan stays for the grace days after its renewal date, and that
+  // is the last day to pay before the account moves to Free (effectivePlan)
+  const graceEnds = a.planRenewsAt
+    ? date(Date.parse(a.planRenewsAt) + RENEWAL_GRACE_DAYS * DAY, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : '';
   const discount = data.discount;
   // the last day a purchase gets it (it ends at midnight in Israel)
   const discountUntil = discount?.until
@@ -200,7 +229,12 @@ export function BillingScreen({
   // cancel — it ends by itself at the end of its last day, and then the account is simply on Free
   const giftPlan = a.billingProvider === GIFT_PROVIDER && a.plan !== 'free' && !a.admin;
   const gift = giftPlan && a.effective !== 'free';
-  const giftEnded = giftPlan && !gift;
+  // a paid plan whose time is up — canceled and its period over, a renewal that never came past the
+  // grace days, an ended gift: the account is on Free, and the screen says just that (no date, nothing
+  // canceled, nothing to cancel)
+  const lapsed = a.plan !== 'free' && a.effective === 'free' && !a.admin;
+  // a plan the customer canceled, still in force until its period ends: it can be bought again
+  const canceledRunning = a.planStatus === 'canceled' && a.plan !== 'free' && !lapsed && !gift && !a.admin;
   const giftLastDay =
     gift && a.planRenewsAt
       ? date(Date.parse(a.planRenewsAt) - 1, {
@@ -212,7 +246,12 @@ export function BillingScreen({
       : '';
   // bought at a discount: its monthly price, which the renewals keep
   const boughtFor =
-    a.plan !== 'free' && !a.admin && !giftPlan && a.planPrice !== null && a.planPrice < data.prices[a.plan]
+    a.plan !== 'free' &&
+    !a.admin &&
+    !giftPlan &&
+    !lapsed &&
+    a.planPrice !== null &&
+    a.planPrice < data.prices[a.plan]
       ? Number(a.planPrice)
       : null;
 
@@ -231,6 +270,20 @@ export function BillingScreen({
   }, [pending, router]);
   // a monthly charge that failed (the plan still in its grace days): its own card offers to pay again
   const pastDue = a.planStatus === 'past_due' && a.effective !== 'free' && !a.admin;
+
+  // the button a dialog was opened from (its data-opener), which gets the focus back when the dialog
+  // closes (Dialog's returnFocus) — looked up at that moment, not kept from the opening: a purchase
+  // button is drawn anew while the purchase is busy (a disabled one gets a wrapper for its tooltip)
+  const openedFrom = useRef<string | null>(null);
+  const opener = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        const key = openedFrom.current;
+        return key ? document.querySelector<HTMLElement>(`[data-opener="${key}"]`) : null;
+      },
+    }),
+    [],
+  );
 
   const buy = async (product: Product, accepted = false) => {
     setBusy(product);
@@ -258,7 +311,23 @@ export function BillingScreen({
   };
 
   // a purchase starts here: with version 2 of the legal documents, after the terms are shown and accepted
-  const choose = (product: Product) => (legal ? setReview(product) : void buy(product));
+  // (its button, data-opener={product}, has the focus back when the dialogs close)
+  const choose = (product: Product) => {
+    openedFrom.current = product;
+    if (legal) setReview(product);
+    else void buy(product);
+  };
+  const askCancel = (from: 'cancel' | 'to-free') => {
+    openedFrom.current = from;
+    setConfirmCancel(true);
+  };
+
+  // a link to one of the page's parts (/app/billing#credits, from a send dialog): the page arrives
+  // after its loading skeleton, when the router has already looked for that part and not found it
+  useEffect(() => {
+    const part = window.location.hash.slice(1);
+    if (part) document.getElementById(part)?.scrollIntoView({ block: 'start' });
+  }, []);
 
   // once: the address drops ?plan= first, so coming back from the payment page doesn't start again
   const started = useRef(false);
@@ -278,52 +347,77 @@ export function BillingScreen({
     const res = await post('/api/billing/cancel', {});
     setBusy(null);
     setConfirmCancel(false);
+    // nothing left to cancel (canceled meanwhile, or its time is up): the page shows how it stands
+    if (res.body?.code === 'nothing_to_cancel') return router.refresh();
     if (!res.ok) return toast({ title: b.errors.server, variant: 'danger' });
-    toast({ title: fmt(b.cancel.done, { date: renews }), variant: 'success' });
+    // after a failed charge the period was never paid for: canceling ends the plan now
+    toast({ title: pastDue ? b.cancel.doneNow : fmt(b.cancel.done, { date: renews }), variant: 'success' });
     router.refresh();
   };
 
   const statusLine = a.admin
     ? b.status.admin
-    : a.plan === 'free' || giftEnded
+    : a.plan === 'free' || lapsed
       ? b.status.activeFree
       : gift
         ? fmt(b.status.gift, { date: giftLastDay })
         : a.planStatus === 'canceled'
           ? fmt(b.status.canceled, { date: renews })
           : a.planStatus === 'past_due'
-            ? fmt(b.status.past_due, { date: renews })
+            ? fmt(b.status.past_due, { date: graceEnds })
             : fmt(b.status.active, { date: renews });
 
   const planAction = (plan: PlanId) => {
     if (plan === 'free')
       return a.plan !== 'free' && a.planStatus !== 'canceled' && !gift ? (
         <Hint text={b.help.toFree}>
-          <Button fullWidth variant="secondary" onClick={() => setConfirmCancel(true)}>
+          <Button fullWidth variant="secondary" data-opener="to-free" onClick={() => askCancel('to-free')}>
             {b.toFree}
           </Button>
         </Hint>
       ) : null;
     const retry = pastDue && plan === a.effective;
+    // the canceled plan, still in force: kept by buying it again (a new payment, a new month from today)
+    const renew = canceledRunning && plan === a.effective;
+    // a plan above the one in force is an upgrade while nothing renews (Free, or canceled); one below
+    // it is a switch, and so is any change of a plan that still renews
+    const upgrade =
+      planRank(plan) > planRank(a.effective) && (a.effective === 'free' || a.planStatus === 'canceled');
     const label = retry
       ? b.choose.retry
-      : a.effective === 'free' || a.planStatus === 'canceled'
-        ? b.choose[plan]
-        : plan === 'pro'
-          ? b.choose.switchPro
-          : b.choose.switchBusiness;
-    return (
-      <Hint text={retry ? b.help.retry : b.help.choose}>
+      : renew
+        ? plan === 'pro'
+          ? b.choose.renewPro
+          : b.choose.renewBusiness
+        : upgrade
+          ? b.choose[plan]
+          : plan === 'pro'
+            ? b.choose.switchPro
+            : b.choose.switchBusiness;
+    const button = (
+      <Hint text={retry ? b.help.retry : renew ? b.help.renew : b.help.choose}>
         <Button
           fullWidth
           variant={plan === 'pro' ? 'primary' : 'secondary'}
           disabled={off || busy !== null}
           loading={busy === plan}
+          data-opener={plan}
           onClick={() => choose(plan)}
         >
           {busy === plan ? b.going : label}
         </Button>
       </Hint>
+    );
+    // still marked as the plan in force, as PlanCards marks the current plan
+    return renew ? (
+      <div className="flex flex-col gap-2" data-testid="plan-renew">
+        <p className="rounded-btn bg-brand-soft py-2.5 text-center text-[14px] font-semibold text-brand-deep">
+          {t.site.plans.current}
+        </p>
+        {button}
+      </div>
+    ) : (
+      button
     );
   };
 
@@ -346,6 +440,8 @@ export function BillingScreen({
       at: r.at,
     })),
   ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+  // credit movements: a renewal's monthly credits named as the plan's, not as a purchase
+  const reasons = creditReasons(data.history);
 
   // how the payment the visitor came back from ended: our record decides, not the address they came to
   const returned: keyof typeof b.returned | null =
@@ -422,12 +518,10 @@ export function BillingScreen({
                 <Badge variant="live" data-testid="plan-gift">
                   {b.history.statuses.gift}
                 </Badge>
-              ) : a.planStatus === 'canceled' && a.plan !== 'free' && !giftEnded ? (
+              ) : canceledRunning ? (
                 <Badge variant="warning">{b.history.statuses.canceled}</Badge>
               ) : null}
-              {a.planStatus === 'past_due' ? (
-                <Badge variant="danger">{b.history.statuses.failed}</Badge>
-              ) : null}
+              {pastDue ? <Badge variant="danger">{b.history.statuses.failed}</Badge> : null}
             </p>
             <p className="mt-1 text-[14px] text-muted">{statusLine}</p>
             {boughtFor !== null ? (
@@ -436,9 +530,14 @@ export function BillingScreen({
               </p>
             ) : null}
           </div>
-          {a.plan !== 'free' && a.planStatus !== 'canceled' && !a.admin && !gift ? (
+          {a.plan !== 'free' && a.planStatus !== 'canceled' && !a.admin && !gift && !lapsed ? (
             <Hint text={b.help.cancel}>
-              <Button variant="ghost" icon={<XCircle />} onClick={() => setConfirmCancel(true)}>
+              <Button
+                variant="ghost"
+                icon={<XCircle />}
+                data-opener="cancel"
+                onClick={() => askCancel('cancel')}
+              >
                 {b.cancel.button}
               </Button>
             </Hint>
@@ -490,7 +589,7 @@ export function BillingScreen({
           locale={locale}
           prices={discount?.prices ?? data.prices}
           listPrices={discount ? data.prices : undefined}
-          current={pastDue ? undefined : a.effective}
+          current={pastDue || canceledRunning ? undefined : a.effective}
           action={planAction}
         />
       </div>
@@ -549,6 +648,7 @@ export function BillingScreen({
                     variant="secondary"
                     disabled={off || busy !== null}
                     loading={busy === p.product}
+                    data-opener={p.product}
                     onClick={() => choose(p.product)}
                   >
                     {busy === p.product ? b.going : b.packs.buy}
@@ -605,7 +705,7 @@ export function BillingScreen({
                       <p className="truncate">
                         {c.reason === 'support' && c.delta < 0
                           ? b.history.reasons.support_removed
-                          : (b.history.reasons[c.reason as keyof typeof b.history.reasons] ?? c.reason)}
+                          : (b.history.reasons[reasons[i] as keyof typeof b.history.reasons] ?? reasons[i])}
                       </p>
                       <p className="text-[12px] text-muted">
                         {date(c.at, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -639,6 +739,7 @@ export function BillingScreen({
             setBusy(null);
           }}
           keepOnOutside
+          returnFocus={opener}
           title={b.pay.title}
           description={fmt(b.pay.body, {
             product: b.products[payFrame.product],
@@ -673,6 +774,7 @@ export function BillingScreen({
               : (data.packs.find((p) => p.product === review)?.price ?? 0),
           )}
           busy={busy === review}
+          returnFocus={opener}
           onConfirm={() => void buy(review, true)}
           onClose={() => setReview(null)}
         />
@@ -682,8 +784,9 @@ export function BillingScreen({
         <Dialog
           open
           onOpenChange={(open) => !open && setConfirmCancel(false)}
+          returnFocus={opener}
           title={b.cancel.title}
-          description={fmt(b.cancel.body, { date: renews })}
+          description={pastDue ? b.cancel.bodyNow : fmt(b.cancel.body, { date: renews })}
           closeLabel={t.common.close}
           footer={
             <>

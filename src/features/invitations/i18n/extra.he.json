@@ -43,6 +43,9 @@
   "liveGallery.cta.before": "לגלריה של האירוע",
   "liveGallery.cta.during": "העלאת תמונות",
   "liveGallery.cta.after": "לאלבום",
+  "liveGallery.feedTitle": "הגלריה של האירוע",
+  "liveGallery.feedBody": "כל התמונות והסרטונים שהאורחים שיתפו מהאירוע.",
+  "liveGallery.cta.feed": "לגלריה",
   "liveGallery.soon": "ביום האירוע תוכלו להעלות מכאן את התמונות שצילמתם.",
   "liveGallery.qr": "סרקו כדי להעלות מהטלפון",
   "liveGallery.qrAfter": "סרקו כדי לראות בטלפון",
@@ -56,5 +59,7 @@
   "rsvp.bringMore": "רוצים להביא עוד אנשים?",
   "rsvp.bringMoreHint": "נעביר את הבקשה לבעלי האירוע, והם יאשרו.",
   "rsvp.more": "עוד",
+  "rsvp.choose": "בחרו תשובה",
+  "rsvp.error.changed": "לא הצלחנו לשמור את התשובה — ייתכן שהמארחים עדכנו את הטופס בינתיים. רעננו את הדף ושלחו שוב.",
   "rsvp.error.count": "בחרו כמה מבוגרים מגיעים"
 }

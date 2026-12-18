@@ -51,10 +51,29 @@ interface DigestItem {
 /** The daily summary's hour, on the clock of the invitation's own time zone. */
 export const DIGEST_LOCAL_HOUR = 8;
 
+/** How long one run holds an invitation's summary while it sends it (an email gives up after 8 s). */
+const DIGEST_LEASE_SECONDS = 120;
+
+/**
+ * This run takes the invitation's summary — no other run is sending it now, and none sent it since
+ * this run began (app_job_claim on "digest:<id>": the daily call and the clock's every few minutes may
+ * run at the same moment, and each read the same list of summaries due).
+ */
+async function claimDigest(db: ReturnType<typeof serviceDb>, id: string, now: Date): Promise<boolean> {
+  const { data, error } = await db.rpc('app_job_claim', {
+    p_name: `digest:${id}`,
+    p_due: now.toISOString(),
+    p_lease_seconds: DIGEST_LEASE_SECONDS,
+  });
+  if (error) throw new Error(`app_job_claim: ${error.message}`);
+  return data === true;
+}
+
 /**
  * The daily summary: one email per invitation with new replies, at 08:00 in the invitation's own time
  * zone (rsvp_digest_due_local) — a host in New York gets it at 08:00 there, not at Israel's. The clock
- * looks every few minutes (features/jobs); each invitation's goes out once a day.
+ * looks every few minutes (features/jobs); each invitation's goes out once a day, by one run only
+ * (claimDigest).
  */
 export async function sendDigests(now: Date): Promise<{ sent: number; failed: number }> {
   const db = serviceDb();
@@ -74,6 +93,7 @@ export async function sendDigests(now: Date): Promise<{ sent: number; failed: nu
       failed++;
       continue;
     }
+    if (!(await claimDigest(db, item.id, now))) continue;
     const locale = hostLanguageOf(doc);
     const ok = await sendEmail({
       to: item.email,
@@ -92,6 +112,9 @@ export async function sendDigests(now: Date): Promise<{ sent: number; failed: nu
     }
     const marked = await db.rpc('mark_rsvp_digest_sent', { p_id: item.id, p_at: now.toISOString() });
     if (marked.error) throw new Error(`mark_rsvp_digest_sent: ${marked.error.message}`);
+    // sent: the claim's record says when, so a run that began before it leaves this one alone
+    const done = await db.rpc('app_job_done', { p_name: `digest:${item.id}` });
+    if (done.error) console.error('[digest] app_job_done', item.id, done.error.message);
     sent++;
   }
   return { sent, failed };

@@ -29,7 +29,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { navigate } from '@/components/app/NavEffects.client';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   AreaHelp,
   Badge,
@@ -48,8 +49,13 @@ import { cn } from '@/components/app/utils';
 import { hostApi, loginUrl } from '@/features/invitations/app/api';
 import { AiPhotosCard } from '@/features/ai-photos/ui/AiPhotosCard';
 import { AlbumCard } from '@/features/album/ui/AlbumCard';
+import type { PlanId } from '@/features/billing/plans';
+import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
 import { FaceSearchCard } from '@/features/faces/ui/FaceSearchCard';
 import { FilmCard } from '@/features/film/ui/FilmCard';
+import { planRefusal } from '@/features/flags/features';
+import { zoneCity } from '@/features/scheduler/time';
+import { useDeviceTimeZone } from '@/features/scheduler/ui/useDeviceTimeZone';
 import { useUi } from '@/lib/i18n/client';
 import { GALLERY } from '../../config';
 import { useLiveRefresh } from '@/lib/live/client';
@@ -83,14 +89,17 @@ const HELP_ICONS: Record<keyof Help, LucideIcon> = {
 /**
  * The invitation's "Gallery" tab: turn the live gallery on; its link and QR code for guests; the
  * settings; the venue screen; the review queue and every photo and video; download everything; delete
- * the gallery. Without live_gallery in the plan it offers the package that has it (packageFor). Stays
- * current by itself (a live hint, polling while that is down).
+ * the gallery. Without live_gallery in the plan it offers the package that has it (packageFor) — also
+ * for a gallery opened before the plan ended: its photos stay, the way to the plan is on top, and what
+ * needs the plan (sharing the link, turning it on) isn't offered as if it would work. Stays current by
+ * itself (a live hint, polling while that is down).
  */
 export function GalleryScreen({ initial }: { initial: HostPageData }) {
   const { t, fmt, number, date, locale, plural } = useUi();
   const L = t.liveGallery;
   const { toast } = useToast();
   const router = useRouter();
+  const mine = useDeviceTimeZone();
   const [view, setView] = useState<HostGalleryView>(initial.view);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -105,7 +114,12 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
   const go = (v: Section) => {
     setTab(v);
     try {
-      window.history.replaceState(window.history.state, '', v === 'share' ? '?' : `?view=${v}`);
+      const url = new URL(window.location.href);
+      if (v === 'share') url.searchParams.delete('view');
+      else url.searchParams.set('view', v);
+      // null, not history.state: Next copies its own state in and learns the new address — with its
+      // state passed through it takes the call for its own, keeps the old ?view, and a refresh brings it back
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     } catch {
       /* the view just isn't in the address */
     }
@@ -113,6 +127,12 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
   const id = view.id;
   const g = view.gallery;
   const f = view.features.live_gallery;
+
+  const reload = useCallback(async () => {
+    const body = await hostApi<{ view: HostGalleryView }>(`/api/invitations/${id}/gallery`);
+    if (body.ok && body.body?.view) setView(body.body.view);
+    setVersion((v) => v + 1);
+  }, [id]);
 
   const call = useCallback(
     async <T,>(url: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', body?: unknown) => {
@@ -122,19 +142,28 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
         return null;
       }
       if (!res.ok) {
-        toast({ title: t.common.error, variant: 'danger' });
+        // refused for the plan (it ended since the page was opened, say): why, the way to the plan, and
+        // the tab as it is now — not "something went wrong"
+        const plan = planRefusal(res.status, res.body, f.plan);
+        if (plan) {
+          const name = L.plans[plan];
+          toast({
+            title: fmt(L.plan.title, { plan: name }),
+            description: L.plan.lapsed,
+            action: {
+              label: fmt(L.plan.cta, { plan: name }),
+              altText: L.plan.ctaAlt,
+              onClick: () => navigate(router, `/app/billing?plan=${plan}`),
+            },
+          });
+          void reload();
+        } else toast({ title: t.common.error, variant: 'danger' });
         return null;
       }
       return res.body;
     },
-    [t.common.error, toast],
+    [f.plan, fmt, L.plan, L.plans, reload, router, t.common.error, toast],
   );
-
-  const reload = useCallback(async () => {
-    const body = await hostApi<{ view: HostGalleryView }>(`/api/invitations/${id}/gallery`);
-    if (body.ok && body.body?.view) setView(body.body.view);
-    setVersion((v) => v + 1);
-  }, [id]);
 
   const live = useLiveRefresh(g?.realtime ?? null, () => void reload(), GALLERY.live.pollHostMs);
 
@@ -165,15 +194,21 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
       toast({ title: L.settings.saved, variant: 'success' });
     }
   };
+  /** The ids the action changed (null: refused). Items a report holds stay as they are, and it says so. */
   const moderate = async (ids: string[], action: HostAction) => {
-    const body = await call<{ count: number }>(`/api/invitations/${id}/gallery/items`, 'POST', {
-      action,
-      ids,
-    });
-    if (!body) return false;
-    toast({ title: plural(L.items.done[action], body.count), variant: 'success' });
+    const body = await call<{ count: number; ids?: string[]; held?: string[] }>(
+      `/api/invitations/${id}/gallery/items`,
+      'POST',
+      { action, ids },
+    );
+    if (!body) return null;
+    const held = body.held?.length ?? 0;
+    const heldLine = held ? plural(L.items.held, held) : undefined;
+    if (body.count) {
+      toast({ title: plural(L.items.done[action], body.count), description: heldLine, variant: 'success' });
+    } else if (heldLine) toast({ title: heldLine });
     void reload();
-    return true;
+    return body.ids ?? ids.filter((i) => !body.held?.includes(i));
   };
   const deleteGallery = async () => {
     setBusy(true);
@@ -188,7 +223,7 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
 
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
+      label={L.help.label}
       title={L.help.title}
       items={(Object.keys(L.help.items) as (keyof Help)[]).map((key) => {
         const Icon = HELP_ICONS[key];
@@ -196,48 +231,13 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
       })}
     />
   );
-  const planName = (plan: 'free' | 'pro' | 'business') => L.plans[plan];
-
   // ── not in the plan / switched off / not offered here ──
   if (!f.on && !g) {
     return (
       <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6">
         <PageHeader size="section" title={L.title} help={help} description={L.subtitle} />
         {f.why === 'plan' ? (
-          <Card
-            padding="lg"
-            className="mt-6 flex flex-col items-start gap-3 border-brand-line bg-brand-soft"
-            data-testid="gallery-upgrade"
-          >
-            <span
-              aria-hidden
-              className="grid size-10 place-items-center rounded-full bg-surface text-brand-deep"
-            >
-              <Crown className="size-5" />
-            </span>
-            <h2 className="text-[18px] font-bold">{fmt(L.plan.title, { plan: planName(f.plan) })}</h2>
-            <p className="max-w-[60ch] text-[14px] text-muted">{L.plan.body}</p>
-            <ul className="grid gap-1.5 text-[13.5px]">
-              {L.start.points.map((p) => (
-                <li key={p} className="flex items-start gap-2">
-                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-                  {p}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-1 flex flex-wrap gap-2">
-              <Hint text={L.hints.upgrade}>
-                <Button icon={<Sparkles />} asChild>
-                  <Link href={`/app/billing?plan=${f.plan}`}>
-                    {fmt(L.plan.cta, { plan: planName(f.plan) })}
-                  </Link>
-                </Button>
-              </Hint>
-              <Button variant="secondary" asChild>
-                <Link href="/app/billing">{L.plan.compare}</Link>
-              </Button>
-            </div>
-          </Card>
+          <PlanCard plan={f.plan} className="mt-6" />
         ) : f.why === 'switched_off' ? (
           <EmptyState
             className="mt-6 py-14"
@@ -312,13 +312,32 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
   }
 
   const counts = view.counts!;
+  // when it opens, on the event's clock: the same on the server and in the browser (each runtime's own
+  // zone would make the hour jump as the page wakes, with React's hydration error), named when the
+  // device's clock is another (a host abroad)
+  const zone = view.timezone;
   const stateLabel =
     g.state === 'scheduled' && g.opensAt
-      ? fmt(L.state.scheduled, {
-          date: date(g.opensAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      ? fmt(mine && mine !== zone ? L.state.scheduledClock : L.state.scheduled, {
+          date: date(g.opensAt, {
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: zone,
+          }),
+          city: zoneCity(zone, locale),
         })
       : L.state[g.state];
   const projector = view.features.projector;
+  // the gallery is there, but its event can't use it now (the plan ended, the host switched the
+  // capability off, the site doesn't offer it): guests' link opens nothing, the photos stay
+  const locked = !f.on;
+  const lockedLine: ReactNode = !locked ? null : f.why === 'plan' ? (
+    <PlanUpsell text={fmt(L.share.locked, { plan: L.plans[f.plan] })} plan={f.plan} />
+  ) : (
+    <p className="rounded-input bg-subtle px-3 py-2.5 text-[13px] text-muted">{L.share.off}</p>
+  );
 
   return (
     <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6" data-testid="gallery-screen">
@@ -353,6 +372,32 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
         <span className="text-muted">{live === 'live' ? L.live.live : L.live.polling}</span>
       </p>
 
+      {/* why guests can't use it, and the way back: the plan, or switching it on again */}
+      {!locked ? null : f.why === 'plan' ? (
+        <PlanCard plan={f.plan} lapsed className="mt-4" />
+      ) : f.why === 'switched_off' ? (
+        <Card
+          padding="lg"
+          className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"
+          data-testid="gallery-switched-off"
+        >
+          <div className="min-w-0 flex-1 basis-[260px]">
+            <h2 className="text-[16px] font-bold">{L.switchedOff.title}</h2>
+            <p className="mt-0.5 text-[13.5px] text-muted">{L.switchedOff.body}</p>
+          </div>
+          <Hint text={L.hints.switchOn}>
+            <Button icon={<Images />} onClick={() => void feature('live_gallery', true)}>
+              {L.switchedOff.cta}
+            </Button>
+          </Hint>
+        </Card>
+      ) : (
+        <Card padding="lg" className="mt-4" data-testid="gallery-unavailable">
+          <h2 className="text-[16px] font-bold">{L.unavailable.title}</h2>
+          <p className="mt-0.5 text-[13.5px] text-muted">{L.unavailable.body}</p>
+        </Card>
+      )}
+
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={L.kpi.label} role="group">
         <KpiCard
           label={L.kpi.photos}
@@ -370,6 +415,7 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
         pending={counts.pending}
         total={counts.total}
         albumOpen={initial.album?.album?.state === 'open'}
+        shareable={!locked}
         onGo={go}
       />
 
@@ -383,7 +429,10 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
             value: 'photos',
             icon: Images,
             title: L.sections.photos.title,
-            body: fmt(L.sections.photos.body, { n: number(counts.total) }),
+            // everything the part holds (hidden and rejected too): "in the gallery" is what guests see
+            body: counts.total
+              ? fmt(L.sections.photos.body, { n: number(counts.total) })
+              : L.sections.photos.empty,
             alert: counts.pending ? fmt(L.sections.photos.pending, { n: number(counts.pending) }) : null,
           },
           { value: 'extras', icon: Sparkles, title: L.sections.extras.title, body: L.sections.extras.body },
@@ -404,8 +453,8 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
       >
         {tab === 'share' ? (
           <div className="grid items-start gap-5 lg:grid-cols-2">
-            <ShareCard view={view} onRotate={rotate} />
-            {projector.why !== 'unavailable' ? (
+            <ShareCard view={view} onRotate={rotate} locked={lockedLine} />
+            {projector.why !== 'unavailable' && !locked ? (
               <ProjectorCard
                 url={g.projectorUrl}
                 planned={projector.on}
@@ -428,7 +477,20 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
           </div>
         ) : (
           <>
-            <SettingsCard view={view} onPatch={patch} onAi={(on) => feature('gallery_ai', on)} />
+            <SettingsCard
+              view={view}
+              onPatch={patch}
+              onAi={(on) => feature('gallery_ai', on)}
+              locked={
+                !locked
+                  ? null
+                  : f.why === 'plan'
+                    ? fmt(L.settings.enabledPlan, { plan: L.plans[f.plan] })
+                    : f.why === 'switched_off'
+                      ? L.settings.enabledOff
+                      : L.unavailable.body
+              }
+            />
             <Card padding="lg" className="mt-10 border-danger-line" data-testid="gallery-danger">
               <CardTitle as="h2" className="mb-1 text-danger">
                 {L.danger.title}
@@ -466,7 +528,11 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={L.danger.confirmTitle}
-        description={fmt(L.danger.confirmBody, { n: number(counts.total) })}
+        description={
+          counts.total
+            ? plural(L.danger.confirmBody, counts.total, { n: number(counts.total) })
+            : L.danger.confirmEmpty
+        }
         closeLabel={t.common.close}
         footer={
           <>
@@ -480,6 +546,58 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
         }
       />
     </div>
+  );
+}
+
+/**
+ * The live gallery isn't in the owner's plan: the plan that has it and the way there. Before the
+ * gallery was opened it says what the gallery is; after (`lapsed`: the plan ended, or changed to one
+ * without it) that guests can't use it until then, and that nothing in it is lost.
+ */
+function PlanCard({
+  plan,
+  lapsed = false,
+  className,
+}: {
+  plan: PlanId;
+  lapsed?: boolean;
+  className?: string;
+}) {
+  const { t, fmt } = useUi();
+  const L = t.liveGallery;
+  const name = L.plans[plan];
+  return (
+    <Card
+      padding="lg"
+      className={cn('flex flex-col items-start gap-3 border-brand-line bg-brand-soft', className)}
+      data-testid="gallery-upgrade"
+    >
+      <span aria-hidden className="grid size-10 place-items-center rounded-full bg-surface text-brand-deep">
+        <Crown className="size-5" />
+      </span>
+      <h2 className="text-[18px] font-bold">{fmt(L.plan.title, { plan: name })}</h2>
+      <p className="max-w-[60ch] text-[14px] text-muted">{lapsed ? L.plan.lapsed : L.plan.body}</p>
+      {lapsed ? null : (
+        <ul className="grid gap-1.5 text-[13.5px]">
+          {L.start.points.map((p) => (
+            <li key={p} className="flex items-start gap-2">
+              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+              {p}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-1 flex flex-wrap gap-2">
+        <Hint text={L.hints.upgrade}>
+          <Button icon={<Sparkles />} asChild>
+            <Link href={`/app/billing?plan=${plan}`}>{fmt(L.plan.cta, { plan: name })}</Link>
+          </Button>
+        </Hint>
+        <Button variant="secondary" asChild>
+          <Link href="/app/billing">{L.plan.compare}</Link>
+        </Button>
+      </div>
+    </Card>
   );
 }
 
@@ -667,6 +785,9 @@ function SectionNav({
             aria-controls={`gallery-panel-${v}`}
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(v)}
+            // what rovingKeyDown moves between: without it the arrows find no tab, and Tab skips the
+            // other three (tabIndex -1)
+            data-roving-item=""
             data-section={v}
             className={cn(
               'group relative flex min-h-[92px] items-start gap-3 rounded-[16px] border p-3.5 text-start transition-[background-color,border-color,box-shadow] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-4',
@@ -703,27 +824,34 @@ function SectionNav({
   );
 }
 
-/** The one thing to do now: share the link (nothing yet), approve what waits, or the album that is ready. */
+/**
+ * The one thing to do now: share the link (nothing yet), approve what waits, or the album that is
+ * ready. While guests can't use the gallery (`shareable` false) it never sends the host to share it.
+ */
 function NextStep({
   pending,
   total,
   albumOpen,
+  shareable,
   onGo,
 }: {
   pending: number;
   total: number;
   albumOpen: boolean;
+  shareable: boolean;
   onGo(v: Section): void;
 }) {
   const { t, plural, number } = useUi();
   const N = t.liveGallery.next;
   const step: { text: string; cta: string; to: Section } | null = pending
     ? { text: plural(N.pending, pending, { n: number(pending) }), cta: N.pendingCta, to: 'photos' }
-    : !total
-      ? { text: N.share, cta: N.shareCta, to: 'share' }
-      : albumOpen
-        ? { text: N.album, cta: N.albumCta, to: 'extras' }
-        : null;
+    : !shareable
+      ? null
+      : !total
+        ? { text: N.share, cta: N.shareCta, to: 'share' }
+        : albumOpen
+          ? { text: N.album, cta: N.albumCta, to: 'extras' }
+          : null;
   if (!step) return null;
   return (
     <div

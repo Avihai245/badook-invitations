@@ -12,7 +12,9 @@ import { StarsDisplay } from './Stars';
 
 /**
  * One vendor as a card: its name (the way to the details), its category and quote, a way to compare
- * it, its rating, and a menu with the same moves a drag does (move to a status, close, delete).
+ * it, its rating, and a menu with the same moves a drag does (move to a status, close, delete). In a
+ * narrow column (the board's five on a 1280–1440px screen) the name has a row of its own under the grip
+ * and the menu, and the stars go under "compare": nothing sticks out of the card (council r60-n2).
  */
 export function VendorCard({
   vendor,
@@ -54,22 +56,22 @@ export function VendorCard({
       ref={liRef}
       style={style}
       className={cn(
-        'rounded-card border bg-surface shadow-sm',
+        '@container rounded-card border bg-surface shadow-sm',
         selected ? 'border-brand-line ring-1 ring-brand-line' : 'border-line',
         dragging && 'opacity-40',
         overlay && 'shadow-lg ring-1 ring-line-strong',
       )}
     >
-      <div className="flex items-start gap-0.5 ps-1 pe-1 pt-1">
+      <div className="flex items-start gap-0.5 ps-1 pe-1 pt-1 @max-[12.5rem]:flex-wrap">
         {handle}
         <button
           type="button"
           onClick={onOpen}
           disabled={overlay}
           aria-label={fmt(C.open, { name: vendor.name })}
-          className="min-h-11 min-w-0 flex-1 rounded-btn px-2 py-1.5 text-start hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus"
+          className="min-h-11 min-w-0 flex-1 rounded-btn px-2 py-1.5 text-start hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus @max-[12.5rem]:order-last @max-[12.5rem]:basis-full"
         >
-          <span className="line-clamp-2 block text-[14.5px] leading-snug font-semibold break-words text-ink">
+          <span className="line-clamp-2 text-[14.5px] leading-snug font-semibold break-words text-ink">
             {vendor.name}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">
@@ -85,7 +87,7 @@ export function VendorCard({
               <button
                 type="button"
                 aria-label={fmt(C.menu, { name: vendor.name })}
-                className="grid size-11 shrink-0 place-items-center rounded-btn text-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-focus lg:size-9"
+                className="grid size-11 shrink-0 place-items-center rounded-btn text-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-focus lg:size-9 @max-[12.5rem]:ms-auto"
               >
                 <MoreHorizontal aria-hidden className="size-[18px]" strokeWidth={1.75} />
               </button>
@@ -108,8 +110,8 @@ export function VendorCard({
           />
         )}
       </div>
-      <div className="flex items-center justify-between gap-2 ps-3 pe-2">
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 ps-3 pe-2">
+        <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-[13px] text-muted">
           <input
             type="checkbox"
             checked={selected}
@@ -120,7 +122,8 @@ export function VendorCard({
           />
           {C.compare}
         </label>
-        <StarsDisplay value={vendor.rating} />
+        {/* (a line of its own when the card is too narrow for both) */}
+        <StarsDisplay value={vendor.rating} className="min-h-7" />
       </div>
     </li>
   );

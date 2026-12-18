@@ -9,10 +9,19 @@ import { ConfirmDialog } from '@/features/support/tickets/admin/shared';
 import { LEGAL_REQUESTS, NOTE_REQUIRED_ACTIONS, type ReportAction } from '../config';
 import type { AdminReport } from '../types';
 import { Fact, Notices, Timeline, Typed, type NoticeState } from './parts';
-import { useLegalAction, type AdminStrings } from './shared';
+import { useFocusAfterDecision, useLegalAction, type AdminStrings } from './shared';
 
 const WITH_DIALOG: readonly ReportAction[] = ['hide', 'restore', 'remove', 'keep', 'dismiss', 'close'];
+
+/** The item's state in words — "Hidden (because of a report)"; a value without words as it is. */
+export function itemState(s: AdminStrings, status: string, reason: string | null): string {
+  const state = s.detail.itemStates[status] ?? status;
+  const why = reason ? (s.detail.itemReasons[reason] ?? reason) : '';
+  return why ? `${state} (${why})` : state;
+}
 const RESOLVED = ['actioned', 'dismissed', 'closed'];
+/** A decision's button that the decision takes away, and the one that takes its place. */
+const SWAP: Partial<Record<string, ReportAction>> = { hide: 'restore', restore: 'hide' };
 
 /**
  * One report: what was reported and by whom (contact details only for roles with users.pii — the database
@@ -26,6 +35,8 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
   const [noteError, setNoteError] = useState(false);
   const [confirm, setConfirm] = useState<ReportAction | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const decisions = useFocusAfterDecision(heading, (a) => SWAP[a] ?? null);
   const mayAct = can('support.reply');
   const resolved = RESOLVED.includes(r.status);
   const item = r.item;
@@ -157,9 +168,7 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
             <p className="mt-1 text-[14px]">
               {item.deleted
                 ? s.detail.itemDeleted
-                : fmt(s.detail.itemStatus, {
-                    status: `${item.status}${item.reason ? ` (${item.reason})` : ''}`,
-                  })}
+                : fmt(s.detail.itemStatus, { status: itemState(s, item.status, item.reason) })}
             </p>
           ) : (
             <p className="mt-1 text-[14px] text-muted">{s.detail.itemNone}</p>
@@ -211,7 +220,12 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
 
       <Card padding="md" asChild>
         <section aria-labelledby="report-actions">
-          <h3 id="report-actions" className="text-[14px] font-bold">
+          <h3
+            id="report-actions"
+            ref={heading}
+            tabIndex={-1}
+            className="text-[14px] font-bold outline-hidden"
+          >
             {s.actions.title}
           </h3>
           {mayAct ? (
@@ -232,7 +246,7 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
                   data-testid="report-note"
                 />
               </Field>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2" {...decisions}>
                 {actions.map((a) => (
                   <Button
                     key={a}
@@ -241,6 +255,7 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
                     }
                     size="sm"
                     onClick={() => choose(a)}
+                    data-action={a}
                     data-testid={`report-action-${a}`}
                   >
                     {s.actions[a]}

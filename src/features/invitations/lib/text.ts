@@ -15,6 +15,33 @@ export function visibleGlyphCount(text: string, locale?: string): number {
   return graphemes(text, locale).filter((g) => g.trim() !== '').length;
 }
 
+/**
+ * The most visible glyphs a host may give the cover's monogram, whatever the design suggests: a
+ * design's own number (`maxGlyphs`: initials "N&I", "DANA 30") is what it was drawn for, and a name
+ * with an age ("איתן חוגג 13") still fits — on two lines, smaller (monogramLines).
+ */
+export const MONOGRAM_MAX_GLYPHS = 12;
+
+/** The monogram's limit on a design. */
+export const monogramCap = (designMax: number) => Math.max(designMax, MONOGRAM_MAX_GLYPHS);
+
+/**
+ * A monogram's lines: up to `oneLine` visible glyphs, or no space, on one line; longer text on two,
+ * split at the space that keeps the longer line shortest ("איתן חוגג 13" → "איתן" / "חוגג 13").
+ */
+export function monogramLines(text: string, locale?: string, oneLine = 6): string[] {
+  const t = text.trim().replace(/\s+/g, ' ');
+  if (visibleGlyphCount(t, locale) <= oneLine || !t.includes(' ')) return [t];
+  let best: string[] = [t];
+  let longest = Infinity;
+  for (let i = t.indexOf(' '); i > 0; i = t.indexOf(' ', i + 1)) {
+    const lines = [t.slice(0, i), t.slice(i + 1)];
+    const length = Math.max(...lines.map((l) => graphemes(l, locale).length));
+    if (length < longest) [best, longest] = [lines, length];
+  }
+  return best;
+}
+
 /** Grapheme count of the longest word — what must fit on one line when a name wraps at spaces. */
 export function longestWordLength(text: string, locale?: string): number {
   return Math.max(1, ...text.split(/\s+/).map((w) => graphemes(w, locale).length));

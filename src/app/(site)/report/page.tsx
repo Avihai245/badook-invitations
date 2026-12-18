@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { legalContext } from '@/features/legal/context';
+import { notFoundMetadata } from '@/features/legal/render';
 import { legalStatus } from '@/features/legal/status';
 import { CollectionNotice } from '@/features/legal-requests/ui/CollectionNotice';
 import { ReportForm } from '@/features/legal-requests/ui/ReportForm.client';
@@ -19,7 +20,7 @@ async function localeOf(q: Awaited<Search>): Promise<UiLocale> {
 }
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
-  if (!legalStatus().active) return {};
+  if (!legalStatus().active) return notFoundMetadata();
   const t = dictFor(await localeOf(await searchParams)).legalRequests.report;
   // the link carries a gallery's secret: never indexed, never sent on as a referrer
   return {
