@@ -393,6 +393,11 @@ const FUNCTIONS = new Set([
   'whatsapp_notice_queue',
   'whatsapp_notice_result',
   'whatsapp_notice_claim',
+  // the WhatsApp count replies (20261218000700, 20261218000800)
+  'whatsapp_rsvp_count',
+  'whatsapp_count_asked',
+  'whatsapp_count_ask_claim',
+  'whatsapp_count_ask_result',
   'whatsapp_notice_requeue',
   'whatsapp_notice_status',
   'whatsapp_notice_pending',
