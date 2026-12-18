@@ -8,9 +8,18 @@ import { useEffect, useRef, useState } from 'react';
  * - the new screen starts at its top (the router keeps the window's scroll when the next screen's top
  *   is already on screen, or while a loading skeleton stands in) — not for a hash, nor for a change of
  *   the query alone (a tab, a dialog's ?param);
- * - a thin bar at the top of the window the moment an internal link is clicked, until the next screen
- *   is there, so a click always shows it was heard (a server-rendered screen can take a moment).
+ * - a thin bar at the top of the window the moment an internal link is clicked (or a screen calls
+ *   startNavProgress() before its own router.push), until the next screen is there, so a click always
+ *   shows it was heard (a server-rendered screen can take a moment).
  */
+
+const NAV_START = 'badook:nav-start';
+
+/** For a move that isn't a link (a button's router.push): the bar shows as it does for a link. */
+export function startNavProgress() {
+  window.dispatchEvent(new Event(NAV_START));
+}
+
 export function NavEffects() {
   const path = usePathname();
   const search = useSearchParams();
@@ -31,24 +40,34 @@ export function NavEffects() {
     if (timer.current) window.clearTimeout(timer.current);
   }, [path, search]);
 
-  // an internal link clicked (the plain way: no new tab, no download, no modifier key)
+  // an internal link clicked (the plain way: no new tab, no download, no modifier key). Heard on the
+  // way down (capture): Next's <Link> cancels the click's default before it bubbles up to the document,
+  // so a listener on the way up never saw a link's click. A link that does something else with its
+  // click (data-no-progress) is left out.
   useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = (e.target as Element | null)?.closest?.('a[href]');
-      if (!(a instanceof HTMLAnchorElement)) return;
-      if (a.target && a.target !== '_self') return;
-      if (a.hasAttribute('download')) return;
-      const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+    const start = () => {
       setBusy(true);
       if (timer.current) window.clearTimeout(timer.current);
       // never stuck: a navigation that went nowhere (an error page, a cancelled click)
       timer.current = window.setTimeout(() => setBusy(false), 12_000);
     };
-    document.addEventListener('click', onClick);
-    return () => document.removeEventListener('click', onClick);
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]');
+      if (!(a instanceof HTMLAnchorElement)) return;
+      if (a.target && a.target !== '_self') return;
+      if (a.hasAttribute('download') || a.closest('[data-no-progress]')) return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      start();
+    };
+    document.addEventListener('click', onClick, true);
+    window.addEventListener(NAV_START, start);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener(NAV_START, start);
+    };
   }, []);
 
   return (

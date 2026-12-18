@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Eye, Play } from 'lucide-react';
+import { ExternalLink, Eye, LoaderCircle, Play } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button, Hint, PhoneFrame, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -60,6 +60,36 @@ function useA11yRoom(ref: RefObject<HTMLElement | null>): { left: number; right:
   return room;
 }
 
+/**
+ * Whether the preview frame's page has loaded. On a slow line the frame stays a blank white page for
+ * seconds after the editor is ready; until its page has loaded a small "loading" note sits over it. The
+ * frame is re-made when the device changes. A page that loaded before this effect ran (before
+ * hydration) counts as loaded; never stuck: after 20 seconds the note goes anyway.
+ */
+function useFrameLoaded(frame: RefObject<HTMLIFrameElement | null>, device: Device): boolean {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    setLoaded(false);
+    const f = frame.current;
+    if (!f) return;
+    const done = () => setLoaded(true);
+    let doc: Document | null = null;
+    try {
+      doc = f.contentDocument;
+    } catch {
+      doc = null;
+    }
+    if (doc && doc.readyState === 'complete' && doc.URL !== 'about:blank') done();
+    f.addEventListener('load', done);
+    const timer = window.setTimeout(done, 20_000);
+    return () => {
+      f.removeEventListener('load', done);
+      window.clearTimeout(timer);
+    };
+  }, [frame, device]);
+  return loaded;
+}
+
 /** The live preview (§9B.3-D canvas): dot grid, "live" chip, the phone (or a desktop browser) iframe. */
 export function Canvas({
   device,
@@ -85,6 +115,7 @@ export function Canvas({
   // canvas's padding narrows the box the frame is fitted and centred in
   const a11yRoom = useA11yRoom(box);
   const src = `/app/preview-frame/${template.id}`;
+  const loaded = useFrameLoaded(frame, device);
   return (
     <div
       ref={box}
@@ -132,6 +163,16 @@ export function Canvas({
             style={{ width: DESKTOP.width, height: DESKTOP.height }}
           />
         </div>
+      )}
+      {!loaded && (
+        <span
+          role="status"
+          data-testid="preview-loading"
+          className="pointer-events-none absolute start-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-muted shadow-sm rtl:translate-x-1/2"
+        >
+          <LoaderCircle aria-hidden size={16} className="animate-spin motion-reduce:animate-none" />
+          {c.loading}
+        </span>
       )}
       <div className="flex gap-2">
         <Hint text={c.replayHint}>

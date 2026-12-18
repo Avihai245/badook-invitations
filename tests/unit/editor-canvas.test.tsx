@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HintProvider } from '@/components/app/Hint';
@@ -128,5 +128,19 @@ describe('the computer preview and the floating accessibility button', () => {
     layout({ left: 0, top: 56, right: 760, bottom: 900 }, null);
     const { root } = canvasOn('desktop');
     expect(root.style.paddingLeft).toBe('0px');
+  });
+});
+
+describe('the preview frame while its page loads (council m100-d1)', () => {
+  it('a "loading" note sits over the frame until its page has loaded, then goes', () => {
+    layout({ left: 0, top: 56, right: 760, bottom: 900 }, null);
+    const { root } = canvasOn('mobile');
+    const note = () => root.querySelector('[data-testid="preview-loading"]');
+    expect(note()?.textContent).toContain('טוענים את התצוגה המקדימה');
+    expect(note()?.getAttribute('role')).toBe('status');
+    act(() => {
+      root.querySelector('iframe')!.dispatchEvent(new Event('load'));
+    });
+    expect(note()).toBeNull();
   });
 });

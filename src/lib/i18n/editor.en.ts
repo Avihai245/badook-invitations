@@ -458,6 +458,7 @@ export const editorEn: EditorDict = {
     openTabHint:
       'The saved draft full screen in a new tab — to check it as a guest would, without the editor around it.',
     frameTitle: 'Invitation preview',
+    loading: 'Loading the preview…',
   },
   assist: {
     bar: 'Write what to change on the invitation…',
