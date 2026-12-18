@@ -55,6 +55,12 @@ export function AttendanceCell({ guest, onOpen }: { guest: GuestRecord; onOpen: 
         ) : null}
         <PencilLine aria-hidden className="size-3.5 opacity-50 group-hover:opacity-100" />
       </button>
+      {r?.attending && r.children > 0 ? (
+        // what the guest wrote: how many of them are adults and how many children
+        <span className="px-1 text-[12px] text-muted" data-guest-split={guest.id}>
+          <ComingSplit adults={r.adults} kids={r.children} />
+        </span>
+      ) : null}
       {extra ? (
         <button
           type="button"
@@ -67,6 +73,17 @@ export function AttendanceCell({ guest, onOpen }: { guest: GuestRecord; onOpen: 
         </button>
       ) : null}
     </span>
+  );
+}
+
+/** "2 מבוגרים · 2 ילדים": a reply's people as the guest wrote them. */
+export function ComingSplit({ adults, kids }: { adults: number; kids: number }) {
+  const { t, plural, number } = useUi();
+  return (
+    <>
+      {plural(t.common.adults, adults, { n: number(adults) })} ·{' '}
+      {plural(t.common.children, kids, { n: number(kids) })}
+    </>
   );
 }
 
