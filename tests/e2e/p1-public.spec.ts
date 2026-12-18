@@ -31,7 +31,9 @@ function collectErrors(page: Page): string[] {
   void stubExternalMedia(page);
   const errors: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    // the baby shower fixture's hero uploads are left out of the local bucket on purpose (the hero test
+    // below draws the art under them): their 404s (the video's still through the optimizer) aren't errors
+    if (m.type() === 'error' && !/hero-watercolor\./.test(m.location().url)) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   return errors;

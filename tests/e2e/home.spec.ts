@@ -208,11 +208,12 @@ test('on a phone: the menu closes on a tap outside it or a scroll; a feature pic
 
   // the features: the phone is stacked above the list, so a pick low in the list brings it into view
   const tab = page.getByRole('tab', { name: /שמרו את התאריך/ });
-  // down to it like a visitor, so the sections on the way are laid out at their real size
+  // down to it like a visitor, so the sections on the way are laid out at their real size: about 17,000px
+  // on a phone (the designs alone are some 9,000), so a step at once rather than toPass's growing waits
   await expect(async () => {
     await page.evaluate(() => window.scrollBy(0, 500));
     await expect(tab).toBeInViewport({ timeout: 100 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 30_000, intervals: [50] });
   const panel = page.locator('#hx-spot-panel');
   await expect(panel).not.toBeInViewport({ ratio: 0.9 });
   await tab.click();
