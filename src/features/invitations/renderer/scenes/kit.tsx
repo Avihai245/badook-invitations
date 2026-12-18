@@ -77,7 +77,12 @@ export function Piece({
   fit?: string;
   /** mirrored horizontally (the same corner art on the other side) */
   flip?: boolean;
-  /** a gentle loop in the hero (invitation.css `.scene [data-anim]`), off with reduced motion */
+  /**
+   * a gentle loop in the hero (invitation.css `.scene [data-anim]`), off with reduced motion. A piece
+   * at the scene's edge whose loop turns or moves its box past that edge changes the scene's overflow,
+   * which the browser counts as a layout shift of every piece (CLS): loop a `<g data-anim>` inside
+   * the drawing instead (grand-prix's flags)
+   */
   anim?: SceneAnim;
   children: ReactNode;
 }) {
