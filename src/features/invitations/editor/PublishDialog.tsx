@@ -61,7 +61,7 @@ export function PublishDialog({
   const shareAuto = useShareAuto();
   // the image WhatsApp will show with the link (the one the share screen shows)
   const shareImage = useShareImage(doc.defaultLocale);
-  const { t, locale: ui, plural, date } = useUi();
+  const { t, locale: ui, plural, date, number } = useUi();
   const { toast } = useToast();
   const e = t.editor;
   const p = e.publishDialog;
@@ -69,8 +69,10 @@ export function PublishDialog({
   const [slugState, setSlugState] = useState<SlugState>('current');
   const [phase, setPhase] = useState<'review' | 'publishing' | 'done'>('review');
   const [error, setError] = useState<string | null>(null);
-  // the plan doesn't include this: a premium design, or turning off the credit
-  const [premium, setPremium] = useState<'premium' | 'branding' | 'scene' | null>(null);
+  // the plan doesn't include this: a premium design, or turning off the credit — or, for an invitation
+  // in the archive, one more active invitation (publishing brings it back)
+  const [premium, setPremium] = useState<'premium' | 'branding' | 'scene' | 'limit' | null>(null);
+  const [limit, setLimit] = useState(1);
   // the address that would be set: a hyphen still at the end of what is being typed goes (the current
   // address stays as it is, whatever its form)
   const wanted = slug === meta.slug ? slug : slug.replace(/-+$/, '');
@@ -153,7 +155,7 @@ export function PublishDialog({
       return;
     }
     setPhase('review');
-    const failed = res.body as { code?: string; locales?: Locale[] } | null;
+    const failed = res.body as { code?: string; locales?: Locale[]; limit?: number } | null;
     if (failed?.code === 'slug_invalid') setSlugState('invalid');
     else if (res.status === 409) setSlugState('taken');
     else if (res.status === 422 && failed?.code === 'translations_unreviewed')
@@ -161,7 +163,10 @@ export function PublishDialog({
     else if (res.status === 422) setShowIssues(true);
     else if (res.status === 402 && failed?.code === 'languages')
       setError(fmt(p.languagesRefused, { languages: (failed.locales ?? []).map(nativeName).join(', ') }));
-    else if (res.status === 402)
+    else if (res.status === 402 && failed?.code === 'plan_limit') {
+      setLimit(Number(failed.limit) || 1);
+      setPremium('limit');
+    } else if (res.status === 402)
       setPremium(
         failed?.code === 'branding' ? 'branding' : failed?.code === 'premium_scene' ? 'scene' : 'premium',
       );
@@ -290,6 +295,16 @@ export function PublishDialog({
       }
     >
       <div className="flex flex-col gap-5">
+        {meta.status === 'archived' ? (
+          // not a first publish: it was taken offline, and this brings it back
+          <p
+            className="flex items-start gap-2 rounded-card bg-subtle px-3 py-2.5 text-[13px]"
+            data-testid="publish-archived"
+          >
+            <CircleAlert aria-hidden size={16} strokeWidth={1.75} className="mt-px shrink-0 text-muted" />
+            {p.fromArchive}
+          </p>
+        ) : null}
         <Field
           label={p.slug}
           help={
@@ -435,14 +450,18 @@ export function PublishDialog({
                 ? t.billing.upgrade.brandingTitle
                 : premium === 'scene'
                   ? t.billing.upgrade.sceneTitle
-                  : t.billing.upgrade.premiumTitle}
+                  : premium === 'limit'
+                    ? t.billing.upgrade.planLimitTitle
+                    : t.billing.upgrade.premiumTitle}
               :
             </span>
             {premium === 'branding'
               ? t.billing.upgrade.brandingBody
               : premium === 'scene'
                 ? t.billing.upgrade.sceneBody
-                : t.billing.upgrade.premiumBody}
+                : premium === 'limit'
+                  ? plural(t.billing.upgrade.planLimitBody, limit, { n: number(limit) })
+                  : t.billing.upgrade.premiumBody}
             <Link href="/app/billing" className="font-semibold text-brand-deep underline">
               {t.billing.upgrade.cta}
             </Link>

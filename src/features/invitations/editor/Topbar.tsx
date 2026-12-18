@@ -98,8 +98,9 @@ export function Topbar({
               t.eventTypes[doc.eventType]
             )}
           </h1>
-          <Badge variant={published ? 'live' : 'draft'}>
-            {published ? t.status.published : t.status.draft}
+          {/* an archived invitation says so (not "not published yet"): publishing brings it back */}
+          <Badge variant={published ? 'live' : meta.status === 'archived' ? 'neutral' : 'draft'}>
+            {t.status[meta.status]}
           </Badge>
           {published && meta.unpublishedChanges ? (
             <Badge variant="warning" className="max-md:hidden">

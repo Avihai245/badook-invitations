@@ -133,6 +133,8 @@ export type StageStatus =
   | { kind: 'inProgress' }
   | { kind: 'notStarted' }
   | { kind: 'draft' }
+  /** the invitation is in the archive (not "not published yet": publishing brings it back) */
+  | { kind: 'archived' }
   | { kind: 'toSend'; n: number }
   | { kind: 'startsIn'; n: number }
   | { kind: 'today' }
@@ -146,6 +148,7 @@ export function stageStatus(stage: StageKey, f: StageFacts): StageStatus {
       if (f.plan.week) return { kind: 'week', n: f.plan.week };
       return f.plan.open ? { kind: 'inProgress' } : { kind: 'done' };
     case 'invite':
+      if (f.status === 'archived') return { kind: 'archived' };
       if (f.status !== 'published') return { kind: 'draft' };
       if (!f.guests) return { kind: 'notStarted' };
       return f.sent < f.guests ? { kind: 'toSend', n: f.guests - f.sent } : { kind: 'done' };

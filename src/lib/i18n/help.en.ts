@@ -39,7 +39,7 @@ export const helpEn: typeof helpHe = {
       },
       duplicate: {
         label: 'Duplicate',
-        text: 'A copy of the invitation as a new draft, for another event in the same style.',
+        text: 'A copy of the invitation as a new draft, for another event in the same style. Its card says “Copy” until you give it an address of its own.',
       },
       archive: {
         label: 'Archive',
@@ -47,7 +47,7 @@ export const helpEn: typeof helpHe = {
       },
       archiveView: {
         label: 'The “Archive (number)” button',
-        text: 'At the top, next to “New invitation”: shows your archived invitations. “Back to invitations” returns to the usual list.',
+        text: 'At the top of the page, once something is archived: shows your archived invitations. “Back to invitations” returns to the usual list.',
       },
       followUp: {
         label: 'Create the full invitation',

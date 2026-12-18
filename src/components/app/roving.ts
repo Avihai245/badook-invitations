@@ -7,9 +7,13 @@ const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home',
  * Arrows follow the VISUAL order: the direction is read from the group's computed CSS `direction`
  * at key time, so ArrowLeft moves to the next item in RTL — correct for any `dir` ancestor, with no
  * context or hydration involved. Home/End jump, focus wraps, disabled items are skipped, and the
- * newly focused item is activated via `click()` (automatic activation).
+ * newly focused item is activated via `click()` (automatic activation) — or by `select`, for a group
+ * whose click does more than check its item (the start wizard's event types: a click goes on).
  */
-export function rovingKeyDown(event: KeyboardEvent<HTMLElement>): void {
+export function rovingKeyDown(
+  event: KeyboardEvent<HTMLElement>,
+  select: (item: HTMLElement) => void = (item) => item.click(),
+): void {
   if (!KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
   const group = event.currentTarget;
   const items = Array.from(group.querySelectorAll<HTMLElement>('[data-roving-item]')).filter(
@@ -31,5 +35,5 @@ export function rovingKeyDown(event: KeyboardEvent<HTMLElement>): void {
   const target = items[next];
   if (!target || target === items[current]) return;
   target.focus();
-  target.click();
+  select(target);
 }

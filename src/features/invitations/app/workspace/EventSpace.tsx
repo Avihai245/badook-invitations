@@ -132,6 +132,8 @@ function useStatusLabel() {
         return S.notStarted;
       case 'draft':
         return S.draft;
+      case 'archived':
+        return t.status.archived;
       case 'toSend':
         return plural(S.toSend, s.n, { n: number(s.n) });
       case 'startsIn':
@@ -155,7 +157,10 @@ function StatusPill({ status }: { status: StageStatus }) {
         'ms-auto inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold whitespace-nowrap tabular-nums',
         done
           ? 'bg-success-bg text-success'
-          : status.kind === 'startsIn' || status.kind === 'notStarted' || status.kind === 'inProgress'
+          : status.kind === 'startsIn' ||
+              status.kind === 'notStarted' ||
+              status.kind === 'inProgress' ||
+              status.kind === 'archived'
             ? 'bg-subtle text-muted'
             : status.kind === 'today'
               ? 'bg-brand-deep text-white dark:text-[#1c1917]'

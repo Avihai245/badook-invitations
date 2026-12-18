@@ -152,6 +152,7 @@ export const heMore = {
       body: 'מתי וכמה בערך — אפשר לשנות הכול אחר כך.',
       date: 'תאריך האירוע',
       dateRequired: 'בחרו תאריך',
+      datePast: 'התאריך הזה כבר עבר. בחרו את היום או תאריך מאוחר יותר.',
       guests: 'כמה אורחים בערך?',
       guestsHint: 'לא חייבים מדויק. התקציב מחושב לפיו עד שתהיה רשימה.',
       budget: 'תקציב משוער (₪)',
@@ -555,7 +556,11 @@ export const heMore = {
       unarchive: 'החזרה מהארכיון',
       followUp: 'יצירת ההזמנה המלאה',
     },
+    /** the card's ⋯ (a screen reader tells the cards' menus apart by the event's name) */
+    moreFor: 'אפשרויות נוספות: {name}',
     duplicated: 'נוצר עותק: {slug}',
+    /** on a copy's card (its address still ends in -copy), until it gets one of its own */
+    copy: 'עותק',
     archived: 'ההזמנה הועברה לארכיון',
     unarchived: 'ההזמנה חזרה מהארכיון',
     confirmArchive: {
@@ -567,6 +572,8 @@ export const heMore = {
     showArchived: { one: 'ארכיון (1)', other: 'ארכיון ({n})' },
     hideArchived: 'חזרה להזמנות',
     emptyTitle: 'עוד אין הזמנות',
+    /** the same, when every invitation is in the archive */
+    emptyTitleNoActive: 'אין הזמנות פעילות',
     emptyBody: 'בחרו עיצוב ותוך דקות תהיה לכם הזמנה מרגשת',
     emptyStart: 'אירוע חדש',
     emptyCta: 'בחירת עיצוב',
@@ -574,6 +581,8 @@ export const heMore = {
     greeting: 'שלום, {name}',
     greetingNoName: 'שלום!',
     summaryEmpty: 'בואו ניצור את ההזמנה הראשונה שלכם.',
+    /** every invitation is in the archive */
+    summaryNoActive: 'אין כרגע הזמנות פעילות.',
     active: { one: 'הזמנה פעילה אחת', other: '{n} הזמנות פעילות' },
     responsesTotal: { one: 'תשובה אחת', other: '{n} תשובות' },
     attendingTotal: { one: 'מגיע אחד', other: '{n} מגיעים' },
@@ -594,7 +603,7 @@ export const heMore = {
     enterHint: 'הכול על האירוע במקום אחד: המסלול, המוזמנים, אישורי ההגעה.',
     nextLabel: 'הצעד הבא',
     nothingNext: 'הכול מתקדם יפה',
-    pathProgress: '{done} מתוך {total} שלבים',
+    pathProgress: { one: '{done} מתוך שלב אחד', other: '{done} מתוך {total} שלבים' },
     newCard: { title: 'אירוע חדש', body: 'הזמנה, תכנון או סידור שולחנות — מה שצריך.' },
     archiveHint: 'הזמנות שהעברתם לארכיון: לא מופיעות ברשימה ולא נספרות בחבילה. מחזירים אחת מהתפריט ⋯ שלה.',
     hideArchivedHint: 'חזרה לרשימת ההזמנות הפעילות.',

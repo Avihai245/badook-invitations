@@ -1037,6 +1037,8 @@ export const editorEn: EditorDict = {
   publishDialog: {
     title: 'Publish the invitation',
     titleUpdate: 'Publish changes',
+    fromArchive:
+      'This invitation is archived. Publishing brings it back from the archive, and guests can open it again.',
     slug: 'Invitation address',
     slugHelp: 'English letters, numbers and hyphens',
     checking: 'Checking…',

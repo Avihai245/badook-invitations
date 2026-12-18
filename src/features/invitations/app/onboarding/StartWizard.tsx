@@ -2,12 +2,14 @@
 
 import { ArrowRight, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Button, Field, Input, cn } from '@/components/app';
+import { Button, Field, Input, cn, rovingKeyDown } from '@/components/app';
+import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { templateKeyFor } from '@/features/planning/templates';
 import { useUi } from '@/lib/i18n/client';
 import type { EventType, Locale } from '../../contracts/types';
+import { todayIn } from '../../contracts/validate';
 import { browserTimezone, DEFAULT_TIMEZONE } from '../../lib/timezones';
 import { TEMPLATES } from '../../templates/registry';
 import type { ToolKey } from '../../lib/tools';
@@ -17,7 +19,16 @@ import { ToolsPicker, saveEventTools } from '../tools/ToolsPicker';
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
 import { EVENT_ICONS } from '../event-icons';
 import { nameFields, type NameKey } from '../gallery/CreateWizard';
-import { parseWhole, planInit, saveAnswers, type StartAnswers } from './answers';
+import { stepFrom, stepHref, type Step } from './address';
+import {
+  clearDraft,
+  parseWhole,
+  planInit,
+  readDraft,
+  saveAnswers,
+  saveDraft,
+  type StartAnswers,
+} from './answers';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 
 /** The kinds of events a host starts from here (a save-the-date starts from the gallery). */
@@ -44,8 +55,6 @@ export function defaultTemplate(type: EventType, locale: Locale): { id: string; 
   return null;
 }
 
-type Step = 1 | 2 | 3;
-
 /**
  * "New event" (UX report §4.2): three full screens, under a minute — what kind of event; what the host
  * needs for it (lib/tools: a digital invitation, planning, seating, the event day — any mix, nothing more
@@ -53,6 +62,9 @@ type Step = 1 | 2 | 3;
  * With the invitation the host goes on to the gallery, filtered by the type, carrying the answers;
  * without it the event is created at once with a design for its type (kept for later) and lands on the
  * event's home (its tour opens). "Skip" goes straight to the gallery from any screen.
+ *
+ * Each screen is a step of the browser's history (`?step=`, ./address): Back and Forward move between
+ * them, and a screen opened afresh on a later step's address gets this tab's answers back (./answers).
  */
 export function StartWizard({
   agent = false,
@@ -62,7 +74,7 @@ export function StartWizard({
   const { t, locale, number, fmt } = useUi();
   const S = t.start;
   const router = useRouter();
-  const [step, setStep] = useState<Step>(1);
+  const asked = stepFrom(useSearchParams().get('step'));
   const [type, setType] = useState<EventType | null>(null);
   const [date, setDate] = useState('');
   const [guests, setGuests] = useState('');
@@ -72,22 +84,63 @@ export function StartWizard({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the package has no room for one more event (a 402 from the API): its limit and the way to the plans
+  const [upgrade, setUpgrade] = useState<UpgradeReason | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const formId = useId();
+  // the screen the address asks for, once its answers are there (a type; for the last, a tool)
+  const step: Step = !type ? 1 : asked === 3 && !tools.length ? 2 : asked;
   const moved = useRef(false);
   useEffect(() => {
     if (moved.current) heading.current?.focus();
     moved.current = true;
   }, [step]);
 
+  // The address asks for a screen the answers don't reach (Forward into a fresh page, a reload, Back
+  // from the gallery): this tab's answers come back; without them the address follows the screen shown.
+  useEffect(() => {
+    if (step === asked) return;
+    const kept = type ? null : readDraft();
+    if (kept) {
+      setType(kept.eventType);
+      setTools(kept.tools);
+      setNames(kept.names);
+      setDate(kept.date);
+      setGuests(kept.guests);
+      setBudget(kept.budget);
+      return;
+    }
+    window.history.replaceState(null, '', stepHref(window.location.href, step));
+  }, [asked, step, type]);
+  useEffect(() => {
+    if (type) saveDraft({ eventType: type, tools, names, date, guests, budget });
+  }, [type, tools, names, date, guests, budget]);
+
+  /** On to the next screen: a step of the browser's history (marked as the wizard's own). */
+  const forward = (to: Step) =>
+    window.history.pushState({ startStep: to }, '', stepHref(window.location.href, to));
+  /** "Back": the browser's own step back when this screen was one ahead of the one before; else in place. */
+  const back = () => {
+    if (window.history.state?.startStep === step) window.history.back();
+    else window.history.replaceState(null, '', stepHref(window.location.href, (step - 1) as Step));
+  };
+
   const fields = type ? nameFields(type, t.wizard.fields) : [];
   const guestsN = parseWhole(guests, 100_000);
   const budgetN = parseWhole(budget, 1_000_000_000);
-  const today = new Date().toISOString().slice(0, 10);
+  // the event's own zone (Hebrew: Israel's; else the browser's), as it is sent; today there is the earliest
+  const timezone = locale === 'he' ? DEFAULT_TIMEZONE : browserTimezone();
+  const today = todayIn(timezone, Date.now());
+  const datePast = !!date && date < today;
   const missingNames = fields.filter((f) => f.required && !names[f.key].trim()).map((f) => f.key);
   const planning = tools.includes('plan');
   const detailsValid =
-    !!date && guestsN !== undefined && (!planning || budgetN !== undefined) && !missingNames.length;
+    !!date &&
+    !datePast &&
+    guestsN !== undefined &&
+    (!planning || budgetN !== undefined) &&
+    !missingNames.length;
 
   const answers = (): StartAnswers => ({
     eventType: type!,
@@ -145,11 +198,18 @@ export function StartWizard({
           },
           date: a.date,
           startTime: '19:00',
-          timezone: locale === 'he' ? DEFAULT_TIMEZONE : browserTimezone(),
+          timezone,
         }),
       });
       if (res.status === 401) return router.push(`/login?next=${encodeURIComponent('/app/invitations/new')}`);
       const body = (await res.json().catch(() => null)) as { ok?: boolean; id?: string } | null;
+      // the package's events are all in use: say so, with the way to archive or upgrade (as the gallery does)
+      const limit = upgradeReason(res.status, body);
+      if (limit) {
+        setBusy(false);
+        setUpgrade(limit);
+        return;
+      }
       if (!res.ok || !body?.id) throw new Error(String(res.status));
       // the tools and the plan: a convenience — the event exists either way
       await saveEventTools(body.id, a.tools);
@@ -159,6 +219,8 @@ export function StartWizard({
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(planInit(a, templateKeyFor(a.eventType) ?? 'blank')),
         }).catch(() => null);
+      // made: Back from its home doesn't bring the answers back to make it twice
+      clearDraft();
       router.push(`/app/invitations/${body.id}?tour=1`);
     } catch {
       setBusy(false);
@@ -168,20 +230,29 @@ export function StartWizard({
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (step === 1 && type) return setStep(2);
+    if (step === 1 && type) return forward(2);
     if (step === 2) {
-      if (tools.length) setStep(3);
+      if (tools.length) forward(3);
       return;
     }
     if (step === 3) {
       setTried(true);
       if (detailsValid) void finish();
+      // the first field to fix gets the focus (its error is read with it)
+      else
+        window.setTimeout(
+          () => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+          0,
+        );
     }
   };
 
   return (
+    // full screen (data-fullscreen: the app's bars step aside; start-bg: its glow, site-app.css)
     <div className="start-bg min-h-dvh" data-testid="start-wizard" data-fullscreen="">
-      <div className="mx-auto flex min-h-dvh max-w-[920px] flex-col px-4 pt-5 pb-10 sm:px-8 sm:pt-8">
+      {/* the bottom keeps room for the help button in the corner (52px from 16px up; from 640px, 24px
+          up): the footer's main button would sit under it on a screen the questions don't fill */}
+      <div className="mx-auto flex min-h-dvh max-w-[920px] flex-col px-4 pt-5 pb-22 sm:px-8 sm:pt-8 sm:pb-24">
         <header className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] font-semibold text-muted">{fmt(S.progress, { n: number(step) })}</p>
@@ -214,15 +285,23 @@ export function StartWizard({
           </Link>
         </header>
 
-        <form id={formId} onSubmit={onSubmit} className="mt-8 flex flex-1 flex-col sm:mt-12" noValidate>
+        <form
+          ref={form}
+          id={formId}
+          onSubmit={onSubmit}
+          className="mt-8 flex flex-1 flex-col sm:mt-12"
+          noValidate
+        >
           {step === 1 ? (
             <Screen headingRef={heading} title={S.type.title} body={S.type.body}>
+              {/* one Tab stop; the arrows move the choice, a click (Enter, Space) takes it on to the next screen */}
               <div
                 role="radiogroup"
                 aria-label={S.type.title}
+                onKeyDown={(e) => rovingKeyDown(e, (item) => setType(item.dataset.type as EventType))}
                 className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
               >
-                {START_TYPES.map((k) => {
+                {START_TYPES.map((k, i) => {
                   const Icon = EVENT_ICONS[k];
                   const on = type === k;
                   return (
@@ -231,10 +310,12 @@ export function StartWizard({
                       type="button"
                       role="radio"
                       aria-checked={on}
+                      tabIndex={on || (!type && i === 0) ? 0 : -1}
                       data-type={k}
+                      data-roving-item=""
                       onClick={() => {
                         setType(k);
-                        setStep(2);
+                        forward(2);
                       }}
                       className={cn(
                         'group flex flex-col items-center gap-3 rounded-[22px] border-2 bg-surface px-3 py-6 text-center shadow-sm transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0',
@@ -316,7 +397,15 @@ export function StartWizard({
                 <Field
                   label={S.details.date}
                   required
-                  error={tried && !date ? S.details.dateRequired : undefined}
+                  error={
+                    !tried
+                      ? undefined
+                      : !date
+                        ? S.details.dateRequired
+                        : datePast
+                          ? S.details.datePast
+                          : undefined
+                  }
                 >
                   <Input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
                 </Field>
@@ -359,12 +448,7 @@ export function StartWizard({
 
           <footer className="mt-auto flex items-center justify-between gap-3 pt-8">
             {step > 1 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setStep((s) => (s - 1) as Step)}
-                disabled={busy}
-              >
+              <Button type="button" variant="ghost" onClick={back} disabled={busy}>
                 {S.back}
               </Button>
             ) : (
@@ -384,6 +468,7 @@ export function StartWizard({
           </footer>
         </form>
       </div>
+      {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}
     </div>
   );
 }

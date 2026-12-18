@@ -1031,6 +1031,8 @@ export const editorHe = {
   publishDialog: {
     title: 'פרסום ההזמנה',
     titleUpdate: 'פרסום השינויים',
+    /** the invitation is in the archive: publishing brings it back */
+    fromArchive: 'ההזמנה בארכיון. הפרסום יחזיר אותה מהארכיון, והאורחים יוכלו לפתוח אותה שוב.',
     slug: 'כתובת ההזמנה',
     slugHelp: 'אותיות באנגלית, מספרים ומקפים',
     checking: 'בודקים…',

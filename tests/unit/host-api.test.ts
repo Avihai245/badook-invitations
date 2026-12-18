@@ -586,6 +586,38 @@ describe('the plan’s limits', () => {
     expect((await setArchived(USER, ID, { archived: false }, followUp)).status).toBe(200);
   });
 
+  it('publishing an archived invitation brings it back: at the plan’s limit a 402, never a 500', async () => {
+    const archived = vi.fn(async () => invitation({ status: 'archived' }));
+    const refused = { status: 402, body: { ok: false, code: 'plan_limit', limit: 1 } };
+    // the check before: nothing changes (not even a new address)
+    const full = { ...deps({ get: archived }), entitlements: limits({ used: 1 }) };
+    expect(await publish(USER, ID, { slug: 'noa-and-itay-again' }, full)).toEqual(refused);
+    expect(full.db.setSlug).not.toHaveBeenCalled();
+    expect(full.db.publish).not.toHaveBeenCalled();
+    // room in the plan: it goes ahead
+    const room = { ...deps({ get: archived }), entitlements: limits({ used: 0 }) };
+    expect((await publish(USER, ID, {}, room)).status).toBe(200);
+    // the database's own count (the trigger on the status) refuses it: the same 402
+    const race = {
+      ...deps({
+        get: archived,
+        publish: vi.fn(async () => {
+          throw Object.assign(new Error('plan_limit'), { code: 'P0001' });
+        }),
+      }),
+      entitlements: limits({ used: 0 }),
+    };
+    expect(await publish(USER, ID, {}, race)).toEqual(refused);
+    // a save-the-date's full invitation is part of the same event (as restoring it)
+    const followUp = {
+      ...deps({
+        get: vi.fn(async () => invitation({ status: 'archived', sourceSlug: 'noa-save-the-date' })),
+      }),
+      entitlements: limits({ used: 1 }),
+    };
+    expect((await publish(USER, ID, {}, followUp)).status).toBe(200);
+  });
+
   it('two at the same moment: the database’s own check refuses the second with the same 402', async () => {
     const overLimit = () =>
       vi.fn(async () => {

@@ -453,12 +453,25 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
     const creditOff = draft.sections.some((s) => s.type === 'footer' && (!s.enabled || !s.data.showCredit));
     if (creditOff && !e.removeBranding) return fail(402, 'branding');
   }
+  // publishing an archived invitation brings it back from the archive: it counts again, as restoring
+  // does (and is refused the same way at the plan's limit — before its address changes)
+  if (inv.status === 'archived' && !inv.sourceSlug) {
+    const limited = await noRoom(deps);
+    if (limited) return limited;
+  }
   if (slug !== inv.slug) {
     const res = await deps.db.setSlug(id, userId, slug);
     if (!res) return fail(404, 'not_found');
     if (!res.ok) return fail(409, res.code === 'taken' ? 'slug_taken' : 'slug_invalid');
   }
-  const published = await deps.db.publish(id, userId);
+  let published: Awaited<ReturnType<HostDeps['db']['publish']>>;
+  try {
+    published = await deps.db.publish(id, userId);
+  } catch (err) {
+    // the database's own count (another event made active at the same moment, or a second full
+    // invitation of a save-the-date): the same 402, not a server error
+    return refusedOverLimit(err, deps);
+  }
   if (!published) return fail(404, 'not_found');
   deps.revalidate(published.slug);
   if (previousSlug && previousSlug !== published.slug) deps.revalidate(previousSlug);
