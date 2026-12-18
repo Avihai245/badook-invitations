@@ -229,7 +229,9 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     if (!known.attending) return;
     const pad = <T,>(list: T[], n: number): T[] =>
       list.length >= n ? list : [...list, ...Array.from({ length: n - list.length }, () => ({}) as T)];
-    setAdults((list) => pad(list, Math.max(1, known.adults)));
+    // a form that doesn't ask about children counts everyone as adults (the total is kept)
+    const adults = config.askChildren ? known.adults : known.adults + known.children;
+    setAdults((list) => pad(list, Math.max(1, adults)));
     if (config.askChildren) setChildren((list) => pad(list, Math.max(0, known.children)));
   }, [known, kept, config.askChildren]);
 

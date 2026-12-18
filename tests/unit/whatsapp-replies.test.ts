@@ -199,7 +199,7 @@ describe('handling a guest’s message', () => {
   it('a message delivered twice is handled once', async () => {
     const s = await setup({ recorded: { new: false } });
     await s.run([msg({ kind: 'button', payload: `rsvp:yes:${TOKEN}` })]);
-    expect(s.calls.map((c) => c.fn)).toEqual(['whatsapp_inbound_record', 'whatsapp_inbound_done']);
+    expect(s.calls.map((c) => c.fn)).toEqual(['whatsapp_inbound_record']);
     expect(s.sent).toHaveLength(0);
   });
 
@@ -239,6 +239,16 @@ describe('handling a guest’s message', () => {
       .map((c) => (c.args as { p_wa_id: string }).p_wa_id);
     expect(released).toEqual(['a']);
     spy.mockRestore();
+  });
+
+  it('a copy of one still being handled isn’t marked done: the delivery fails, Meta comes back', async () => {
+    const s = await setup({ recorded: { new: false, retry: true, busy: true } });
+    await expect(s.run([msg({ id: 'w9', kind: 'button', payload: `rsvp:yes:${TOKEN}` })])).rejects.toThrow(
+      /w9/,
+    );
+    expect(s.calls.some((c) => c.fn === 'whatsapp_inbound_done')).toBe(false);
+    expect(s.calls.some((c) => c.fn === 'whatsapp_inbound_release')).toBe(false);
+    expect(s.sent).toHaveLength(0);
   });
 
   it('an old tap delivered again after a newer answer is left be: no message, no note to the host', async () => {

@@ -423,8 +423,8 @@ describe('a guest’s message', () => {
   it('is handled again until marked done — but a copy that comes while it’s handled waits', async () => {
     const r = ['wamid.g1', '+972505555551', 'button', 'כן', 'rsvp:yes:tokenHardenDana001', null];
     expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: true });
-    // Meta sends it again while the first is still being handled: left alone
-    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false });
+    // Meta sends it again while the first is still being handled: left alone (busy: not marked done)
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false, busy: true });
     // the handling failed and let it go: the next delivery handles it
     await call('whatsapp_inbound_release', ['wamid.g1']);
     expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: true, retry: true });
@@ -434,7 +434,7 @@ describe('a guest’s message', () => {
     expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: true, retry: true });
     await call('whatsapp_inbound_done', ['wamid.g1']);
     await c.query(`update whatsapp_inbound set processing_at = now() - interval '3 minutes'`);
-    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false });
+    expect(await call('whatsapp_inbound_record', r)).toMatchObject({ new: false, busy: false });
   });
 
   it('one that keeps failing is let go after five tries (no reply repeated for days)', async () => {
@@ -499,6 +499,22 @@ describe('answers', () => {
     const row = (await c.query(`select attending from rsvp_responses where guest_id = $1`, [guest['יוסי']]))
       .rows;
     expect(row).toEqual([{ attending: false }]);
+    // a quick correction: "yes" then "no" a second later, the "yes" handled after the "no" — the
+    // "no" stands
+    const t = Date.now();
+    await call('whatsapp_rsvp_button', [guest['רותי'], 'no', 'he', new Date(t - 1000).toISOString()]);
+    expect(
+      await call('whatsapp_rsvp_button', [guest['רותי'], 'yes', 'he', new Date(t - 3000).toISOString()]),
+    ).toMatchObject({
+      stale: true,
+    });
+    // and the other order: "yes" handled first, the "no" a second later counts
+    await call('whatsapp_rsvp_button', [guest['דנה'], 'yes', 'he', new Date(t - 3000).toISOString()]);
+    expect(
+      await call('whatsapp_rsvp_button', [guest['דנה'], 'no', 'he', new Date(t - 1000).toISOString()]),
+    ).toMatchObject({
+      attending: false,
+    });
     // a tap newer than the answer counts
     expect(
       await call('whatsapp_rsvp_button', [

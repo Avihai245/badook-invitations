@@ -52,6 +52,8 @@ interface Recorded {
   invitationId?: string | null;
   guestId?: string | null;
   repliedToday?: boolean;
+  /** a copy of one still being handled */
+  busy?: boolean;
 }
 
 /** What the guest is told back, in their language (the invitation's when it isn't one of these). */
@@ -238,8 +240,12 @@ export async function handleInbound(
   const failed: string[] = [];
   for (const m of messages) {
     try {
-      await handleOne(m, deps);
-      await deps.rpc('whatsapp_inbound_done', { p_wa_id: m.id });
+      const r = await handleOne(m, deps);
+      if (r === 'handled') await deps.rpc('whatsapp_inbound_done', { p_wa_id: m.id });
+      // a copy of one still being handled: neither done nor let go — the delivery fails and Meta comes
+      // back (by then the first is done, or failed and let go)
+      else if (r === 'busy') failed.push(m.id);
+      continue;
     } catch (err) {
       failed.push(m.id);
       console.error('[whatsapp] a guest’s message failed to be handled', m.id, err);
@@ -250,7 +256,7 @@ export async function handleInbound(
   if (failed.length) throw new Error(`guests' messages not handled: ${failed.join(', ')}`);
 }
 
-async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<void> {
+async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<'handled' | 'seen' | 'busy'> {
   const tap = parseReplyPayload(m.payload);
   const rec = await deps.rpc<Recorded>('whatsapp_inbound_record', {
     p_wa_id: m.id,
@@ -260,19 +266,19 @@ async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<void> {
     p_payload: m.payload,
     p_context: m.context,
   });
-  // Meta delivered this one before, and it was handled then
-  if (!rec?.new) return;
+  // Meta delivered this one before: handled then, or being handled right now
+  if (!rec?.new) return rec?.busy ? 'busy' : 'seen';
   if (tap) {
     await answerTap(m, tap.answer, tap.token, deps);
-    return;
+    return 'handled';
   }
   if (isStopRequest(m.text)) {
     await deps.optOut(m.from);
     await deps.send(m.from, { text: REPLY_TEXT.he.stopped + '\n' + REPLY_TEXT.en.stopped });
-    return;
+    return 'handled';
   }
   // a guest wrote: one automatic answer a day, back to their invitation
-  if (m.kind !== 'text' || !rec.guestId || rec.repliedToday) return;
+  if (m.kind !== 'text' || !rec.guestId || rec.repliedToday) return 'handled';
   const g = await deps.rpc<{
     name: string;
     token: string;
@@ -281,7 +287,7 @@ async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<void> {
     document: unknown;
     published: boolean;
   } | null>('whatsapp_rsvp_guest_by_id', { p_guest_id: rec.guestId });
-  if (!g?.published || !g.document) return;
+  if (!g?.published || !g.document) return 'handled';
   const doc = migrateDocument(g.document);
   const locale = guestLocale(g.language, doc);
   const t = textOf(locale);
@@ -291,4 +297,5 @@ async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<void> {
   });
   if (sent.ok) await deps.rpc('whatsapp_inbound_replied', { p_wa_id: m.id });
   else console.error('[whatsapp] automatic answer not sent', m.id, sent.error);
+  return 'handled';
 }

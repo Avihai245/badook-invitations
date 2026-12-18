@@ -792,7 +792,9 @@ begin
       and (processing_at is null or processing_at < now() - interval '2 minutes')
     returning * into r;
     if not found or r.processed_at is not null then
-      return jsonb_build_object('new', false, 'retry', true);
+      -- busy: a copy of one still being handled (not done: the delivery fails, Meta comes back)
+      return jsonb_build_object('new', false, 'retry', true, 'busy', exists (
+        select 1 from public.whatsapp_inbound i where i.wa_message_id = p_wa_id and i.processed_at is null));
     end if;
     return jsonb_build_object('new', true, 'retry', true,
       'invitationId', r.invitation_id, 'guestId', r.guest_id,
@@ -905,6 +907,22 @@ drop trigger if exists rsvp_responses_clear_maybe on public.rsvp_responses;
 create trigger rsvp_responses_clear_maybe after insert or update of attending, guest_id on public.rsvp_responses
   for each row execute function public.rsvp_clear_maybe();
 
+-- When the guest's answer last changed, on the clock of the guest's own taps (Meta's time of the tap);
+-- a form or a host's edit: when it was made. A tap older than that is one Meta delivered late.
+alter table public.invitation_guests add column if not exists rsvp_answer_at timestamptz;
+create or replace function public.rsvp_answer_touch() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.guest_id is not null then
+    update public.invitation_guests set rsvp_answer_at = now() where id = new.guest_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists rsvp_responses_answer_touch on public.rsvp_responses;
+create trigger rsvp_responses_answer_touch
+  after insert or update of attending, adults_count, children_count, guest_id on public.rsvp_responses
+  for each row execute function public.rsvp_answer_touch();
+
 -- the button's answer, with how many of each the guest is counted as; a tap older than the guest's
 -- answer (Meta delivering again a tap that failed, after the guest answered otherwise) changes nothing
 drop function if exists public.whatsapp_rsvp_button(uuid, text, text);
@@ -927,7 +945,7 @@ begin
   end if;
   select * into r from public.rsvp_responses
     where guest_id = g.id order by updated_at desc, created_at desc limit 1 for update;
-  if r.id is not null and p_at is not null and r.updated_at > p_at then
+  if r.id is not null and p_at is not null and g.rsvp_answer_at is not null and g.rsvp_answer_at > p_at then
     return jsonb_build_object('ok', true, 'stale', true, 'answer', p_answer, 'attending', r.attending,
       'count', case when r.attending then r.adults_count + r.children_count end,
       'adults', case when r.attending then r.adults_count end,
@@ -981,7 +999,8 @@ begin
       g.id, 'guest'
     );
   end if;
-  update public.invitation_guests set rsvp_maybe_at = null where id = g.id and rsvp_maybe_at is not null;
+  update public.invitation_guests set rsvp_maybe_at = null, rsvp_answer_at = coalesce(p_at, now())
+  where id = g.id;
   return jsonb_build_object('ok', true, 'answer', p_answer, 'attending', p_answer = 'yes',
     'count', v_adults + v_children, 'adults', v_adults, 'children', v_children, 'replaced', r.id is not null);
 end $$;
@@ -1182,6 +1201,7 @@ begin
     'public.whatsapp_rsvp_button(uuid, text, text, timestamptz)',
     'public.whatsapp_inbound_release(text)',
     'public.whatsapp_stage_defer(uuid, timestamptz)',
+    'public.rsvp_answer_touch()',
     'public.guest_open(text, text)',
     'public.rsvp_clear_maybe()',
     'public.whatsapp_message_audience_ok(text, text)'
