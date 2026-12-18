@@ -126,7 +126,7 @@ export function noticeMessage(
   lang: TemplateLanguage,
 ): TemplateSend {
   const values = eventValues(doc, lang.locale);
-  const answers = m.template === 'reminder' ? rsvpButtons(m.slug, m.guestToken, false) : {};
+  const answers = m.template === 'reminder' ? rsvpButtons('reminder', m.slug, m.guestToken, false) : {};
   if (answers.quickReplies) values.link = invitationSuffix(m, doc);
   return {
     to: m.toPhone,

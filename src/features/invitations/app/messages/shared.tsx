@@ -65,8 +65,8 @@ export function MessagePreview({
   kind: MessageKind;
   /** the invitation's share picture and where it is changed (the invitation with the answer buttons) */
   picture?: { src: string; edit: string } | null;
-  /** the answer buttons are on (the templates that have them are the ones in use) */
-  buttons?: boolean;
+  /** the messages that go with the answer buttons (their templates are the ones in use) */
+  buttons?: boolean | readonly MessageKind[];
   values: Partial<Record<Locale, EventValues>>;
   languages: readonly Locale[];
   /** the guest the preview greets (a chosen guest, else a sample name) */
@@ -90,7 +90,8 @@ export function MessagePreview({
   );
   const { replies, ...plain } = rendered;
   // with the answer buttons the link is in the text: the three answers are the only buttons
-  const withButtons = buttons && !!replies;
+  const on = Array.isArray(buttons) ? buttons.includes(kind) : !!buttons;
+  const withButtons = on && !!replies;
   const shown = withButtons && kind === 'invitation' && picture ? picture : null;
   const message = withButtons ? { ...rendered, button: null, link: null, image: shown?.src ?? null } : plain;
   return (

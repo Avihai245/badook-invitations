@@ -62,7 +62,7 @@ export function ManualSend({
   hub: HubData;
   onSent: () => void;
 }) {
-  const { t, fmt, plural, number } = useUi();
+  const { t, fmt, plural, number, date: dateFmt } = useUi();
   const w = t.waMessages;
   const guests = data.guests;
   const [kind, setKind] = useState<MessageKind>('invitation');
@@ -70,10 +70,13 @@ export function ManualSend({
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [sending, setSending] = useState(false);
-  // now, or a date and time in the event's zone (default: tomorrow at 11:00)
+  // now, or a date and time in the event's zone (default: today, the next round half hour at least
+  // 30 minutes away — the day follows when that is past midnight)
   const [when, setWhen] = useState<'now' | 'later'>('now');
-  const [day, setDay] = useState(() => addDaysISO(zonedParts(Date.now(), hub.timeZone).date, 1));
-  const [hour, setHour] = useState('11:00');
+  const soon = zonedParts(Math.ceil((Date.now() + 30 * 60_000) / 1_800_000) * 1_800_000, hub.timeZone);
+  const [day, setDay] = useState(soon.date);
+  const [hour, setHour] = useState(soon.time);
+  const today = zonedParts(Date.now(), hub.timeZone).date;
   const [sends, setSends] = useState<ScheduledSend[]>(hub.scheduledSends);
   const later = when === 'later';
   const atMs = later ? zonedTimeToUtc(day, hour, hub.timeZone).getTime() : 0;
@@ -266,6 +269,24 @@ export function ManualSend({
                   />
                   <span className="text-[12px] text-muted">{fmt(w.manual.zone, { zone: hub.timeZone })}</span>
                 </div>
+                {!atPast ? (
+                  <p className="text-[13px] font-semibold" data-testid="manual-when-summary">
+                    {fmt(w.manual.whenSummary, {
+                      day:
+                        day === today
+                          ? w.manual.today
+                          : day === addDaysISO(today, 1)
+                            ? w.manual.tomorrow
+                            : dateFmt(new Date(atMs), {
+                                weekday: 'long',
+                                day: 'numeric',
+                                month: 'long',
+                                timeZone: hub.timeZone,
+                              }),
+                      time: hour,
+                    })}
+                  </p>
+                ) : null}
                 {atNight || atShabbat ? (
                   <p className="flex items-start gap-1.5 text-[12.5px] text-warning">
                     <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />

@@ -184,7 +184,7 @@ export default async function DevWhatsAppPage({ searchParams }: Props) {
         ]
       : [],
     maybe: active ? [guests[2]!.id] : [],
-    rsvpButtons: true,
+    rsvpButtons: ['invitation', 'reminder'],
     picture: null,
     scheduledSends: active
       ? [

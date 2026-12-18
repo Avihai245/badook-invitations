@@ -104,7 +104,7 @@ export function templateMessage(
     guestName: m.guestName ?? '',
     ...templateValues(doc, lang.locale),
     linkSuffix: query ? `${m.slug}?${query}` : m.slug,
-    ...rsvpButtons(m.slug, m.guestToken),
+    ...rsvpButtons('invitation', m.slug, m.guestToken),
     ref: m.id,
   };
 }
@@ -114,16 +114,31 @@ export function templateMessage(
  * and the invitation's picture at the top — the same picture a shared link shows.
  */
 export function rsvpButtons(
+  kind: 'invitation' | 'reminder',
   slug: string,
   token: string | null,
   picture = true,
 ): { quickReplies?: string[]; headerImage?: string } {
   const env = serverEnv();
-  if (!env.INVITES_WHATSAPP_RSVP_BUTTONS || !token) return {};
+  if (!token || !buttonKinds().includes(kind)) return {};
   return {
     quickReplies: replyPayloads(token),
     ...(picture ? { headerImage: `${env.INVITES_PUBLIC_BASE_URL}/i/${slug}/opengraph-image` } : {}),
   };
+}
+
+/**
+ * The messages that go with the answer buttons: INVITES_WHATSAPP_RSVP_BUTTONS on, and that message's
+ * template the one that has them (its name ends in _v2, docs/whatsapp-setup.md §19) — each switches
+ * once its own template is approved and named in its setting, not waiting for the other.
+ */
+export function buttonKinds(): ('invitation' | 'reminder')[] {
+  const env = serverEnv();
+  if (!env.INVITES_WHATSAPP_RSVP_BUTTONS) return [];
+  return [
+    ...(env.INVITES_WHATSAPP_TEMPLATE.endsWith('_v2') ? (['invitation'] as const) : []),
+    ...(env.INVITES_WHATSAPP_REMINDER_TEMPLATE.endsWith('_v2') ? (['reminder'] as const) : []),
+  ];
 }
 
 /** A try a day after Meta held the message back is pointless once the event has started. */

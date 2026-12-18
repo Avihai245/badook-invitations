@@ -32,7 +32,7 @@ import {
   type StageKind,
   type StageStatus,
 } from './schedule';
-import { configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import { buttonKinds, configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
 import { ogVersion } from '@/features/invitations/server/og-image';
 import { scheduledDb, type ScheduledSend } from './scheduled-db';
 import { alertStage } from './stage-alerts';
@@ -209,7 +209,7 @@ export interface HubData {
   /** guests who tapped "not sure yet" and haven't answered */
   maybe: string[];
   /** the invitation and the follow-up carry answer buttons (and the invitation its picture) */
-  rsvpButtons: boolean;
+  rsvpButtons: MessageKind[];
   /** sends set for later on the "send" tab (and the last week's that ran) */
   scheduledSends: ScheduledSend[];
   /** the picture at the top of the invitation (its share picture) and where the host changes it */
@@ -267,7 +267,7 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     history: state.history,
     replies: state.replies ?? [],
     maybe: state.maybe ?? [],
-    rsvpButtons: serverEnv().INVITES_WHATSAPP_RSVP_BUTTONS,
+    rsvpButtons: buttonKinds(),
     scheduledSends: await scheduledDb.list(id, userId).catch((err: unknown) => {
       console.error('[whatsapp] scheduled sends unavailable', err);
       return [];
