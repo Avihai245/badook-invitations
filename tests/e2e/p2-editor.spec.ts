@@ -403,7 +403,9 @@ test.describe('host editor on a phone', () => {
     await expect(iframe).toBeVisible();
     await form.getByText('כן, נגיע!').click();
     await expect(iframe).toBeVisible();
-    await expect(form).toContainText('פרטי המבוגרים');
+    // a new invitation asks no details per guest: one card, for the one answering
+    await expect(form).not.toContainText('פרטי המבוגרים');
+    await expect(form).not.toContainText('אורח/ת 1');
     await form
       .getByLabel(/שם (פרטי|מלא)/)
       .first()
@@ -414,15 +416,14 @@ test.describe('host editor on a phone', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'אישור הגעה' })).toBeVisible();
     await expect(iframe).toBeHidden();
 
-    // "details per guest" turned off: the one answering gives a name and a phone as plain fields — not
-    // under "the adults' details" and "guest 1", which read as if the setting were ignored
+    // "details per guest" turned on by the host: a card per adult, under "the adults' details"
     await page.getByRole('switch', { name: 'שם והעדפות לכל אורח' }).click();
     await tabs.getByRole('button', { name: 'תצוגה' }).click();
     await form.scrollIntoViewIfNeeded();
     await form.getByText('כן, נגיע!').click();
     await expect(form.getByLabel(/שם (פרטי|מלא)/).first()).toBeVisible();
-    await expect(form).not.toContainText('פרטי המבוגרים');
-    await expect(form).not.toContainText('אורח/ת 1');
+    await expect(form).toContainText('פרטי המבוגרים');
+    await expect(form).toContainText('אורח/ת 1');
     // no horizontal scroll at 390px
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

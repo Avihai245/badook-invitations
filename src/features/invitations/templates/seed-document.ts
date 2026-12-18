@@ -452,7 +452,8 @@ export function seedDocument(
           askEmail: true,
           nameFormat: 'split',
           askMessage: true,
-          perAttendeeDetails: true,
+          // off: one card for the one answering (name, phone, how many); the host turns on a card per guest
+          perAttendeeDetails: false,
           dietary: {
             enabled: d.rsvp.dietaryOptions.length > 0,
             options: d.rsvp.dietaryOptions,
