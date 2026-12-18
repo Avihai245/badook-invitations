@@ -116,8 +116,12 @@ export function renderMessage(
   locale: Locale,
   guest: string,
   v: EventValues,
-  /** the message goes with the answer buttons (its template is the one that has them) */
-  buttons = true,
+  /**
+   * the message goes with the answer buttons (its template is the one that has them: buttonKinds in
+   * sender.ts, hub.rsvpButtons on the screens). Always given: a preview that guessed showed words the
+   * guests never got.
+   */
+  buttons: boolean,
 ): RenderedMessage {
   // the invitation and the RSVP reminder before their templates with answer buttons are the ones
   // in use: the first templates' words, with the link button

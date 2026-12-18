@@ -486,6 +486,24 @@ const PreviewInput = z.strictObject({
 
 const SAMPLE_GUEST: Partial<Record<Locale, string>> = { he: 'דנה', ar: 'دانة', ru: 'Дана' };
 
+/**
+ * The message as the guests get it: in the template in use for its kind here — the invitation and
+ * the RSVP reminder with the answer buttons only once their _v2 templates are the ones set
+ * (hub.rsvpButtons), else the first templates' words and link button. With the buttons the link is
+ * in the text and the three answers are the only buttons.
+ */
+function asSent(
+  hub: Pick<HubData, 'rsvpButtons'>,
+  kind: MessageKind,
+  locale: Locale,
+  guest: string,
+  v: EventValues,
+) {
+  const on = hub.rsvpButtons.includes(kind);
+  const { replies, ...m } = renderMessage(kind, locale, guest, v, on);
+  return on && replies ? { ...m, button: null, link: null, replies } : m;
+}
+
 const previewMessageText = defineTool({
   name: 'preview_message_text',
   group: 'messages',
@@ -520,7 +538,7 @@ const previewMessageText = defineTool({
         card: { title: 'הקישור לגלריה: כך תיראה ההודעה', lines: [{ label: 'נוסח', value: body }] },
       };
     }
-    const m = renderMessage(input.kind, locale, guest, values);
+    const m = asSent(hub, input.kind, locale, guest, values);
     const approved =
       input.kind === 'album'
         ? hub.approved.includes('album') && hub.album
@@ -530,7 +548,14 @@ const previewMessageText = defineTool({
       data: { kind: input.kind, locale, languages, approved, ...m },
       card: {
         title: `${KIND_HE[input.kind]}: כך תיראה ההודעה`,
-        lines: [{ label: 'נוסח', value: m.body }, ...(m.button ? [{ label: 'כפתור', value: m.button }] : [])],
+        lines: [
+          { label: 'נוסח', value: m.body },
+          ...('replies' in m && m.replies
+            ? [{ label: 'כפתורי תשובה', value: m.replies.join(' · ') }]
+            : m.button
+              ? [{ label: 'כפתור', value: m.button }]
+              : []),
+        ],
       },
     };
   },
@@ -587,7 +612,7 @@ const sendInvitationsTool = defineTool({
     const locale = previewLocale(hub.values, undefined, page.locale);
     const values = locale ? hub.values[locale] : undefined;
     const text =
-      locale && values ? renderMessage('invitation', locale, plan.send[0]?.name ?? '', values).body : null;
+      locale && values ? asSent(hub, 'invitation', locale, plan.send[0]?.name ?? '', values).body : null;
     const skipped = skippedLine(plan);
     return {
       title: `שליחת ההזמנה ב־WhatsApp ל־${n} מוזמנים`,
@@ -703,7 +728,7 @@ const sendMessageTool = defineTool({
     const locale = previewLocale(hub.values, undefined, page.locale);
     const values = locale ? hub.values[locale] : undefined;
     const text =
-      locale && values ? renderMessage(input.kind, locale, plan.send[0]?.name ?? '', values).body : null;
+      locale && values ? asSent(hub, input.kind, locale, plan.send[0]?.name ?? '', values).body : null;
     const skipped = skippedLine(plan);
     return {
       title: `שליחת ${KIND_HE[input.kind]} ב־WhatsApp ל־${n} מוזמנים`,
@@ -899,7 +924,7 @@ function firstText(sc: SendContext, drafts: StageDraft[]): CardLine | null {
   const sample = sc.page.guests[0]?.name ?? SAMPLE_GUEST[locale] ?? 'Dana';
   return {
     label: `נוסח (${KIND_HE[first.message]})`,
-    value: excerpt(renderMessage(first.message, locale, sample, values).body),
+    value: excerpt(asSent(sc.hub, first.message, locale, sample, values).body),
   };
 }
 
@@ -1228,7 +1253,7 @@ const scheduleMessageTool = defineTool({
     const locale = previewLocale(hub.values, undefined, page.locale);
     const values = locale ? hub.values[locale] : undefined;
     const text =
-      locale && values ? renderMessage(input.kind, locale, plan.send[0]?.name ?? '', values).body : null;
+      locale && values ? asSent(hub, input.kind, locale, plan.send[0]?.name ?? '', values).body : null;
     const skipped = skippedLine(plan);
     return {
       title: `תזמון ${KIND_HE[input.kind]} ב־WhatsApp ל־${n} מוזמנים`,
@@ -1404,7 +1429,7 @@ function datedText(kind: SendKind, hub: HubData | null, name: string): string | 
   if (!locale || !v) return null;
   return kind === 'gallery_link'
     ? fillTemplate(GALLERY_TEMPLATE_TEXT[locale].body, [name, v.hosts])
-    : renderMessage('album', locale, name, v).body;
+    : asSent(hub, 'album', locale, name, v).body;
 }
 
 function datedTool(kind: SendKind, name: string) {

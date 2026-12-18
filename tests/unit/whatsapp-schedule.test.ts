@@ -397,31 +397,31 @@ describe('the messages', () => {
       for (const l of LOCALES) {
         const t = MESSAGE_TEXT[kind][l];
         expect(t.body.length).toBeGreaterThan(10);
-        const rendered = renderMessage(kind, l, 'דניאל', values).body;
+        const rendered = renderMessage(kind, l, 'דניאל', values, true).body;
         expect(rendered).not.toMatch(/\{\{\d\}\}/);
         expect(rendered).toContain('דניאל');
       }
   });
 
   it('fills the follow-up, the reminder and the thank-you like guests will see them', () => {
-    const followup = renderMessage('reminder', 'he', 'דניאל', values);
+    const followup = renderMessage('reminder', 'he', 'דניאל', values, true);
     expect(followup.body).toContain('עוד לא קיבלנו את תשובתכם לגבי ההגעה לחתונה של דנה & איתי');
     expect(followup.replies).toEqual(['כן, אגיע!', 'לצערי לא אוכל', 'עוד לא יודע/ת']);
     // the reminder before the event: a reminder of what the guest confirmed (Meta's Utility)
-    const reminder = renderMessage('event_reminder', 'he', 'דניאל', values);
+    const reminder = renderMessage('event_reminder', 'he', 'דניאל', values, true);
     expect(reminder.body).toContain('תזכורת: אישרתם הגעה לחתונה של דנה & איתי.');
     expect(reminder.body).toContain('מועד ומקום: יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
     expect(reminder.replies).toBeUndefined();
     expect(reminder.button).toBe('ניווט לאירוע');
     expect(reminder.link).toBe('way');
-    const thanks = renderMessage('thanks', 'he', 'דניאל', values);
+    const thanks = renderMessage('thanks', 'he', 'דניאל', values, true);
     expect(thanks.body).toContain('תודה שחגגתם איתנו בחתונה שלנו!');
     expect(thanks.button).toBeNull();
-    expect(renderMessage('album', 'he', 'דניאל', values).link).toBe('album');
+    expect(renderMessage('album', 'he', 'דניאל', values, true).link).toBe('album');
   });
 
   it('fills the update with the new details and leads to the guest’s own invitation', () => {
-    const update = renderMessage('event_update', 'he', 'דניאל', values);
+    const update = renderMessage('event_update', 'he', 'דניאל', values, true);
     expect(update.body).toContain('חל שינוי בפרטי ההזמנה לחתונה של דנה & איתי.');
     expect(update.body).toContain('📅 יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
     expect(update.button).toBe('לפרטים המעודכנים');

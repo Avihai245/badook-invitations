@@ -127,6 +127,8 @@ const VALUES = {
     date: 'יום חמישי, 17 ביוני 2027',
     when: 'יום חמישי · 19:30',
     phrase: 'בחתונה שלנו',
+    // as the hub gives it: the invitation's address after "/i/"
+    link: 'noa-itay',
   },
 };
 
@@ -385,6 +387,36 @@ describe('preview_message_text', () => {
     expect(data.approved).toBe(true);
     expect(data.body).toContain('שירה');
     expect(data.body).toContain('נועה ואיתי');
+  });
+
+  it('shows the words the guests get: the first template while it is the one set, the new one with its buttons after', async () => {
+    const { LEGACY_TEXT, TEMPLATE_TEXT } = await import('@/features/whatsapp/template-text');
+    const firstLine = (s: string) => s.split('\n')[0]!.replace('{{1}}', 'שירה');
+    const preview = async () => {
+      const out = await run('preview_message_text', {
+        invitationId: INV,
+        kind: 'invitation',
+        guestName: 'שירה',
+      });
+      expect(out.ok).toBe(true);
+      return out.ok ? (out.data as { body: string; button: string | null; replies?: string[] }) : null;
+    };
+
+    // the first template (badook_invitation): its words and its link button, no answer buttons
+    const first = await preview();
+    expect(first!.body.startsWith(firstLine(LEGACY_TEXT.invitation.he!.body))).toBe(true);
+    expect(first!.body).not.toContain('הנכם מוזמנים');
+    expect(first!.button).toBe(LEGACY_TEXT.invitation.he!.button);
+    expect(first!.replies).toBeUndefined();
+
+    // the template with the answer buttons set (badook_invitation_v2): its words, the guest's link in
+    // the text, the three answers and no link button
+    hub.loadHub.mockResolvedValue(hubData({ rsvpButtons: ['invitation'] }));
+    const v2 = await preview();
+    expect(v2!.body.startsWith(firstLine(TEMPLATE_TEXT.he.body))).toBe(true);
+    expect(v2!.body).toContain('https://rsvp.badooks.com/i/noa-itay');
+    expect(v2!.button).toBeNull();
+    expect(v2!.replies).toEqual(TEMPLATE_TEXT.he.replies);
   });
 
   it('previews the gallery link', async () => {

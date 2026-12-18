@@ -62,7 +62,8 @@ export function ownMessage(
 ): string | null {
   if (!(r.kind in OWN_LINK)) return null;
   const link = OWN_LINK[r.kind];
-  const body = renderMessage(r.kind, locale, (r.name ?? '').split(/\s+/)[0] ?? '', values).body;
+  // the host's own message, not a template: the current words (as before), whichever template is set
+  const body = renderMessage(r.kind, locale, (r.name ?? '').split(/\s+/)[0] ?? '', values, true).body;
   if (link === null) return body;
   if (!r.token) return null;
   const url =
