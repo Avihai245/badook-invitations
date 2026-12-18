@@ -36,6 +36,12 @@ frontend:
           if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_PLANNING:-}" ]; then
             echo "INVITES_PLANNING=true" >> .env.production
           fi
+          # The chat agent that acts for the host (INVITES_AGENT_EXEC, docs/chat-agent): on for admins
+          # (INVITES_ADMIN_EMAILS) on the production branch, whose database has its migration
+          # (20261218000300_agent_exec.sql). A value set in the console wins (off, admins, all).
+          if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_AGENT_EXEC:-}" ]; then
+            echo "INVITES_AGENT_EXEC=admins" >> .env.production
+          fi
           npm run build
         # Amplify refuses an SSR build output over 220 MB: take out what the deployed server never uses
         # (the CSS copied into the route handlers' manifests, sharp's musl build). See the script.
