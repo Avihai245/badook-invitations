@@ -124,6 +124,12 @@ export const waMessagesEn: WaMessagesDict = {
       other: '{n} guests you selected already answered — an RSVP reminder doesn’t fit them.',
     },
     done: { one: 'The message was sent to one guest.', other: 'The message was sent to {n} guests.' },
+    notSent: 'The message wasn’t sent.',
+    skippedLater: {
+      one: 'One guest no longer suits this message (they answered in the meantime, say) — it wasn’t sent to them and no credit was used.',
+      other:
+        '{n} guests no longer suit this message (they answered in the meantime, say) — it wasn’t sent to them and no credits were used.',
+    },
     step3: 'When to send?',
     when: { now: 'Now', later: 'On a date and time' },
     date: 'Date',

@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Clock, Coins, MessageCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Coins, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, Checkbox, Dialog, useToast } from '@/components/app';
@@ -128,7 +128,11 @@ export function SendDialog({
     }
     setPhase('done');
     const ok = Math.max(0, Math.min(done, queued) - failed);
-    toast({ title: plural(m.manual.done, ok, { n: number(ok) }), variant: 'success' });
+    toast(
+      ok
+        ? { title: plural(m.manual.done, ok, { n: number(ok) }), variant: 'success' }
+        : { title: m.manual.notSent, variant: 'danger' },
+    );
     onDone();
   };
 
@@ -177,12 +181,26 @@ export function SendDialog({
     >
       {phase === 'done' ? (
         <div className="flex flex-col items-center gap-3 py-4 text-center" data-testid="send-done">
-          <CheckCircle2 aria-hidden className="size-12 text-success" />
+          {progress.done - progress.failed > 0 ? (
+            <CheckCircle2 aria-hidden className="size-12 text-success" />
+          ) : (
+            <AlertTriangle aria-hidden className="size-12 text-warning" />
+          )}
           <p className="text-[15px] font-semibold">
-            {plural(m.manual.done, progress.done - progress.failed, {
-              n: number(progress.done - progress.failed),
-            })}
+            {progress.done - progress.failed > 0
+              ? plural(m.manual.done, progress.done - progress.failed, {
+                  n: number(progress.done - progress.failed),
+                })
+              : m.manual.notSent}
           </p>
+          {/* taken out when they went: no longer suited (they answered in the meantime…) — not charged */}
+          {progress.total - progress.done - progress.waiting > 0 ? (
+            <p className="text-[13px] text-muted" data-testid="send-skipped">
+              {plural(m.manual.skippedLater, progress.total - progress.done - progress.waiting, {
+                n: number(progress.total - progress.done - progress.waiting),
+              })}
+            </p>
+          ) : null}
           {progress.failed ? (
             <p className="text-[13px] text-danger">
               {plural(w.failed, progress.failed, { n: number(progress.failed) })}

@@ -194,7 +194,9 @@ export const hubDb = {
       p_template: template,
       // checked again right before it goes out, as a stage's: "you haven't answered" never reaches
       // who answered meanwhile, "you confirmed" only who did
-      p_audience: template === 'reminder' ? 'unanswered' : template === 'event_reminder' ? 'attending' : null,
+      // by hand: a reminder to whoever hasn't answered (also a guest the invitation never reached),
+      // the reminder before the event to who's coming — both checked again when it goes
+      p_audience: template === 'reminder' ? 'no_answer' : template === 'event_reminder' ? 'attending' : null,
       p_stage_id: null,
     }),
 };

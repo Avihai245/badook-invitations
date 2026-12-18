@@ -566,6 +566,23 @@ describe('a manual send set for later', () => {
   });
 });
 
+describe('a reminder sent by hand', () => {
+  it('goes to whoever hasn’t answered — also a guest the invitation never reached', async () => {
+    const match = async (name: string, audience: string) =>
+      (
+        await c.query(
+          `select public.whatsapp_audience_match(g, $2) as m from invitation_guests g where g.id = $1`,
+          [guest[name], audience],
+        )
+      ).rows[0].m as boolean;
+    // never sent the invitation, no answer: the sequence's follow-up skips them, a reminder by hand doesn't
+    expect(await match('דנה', 'unanswered')).toBe(false);
+    expect(await match('דנה', 'no_answer')).toBe(true);
+    await call('whatsapp_rsvp_button', [guest['דנה'], 'no', 'he']);
+    expect(await match('דנה', 'no_answer')).toBe(false);
+  });
+});
+
 describe('privileges', () => {
   it('nothing for anon or authenticated', async () => {
     for (const role of ['anon', 'authenticated']) {
