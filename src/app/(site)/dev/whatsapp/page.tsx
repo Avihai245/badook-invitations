@@ -3,13 +3,14 @@ import { AppToasts } from '../../AppProviders';
 import { MessagesScreen } from '@/features/invitations/app/messages/MessagesScreen';
 import type { GuestRecord, GuestsPageData } from '@/features/invitations/server/guests';
 import type { HubData } from '@/features/whatsapp/hub';
+import { isPlanId } from '@/features/billing/plans';
 import { assertDevRoutes } from '@/lib/dev-routes';
 
 export const metadata: Metadata = { title: 'WhatsApp messages' };
 // Rendered per request so the INVITES_DEV_ROUTES gate is read at runtime, never baked in at build.
 export const dynamic = 'force-dynamic';
 
-type Props = { searchParams: Promise<{ tab?: string; state?: string }> };
+type Props = { searchParams: Promise<{ tab?: string; state?: string; days?: string; plan?: string }> };
 
 const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 const iso = (days: number) => at(days).slice(0, 10);
@@ -43,11 +44,15 @@ const no = { ...yes, attending: false, adults: 0 };
 
 /**
  * Dev-only: the guests' WhatsApp section with made-up data — send now (?tab=manual) and smart
- * scheduling (?tab=smart; ?state=active shows a sequence already running) — for screenshots and QA.
+ * scheduling (?tab=smart; ?state=active shows a sequence already running; ?days=3 an event three days
+ * away, -1 one that passed; ?plan=free|pro|business the host's plan) — for screenshots and QA.
  */
 export default async function DevWhatsAppPage({ searchParams }: Props) {
   assertDevRoutes();
-  const { tab, state } = await searchParams;
+  const { tab, state, days: daysParam, plan: planParam } = await searchParams;
+  // how far the event is (a close one gets fewer messages) and the host's plan (the locked sequences)
+  const days = Number.isFinite(Number(daysParam)) && daysParam ? Math.trunc(Number(daysParam)) : 39;
+  const plan = isPlanId(planParam) ? planParam : 'pro';
   const guests = [
     guest(1, 'דניאל כהן', { sendStatus: 'read', response: yes }),
     guest(2, 'מיכל לוי', { sendStatus: 'delivered' }),
@@ -71,7 +76,7 @@ export default async function DevWhatsAppPage({ searchParams }: Props) {
     guests,
     replies: [],
     greeting: null,
-    plan: 'pro',
+    plan,
     maxGuests: 1000,
     credits: 42,
     unlimited: false,
@@ -222,12 +227,12 @@ export default async function DevWhatsAppPage({ searchParams }: Props) {
       },
     },
     timeZone: 'Asia/Jerusalem',
-    eventDate: iso(39),
+    eventDate: iso(days),
     startTime: '19:30',
     rsvpDeadline: null,
-    eventStart: Date.parse(`${iso(39)}T17:30:00Z`),
-    eventEnd: Date.parse(`${iso(39)}T22:00:00Z`),
-    plan: 'pro',
+    eventStart: Date.parse(`${iso(days)}T17:30:00Z`),
+    eventEnd: Date.parse(`${iso(days)}T22:00:00Z`),
+    plan,
     admin: false,
   };
   return (

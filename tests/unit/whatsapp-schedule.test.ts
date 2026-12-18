@@ -6,8 +6,12 @@ import {
   defaultStages,
   estimateStage,
   followupDates,
+  fullSequenceDays,
   presetAllowed,
+  presetFits,
   PRESET_STAGES,
+  PRESETS,
+  recommendedPreset,
   stageInstant,
   STAGE_MESSAGES,
   validateSchedule,
@@ -78,11 +82,66 @@ describe('the suggested dates', () => {
   });
 
   it('squeezes the follow-ups when the event is close, never closer than 3 days apart', () => {
-    const { stages, notes } = defaultStages('smart', ctx({ eventDate: '2026-10-20' }));
+    // late in the evening nothing goes today: the invitation tomorrow
+    const { stages, notes } = defaultStages('smart', ctx({ eventDate: '2026-10-20', now: '21:30' }));
     // invitation on the 11th, follow-ups until the 19th: room for two
     expect(notes).toEqual([{ code: 'tooClose', disabled: 1 }]);
     const on = stages.filter((s) => s.kind === 'followup' && s.enabled).map((s) => s.date);
     expect(on).toEqual(['2026-10-15', '2026-10-19']);
+  });
+
+  it('sends the invitation today when that lets one more message go out', () => {
+    // ten days away: from tomorrow two follow-ups fit, from today all three
+    const { stages, notes } = defaultStages('smart', ctx({ eventDate: '2026-10-20' }));
+    expect(notes).toEqual([{ code: 'inviteToday' }, { code: 'compressed' }]);
+    expect(stages.find((s) => s.key === 'invitation')).toMatchObject({ date: '2026-10-10', time: '10:30' });
+    const on = stages.filter((s) => s.kind === 'followup' && s.enabled).map((s) => s.date);
+    expect(on).toEqual(['2026-10-13', '2026-10-16', '2026-10-19']);
+    // four days away: no follow-up from tomorrow, one from today
+    const four = defaultStages('advanced', ctx({ eventDate: '2026-10-14' }));
+    expect(four.notes).toEqual([{ code: 'inviteToday' }, { code: 'tooClose', disabled: 1 }]);
+    expect(four.stages.filter((s) => s.enabled).map((s) => `${s.key} ${s.date}`)).toEqual([
+      'invitation 2026-10-10',
+      'followup1 2026-10-13',
+      'event_reminder 2026-10-14',
+    ]);
+  });
+
+  it('keeps the invitation for tomorrow when today gains nothing, the host chose a day, or it is Shabbat', () => {
+    // five days away: one follow-up either way
+    const five = defaultStages('advanced', ctx({ eventDate: '2026-10-15' }));
+    expect(five.notes).toEqual([{ code: 'tooClose', disabled: 1 }]);
+    expect(five.stages[0]).toMatchObject({ date: '2026-10-11', time: '11:00' });
+    // far away: as always
+    expect(defaultStages('smart', ctx()).stages[0]).toMatchObject({ date: '2026-10-11' });
+    // the host's own day stays
+    const own = defaultStages('smart', ctx({ eventDate: '2026-10-20', inviteDate: '2026-10-12' }));
+    expect(own.stages[0]).toMatchObject({ date: '2026-10-12' });
+    expect(own.notes).not.toContainEqual({ code: 'inviteToday' });
+    // the 10th of October 2026 is a Saturday: in Israel nothing is suggested for Saturday morning
+    const shabbat = defaultStages('smart', ctx({ eventDate: '2026-10-20', shabbat: true }));
+    expect(shabbat.stages[0]!.date).not.toBe('2026-10-10');
+    expect(shabbat.notes).not.toContainEqual({ code: 'inviteToday' });
+  });
+
+  it('days away from the event the invitation goes today: every day of notice counts', () => {
+    for (const eventDate of ['2026-10-11', '2026-10-12', '2026-10-13']) {
+      const { stages, notes } = defaultStages('basic', ctx({ eventDate }));
+      expect(stages[0], eventDate).toMatchObject({ date: '2026-10-10', time: '10:30', enabled: true });
+      // tomorrow's event had it today already (no note: nothing moved)
+      expect(notes, eventDate).toEqual(eventDate === '2026-10-11' ? [] : [{ code: 'inviteToday' }]);
+    }
+  });
+
+  it('an event today is reminded three hours before it starts, not right after the invitation', () => {
+    const { stages } = defaultStages('basic', ctx({ eventDate: '2026-10-10', now: '11:32' }));
+    expect(dates(stages)).toEqual({ invitation: '2026-10-10 12:30', event_reminder: '2026-10-10 16:30' });
+    // an event that starts sooner than that: as soon as possible
+    const soon = defaultStages('basic', ctx({ eventDate: '2026-10-10', now: '11:32', startTime: '14:00' }));
+    expect(dates(soon.stages)).toEqual({
+      invitation: '2026-10-10 12:30',
+      event_reminder: '2026-10-10 12:30',
+    });
   });
 
   it('turns follow-ups off when there is no room for them', () => {
@@ -153,6 +212,110 @@ describe('the suggested dates', () => {
       enabled: 3,
       compressed: false,
     });
+  });
+});
+
+describe('a sequence for this event (the choice of a sequence)', () => {
+  it('far from the event every sequence goes out whole', () => {
+    const fits = presetFits(ctx());
+    for (const p of PRESETS) {
+      expect(fits[p], p).toMatchObject({
+        total: PRESET_STAGES[p].length,
+        sending: PRESET_STAGES[p].length,
+        dropped: [],
+        fullFromDays: null,
+        sameAs: null,
+      });
+    }
+    expect(recommendedPreset(fits)).toBe('smart');
+  });
+
+  it('three days before: the invitation, the reminder and the thank-you, whatever the sequence', () => {
+    const fits = presetFits(ctx({ eventDate: '2026-10-13' }));
+    expect(Object.fromEntries(PRESETS.map((p) => [p, `${fits[p].sending}/${fits[p].total}`]))).toEqual({
+      basic: '2/2',
+      advanced: '2/4',
+      smart: '3/6',
+      premium: '3/8',
+    });
+    expect(fits.advanced.dropped).toEqual(['followup1', 'followup2']);
+    expect(fits.smart.stages.filter((s) => s.enabled).map((s) => s.key)).toEqual([
+      'invitation',
+      'event_reminder',
+      'thanks',
+    ]);
+    // a bigger sequence that sends nothing more says which smaller one does the same
+    expect(fits.basic.sameAs).toBeNull();
+    expect(fits.advanced.sameAs).toBe('basic');
+    expect(fits.smart.sameAs).toBeNull();
+    expect(fits.premium.sameAs).toBe('smart');
+    // Smart still adds the thank-you: recommended as always
+    expect(recommendedPreset(fits)).toBe('smart');
+  });
+
+  it('a week before: two follow-ups, so Advanced is whole and Smart misses its last call', () => {
+    const fits = presetFits(ctx({ eventDate: '2026-10-17' }));
+    expect(fits.advanced).toMatchObject({ sending: 4, dropped: [], fullFromDays: null });
+    expect(fits.smart).toMatchObject({ sending: 5, dropped: ['followup3'] });
+    expect(fits.premium.sending).toBe(6);
+  });
+
+  it('says from how many days ahead the whole sequence fits', () => {
+    const fits = presetFits(ctx({ eventDate: '2026-10-13' }));
+    expect(fits.basic.fullFromDays).toBeNull();
+    expect(fits.advanced.fullFromDays).toBe(7);
+    expect(fits.smart.fullFromDays).toBe(10);
+    expect(fits.premium.fullFromDays).toBeGreaterThan(10);
+    // and that is true: at that distance nothing is left off, a day closer something is
+    for (const p of ['advanced', 'smart', 'premium'] as const) {
+      const d = fits[p].fullFromDays!;
+      const at = (days: number) =>
+        defaultStages(p, ctx({ eventDate: addDaysISO('2026-10-10', days) })).stages.every((s) => s.enabled);
+      expect(at(d), `${p} at ${d}`).toBe(true);
+      expect(at(d - 1), `${p} at ${d - 1}`).toBe(false);
+    }
+    expect(fullSequenceDays('basic', ctx())).toBe(39);
+  });
+
+  it('the RSVP deadline keeps its distance when counting the days a whole sequence needs', () => {
+    // answers close a week before the event: the follow-ups must end before that
+    const fits = presetFits(ctx({ eventDate: '2026-10-22', rsvpDeadline: '2026-10-15' }));
+    expect(fits.smart.dropped.length).toBeGreaterThan(0);
+    expect(fits.smart.fullFromDays).toBeGreaterThanOrEqual(17);
+  });
+
+  it('after the event only the sequences with a thank-you have anything to send', () => {
+    const fits = presetFits(ctx({ eventDate: '2026-10-01' }));
+    expect(PRESETS.map((p) => fits[p].sending)).toEqual([0, 0, 1, 1]);
+    expect(fits.basic.sameAs).toBeNull();
+    expect(fits.premium.sameAs).toBe('smart');
+    expect(fits.smart.fullFromDays).toBeNull();
+    expect(recommendedPreset(fits)).toBe('smart');
+  });
+
+  it('every sequence for a close event can be turned on as suggested', () => {
+    for (let d = 0; d <= 16; d++)
+      for (const now of ['08:10', '11:32', '15:55', '20:40', '21:40'] as const)
+        for (const p of PRESETS) {
+          const eventDate = addDaysISO('2026-10-12', d);
+          const c = ctx({ today: '2026-10-12', now, eventDate, shabbat: true });
+          const { stages } = defaultStages(p, c);
+          const start = stageInstant({ date: eventDate, time: c.startTime }, 'Asia/Jerusalem');
+          const errors = validateSchedule(p, stages, {
+            now: stageInstant({ date: c.today, time: now }, 'Asia/Jerusalem'),
+            timeZone: 'Asia/Jerusalem',
+            eventStart: start,
+            eventEnd: start + 5 * 3_600_000,
+            approved: ['invitation', 'reminder', 'event_reminder', 'thanks', 'album'],
+            album: false,
+            plan: 'business',
+            admin: false,
+            published: true,
+            configured: true,
+            checkins: false,
+          }).filter((i) => i.level === 'error' && i.code !== 'none');
+          expect(errors, `${p} ${d} days away at ${now}`).toEqual([]);
+        }
   });
 });
 
