@@ -346,7 +346,9 @@ export function GuestsScreen({
   const detailOf = (x: GuestRecord): { text: string; title?: string; tone: 'danger' | 'muted' } | null => {
     if (x.sendStatus === 'failed' && !wasSent(x))
       return { text: g.failure[sendFailure(x.sendError)], title: x.sendError ?? undefined, tone: 'danger' };
-    if (x.sendStatus === 'queued' && x.retryAt) return { text: g.reach.retry, tone: 'muted' };
+    if (x.sendStatus === 'queued' && x.retryAt)
+      // a message WhatsApp held back (131049) waits about a day (whatsapp_hardening); other retries, minutes
+      return { text: x.sendError?.startsWith('131049') ? g.reach.heldRetry : g.reach.retry, tone: 'muted' };
     const reach = whatsappReach(x);
     if (reach === 'landline' || reach === 'optedOut') return { text: g.reach[reach], tone: 'muted' };
     return null;

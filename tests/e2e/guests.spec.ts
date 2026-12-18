@@ -527,7 +527,8 @@ test.describe('guest list', () => {
     expect(message).toMatchObject({
       template: 'badook_invitation',
       language: 'he',
-      params: ['דנה לוי', 'נועה & איתי', 'לחתונה', 'יום חמישי, 17 ביוני 2027'],
+      // when and where in one line (sender.ts whenLine): the date, the time and the venue
+      params: ['דנה לוי', 'נועה & איתי', 'לחתונה', 'יום חמישי, 17 ביוני 2027 · 19:30 · אחוזת הגפן'],
       button: `${slug}?g=${dana.token}`,
     });
     expect(await sentTo(`9725${suffix}999999`)).toEqual([]);
@@ -579,7 +580,8 @@ test.describe('guest list', () => {
     await expect(dialog.getByText(/^3 הודעות × .*0\.16.* = .*0\.48/)).toBeVisible();
     await dialog.getByRole('button', { name: 'ביטול' }).click();
 
-    // Meta reports a failure later (refunded), and Dana writes "הסר": never sent to again
+    // Meta holds a message back later (131049): it waits for one more try about a day later
+    // (whatsapp_hardening), and Dana writes "הסר": never sent to again
     const [second] = await sentTo(`9725077700${suffix}2`);
     const later = await webhook(request, {
       statuses: [
@@ -601,13 +603,17 @@ test.describe('guest list', () => {
     expect(later.status()).toBe(200);
     await page.reload();
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-    await expect(row(page, 'יוסי כהן')).toContainText('וואטסאפ עיכב את ההודעה');
+    await expect(row(page, 'יוסי כהן')).toContainText('בתור לשליחה');
+    await expect(row(page, 'יוסי כהן')).toContainText(
+      'וואטסאפ עיכב את ההודעה — ננסה שוב אוטומטית בעוד כיממה',
+    );
     await expect(row(page, 'דנה לוי')).toContainText('ביקש/ה לא לקבל הודעות בוואטסאפ');
     expect((await listGuests(page, id)).find((g) => g.name === 'דנה לוי')!.optedOut).toBe(true);
     // the failed ones, together
     await chip(page, 'failed').click();
     await expect(row(page, 'לא בוואטסאפ')).toBeVisible();
-    await expect(row(page, 'יוסי כהן')).toBeVisible();
+    // the held one waits for its try tomorrow: queued, not failed
+    await expect(row(page, 'יוסי כהן')).toHaveCount(0);
     await expect(row(page, 'דנה לוי')).toHaveCount(0);
     await chip(page, 'all').click();
 

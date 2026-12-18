@@ -223,6 +223,7 @@ export const guestsEn: typeof guestsHe = {
     landline: 'Landline — no WhatsApp',
     optedOut: 'Asked not to get WhatsApp messages',
     retry: 'Trying again in a few minutes',
+    heldRetry: 'WhatsApp held the message back — we’ll try again automatically in about a day',
   },
   failure: {
     timeout: "WhatsApp didn't confirm it — you can send it again",

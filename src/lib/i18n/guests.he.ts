@@ -222,6 +222,8 @@ export const guestsHe = {
     landline: 'מספר קווי — אין וואטסאפ',
     optedOut: 'ביקש/ה לא לקבל הודעות בוואטסאפ',
     retry: 'ניסיון נוסף בעוד כמה דקות',
+    /** Meta held the message back (131049): the server tries once more about a day later */
+    heldRetry: 'וואטסאפ עיכב את ההודעה — ננסה שוב אוטומטית בעוד כיממה',
   },
   failure: {
     timeout: 'לא התקבל אישור מוואטסאפ — אפשר לשלוח שוב',

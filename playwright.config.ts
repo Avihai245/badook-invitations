@@ -55,7 +55,7 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: `npx tsx tests/support/reset-local-db.ts ${dbName} && node tests/support/rest-shim.mjs`,
+          command: `npx tsx tests/support/reset-local-db.ts ${dbName} --any-hour && node tests/support/rest-shim.mjs`,
           port: shimPort,
           reuseExistingServer: false,
           env: { DATABASE_URL: e2eDatabase, REST_SHIM_PORT: String(shimPort) },

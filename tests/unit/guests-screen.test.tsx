@@ -320,3 +320,24 @@ describe('an event in the archive', () => {
     expect(screen.queryByText(g.archived)).toBeNull();
   });
 });
+
+describe('the line under a queued guest', () => {
+  it('a message WhatsApp held back says it is tried again in about a day; a busy line, in minutes', () => {
+    const later = '2026-12-19T18:00:00Z';
+    show(
+      page([
+        guest('held', 'יוסי כהן', {
+          sendStatus: 'queued',
+          retryAt: later,
+          sendError: '131049 healthy ecosystem',
+        }),
+        guest('busy', 'עומס', { sendStatus: 'queued', retryAt: later, sendError: '130429 rate limit hit' }),
+      ]),
+    );
+    const detail = (name: string) =>
+      document.querySelector(`[data-guest-row="${name}"]:not([hidden])`)?.querySelector('[data-guest-detail]')
+        ?.textContent;
+    expect(detail('held')).toBe(g.reach.heldRetry);
+    expect(detail('busy')).toBe(g.reach.retry);
+  });
+});

@@ -338,6 +338,8 @@ test.describe('responses dashboard', () => {
     const planning = { sent: expect.any(Number), failed: expect.any(Number), skipped: expect.any(Number) };
     // …and the AI photos': the people's photos and the guests' pictures 30 days after the event
     const aiPhotos = { people: expect.any(Number), photos: expect.any(Number) };
+    // …and the agent chat's files and conversations past their keeping: the acting agent is off here
+    const agent = null;
     // …and the legal ones (reports and privacy requests past their keeping), only once version 2 is on
     const legal = process.env.PW_LEGAL_V2
       ? { reports: expect.any(Number), requests: expect.any(Number), hashes: expect.any(Number) }
@@ -358,6 +360,7 @@ test.describe('responses dashboard', () => {
       admin,
       support,
       planning,
+      agent,
       aiPhotos,
       legal,
       hostEvents: expect.any(Number),
@@ -379,6 +382,7 @@ test.describe('responses dashboard', () => {
       admin,
       support,
       planning,
+      agent,
       aiPhotos,
       legal,
       hostEvents: expect.any(Number),
