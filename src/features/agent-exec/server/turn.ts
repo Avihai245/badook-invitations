@@ -55,6 +55,23 @@ const STEP_RESERVE_MS = 9_000;
 
 export const riskRank = (r: Risk) => Number(r.slice(1));
 
+/**
+ * A tool's level for this call: its riskFor in the current state (a failure to read the state counts as
+ * R2: the host confirms), then R1 after other people's text in this turn becomes R2.
+ */
+export async function effectiveRisk(
+  tool: ToolDef,
+  ctx: ToolContext,
+  input: unknown,
+  tainted = false,
+): Promise<Risk> {
+  let risk: Risk = tool.risk;
+  if (tool.riskFor) {
+    risk = await tool.riskFor(ctx, input).catch((): Risk => (riskRank(tool.risk) >= 2 ? tool.risk : 'R2'));
+  }
+  return risk === 'R1' && tainted ? 'R2' : risk;
+}
+
 /** A stable hash of a tool's input (sorted keys), bound to the tool's name. */
 export function inputHash(tool: string, input: unknown): string {
   const stable = (v: unknown): unknown =>
@@ -266,8 +283,8 @@ async function handleCall(
   const { input, invitationId } = checked;
   emit({ type: 'tool', name: tool.name, label: tool.label });
 
-  // a write after reading other people's text waits for the host
-  const risk: Risk = tool.risk === 'R1' && isTainted ? 'R2' : tool.risk;
+  // the level in this state; a write after reading other people's text waits for the host
+  const risk = await effectiveRisk(tool, ctx, input, isTainted);
   if (ctx.actingAs && riskRank(risk) >= 2)
     return toolResult(
       toolUseId,

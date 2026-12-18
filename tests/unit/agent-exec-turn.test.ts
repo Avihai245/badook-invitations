@@ -120,6 +120,22 @@ function fixture() {
           : { title: `send to ${input.count}`, lines: [{ label: 'n', value: String(input.count) }] },
       run: rec('send_it'),
     }),
+    defineTool({
+      name: 'archive_it',
+      group: 'invitation',
+      label: 'ar',
+      description: 'd',
+      risk: 'R1',
+      event: true,
+      input: z.strictObject({ invitationId: z.uuid(), state: z.enum(['draft', 'published', 'broken']) }),
+      // the level by the state (here given in the input, as a tool would read it)
+      riskFor: async (_ctx, input) => {
+        if (input.state === 'broken') throw new Error('state unavailable');
+        return input.state === 'published' ? 'R2' : 'R1';
+      },
+      preview: async () => ({ title: 'archive the published page' }),
+      run: rec('archive_it'),
+    }),
   ];
   const store = memoryStore();
   const db = {
@@ -273,6 +289,24 @@ describe('agent turn', () => {
     });
     expect(JSON.stringify(model.seen[1]!.at(-1))).toContain('awaiting_confirmation');
     expect(f.store.dump().actions[0]).toMatchObject({ status: 'pending' });
+  });
+
+  it('a level set by the state: R1 runs, R2 proposes, an unreadable state asks the host', async () => {
+    const f = fixture();
+    const events = await turn(
+      f,
+      scripted(
+        toolUse(['t1', 'archive_it', { invitationId: MINE, state: 'draft' }]),
+        toolUse(['t2', 'archive_it', { invitationId: MINE, state: 'published' }]),
+        toolUse(['t3', 'archive_it', { invitationId: MINE, state: 'broken' }]),
+        say('ok'),
+      ),
+    );
+    expect(f.calls.map((c) => (c.input as { state: string }).state)).toEqual(['draft']);
+    expect(events.filter((e) => e.type === 'proposal')).toMatchObject([
+      { proposal: { tool: 'archive_it', risk: 'R2', card: { title: 'archive the published page' } } },
+      { proposal: { tool: 'archive_it', risk: 'R2' } },
+    ]);
   });
 
   it('a preview that refuses becomes an error the model reads, with no proposal', async () => {

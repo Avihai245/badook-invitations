@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
   answers: [] as unknown[],
   saves: [] as { version: number; plan: Record<string, unknown> }[],
   owner: '',
+  ai: null as null | { readWords: (input: unknown) => Promise<unknown>; arrange: () => Promise<unknown> },
 }));
 vi.mock('@/features/seating/server', () => ({
   seatingDeps: {
@@ -36,6 +37,9 @@ vi.mock('@/features/seating/server', () => ({
     },
     signedUpload: async () => ({ path: '', url: '', token: '' }),
     newId: () => '00000000-0000-4000-8000-000000000000',
+    get ai() {
+      return db.ai;
+    },
   },
 }));
 
@@ -159,16 +163,18 @@ beforeEach(() => {
   db.answers = [];
   db.saves = [];
   db.owner = USER;
+  db.ai = null;
 });
 
 // ─── the catalogue ───────────────────────────────────────────────────────────────────────────────
 
 describe('seating tools: definitions', () => {
-  it('has the four tools with their risk levels, all on an event', () => {
+  it('has the tools with their risk levels, all on an event', () => {
     expect(seatingTools.map((t) => [t.name, t.risk, !!t.hidden])).toEqual([
       ['get_seating', 'R0', false],
       ['edit_seating', 'R1', false],
       ['restore_seating', 'R1', true],
+      ['read_seating_wishes', 'R0', false],
       ['auto_seat', 'R2', false],
     ]);
     for (const t of seatingTools) {
@@ -325,6 +331,40 @@ describe('applyOps (pure, over plan.ts)', () => {
   });
 });
 
+describe('applyOps: the hall, wishes and settings', () => {
+  const state = () => ({ plan: basePlan(), units: UNITS });
+
+  it('a hall template adds its landmarks and tables for the people coming, after the tables there', () => {
+    const r = applyOps(state(), [{ op: 'hall_template', template: 'classic' }]);
+    expect(r.plan.layout.landmarks.length).toBeGreaterThan(0);
+    const added = r.plan.tables.slice(2);
+    expect(added.length).toBeGreaterThan(0);
+    expect(added[0]!.number).toBe(3);
+    // who sat stays
+    expect(r.plan.assignments[COHEN]).toEqual({ tableId: T1, source: 'host' });
+    // 14 people coming (4 + 1 + 3 + 6; the declined one isn't counted)
+    expect(r.done[0]).toMatchObject({ op: 'hall_template', template: 'classic', people: 14 });
+    const many = applyOps(state(), [{ op: 'hall_template', template: 'banquet', guests: 120 }]);
+    expect(many.plan.tables.length).toBeGreaterThan(added.length + 2);
+  });
+
+  it('wishes about zones and accessible tables go into the units settings; options into the layout', () => {
+    const r = applyOps(state(), [
+      { op: 'prefer_zone', guests: ['משפחת לוי'], zone: 'stage', near: false },
+      { op: 'prefer_zone', guests: [DANI], zone: 'exit', near: true },
+      { op: 'set_accessible', guests: ['משה לוי'], accessible: true },
+      { op: 'seating_options', categories: 'mix', minFill: 0.8 },
+    ]);
+    expect(r.plan.units[LEVI]).toMatchObject({ prefs: { stage: -1, dance: 0, exit: 0 }, accessible: true });
+    expect(r.plan.units[DANI]).toMatchObject({ prefs: { exit: 1 } });
+    expect(r.plan.layout.settings).toEqual({ categories: 'mix', minFill: 0.8, includePending: false });
+    const cleared = applyOps({ plan: r.plan, units: UNITS }, [
+      { op: 'prefer_zone', guests: [LEVI], zone: 'stage', near: null },
+    ]);
+    expect(cleared.plan.units[LEVI]!.prefs.stage).toBe(0);
+  });
+});
+
 describe('guest names', () => {
   const plan = basePlan();
   it('resolves ids, guest list names and people coming (ignoring niqqud and quotes)', () => {
@@ -435,6 +475,84 @@ describe('restore_seating', () => {
     expect(out).toMatchObject({ ok: true, changed: ['seating'] });
     expect(db.saves[0]!.version).toBe(12);
     expect(savedAssignments()).toEqual({ [COHEN]: T1 });
+  });
+
+  it("an undo carries the change's version and won't wipe out a later save", async () => {
+    const out = await run('edit_seating', {
+      invitationId: EVENT,
+      ops: [{ op: 'add_table', capacity: 12 }],
+    });
+    if (!out.ok) throw new Error('edit failed');
+    expect(out.undo!.input).toMatchObject({ version: 8 });
+    // the plan is still at the change's version: the undo saves
+    db.states = [raw(basePlan(), 8)];
+    db.saves = [];
+    expect(await run('restore_seating', out.undo!.input)).toMatchObject({ ok: true });
+    expect(db.saves).toHaveLength(1);
+    // the host saved again on the screen since: refused, nothing saved
+    db.states = [raw(basePlan(), 9)];
+    db.saves = [];
+    expect(await run('restore_seating', out.undo!.input)).toMatchObject({
+      ok: false,
+      error: 'changed_since',
+      details: { savedVersion: 8, currentVersion: 9 },
+    });
+    expect(db.saves).toHaveLength(0);
+  });
+});
+
+describe('read_seating_wishes', () => {
+  it('reads the words into rules with the real guests, and saves nothing', async () => {
+    const calls: unknown[] = [];
+    db.ai = {
+      readWords: async (input) => {
+        calls.push(input);
+        return {
+          status: 'ok',
+          json: {
+            rules: [{ kind: 'together', units: ['u1', 'u3'], hard: true }],
+            zones: [{ units: ['u4'], zone: 'stage', near: false }],
+            accessible: ['u2'],
+            unclear: ['the cousins'],
+          },
+        };
+      },
+      arrange: async () => ({ status: 'error', error: 'unused' }),
+    };
+    const out = await run('read_seating_wishes', {
+      invitationId: EVENT,
+      text: 'כהן עם לוי, הענקים רחוק מהבמה, דני בכיסא גלגלים',
+    });
+    expect(calls).toHaveLength(1);
+    expect(out).toMatchObject({
+      ok: true,
+      data: {
+        rules: [
+          {
+            kind: 'together',
+            hard: true,
+            guests: [
+              { id: COHEN, name: 'משפחת כהן' },
+              { id: LEVI, name: 'משפחת לוי' },
+            ],
+          },
+        ],
+        zones: [{ zone: 'stage', near: false, guests: [{ id: BIG, name: 'משפחת ענק' }] }],
+        accessible: [{ id: DANI, name: 'דני כהן' }],
+        unclear: ['the cousins'],
+      },
+    });
+    expect(db.saves).toHaveLength(0);
+  });
+
+  it('without the model it says so; without seating_auto it is off', async () => {
+    expect(await run('read_seating_wishes', { invitationId: EVENT, text: 'כהן עם לוי' })).toMatchObject({
+      ok: false,
+      error: 'ai_unavailable',
+    });
+    expect(
+      await run('read_seating_wishes', { invitationId: EVENT, text: 'כהן עם לוי' }, ctx(['seating'])),
+    ).toMatchObject({ ok: false, error: 'feature_off' });
   });
 });
 

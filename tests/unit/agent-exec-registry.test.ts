@@ -9,6 +9,29 @@ const { applyOps } = await import('@/features/agent-exec/tools/invitation');
 const { TEMPLATES } = await import('@/features/invitations/templates/registry');
 const { seedDocument } = await import('@/features/invitations/templates/seed-document');
 
+describe('set_archived: the level by the state', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const level = async (status: string | null, archived: boolean) => {
+    const t = allTools.find((x) => x.name === 'set_archived')!;
+    const ctx = {
+      userId: 'u',
+      email: null,
+      actingAs: false,
+      deps: { db: { get: async () => (status ? { id: ID, status } : null) } },
+      base: '',
+      invitationId: ID,
+      now: () => 0,
+      upload: async () => null,
+    } as unknown as Parameters<NonNullable<typeof t.riskFor>>[0];
+    return t.riskFor!(ctx, { invitationId: ID, archived });
+  };
+  it('archiving a published invitation takes its page down: the host confirms', async () => {
+    expect(await level('published', true)).toBe('R2');
+    expect(await level('draft', true)).toBe('R1');
+    expect(await level('archived', false)).toBe('R1');
+  });
+});
+
 describe('agent tool registry', () => {
   it('has unique names and the groups the plan asks for', () => {
     const names = allTools.map((t) => t.name);
@@ -28,6 +51,11 @@ describe('agent tool registry', () => {
       'get_seating',
       'edit_seating',
       'auto_seat',
+      'schedule_message',
+      'cancel_scheduled_message',
+      'read_seating_wishes',
+      'replace_gallery_link',
+      'delete_gallery',
       'get_plan',
       'get_gallery',
     ])
@@ -54,6 +82,8 @@ describe('agent tool registry', () => {
       const props = Object.keys((inputSchemaOf(t) as { properties?: object }).properties ?? {});
       if (t.event) expect(props, t.name).toContain('invitationId');
       if (t.risk === 'R2' || t.risk === 'R3') expect(t.preview, t.name).toBeTypeOf('function');
+      // a level set by the state can reach R2: it needs a card too
+      if (t.riskFor) expect(t.preview, t.name).toBeTypeOf('function');
     }
   });
 

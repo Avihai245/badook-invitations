@@ -706,6 +706,20 @@ describe('the sequence', () => {
     expect(out).toMatchObject({ ok: true, changed: ['messages'] });
   });
 
+  it('save: at once on a draft, confirmed on a paused or active sequence', async () => {
+    const t = tool('save_message_schedule');
+    const level = () => t.riskFor!(ctx, parse('save_message_schedule', { invitationId: INV }));
+    expect(await level()).toBe('R1');
+    hub.loadHub.mockResolvedValue(hubData({ schedule: null }));
+    expect(await level()).toBe('R1');
+    for (const status of ['paused', 'active'] as const) {
+      hub.loadHub.mockResolvedValue(
+        hubData({ schedule: { preset: 'basic', status, consentAt: '', activatedAt: '', updatedAt: '' } }),
+      );
+      expect(await level()).toBe('R3');
+    }
+  });
+
   it('save: refuses an active sequence (that goes through activate)', async () => {
     hub.loadHub.mockResolvedValue(
       hubData({

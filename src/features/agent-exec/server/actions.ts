@@ -1,7 +1,7 @@
 import type { Card, Proposal } from '../types';
 import type { ToolContext, ToolDef, ToolOutcome } from './registry';
 import type { ActionRecord, AgentStore } from './store';
-import { checkCall, inputHash, riskRank, safeRun } from './turn';
+import { checkCall, effectiveRisk, inputHash, riskRank, safeRun } from './turn';
 
 /**
  * The host's clicks on the chat's cards: confirm or cancel a proposal (R2/R3), undo a change.
@@ -130,8 +130,9 @@ export async function undoAction(actionId: string, deps: ActionDeps): Promise<Ac
   const checked = await checkCall(tool, rec.undo.input, ctx);
   if ('error' in checked) return fail(checked.error.error, checked.error.message);
 
-  // a significant undo (deleting what was added, say) is a proposal of its own
-  if (riskRank(tool.risk) >= 2) {
+  // a significant undo (deleting what was added, archiving a published page) is a proposal of its own
+  const risk = await effectiveRisk(tool, ctx, checked.input);
+  if (riskRank(risk) >= 2) {
     if (ctx.actingAs) return fail('staff_restricted');
     const card = tool.preview
       ? await tool.preview(ctx, checked.input).catch(() => ({ error: 'server_error' }))
@@ -145,7 +146,7 @@ export async function undoAction(actionId: string, deps: ActionDeps): Promise<Ac
       tool: tool.name,
       input: checked.input,
       inputHash: inputHash(tool.name, checked.input),
-      risk: tool.risk,
+      risk,
       toolUseId: null,
       status: 'pending',
       card,
@@ -155,7 +156,7 @@ export async function undoAction(actionId: string, deps: ActionDeps): Promise<Ac
     return {
       ok: true,
       status: 'proposed',
-      proposal: { actionId: proposal.id, risk: tool.risk, tool: tool.name, card, expiresAt },
+      proposal: { actionId: proposal.id, risk, tool: tool.name, card, expiresAt },
     };
   }
 

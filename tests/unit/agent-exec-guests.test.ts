@@ -13,8 +13,15 @@ const api = vi.hoisted(() => ({
   importGuests: vi.fn(),
 }));
 vi.mock('@/features/invitations/server/guests', () => api);
+const billing = vi.hoisted(() => ({ loadAccount: vi.fn() }));
+vi.mock('@/features/billing/server/account', () => billing);
 
-import { guestTools, planUploadImport, suggestMapping } from '@/features/agent-exec/tools/guests';
+import {
+  fitGuestLimit,
+  guestTools,
+  planUploadImport,
+  suggestMapping,
+} from '@/features/agent-exec/tools/guests';
 import type { ToolContext, ToolDef, UploadedTable } from '@/features/agent-exec/server/registry';
 import type { HostDeps } from '@/features/invitations/server/host-api';
 import type { GuestRecord } from '@/features/invitations/server/guests';
@@ -111,6 +118,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   uploads = {};
   api.listGuests.mockResolvedValue(ok({ guests: LIST }));
+  billing.loadAccount.mockResolvedValue({ effective: 'pro', limits: { guestsPerInvitation: 1000 } });
 });
 
 describe('guest tools: catalogue', () => {
@@ -546,6 +554,85 @@ describe('importing an attached file', () => {
       ok: false,
       error: 'guest_limit',
       details: { max: 100, plan: 'free' },
+    });
+  });
+});
+
+describe('the plan limit on an import', () => {
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      name: `אורח ${i}`,
+      phone: null,
+      email: null,
+      partySize: null,
+      group: null,
+      language: null,
+    }));
+  const plan = (r = rows(5)) => ({
+    rows: r,
+    duplicates: [],
+    skippedDuplicates: 0,
+    invalid: [],
+    warnings: [],
+    filteredOut: 0,
+    truncated: 0,
+  });
+
+  it('keeps the new rows that fit, in order, and counts the rest; updates never count', () => {
+    const fit = fitGuestLimit(plan(), LIST, 5);
+    expect(fit).toMatchObject({ room: 2, overLimit: 3 });
+    expect(fit.plan.rows.map((r) => r.name)).toEqual(['אורח 0', 'אורח 1']);
+    const withUpdate = plan([...rows(3), { ...rows(1)[0]!, name: 'רוני' }]);
+    expect(fitGuestLimit(withUpdate, LIST, 4).plan.rows.map((r) => r.name)).toEqual(['אורח 0', 'רוני']);
+    expect(fitGuestLimit(plan(), LIST, 1000)).toMatchObject({ overLimit: 0, room: 997 });
+    expect(fitGuestLimit(plan(), LIST, 2)).toMatchObject({ overLimit: 5, room: 0 });
+  });
+
+  it('a short list of new guests goes in at once; a long one, updates or the limit wait for the host', async () => {
+    const t = guestTools.find((x) => x.name === 'import_guests_from_upload')!;
+    const level = (input: Record<string, unknown>) =>
+      t.riskFor!(ctx, t.input.parse({ invitationId: INV, columns: { name: 'שם' }, ...input }));
+    uploads.s = { id: 's', name: 's.csv', headers: ['שם'], rows: [['חדש א'], ['חדש ב']] };
+    uploads.l = {
+      id: 'l',
+      name: 'l.csv',
+      headers: ['שם'],
+      rows: Array.from({ length: 21 }, (_, i) => [`ח ${i}`]),
+    };
+    uploads.d = { id: 'd', name: 'd.csv', headers: ['שם'], rows: [['רוני']] };
+    expect(await level({ uploadId: 's' })).toBe('R1');
+    expect(await level({ uploadId: 'l' })).toBe('R2');
+    expect(await level({ uploadId: 'd', skipDuplicates: false })).toBe('R2');
+    expect(await level({ uploadId: 'gone' })).toBe('R2');
+    billing.loadAccount.mockResolvedValue({ effective: 'free', limits: { guestsPerInvitation: 4 } });
+    expect(await level({ uploadId: 's' })).toBe('R2');
+  });
+
+  it('imports what fits, says how many wait for an upgrade, and refuses when nothing fits', async () => {
+    const big: UploadedTable = {
+      id: 'u9',
+      name: 'big.csv',
+      headers: ['שם'],
+      rows: Array.from({ length: 6 }, (_, i) => [`חדש ${i}`]),
+    };
+    uploads.u9 = big;
+    billing.loadAccount.mockResolvedValue({ effective: 'free', limits: { guestsPerInvitation: 5 } });
+    const input = { invitationId: INV, uploadId: 'u9', columns: { name: 'שם' } };
+    const card = await preview('import_guests_from_upload', input);
+    if ('error' in card) throw new Error(card.error);
+    expect(card.lines).toContainEqual({ label: 'יתווספו', value: '2' });
+    expect(card.lines?.find((l) => l.label === 'מעבר למגבלת החבילה')?.value).toContain('4');
+
+    api.importGuests.mockResolvedValue(ok({ added: 2, updated: 0, total: 5 }));
+    const out = await run('import_guests_from_upload', input);
+    expect((api.importGuests.mock.calls[0]![2] as { guests: unknown[] }).guests).toHaveLength(2);
+    expect(out).toMatchObject({ ok: true, data: { added: 2, overPlanLimit: 4, planLimit: { max: 5 } } });
+
+    billing.loadAccount.mockResolvedValue({ effective: 'free', limits: { guestsPerInvitation: 3 } });
+    expect(await run('import_guests_from_upload', input)).toMatchObject({
+      ok: false,
+      error: 'guest_limit',
+      details: { max: 3, plan: 'free', waiting: 6 },
     });
   });
 });

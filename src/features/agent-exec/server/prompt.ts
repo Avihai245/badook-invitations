@@ -50,7 +50,7 @@ export function modelTools(tools: readonly ToolDef[], schemaOf: (t: ToolDef) => 
     .filter((t) => !t.hidden)
     .map((t) => ({
       name: t.name,
-      description: `${t.description} [risk ${t.risk}${t.risk === 'R2' || t.risk === 'R3' ? ': proposes, the host confirms' : ''}]`,
+      description: `${t.description} [risk ${t.risk}${t.risk === 'R2' || t.risk === 'R3' ? ': proposes, the host confirms' : ''}${t.riskFor ? '; the server may set another level by the current state, and the result says whether it ran or awaits confirmation' : ''}]`,
       input_schema: schemaOf(t),
     }));
 }

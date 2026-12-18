@@ -929,10 +929,17 @@ const saveMessageSchedule = defineTool({
   group: 'messages',
   label: 'שומר את רצף ההודעות',
   description:
-    "Save the smart WhatsApp sequence (preset and its stages: date, time, message, audience, on/off) WITHOUT turning it on: nothing is sent until activate_message_schedule. Proposes a card the host confirms. When the sequence is already active, changes go through activate_message_schedule instead (they change what will be sent). Times are in the event's time zone.",
+    "Save the smart WhatsApp sequence (preset and its stages: date, time, message, audience, on/off) WITHOUT turning it on: nothing is sent until activate_message_schedule. A draft is saved at once; a paused sequence needs the host's confirmation on a card. When the sequence is already active, changes go through activate_message_schedule instead (they change what will be sent). Times are in the event's time zone.",
   input: SaveInput,
   risk: 'R2',
   event: true,
+  // a draft (or nothing yet, or a canceled one) sends nothing: saved at once. A paused sequence goes out
+  // as saved once it resumes, and an active one changes what is sent: the host confirms those.
+  riskFor: async (ctx, input) => {
+    const hub = await loadHub(input.invitationId, ctx.userId);
+    const status = hub?.schedule?.status;
+    return status === 'active' || status === 'paused' ? 'R3' : 'R1';
+  },
   async preview(ctx, input) {
     const sc = await scheduleContext(ctx, input.invitationId, input.preset);
     if ('error' in sc) return sc;

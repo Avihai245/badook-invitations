@@ -1,11 +1,13 @@
 import 'server-only';
 import { z } from 'zod';
 import type { Feature } from '@/features/flags/features';
-import { loadSeating, saveSeating } from '@/features/seating/api';
+import { loadSeating, readWords, saveSeating } from '@/features/seating/api';
 import { applySolution, seatableUnits, solverInput } from '@/features/seating/auto';
 import {
+  CATEGORY_MODES,
   LIMITS,
   PlanSchema,
+  PREF_ZONES,
   TABLE_SHAPES,
   type Plan,
   type SeatingState,
@@ -22,6 +24,7 @@ import {
   samePair,
   seatingStats,
   seatsOf,
+  setUnitSettings,
   unassign,
   unitsAt,
   unitsById,
@@ -30,6 +33,7 @@ import {
 } from '@/features/seating/plan';
 import { seatingDeps } from '@/features/seating/server';
 import { solve, type SolverResult } from '@/features/seating/solver';
+import { HALL_TEMPLATES, applyTemplate, tablesFor, templateTable } from '@/features/seating/templates';
 import { rulePairs } from '@/features/seating/words';
 import type { Card } from '../types';
 import {
@@ -152,11 +156,28 @@ async function loadChangeSave<R>(
   };
 }
 
-const restoreStep = (invitationId: string, plan: Plan, label = 'ביטול השינוי בסידור') => ({
+/**
+ * The undo of a change: the plan as it was, and the version the change saved — restore_seating refuses
+ * when the plan was saved again since (from the screen, or another change), so an undo never wipes out
+ * later work.
+ */
+const restoreStep = (invitationId: string, plan: Plan, version: number, label = 'ביטול השינוי בסידור') => ({
   tool: 'restore_seating',
-  input: { invitationId, plan },
+  input: { invitationId, plan, version },
   label,
 });
+
+const HALL_HE: Record<(typeof HALL_TEMPLATES)[number], string> = {
+  classic: 'קלאסי',
+  wide: 'אולם רחב',
+  garden: 'גן',
+  banquet: 'שולחנות ארוכים',
+};
+const ZONE_HE: Record<(typeof PREF_ZONES)[number], string> = {
+  stage: 'הבמה',
+  dance: 'רחבת הריקודים',
+  exit: 'היציאה',
+};
 
 const tableName = (t: SeatingTable) => (t.label ? `${t.number} (${t.label})` : String(t.number));
 
@@ -329,6 +350,63 @@ const EditOp = z.discriminatedUnion('op', [
       guests: GuestRefs.min(2).max(2).describe('The two guests whose together/apart rule is dropped'),
     })
     .describe('Drops the rule between two guests'),
+  z
+    .strictObject({
+      op: z.literal('hall_template'),
+      template: z
+        .enum(HALL_TEMPLATES)
+        .describe(
+          'classic (round tables around the dance floor), wide (a wide hall), garden (an outdoor event), banquet (long tables)',
+        ),
+      guests: z
+        .number()
+        .int()
+        .min(1)
+        .max(5000)
+        .optional()
+        .describe(
+          'How many people to set tables for (default: everyone coming, and those who have not replied)',
+        ),
+    })
+    .describe(
+      "A ready-made hall: the stage, the dance floor, the bar and the doors in place, and as many tables as the guests need, numbered after the ones there. Who is already seated stays. For a host without their venue's plan",
+    ),
+  z
+    .strictObject({
+      op: z.literal('prefer_zone'),
+      guests: GuestRefs,
+      zone: z.enum(PREF_ZONES).describe('stage, dance (the dance floor) or exit'),
+      near: z.boolean().nullable().describe('true: near it; false: far from it; null: no preference'),
+    })
+    .describe(
+      'A wish for the automatic seating: these guests near (or far from) the stage, the dance floor or the exit',
+    ),
+  z
+    .strictObject({
+      op: z.literal('set_accessible'),
+      guests: GuestRefs,
+      accessible: z.boolean().describe('true: needs an accessible table (wheelchair, walker); false: not'),
+    })
+    .describe('Marks guests who need an accessible table (the automatic seating places them at one)'),
+  z
+    .strictObject({
+      op: z.literal('seating_options'),
+      categories: z
+        .enum(CATEGORY_MODES)
+        .optional()
+        .describe("The guest list's groups: group (seat each group together), mix, ignore"),
+      minFill: z
+        .number()
+        .min(0)
+        .max(1)
+        .optional()
+        .describe('How full a used table should be at least (0 to 1; default 0.6)'),
+      includePending: z
+        .boolean()
+        .optional()
+        .describe('Also seat guests who have not replied (by their party size)'),
+    })
+    .describe("The automatic seating's settings"),
 ]);
 export type EditOp = z.infer<typeof EditOp>;
 
@@ -497,6 +575,60 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
         if (before !== plan.rules.length) lines.push(`הוסר הכלל בין ${names(ids)}`);
         break;
       }
+      case 'hall_template': {
+        const people =
+          op.guests ??
+          state.units
+            .filter((u) => u.status === 'confirmed' || u.status === 'pending')
+            .reduce((n, u) => n + u.seats, 0);
+        const count = tablesFor(op.template, people);
+        if (plan.tables.length + count > LIMITS.tables)
+          refuse('limit', `A plan holds at most ${LIMITS.tables} tables.`, { op: i });
+        const before = plan.tables.length;
+        plan = applyTemplate(plan, op.template, people);
+        const added = plan.tables.slice(before);
+        const t = templateTable(op.template);
+        done.push({
+          op: op.op,
+          template: op.template,
+          people,
+          tables: added.map((x) => x.number),
+          shape: t.shape,
+          capacity: t.capacity,
+        });
+        lines.push(
+          `תבנית אולם "${HALL_HE[op.template]}": ${added.length} שולחנות של ${t.capacity} ל־${people} איש`,
+        );
+        break;
+      }
+      case 'prefer_zone': {
+        const ids = resolveGuests(plan, state.units, op.guests);
+        const pref = op.near === null ? 0 : op.near ? 1 : -1;
+        for (const id of ids) plan = setUnitSettings(plan, id, { prefs: { [op.zone]: pref } as never });
+        done.push({ op: op.op, guests: ids.map(nameOf), zone: op.zone, near: op.near });
+        lines.push(
+          `${names(ids)}: ${op.near === null ? 'בלי העדפה לגבי' : op.near ? 'קרוב ל' : 'רחוק מ'}${ZONE_HE[op.zone]}`,
+        );
+        break;
+      }
+      case 'set_accessible': {
+        const ids = resolveGuests(plan, state.units, op.guests);
+        for (const id of ids) plan = setUnitSettings(plan, id, { accessible: op.accessible });
+        done.push({ op: op.op, guests: ids.map(nameOf), accessible: op.accessible });
+        lines.push(`${names(ids)}: ${op.accessible ? 'צריכים שולחן נגיש' : 'לא צריכים שולחן נגיש'}`);
+        break;
+      }
+      case 'seating_options': {
+        const patch = {
+          ...(op.categories ? { categories: op.categories } : {}),
+          ...(op.minFill !== undefined ? { minFill: op.minFill } : {}),
+          ...(op.includePending !== undefined ? { includePending: op.includePending } : {}),
+        };
+        plan = { ...plan, layout: { ...plan.layout, settings: { ...plan.layout.settings, ...patch } } };
+        done.push({ op: op.op, settings: plan.layout.settings });
+        lines.push('הגדרות ההושבה האוטומטית עודכנו');
+        break;
+      }
     }
   });
   return { plan, done, lines };
@@ -653,7 +785,7 @@ const editSeating = defineTool({
   group: 'seating',
   label: 'מעדכן את סידור השולחנות',
   description:
-    'Changes the seating plan with a list of ops, applied in order and saved once (all or nothing): add_table, remove_table, rename_table, set_capacity (one table or all), seat_guests, unseat_guests, move_guests (guests or a whole table), keep_together / keep_apart (rules for the automatic seating) and remove_rule. Guests are units (a whole family/party, never split) named by id or by name; a name that matches several guests returns the candidates — ask the host. Tables are named by id, number or name. A table never gets more people than seats. Undoable.',
+    'Changes the seating plan with a list of ops, applied in order and saved once (all or nothing): add_table, remove_table, rename_table, set_capacity (one table or all), seat_guests, unseat_guests, move_guests (guests or a whole table), keep_together / keep_apart (rules for the automatic seating), remove_rule, hall_template (a ready-made hall with its tables), prefer_zone (near or far from the stage, the dance floor, the exit), set_accessible and seating_options (the settings of the automatic seating). Guests are units (a whole family/party, never split) named by id or by name; a name that matches several guests returns the candidates — ask the host. Tables are named by id, number or name. A table never gets more people than seats. Undoable.',
   risk: 'R1',
   event: true,
   input: z.strictObject({
@@ -688,7 +820,7 @@ const editSeating = defineTool({
         items: res.result.lines.slice(0, 20),
         link: { href: seatingHref(input.invitationId), label: 'לסידור השולחנות' },
       },
-      undo: restoreStep(input.invitationId, res.before),
+      undo: restoreStep(input.invitationId, res.before, res.version),
       changed: ['seating'],
     };
   },
@@ -706,16 +838,27 @@ const restoreSeating = defineTool({
   input: z.strictObject({
     invitationId: InvitationIdSchema,
     plan: PlanSchema.describe('The whole plan to restore, as it was before the change'),
+    version: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe('The version the change saved; refused when the plan was saved again since'),
   }),
   run: async (ctx, input) => {
     const off = await featureOff(ctx, input.invitationId, ['seating']);
     if (off) return off;
     const target = input.plan as Plan;
-    const res = await loadChangeSave(ctx, input.invitationId, (state) => ({
+    const res = await loadChangeSave(ctx, input.invitationId, (state) => {
+      if (input.version !== undefined && state.version !== input.version)
+        refuse(
+          'changed_since',
+          'The seating plan was changed after this change (on the seating screen or by another change), so undoing it would wipe that out. Read it with get_seating and make the change back with edit_seating.',
+          { savedVersion: input.version, currentVersion: state.version },
+        );
       // guests removed from the list since then lose their seats and rules
-      plan: dropStale(target, unitsById(state.units)),
-      result: null,
-    }));
+      return { plan: dropStale(target, unitsById(state.units)), result: null };
+    });
     if (!res.ok) return res.outcome;
     return {
       ok: true,
@@ -724,8 +867,66 @@ const restoreSeating = defineTool({
         title: 'סידור השולחנות שוחזר',
         link: { href: seatingHref(input.invitationId), label: 'לסידור השולחנות' },
       },
-      undo: restoreStep(input.invitationId, res.before, 'החזרת השינוי'),
+      undo: restoreStep(input.invitationId, res.before, res.version, 'החזרת השינוי'),
       changed: ['seating'],
+    };
+  },
+});
+
+const readSeatingWishes = defineTool({
+  name: 'read_seating_wishes',
+  group: 'seating',
+  label: 'קורא את הבקשות להושבה',
+  description:
+    'Reads the host\'s seating wishes written in words ("the Cohens with the Levis, grandma near the exit in a wheelchair, the army friends far from the stage") into rules against the real guest list: together / apart (must or preferred), near or far from a zone, accessible tables, and what was unclear. Saves nothing: show the host what was understood, then apply it with edit_seating (keep_together, keep_apart, prefer_zone, set_accessible) using the ids it returns. Needs the automatic seating feature.',
+  risk: 'R0',
+  event: true,
+  input: z.strictObject({
+    invitationId: InvitationIdSchema,
+    text: z.string().trim().min(3).max(800).describe("The host's wishes, in their words"),
+  }),
+  run: async (ctx, input) => {
+    const off = await featureOff(ctx, input.invitationId, ['seating', 'seating_auto']);
+    if (off) return off;
+    const res = await readWords(
+      ctx.userId,
+      input.invitationId,
+      { text: input.text, locale: 'he' },
+      seatingDeps,
+    );
+    if (res.status !== 200 || res.body.ok === false) return fromApi(res, () => ({ data: null }));
+    const answer = res.body.answer as {
+      rules: { kind: 'together' | 'apart'; units: string[]; hard: boolean }[];
+      zones: { units: string[]; zone: string; near: boolean }[];
+      accessible: string[];
+      unclear: string[];
+    };
+    const loaded = await load(ctx, input.invitationId);
+    const byId = 'state' in loaded ? unitsById(loaded.state.units) : new Map<string, UnitInfo>();
+    const who = (ids: string[]) => ids.map((id) => ({ id, name: byId.get(id)?.name ?? id }));
+    const names = (ids: string[]) => ids.map((id) => byId.get(id)?.name ?? id).join(', ');
+    return {
+      ok: true,
+      data: {
+        rules: answer.rules.map((r) => ({ kind: r.kind, hard: r.hard, guests: who(r.units) })),
+        zones: answer.zones.map((z_) => ({ zone: z_.zone, near: z_.near, guests: who(z_.units) })),
+        accessible: who(answer.accessible),
+        unclear: answer.unclear,
+      },
+      card: {
+        title: 'כך הבנתי את הבקשות להושבה',
+        items: [
+          ...answer.rules.map(
+            (r) => `${names(r.units)}: ${r.kind === 'together' ? 'יחד' : 'בנפרד'}${r.hard ? '' : ' (רצוי)'}`,
+          ),
+          ...answer.zones.map(
+            (z_) =>
+              `${names(z_.units)}: ${z_.near ? 'קרוב ל' : 'רחוק מ'}${ZONE_HE[z_.zone as keyof typeof ZONE_HE] ?? z_.zone}`,
+          ),
+          ...(answer.accessible.length ? [`שולחן נגיש: ${names(answer.accessible)}`] : []),
+          ...answer.unclear.map((u) => `לא ברור: ${u}`),
+        ].slice(0, 30),
+      },
     };
   },
 });
@@ -834,10 +1035,16 @@ const autoSeatTool = defineTool({
         items: left.slice(0, 10).map((u) => `${u.name} (${u.seats})`),
         link: { href: seatingHref(input.invitationId), label: 'לסידור השולחנות' },
       },
-      undo: restoreStep(input.invitationId, res.before, 'ביטול ההושבה האוטומטית'),
+      undo: restoreStep(input.invitationId, res.before, res.version, 'ביטול ההושבה האוטומטית'),
       changed: ['seating'],
     };
   },
 });
 
-export const seatingTools: ToolDef[] = [getSeating, editSeating, restoreSeating, autoSeatTool];
+export const seatingTools: ToolDef[] = [
+  getSeating,
+  editSeating,
+  restoreSeating,
+  readSeatingWishes,
+  autoSeatTool,
+];

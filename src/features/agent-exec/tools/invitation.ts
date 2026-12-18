@@ -517,10 +517,29 @@ const setArchivedTool = defineTool({
   group: 'invitation',
   label: 'מעדכן ארכיון',
   description:
-    'Moves an event to the archive or back. An archived invitation stays as it is; nothing is deleted.',
+    'Moves an event to the archive or back. Nothing is deleted. Archiving a published invitation takes its page down for the guests (their links stop opening it), so then the host confirms on a card first.',
   risk: 'R1',
   event: true,
   input: z.strictObject({ invitationId: InvitationIdSchema, archived: z.boolean() }),
+  // archiving what guests can open is seen by them: the host confirms
+  riskFor: async (ctx, { invitationId, archived }) => {
+    if (!archived) return 'R1';
+    const inv = await ctx.deps.db.get(invitationId, ctx.userId);
+    return inv?.status === 'published' ? 'R2' : 'R1';
+  },
+  preview: async (ctx, { invitationId, archived }) => {
+    const inv = await ctx.deps.db.get(invitationId, ctx.userId);
+    if (!inv) return { error: 'not_found' };
+    return archived
+      ? {
+          title: 'העברת ההזמנה לארכיון',
+          lines: [
+            { label: 'מה קורה', value: 'העמוד של ההזמנה יורד: הקישורים שנשלחו לאורחים לא יפתחו אותו' },
+            { label: 'מה נשמר', value: 'ההזמנה, המוזמנים והתשובות נשארים; אפשר להחזיר מהארכיון' },
+          ],
+        }
+      : { title: 'החזרת ההזמנה מהארכיון' };
+  },
   run: async (ctx, { invitationId, archived }) => {
     const res = await setArchived(ctx.userId, invitationId, { archived }, ctx.deps);
     return fromApi(res, () => ({

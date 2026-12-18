@@ -14,6 +14,9 @@ const m = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   listItems: vi.fn(),
   moderateItems: vi.fn(),
+  rotateLink: vi.fn(),
+  deleteGallery: vi.fn(),
+  rotateAlbum: vi.fn(),
   getAlbum: vi.fn(),
   updateAlbum: vi.fn(),
   getEventFeatures: vi.fn(),
@@ -25,9 +28,15 @@ vi.mock('@/features/live-gallery/server/host-api', () => ({
   updateSettings: m.updateSettings,
   listItems: m.listItems,
   moderateItems: m.moderateItems,
+  rotateLink: m.rotateLink,
+  deleteGallery: m.deleteGallery,
 }));
 vi.mock('@/features/live-gallery/server/deps', () => ({ hostGalleryDeps: () => m.GALLERY_DEPS }));
-vi.mock('@/features/album/server/api', () => ({ getAlbum: m.getAlbum, updateAlbum: m.updateAlbum }));
+vi.mock('@/features/album/server/api', () => ({
+  getAlbum: m.getAlbum,
+  updateAlbum: m.updateAlbum,
+  rotateAlbum: m.rotateAlbum,
+}));
 vi.mock('@/features/album/server/deps', () => ({ albumDeps: () => m.ALBUM_DEPS }));
 vi.mock('@/features/flags/api', () => ({
   getEventFeatures: m.getEventFeatures,
@@ -142,9 +151,16 @@ const albumView = (over: Partial<NonNullable<HostAlbumView['album']>> = {}, on =
   }) as unknown as HostAlbumView;
 
 const allWrites = () =>
-  [m.turnOn, m.updateSettings, m.moderateItems, m.updateAlbum, m.setEventFeature].flatMap(
-    (f) => f.mock.calls,
-  );
+  [
+    m.turnOn,
+    m.updateSettings,
+    m.moderateItems,
+    m.updateAlbum,
+    m.setEventFeature,
+    m.rotateLink,
+    m.deleteGallery,
+    m.rotateAlbum,
+  ].flatMap((f) => f.mock.calls);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -162,6 +178,8 @@ describe('gallery tools: definitions', () => {
       restore_gallery_settings: 'R1',
       list_gallery_items: 'R0',
       moderate_gallery_items: 'R2',
+      replace_gallery_link: 'R2',
+      delete_gallery: 'R2',
       get_album: 'R0',
       update_album: 'R1',
       restore_album: 'R1',
@@ -362,6 +380,54 @@ describe('the gallery', () => {
     expect(
       await tool('moderate_gallery_items').preview!(ctx(), { invitationId: EVENT, action: 'hide', ids: [A] }),
     ).toMatchObject({ error: 'no_gallery' });
+  });
+});
+
+describe('a new link, the gallery deleted', () => {
+  const preview = (name: string, input: unknown) => tool(name).preview!(ctx(), tool(name).input.parse(input));
+  const run = (name: string, input: unknown) => tool(name).run(ctx(), tool(name).input.parse(input));
+
+  it('replace_gallery_link warns that the old QR stops working, and writes nothing in the preview', async () => {
+    const card = (await preview('replace_gallery_link', { invitationId: EVENT, which: 'upload' })) as {
+      title: string;
+      lines: { value: string }[];
+    };
+    expect(card.title).toContain('קישור ההעלאה');
+    expect(card.lines.map((l) => l.value).join(' ')).toContain('QR');
+    expect(allWrites()).toEqual([]);
+  });
+
+  it('replace_gallery_link rotates the gallery link or the album link as the session user', async () => {
+    m.rotateLink.mockResolvedValue(ok({ view: galleryView({ uploadUrl: `${BASE}/e/s/upload?t=new` }) }));
+    const out = await run('replace_gallery_link', { invitationId: EVENT, which: 'upload' });
+    expect(m.rotateLink).toHaveBeenCalledWith(USER, EVENT, { which: 'upload' }, BASE, m.GALLERY_DEPS);
+    expect(out).toMatchObject({ ok: true, data: { gallery: { uploadUrl: `${BASE}/e/s/upload?t=new` } } });
+
+    m.rotateAlbum.mockResolvedValue(ok({ view: albumView() }));
+    expect(await run('replace_gallery_link', { invitationId: EVENT, which: 'album' })).toMatchObject({
+      ok: true,
+    });
+    expect(m.rotateAlbum).toHaveBeenCalledWith(USER, EVENT, BASE, m.ALBUM_DEPS);
+  });
+
+  it('replace_gallery_link refuses without a gallery', async () => {
+    m.getGallery.mockResolvedValue(ok({ view: galleryView(null) }));
+    expect(await preview('replace_gallery_link', { invitationId: EVENT, which: 'projector' })).toMatchObject({
+      error: 'no_gallery',
+    });
+  });
+
+  it('delete_gallery lists what goes, then deletes as the session user', async () => {
+    const card = (await preview('delete_gallery', { invitationId: EVENT })) as { lines: { value: string }[] };
+    expect(card.lines[0]!.value).toContain('10');
+    expect(card.lines.map((l) => l.value).join(' ')).toContain('אי אפשר לשחזר');
+    expect(allWrites()).toEqual([]);
+    m.deleteGallery.mockResolvedValue(ok({}));
+    expect(await run('delete_gallery', { invitationId: EVENT })).toMatchObject({
+      ok: true,
+      data: { deleted: true },
+    });
+    expect(m.deleteGallery).toHaveBeenCalledWith(USER, EVENT, m.GALLERY_DEPS);
   });
 });
 

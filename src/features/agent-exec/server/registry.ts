@@ -70,6 +70,13 @@ export interface ToolDef<I = unknown> {
   untrusted?: boolean;
   /** not offered to the model: only an undo step runs it */
   hidden?: boolean;
+  /**
+   * The level in the event's current state, when it depends on it (docs/chat-agent/ANALYSIS.md: "the
+   * server sets the level by the state, not the model"): archiving a published invitation, changing a
+   * sequence that is already running, a large import. `risk` is the usual level; a tool that can
+   * return R2 or above has a preview.
+   */
+  riskFor?: (ctx: ToolContext, input: I) => Promise<Risk>;
   /** R2/R3: the card the host confirms — what exactly will happen (counts, names, the text) */
   preview?: (ctx: ToolContext, input: I) => Promise<Card | { error: string; message?: string }>;
   run: (ctx: ToolContext, input: I) => Promise<ToolOutcome>;

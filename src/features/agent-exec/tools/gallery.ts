@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { getAlbum, updateAlbum } from '@/features/album/server/api';
+import { getAlbum, rotateAlbum, updateAlbum } from '@/features/album/server/api';
 import { albumDeps } from '@/features/album/server/deps';
 import type { AlbumState } from '@/features/album/model';
 import type { HostAlbumView } from '@/features/album/types';
@@ -10,9 +10,11 @@ import { flagDeps } from '@/features/flags/server';
 import { LOCALES } from '@/features/invitations/contracts/types';
 import { hostGalleryDeps } from '@/features/live-gallery/server/deps';
 import {
+  deleteGallery,
   getGallery,
   listItems,
   moderateItems,
+  rotateLink,
   turnOn,
   updateSettings,
   type HostGalleryView,
@@ -703,6 +705,125 @@ const setEventFeatureTool = defineTool({
   },
 });
 
+// ─── a new link; the gallery deleted ─────────────────────────────────────────────────────────────
+
+const LINK_HE = {
+  upload: 'קישור ההעלאה של האורחים (וה־QR שלו)',
+  projector: 'הקישור של המסך באולם',
+  album: 'הקישור לאלבום',
+} as const;
+
+const replaceGalleryLink = defineTool({
+  name: 'replace_gallery_link',
+  group: 'gallery',
+  label: 'מכין קישור חדש',
+  description:
+    "Replaces a link with a new one, for a link that reached the wrong people: the guests' upload link (and its QR code), the venue-screen link, or the album's link. The old link stops working at once, so a printed QR code or a link already sent stops working too. This only PROPOSES: the host confirms on a card first.",
+  risk: 'R2',
+  event: true,
+  input: z.strictObject({
+    invitationId: InvitationIdSchema,
+    which: z
+      .enum(['upload', 'projector', 'album'])
+      .describe('upload (the guests), projector (the venue screen) or album'),
+  }),
+  preview: async (ctx, { invitationId, which }) => {
+    if (which === 'album') {
+      const view = await albumView(ctx, invitationId);
+      if (isOutcome(view))
+        return view.ok ? { error: 'not_found' } : { error: view.error, message: view.message };
+      if (!view.album)
+        return { error: 'no_album', message: 'There is no album yet (it is made with the gallery).' };
+    } else {
+      const view = await galleryView(ctx, invitationId);
+      if (isOutcome(view))
+        return view.ok ? { error: 'not_found' } : { error: view.error, message: view.message };
+      if (!view.gallery) return { error: 'no_gallery', message: 'There is no gallery yet.' };
+    }
+    return {
+      title: `קישור חדש: ${LINK_HE[which]}`,
+      lines: [
+        { label: 'מה קורה', value: 'נוצר קישור חדש, והקישור הקודם מפסיק לעבוד מיד' },
+        {
+          label: 'שימו לב',
+          value:
+            which === 'upload'
+              ? 'QR שכבר הודפס או נשלח לאורחים יפסיק לעבוד; צריך להדפיס או לשלוח את החדש'
+              : which === 'projector'
+                ? 'המסך באולם צריך לפתוח את הקישור החדש'
+                : 'מי שקיבל את הקישור הקודם לאלבום לא יוכל לפתוח אותו',
+        },
+      ],
+      link: {
+        href: which === 'album' ? albumHref(invitationId) : galleryHref(invitationId),
+        label: 'לגלריה',
+      },
+    };
+  },
+  run: async (ctx, { invitationId, which }) => {
+    if (which === 'album') {
+      const res = await rotateAlbum(ctx.userId, invitationId, ctx.base, albumDeps());
+      return fromApi(res, (body) => {
+        const view = body.view as HostAlbumView;
+        return {
+          data: compactAlbum(view),
+          card: albumCard(invitationId, view, 'לאלבום יש קישור חדש'),
+          changed: ['events'],
+        };
+      });
+    }
+    const res = await rotateLink(ctx.userId, invitationId, { which }, ctx.base, hostGalleryDeps());
+    return fromApi(res, (body) => {
+      const view = body.view as HostGalleryView;
+      return {
+        data: compactGallery(view),
+        card: galleryCard(invitationId, view, `קישור חדש: ${LINK_HE[which]}`),
+        changed: ['events'],
+      };
+    });
+  },
+});
+
+const deleteGalleryTool = defineTool({
+  name: 'delete_gallery',
+  group: 'gallery',
+  label: 'מכין מחיקה של הגלריה',
+  description:
+    "Deletes the event's live gallery with every photo and video the guests shared, and their files: it can't be undone, and the album made from it goes too. For only some photos use moderate_gallery_items; to stop uploads use update_gallery_settings. This only PROPOSES: the host sees how much will be deleted and confirms first.",
+  risk: 'R2',
+  event: true,
+  input: z.strictObject({ invitationId: InvitationIdSchema }),
+  preview: async (ctx, { invitationId }) => {
+    const view = await galleryView(ctx, invitationId);
+    if (isOutcome(view))
+      return view.ok ? { error: 'not_found' } : { error: view.error, message: view.message };
+    if (!view.gallery) return { error: 'no_gallery', message: 'There is no gallery to delete.' };
+    const c = view.counts;
+    return {
+      title: 'מחיקת הגלריה וכל מה שבה',
+      lines: [
+        {
+          label: 'יימחקו',
+          value: c
+            ? `${c.total} פריטים (${c.images} תמונות, ${c.videos} סרטונים) מ־${c.uploaders} אורחים`
+            : 'כל התמונות והסרטונים',
+        },
+        { label: 'אחרי המחיקה', value: 'הקישור וה־QR מפסיקים לעבוד, והאלבום נמחק יחד איתה' },
+        { label: 'ביטול', value: 'אי אפשר לשחזר' },
+      ],
+      link: { href: galleryHref(invitationId), label: 'לגלריה' },
+    };
+  },
+  run: async (ctx, { invitationId }) => {
+    const res = await deleteGallery(ctx.userId, invitationId, hostGalleryDeps());
+    return fromApi(res, () => ({
+      data: { deleted: true },
+      card: { title: 'הגלריה נמחקה' },
+      changed: ['events'],
+    }));
+  },
+});
+
 export const galleryTools: ToolDef[] = [
   getGalleryTool,
   turnOnGallery,
@@ -710,6 +831,8 @@ export const galleryTools: ToolDef[] = [
   restoreGallerySettings,
   listGalleryItems,
   moderateGalleryItems,
+  replaceGalleryLink,
+  deleteGalleryTool,
   getAlbumTool,
   updateAlbumTool,
   restoreAlbum,
