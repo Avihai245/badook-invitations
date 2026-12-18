@@ -37,6 +37,9 @@ frontend:
             echo "INVITES_PLANNING=true" >> .env.production
           fi
           npm run build
+        # Amplify refuses an SSR build output over 220 MB: take out what the deployed server never uses
+        # (the CSS copied into the route handlers' manifests, sharp's musl build). See the script.
+        - node scripts/trim-amplify-bundle.mjs
   artifacts:
     baseDirectory: .next
     files:
