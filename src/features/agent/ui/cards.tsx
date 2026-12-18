@@ -34,7 +34,7 @@ import type { Locale } from '@/features/invitations/contracts/types';
 import { validateDocument, type Issue } from '@/features/invitations/contracts/validate';
 import { useEditPreview } from '@/features/invitations/editor/assist-rows';
 import { issueText, sectionName } from '@/features/invitations/editor/fields/fields';
-import { normalizeGuestPhone } from '@/features/invitations/lib/guest-import';
+import { normalizeGuestPhone, phoneFills } from '@/features/invitations/lib/guest-import';
 import { wasSent } from '@/features/invitations/lib/guest-status';
 import { browserTimezone, DEFAULT_TIMEZONE } from '@/features/invitations/lib/timezones';
 import type { GuestRecord } from '@/features/invitations/server/guests';
@@ -819,9 +819,17 @@ function readAddRows(
   const byName = new Map(list.map((g) => [nameKey(g.name), g]));
   const seen = new Set<string>();
   const seenPhone = new Set<string>();
-  return cardRows.map((r) => {
+  const typedOf = cardRows.map((r) => {
     const typed = showPhones(r.phone, phones);
-    const e164 = typed ? normalizeGuestPhone(typed) : null;
+    return { typed, e164: typed ? normalizeGuestPhone(typed) : null };
+  });
+  // a guest on the list by name only, whose row brings a phone: the import gives them the phone
+  const fills = phoneFills(
+    cardRows.map((r, i) => ({ name: r.name, phone: typedOf[i]!.e164 })),
+    list,
+  );
+  return cardRows.map((r, i) => {
+    const { typed, e164 } = typedOf[i]!;
     const owner = e164 ? byPhone.get(e164) : undefined;
     const key = nameKey(r.name);
     // the import updates whoever has this phone — under another name that would rename a guest; and a
@@ -831,7 +839,7 @@ function readAddRows(
         ? 'taken'
         : e164 && seenPhone.has(e164)
           ? 'twice'
-          : owner || (!e164 && (byName.has(key) || seen.has(key)))
+          : owner || fills.has(i) || (!e164 && (byName.has(key) || seen.has(key)))
             ? 'exists'
             : typed && !e164
               ? 'bad_phone'
@@ -850,7 +858,7 @@ const sameRows = (a: readonly AddRow[], b: readonly AddRow[]) =>
 
 function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_guests'>; ev: EventData }) {
   const agent = useAgent();
-  const { t, fmt, plural } = useUi();
+  const { t, fmt, plural, number } = useUi();
   const G = t.agent.guests;
   const common = useCommonFailure();
   const live = entry.phase === 'ready';
@@ -875,13 +883,20 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
     if (!res.ok) {
       const known = common(res);
       if (known) return known;
-      if (res.code === 'guest_limit')
+      if (res.code === 'guest_limit') {
+        // how many the plan still takes: the list is not always full, the pasted list can be too long
+        const max = Number(res.extra?.max ?? 0);
+        const room = max - fresh.result.length;
         return {
           ok: false,
-          error: fmt(G.add.limit, { max: Number(res.extra?.max ?? 0) }),
+          error:
+            room > 0
+              ? plural(G.add.room, room, { n: number(room), max: number(max) })
+              : fmt(G.add.limit, { max: number(max) }),
           code: res.code,
           final: true,
         };
+      }
       if (res.code === 'bad_phone')
         return {
           ok: false,
@@ -938,6 +953,8 @@ function AddGuestsCard({ entry, card, ev }: { entry: CardEntry; card: Kind<'add_
           >
             {t.agent.canvas.openGuests}
           </Button>
+        ) : entry.phase === 'failed' && entry.code === 'guest_limit' ? (
+          <LinkButton href="/app/billing">{t.agent.publish.plans}</LinkButton>
         ) : null
       }
     >

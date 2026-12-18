@@ -258,6 +258,11 @@ export const agentHe = {
       approve: 'הוספה לרשימה',
       done: 'נוספו {added}, עודכנו {updated}. ברשימה עכשיו {total}.',
       limit: 'הרשימה מלאה: בחבילה שלכם עד {max} מוזמנים.',
+      /** the list is not full, but the pasted one is longer than what the plan still takes */
+      room: {
+        one: 'בחבילה שלכם עד {max} מוזמנים, ואפשר להוסיף עוד מוזמן אחד בלבד. הדביקו רשימה קצרה יותר, או שדרגו.',
+        other: 'בחבילה שלכם עד {max} מוזמנים, ואפשר להוסיף עוד {n} בלבד. הדביקו רשימה קצרה יותר, או שדרגו.',
+      },
       bad_phone: 'מספר הטלפון של {name} לא תקין. תקנו אותו וכתבו שוב.',
     },
     update: {

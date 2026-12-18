@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AGENT } from '@/features/agent/model/protocol';
 import {
+  findNearPhones,
   findPhones,
   hidePhones,
   newPhoneBook,
@@ -818,5 +819,141 @@ describe('readPastedGuests', () => {
     expect(
       read('\u200fדנה כהן\u200f\n\u2066יוסי לוי\u2069\n\ufeffרון אברהם\nנועה\u200b שפירא')?.rows,
     ).toEqual([row('דנה כהן'), row('יוסי לוי'), row('רון אברהם'), row('נועה שפירא')]);
+  });
+});
+
+describe('readPastedGuests: numbered lists, phones with a typo, quoted cells', () => {
+  const read = (text: string) => readPastedGuests(text);
+  const sizes = (text: string) => read(text)?.rows.map((r) => r.partySize);
+
+  // a numbered list ("1 - דנה", "1 דנה") was read as party sizes 1, 2, 3…
+  it('a row number before the name, after a dash or a space, is no party size', () => {
+    const dashed =
+      '1 - דנה לוי 050-4440001\n2 - רון לוי 050-4440002\n3 - גיל לוי 050-4440003\n4 - טל לוי 050-4440004\n5 - עדי לוי 050-4440005';
+    expect(read(dashed)?.rows).toEqual([
+      { name: 'דנה לוי', phone: '050-4440001', partySize: null, group: null },
+      { name: 'רון לוי', phone: '050-4440002', partySize: null, group: null },
+      { name: 'גיל לוי', phone: '050-4440003', partySize: null, group: null },
+      { name: 'טל לוי', phone: '050-4440004', partySize: null, group: null },
+      { name: 'עדי לוי', phone: '050-4440005', partySize: null, group: null },
+    ]);
+    const spaced =
+      '1 דנה לוי 050-4440001\n2 רון לוי 050-4440002\n3 גיל לוי 050-4440003\n4 טל לוי 050-4440004';
+    expect(read(spaced)?.rows.map((r) => [r.name, r.partySize])).toEqual([
+      ['דנה לוי', null],
+      ['רון לוי', null],
+      ['גיל לוי', null],
+      ['טל לוי', null],
+    ]);
+    expect(sizes('1-דנה 0501234567\n2–רון 0521234567\n3—גיל 0531234567')).toEqual([null, null, null]);
+    // names only, and a list that starts further down (rows 31…)
+    expect(read('1 - דנה כהן\n2 - רון לוי\n3 - גיל טל\n4 - נועה שפירא')?.rows.map((r) => r.name)).toEqual([
+      'דנה כהן',
+      'רון לוי',
+      'גיל טל',
+      'נועה שפירא',
+    ]);
+    expect(sizes('31 דנה 0501234567\n32 רון 0521234567\n33 גיל 0531234567')).toEqual([null, null, null]);
+  });
+
+  it('a row taken out of the numbers on the way still leaves them row numbers', () => {
+    expect(sizes('1 - דנה 0501234567\n2 - רון 0521234567\n4 - גיל 0531234567\n5 - טל 0541234567')).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('a party size after the row number stays; numbers that do not go up are party sizes', () => {
+    expect(sizes('1 דנה 2 0501234567\n2 רון 3 0521234567\n3 גיל 0531234567')).toEqual([2, 3, null]);
+    expect(sizes('2 דנה 0501234567\n2 רון 0521234567\n4 גיל 0531234567')).toEqual([2, 2, 4]);
+    // a phone at the start of the line is no row number
+    expect(read('050-1234567 דנה\n051-1234567 רון\n052-1234567 גיל')?.rows.map((r) => r.phone)).toEqual([
+      '050-1234567',
+      '051-1234567',
+      '052-1234567',
+    ]);
+    expect(read('1 - 050-1234567 דנה\n2 - 052-1234567 רון\n3 - 053-1234567 גיל')?.rows).toEqual([
+      { name: 'דנה', phone: '050-1234567', partySize: null, group: null },
+      { name: 'רון', phone: '052-1234567', partySize: null, group: null },
+      { name: 'גיל', phone: '053-1234567', partySize: null, group: null },
+    ]);
+  });
+
+  // a number with a digit too few or too many stayed inside the name, with no mark
+  it('a phone with a digit too few or too many is the row’s phone (the card marks it), not a part of the name', () => {
+    const rows = read(
+      'רינה שמש 050-123456\nאבי שמש 052-76543210\nשרון שמש 05276543210\nליאת שמש 050-1234567',
+    )!.rows;
+    expect(rows.map((r) => [r.name, r.phone])).toEqual([
+      ['רינה שמש', '050-123456'],
+      ['אבי שמש', '052-76543210'],
+      ['שרון שמש', '05276543210'],
+      ['ליאת שמש', '050-1234567'],
+    ]);
+    expect(rows.every((r) => !/\d/.test(r.name))).toBe(true);
+  });
+
+  it('a phone with a typo: a count beside it stays the count; a date or an hour is no phone', () => {
+    expect(read('דנה 050-12345 2\nרון 0521234567\nגיל 0531234567')?.rows[0]).toEqual({
+      name: 'דנה',
+      phone: '050-12345',
+      partySize: 2,
+      group: null,
+    });
+    expect(read('רינה 2 050-123456\nרון 0521234567\nגיל 0531234567')?.rows[0]).toEqual({
+      name: 'רינה',
+      phone: '050-123456',
+      partySize: 2,
+      group: null,
+    });
+    expect(read('דנה +972 50 123 45\nרון 0521234567\nגיל 0531234567')?.rows[0]?.phone).toBe('+972 50 123 45');
+    // a valid phone first: the one with the typo after it is dropped from the name too
+    expect(read('דנה כהן 0501234567 052-123456\nרון 0521234567\nגיל 0531234567')?.rows[0]).toEqual({
+      name: 'דנה כהן',
+      phone: '0501234567',
+      partySize: null,
+      group: null,
+    });
+    expect(findNearPhones('05.06.2027, 08:30, 12345678, 1234567, 0.5')).toEqual([]);
+    expect(findNearPhones('call 050-123456 or 03-12345').map((p) => p.text)).toEqual([
+      '050-123456',
+      '03-12345',
+    ]);
+  });
+
+  // a CSV cell in quotes ("Cohen, Avi") was split into a name and a group
+  it('a cell in quotes is one cell, its commas and all', () => {
+    expect(
+      read('"Cohen, Avi",0503330004,2\n"לוי, שרה",0503330005,1\n"Ben David",0503330006,3')?.rows,
+    ).toEqual([
+      { name: 'Cohen, Avi', phone: '0503330004', partySize: 2, group: null },
+      { name: 'לוי, שרה', phone: '0503330005', partySize: 1, group: null },
+      { name: 'Ben David', phone: '0503330006', partySize: 3, group: null },
+    ]);
+    expect(
+      read('"Cohen, Avi"\t"050-3330004"\t2\n"Levi; Sara"\t0503330005\tחברים\nBen David\t0503330006\t3')?.rows,
+    ).toEqual([
+      { name: 'Cohen, Avi', phone: '050-3330004', partySize: 2, group: null },
+      { name: 'Levi; Sara', phone: '0503330005', partySize: null, group: 'חברים' },
+      { name: 'Ben David', phone: '0503330006', partySize: 3, group: null },
+    ]);
+    // a quote inside a word is no cell's quote: ד"ר stays one name with the rest
+    expect(read('ד"ר כהן, 0501234567, חברים\nרון 0521234567\nגיל 0531234567')?.rows[0]?.group).toBe('חברים');
+  });
+
+  it('"party of 4" is four people, not a group', () => {
+    expect(
+      read('Dana Levi 050-7770004 (2)\nRon Levi 050-7770005 - 3 people\nGil Levi, 050-7770006, party of 4')
+        ?.rows,
+    ).toEqual([
+      { name: 'Dana Levi', phone: '050-7770004', partySize: 2, group: null },
+      { name: 'Ron Levi', phone: '050-7770005', partySize: 3, group: null },
+      { name: 'Gil Levi', phone: '050-7770006', partySize: 4, group: null },
+    ]);
+    expect(
+      sizes('Gil, 050-7770006, family of 5\nDana, 0501234567, a party of 3\nRon, 0521234567, group of 2'),
+    ).toEqual([5, 3, 2]);
   });
 });

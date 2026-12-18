@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   csvCell,
   decodeCsv,
+  guestNameKey,
   isLegacyExcel,
+  issuesByRow,
   MAX_IMPORT_ROWS,
   normalizeGuestPhone,
   parseCsv,
+  phoneFills,
   readGuestRows,
   whatsappCapable,
 } from '@/features/invitations/lib/guest-import';
@@ -251,5 +254,95 @@ describe('guest list import', () => {
     expect(csvCell('a, b')).toBe('"a, b"');
     expect(csvCell(null)).toBe('');
     expect(csvCell('050-123-4567')).toBe('050-123-4567');
+  });
+});
+
+// a row with several problems is one row: "5 rows won't be imported", not 7
+describe('issuesByRow', () => {
+  it('gathers each row’s problems, in the file’s order', () => {
+    const r = readGuestRows([
+      ['שם', 'מייל', 'כמות', 'שפה'],
+      ['דנה', 'not-an-email', '300', 'קלינגונית'],
+      ['', '', '', ''],
+      ['רון', 'ron@example.com', '2', 'he'],
+      ['', 'x@example.com', '', ''],
+      ['גיל', 'bad', '', ''],
+    ]);
+    expect(r.issues).toHaveLength(5);
+    expect(issuesByRow(r.issues).map(({ row, issues }) => [row, issues.map((i) => i.code)])).toEqual([
+      [2, ['bad_email', 'bad_party_size', 'bad_language']],
+      [5, ['no_name']],
+      [6, ['bad_email']],
+    ]);
+    expect(issuesByRow([])).toEqual([]);
+  });
+});
+
+// names added first, the same names with phones later: an update, not each guest twice
+describe('phoneFills', () => {
+  const guest = (id: string, name: string, phone: string | null = null, email: string | null = null) => ({
+    id,
+    name,
+    phone,
+    email,
+  });
+  const row = (name: string, phone: string | null, email: string | null = null) => ({ name, phone, email });
+  const ids = (fills: Map<number, { id: string }>) =>
+    Object.fromEntries([...fills].map(([i, g]) => [i, g.id]));
+
+  it('a row with a phone fills in the guest of that name who has none', () => {
+    const list = [
+      guest('a', 'אסף כהן'),
+      guest('b', 'בתיה לוי'),
+      guest('c', 'גדעון שמעוני'),
+      guest('d', 'דפנה רוזן'),
+    ];
+    const rows = [
+      row('אסף כהן', '+972501212001'),
+      row('בתיה לוי', '+972501212002'),
+      row('גדעון שמעוני', '+972501212003'),
+      row('דפנה רוזן', '+972501212004'),
+    ];
+    expect(ids(phoneFills(rows, list))).toEqual({ 0: 'a', 1: 'b', 2: 'c', 3: 'd' });
+    expect(ids(phoneFills([row('Yossi Peretz', '+972509990004')], [guest('y', 'Yossi Peretz')]))).toEqual({
+      0: 'y',
+    });
+  });
+
+  it('names are compared as the import compares them: case and spaces aside', () => {
+    expect(guestNameKey('  Yossi   PERETZ ')).toBe('yossi peretz');
+    expect(ids(phoneFills([row('yossi  peretz', '+972509990004')], [guest('y', 'Yossi Peretz ')]))).toEqual({
+      0: 'y',
+    });
+    expect(phoneFills([row('Yossi Perez', '+972509990004')], [guest('y', 'Yossi Peretz')]).size).toBe(0);
+  });
+
+  it('a phone already on the list stays with its guest; a guest who has a phone is not filled', () => {
+    const list = [guest('a', 'דנה', '+972501111111'), guest('b', 'דנה')];
+    // the phone is the first Dana's: the import updates her by it
+    expect(phoneFills([row('דנה', '+972501111111')], list).size).toBe(0);
+    // another phone: the Dana without one gets it
+    expect(ids(phoneFills([row('דנה', '+972502222222')], list))).toEqual({ 0: 'b' });
+    // a Dana who has a phone, and no Dana without one: a new guest
+    expect(phoneFills([row('דנה', '+972502222222')], [guest('a', 'דנה', '+972501111111')]).size).toBe(0);
+  });
+
+  it('each guest is filled once, in the list’s order; rows without a phone, or with one already used, fill no one', () => {
+    const list = [guest('a', 'דנה'), guest('b', 'דנה')];
+    const rows = [
+      row('דנה', '+972501111111'),
+      row('דנה', null),
+      row('דנה', '+972501111111'),
+      row('דנה', '+972502222222'),
+      row('דנה', '+972503333333'),
+    ];
+    expect(ids(phoneFills(rows, list))).toEqual({ 0: 'a', 3: 'b' });
+  });
+
+  it('an e-mail on both that differs is another person; the same e-mail goes first', () => {
+    const list = [guest('a', 'דנה', null, 'a@example.com'), guest('b', 'דנה', null, 'b@example.com')];
+    expect(ids(phoneFills([row('דנה', '+972501111111', 'b@example.com')], list))).toEqual({ 0: 'b' });
+    expect(phoneFills([row('דנה', '+972501111111', 'c@example.com')], list).size).toBe(0);
+    expect(ids(phoneFills([row('דנה', '+972501111111')], list))).toEqual({ 0: 'a' });
   });
 });

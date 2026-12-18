@@ -44,6 +44,9 @@ export const guestsEn: typeof guestsHe = {
     invited: { one: 'One person invited', other: '{n} invited' },
     over: 'More than invited: the party size will become {n}.',
     guestAnswered: 'The guest answered themselves. You can change the answer, not clear it.',
+    dropsDetails: 'The guest filled in names or food preferences. Saving this change deletes these details.',
+    dropsSomeDetails:
+      'The guest filled in names or food preferences. The details of the people you take off are deleted.',
     manual: 'Manual',
     manualHint: 'Set by hand on the list',
     of: '{n} of {total}',
@@ -158,6 +161,8 @@ export const guestsEn: typeof guestsHe = {
     edit: 'Edit',
     delete: 'Delete',
     more: 'More actions',
+    moreOf: 'More actions: {name}',
+    copyLinkOf: "Copy {name}'s personal link",
     selected: { one: '1 selected', other: '{n} selected' },
     clearSelection: 'Clear selection',
     selectAll: 'Select all guests',
@@ -179,7 +184,7 @@ export const guestsEn: typeof guestsHe = {
       "Click a guest's reply to set it yourself: coming (and how many), not coming, or no reply yet. A guest who asked to bring more people is marked — approve or decline.",
     selectLabel: 'Selecting guests',
     select:
-      'Tick guests in the checkboxes, then use the bar above the list: send on WhatsApp, mark as sent or delete — all of them at once.',
+      'Tick guests in the checkboxes (or everyone shown, with "Select all guests"), then use the bar at the bottom of the screen: send on WhatsApp, mark as sent or delete — all of them at once. The bar acts only on ticked guests the list shows.',
     copyLink:
       "Copy this guest's personal link: the invitation opens with their name, and the RSVP form is already filled in.",
     sendOwn: 'Opens your own WhatsApp with a ready message and the personal link — just press send.',
@@ -297,9 +302,18 @@ export const guestsEn: typeof guestsHe = {
     sampleTitle: 'Here is how it looks',
     confirm: { one: 'Import 1 guest', other: 'Import {n} guests' },
     importing: 'Importing…',
-    done: '{added} guests added, {updated} updated',
-    doneTruncated: "{added} guests added, {updated} updated. {n} rows after row {max} weren't imported.",
+    done: '{added}, {updated}',
+    added: { one: '1 guest added', other: '{n} guests added' },
+    updated: { one: '1 updated', other: '{n} updated' },
+    doneTruncated: {
+      one: "{done}. 1 row after row {max} wasn't imported.",
+      other: "{done}. {n} rows after row {max} weren't imported.",
+    },
     limit: 'Your plan allows up to {max} guests per invitation. Upgrade to add more.',
+    leftOut: {
+      one: "1 guest wasn't imported: your plan allows up to {max} guests per invitation.",
+      other: "{n} guests weren't imported: your plan allows up to {max} guests per invitation.",
+    },
     upgrade: 'See plans',
     replaceHint:
       "A guest who's already on the list (by phone, or by name when there's no phone) is updated, not doubled.",

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Dialog, Field, Input, Select, useToast } from '@/components/app';
 import { upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { useUi } from '@/lib/i18n/client';
@@ -57,6 +57,17 @@ export function GuestDialog({
   const [errors, setErrors] = useState<Partial<Record<'name' | 'phone' | 'email' | 'party', string>>>({});
   const [saving, setSaving] = useState(false);
   const e164 = phone.trim() ? normalizeGuestPhone(phone) : null;
+  // a refused save (an empty name, a phone another guest has…): the first field to fix takes the focus,
+  // and a screen reader reads its error with it (the field's description) — not silence on "save"
+  const form = useRef<HTMLFormElement>(null);
+  const [refused, setRefused] = useState(0);
+  useEffect(() => {
+    if (refused) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
+  const refuse = (found: typeof errors) => {
+    setErrors(found);
+    setRefused((n) => n + 1);
+  };
 
   const save = async () => {
     const next: typeof errors = {};
@@ -66,8 +77,8 @@ export function GuestDialog({
     const size = party.trim() ? Number(party) : null;
     // the field takes two digits: what it can refuse is a 0 — empty is "not set"
     if (size !== null && !(Number.isInteger(size) && size >= 1 && size <= 99)) next.party = f.partyMin;
-    setErrors(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) return refuse(next);
+    setErrors({});
     const body = {
       name: name.trim(),
       phone: phone.trim() || null,
@@ -89,10 +100,10 @@ export function GuestDialog({
     if (res.status === 401) return window.location.assign(loginUrl());
     // fewer than the people they already confirmed: their reply comes first (it counts in the seating)
     if (res.status === 409 && res.body?.code === 'below_confirmed')
-      return setErrors({ party: fmt(f.belowConfirmed, { n: res.body.confirmed ?? 0 }) });
+      return refuse({ party: fmt(f.belowConfirmed, { n: res.body.confirmed ?? 0 }) });
     if (res.status === 409) {
       const other = res.body?.guest?.name;
-      return setErrors({ phone: other ? fmt(f.duplicateOf, { name: other }) : f.duplicate });
+      return refuse({ phone: other ? fmt(f.duplicateOf, { name: other }) : f.duplicate });
     }
     const limit = upgradeReason(res.status, res.body);
     if (limit) return onLimit(limit);
@@ -119,6 +130,7 @@ export function GuestDialog({
       }
     >
       <form
+        ref={form}
         className="grid gap-3.5 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -126,7 +138,16 @@ export function GuestDialog({
         }}
       >
         <Field label={f.name} required error={errors.name} className="sm:col-span-2">
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus />
+          <Input
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              // the error goes as the name is typed (as the phone's and the party size's do)
+              if (errors.name && e.target.value.trim()) setErrors(({ name: _, ...rest }) => rest);
+            }}
+            maxLength={120}
+            autoFocus
+          />
         </Field>
         <Field
           label={f.phone}
@@ -148,7 +169,10 @@ export function GuestDialog({
         <Field label={f.email} help={f.optional} error={errors.email}>
           <Input
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (errors.email) setErrors(({ email: _, ...rest }) => rest);
+            }}
             dir="ltr"
             inputMode="email"
             type="email"

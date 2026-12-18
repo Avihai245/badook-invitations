@@ -267,6 +267,12 @@ export const agentEn: AgentDict = {
       approve: 'Add to the list',
       done: 'Added {added}, updated {updated}. The list now has {total}.',
       limit: 'The list is full: your plan allows up to {max} guests.',
+      /** the list is not full, but the pasted one is longer than what the plan still takes */
+      room: {
+        one: 'Your plan allows up to {max} guests, so only 1 more can be added. Paste a shorter list, or upgrade.',
+        other:
+          'Your plan allows up to {max} guests, so only {n} more can be added. Paste a shorter list, or upgrade.',
+      },
       bad_phone: '{name}’s phone number isn’t valid. Fix it and write again.',
     },
     update: {

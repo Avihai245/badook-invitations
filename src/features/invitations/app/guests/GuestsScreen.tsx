@@ -44,6 +44,7 @@ import {
   type BadgeVariant,
   type DataTableColumn,
   cn,
+  rovingKeyDown,
   useToast,
 } from '@/components/app';
 import { UpgradeDialog, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
@@ -305,6 +306,12 @@ export function GuestsScreen({
     });
   const allShown = rows.length > 0 && rows.every((x) => selected.has(x.id));
   const toggleAll = () => setSelected(allShown ? new Set() : new Set(rows.map((x) => x.id)));
+  // what the selection bar acts on: the selected guests the list shows — never one that a filter or the
+  // search hides (the count, WhatsApp, mark as sent, the language and delete all go by it)
+  const chosen = useMemo(
+    () => new Set(rows.filter((x) => selected.has(x.id)).map((x) => x.id)),
+    [rows, selected],
+  );
 
   /** Where the invitation got to — the answer itself has its own column ("Attending"): a guest who
    * answered through a link saw the invitation; one the host answered for may never have been sent it. */
@@ -387,15 +394,21 @@ export function GuestsScreen({
   );
   const actionsOf = (x: GuestRecord) => (
     <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+      {/* named after the guest: a screen reader's list of buttons tells the rows apart; a thumb's size on phones */}
       <Hint text={g.help.copyLink}>
-        <IconButton label={g.actions.copyLink} size="sm" onClick={() => void copyLink(x)}>
+        <IconButton
+          label={fmt(g.actions.copyLinkOf, { name: x.name })}
+          size="sm"
+          className="max-md:size-10"
+          onClick={() => void copyLink(x)}
+        >
           <Link2 />
         </IconButton>
       </Hint>
       <Menu
         align="end"
         trigger={
-          <IconButton label={g.actions.more} size="sm">
+          <IconButton label={fmt(g.actions.moreOf, { name: x.name })} size="sm" className="max-md:size-10">
             <MoreHorizontal />
           </IconButton>
         }
@@ -466,7 +479,7 @@ export function GuestsScreen({
       key: 'phone',
       header: g.columns.phone,
       cell: (x) => (
-        <span dir="ltr" className="text-muted tabular-nums">
+        <span dir="ltr" className="whitespace-nowrap text-muted tabular-nums">
           {guestPhone(x.phone) || '—'}
         </span>
       ),
@@ -674,10 +687,12 @@ export function GuestsScreen({
                     className="ps-9"
                   />
                 </div>
-                {/* the summary's numbers are the filters: how many guests each one shows */}
+                {/* the summary's numbers are the filters: how many guests each one shows. One tab stop: the
+                    arrows move between them (and choose, as a radio group does) */}
                 <div
                   role="radiogroup"
                   aria-label={g.filters.label}
+                  onKeyDown={rovingKeyDown}
                   className="flex w-full flex-wrap gap-1.5"
                   data-testid="guest-filters"
                 >
@@ -690,6 +705,8 @@ export function GuestsScreen({
                         type="button"
                         role="radio"
                         aria-checked={on}
+                        tabIndex={on ? 0 : -1}
+                        data-roving-item=""
                         data-filter={f}
                         onClick={() => setFilter(f)}
                         className={cn(
@@ -715,59 +732,6 @@ export function GuestsScreen({
                   })}
                 </div>
               </div>
-              {selected.size ? (
-                <div className="flex flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-3 py-2 text-[13px]">
-                  <span className="font-semibold">
-                    {plural(g.actions.selected, selected.size, { n: number(selected.size) })}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={<Send />}
-                    onClick={() => setDialog({ kind: 'whatsapp' })}
-                  >
-                    {g.actions.whatsapp}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={<MailCheck />}
-                    onClick={() => void mark([...selected], true)}
-                  >
-                    {g.actions.markSent}
-                  </Button>
-                  {showLanguage ? (
-                    <Menu
-                      trigger={
-                        <Button size="sm" variant="secondary" icon={<Languages />}>
-                          {g.language.bulk}
-                        </Button>
-                      }
-                      items={[
-                        {
-                          label: fmt(g.language.default, { language: nativeName(data.locale) }),
-                          onSelect: () => void setLanguage([...selected], null),
-                        },
-                        ...data.locales.map((l) => ({
-                          label: nativeName(l),
-                          onSelect: () => void setLanguage([...selected], l),
-                        })),
-                      ]}
-                    />
-                  ) : null}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={<Trash2 />}
-                    onClick={() => setDialog({ kind: 'delete', ids: [...selected] })}
-                  >
-                    {g.actions.delete}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                    {g.actions.clearSelection}
-                  </Button>
-                </div>
-              ) : null}
               <DataTable
                 className="max-md:hidden"
                 columns={columns}
@@ -777,12 +741,30 @@ export function GuestsScreen({
                 caption={g.title}
                 empty={<p className="py-8 text-center text-muted">{g.noMatches}</p>}
               />
-              {/* phones: one card per guest instead of a wide table */}
+              {/* phones: one card per guest instead of a wide table — and, as the table's header has, a
+                  way to select everyone shown */}
+              {rows.length ? (
+                <label
+                  className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line bg-canvas px-3 text-[13px] font-semibold text-muted md:hidden"
+                  data-testid="guests-select-all"
+                >
+                  <input
+                    type="checkbox"
+                    checked={allShown}
+                    onChange={toggleAll}
+                    className="size-4 accent-[var(--color-brand)]"
+                  />
+                  {g.actions.selectAll}
+                </label>
+              ) : null}
               <ul className="divide-y divide-line md:hidden" aria-label={g.title}>
                 {rows.length ? (
                   rows.map((x) => (
                     <li key={x.id} data-guest-row={x.id} className="flex items-start gap-3 px-3 py-3">
-                      <span className="pt-1">{selectBox(x)}</span>
+                      {/* a thumb's target (44px) around the 16px box, without moving the card's layout */}
+                      <label className="-m-3.5 grid size-11 shrink-0 cursor-pointer place-items-center pt-2">
+                        {selectBox(x)}
+                      </label>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[14px] font-semibold">
                           <bdi>{x.name}</bdi>
@@ -812,6 +794,77 @@ export function GuestsScreen({
                 )}
               </ul>
             </Card>
+
+            {/* the selection's actions: in sight wherever in the list the guests were selected — it stays at
+                the bottom of the screen (above a phone's bottom bar: the toasts' offset) and rests under the
+                list at its end */}
+            {chosen.size ? (
+              <div
+                role="group"
+                aria-label={plural(g.actions.selected, chosen.size, { n: number(chosen.size) })}
+                data-testid="guests-selection"
+                className="sticky bottom-[calc(var(--app-toast-bottom,0px)+0.75rem)] z-20 mx-auto mt-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-card border border-brand-line bg-surface px-3 py-2 text-[13px] shadow-lg"
+              >
+                {/* the count and its ✕ first (a phone's bar stays two rows high) */}
+                <span className="flex items-center gap-1">
+                  <IconButton
+                    label={g.actions.clearSelection}
+                    tooltip
+                    tooltipSide="top"
+                    size="sm"
+                    onClick={() => setSelected(new Set())}
+                  >
+                    <X />
+                  </IconButton>
+                  <span className="font-semibold">
+                    {plural(g.actions.selected, chosen.size, { n: number(chosen.size) })}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Send />}
+                  onClick={() => setDialog({ kind: 'whatsapp' })}
+                >
+                  {g.actions.whatsapp}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<MailCheck />}
+                  onClick={() => void mark([...chosen], true)}
+                >
+                  {g.actions.markSent}
+                </Button>
+                {showLanguage ? (
+                  <Menu
+                    trigger={
+                      <Button size="sm" variant="secondary" icon={<Languages />}>
+                        {g.language.bulk}
+                      </Button>
+                    }
+                    items={[
+                      {
+                        label: fmt(g.language.default, { language: nativeName(data.locale) }),
+                        onSelect: () => void setLanguage([...chosen], null),
+                      },
+                      ...data.locales.map((l) => ({
+                        label: nativeName(l),
+                        onSelect: () => void setLanguage([...chosen], l),
+                      })),
+                    ]}
+                  />
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Trash2 />}
+                  onClick={() => setDialog({ kind: 'delete', ids: [...chosen] })}
+                >
+                  {g.actions.delete}
+                </Button>
+              </div>
+            ) : null}
           </>
         ) : (
           <GuestsGuide onImport={openImport} onAdd={openAdd} onSample={sample} />
@@ -855,9 +908,14 @@ export function GuestsScreen({
         <AnswerDialog
           invitationId={data.id}
           guest={dialog.guest}
+          details={data.replies.find((r) => r.id === dialog.guest.response?.id)?.details ?? 0}
           onClose={() => setDialog(null)}
           onSaved={(saved) => {
             setGuests((list) => list.map((x) => (x.id === saved.id ? saved : x)));
+            setDialog(null);
+            refresh();
+          }}
+          onStale={() => {
             setDialog(null);
             refresh();
           }}
@@ -889,7 +947,7 @@ export function GuestsScreen({
         <WhatsAppDialog
           data={data}
           guests={guests}
-          selected={selected}
+          selected={chosen}
           onClose={() => setDialog(null)}
           onDone={() => {
             setSelected(new Set());

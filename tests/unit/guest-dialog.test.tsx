@@ -96,3 +96,30 @@ describe('adding a guest: the party size', () => {
     expect(body.guest.partySize).toBeNull();
   });
 });
+
+describe('adding a guest: an error goes once it is fixed', () => {
+  it('"required" under the name goes as a name is typed', () => {
+    const { form, name, save } = show('he');
+    save();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(form.required)).toBeTruthy();
+
+    fireEvent.change(name, { target: { value: 'שירה גל' } });
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByText(form.required)).toBeNull();
+  });
+
+  it('a wrong email: the error goes as the email is changed', () => {
+    const { form, name, save } = show('en');
+    fireEvent.change(name, { target: { value: 'Shira' } });
+    const email = screen.getByLabelText(new RegExp(form.email)) as HTMLInputElement;
+    fireEvent.change(email, { target: { value: 'shira@' } });
+    save();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(email, { target: { value: 'shira@example.com' } });
+    expect(email.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByText(form.badEmail)).toBeNull();
+  });
+});
