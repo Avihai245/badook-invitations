@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/app';
 import { NO_OVERRIDES, FEATURES } from '@/features/flags/features';
@@ -157,6 +157,39 @@ function pressEnter(add: HTMLButtonElement) {
 const posted = (path: string) => posts.filter((p) => p.url.endsWith(`/planning/${path}`)).map((p) => p.body);
 
 describe('the quick add', () => {
+  it('a tap on the dimmed page keeps what was typed (r60-n0): a vendor, a task; an empty form still closes', async () => {
+    // jsdom has no PointerEvent: a mouse event with the pointer's fields is enough for Radix
+    vi.stubGlobal(
+      'PointerEvent',
+      class extends MouseEvent {
+        pointerId = 1;
+        pointerType = 'mouse';
+      },
+    );
+    /** a tap outside the dialog, once it listens for one */
+    const tapOutside = async () => {
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      // (Radix waits for the tap's click)
+      fireEvent.pointerDown(document.body, { button: 0 });
+      fireEvent.pointerUp(document.body, { button: 0 });
+      fireEvent.click(document.body, { button: 0 });
+    };
+    for (const [kind, label] of [
+      ['ספק', Q.vendor.name],
+      ['משימה', Q.task.name],
+    ] as const) {
+      const { dialog } = await quick(kind);
+      fireEvent.change(dialog.getByLabelText(label), { target: { value: 'פרחי השרון' } });
+      await tapOutside();
+      expect(screen.getByRole('dialog'), kind).toBeTruthy();
+      expect((dialog.getByLabelText(label) as HTMLInputElement).value).toBe('פרחי השרון');
+      cleanup();
+    }
+    await quick('ספק');
+    await tapOutside();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('Enter adds an expense: the add button is the form’s own submit button', async () => {
     const { dialog, add } = await quick('הוצאה');
     fireEvent.change(dialog.getByLabelText(Q.expense.name), { target: { value: 'מקדמה לאולם' } });

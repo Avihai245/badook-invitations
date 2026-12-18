@@ -374,8 +374,9 @@ export function AssistantWizard({
       if (res.ok && body?.ok && body.id) {
         // what the host said they need in the start wizard (lib/tools), else the invitation they came for
         await saveEventTools(body.id, readAnswers()?.tools ?? DEFAULT_TOOLS);
-        // The skeleton stays up until the editor replaces this page.
-        router.push(`/app/invitations/${body.id}/edit`);
+        // The skeleton stays up until the editor replaces this page. The editor takes the wizard's
+        // step of the history (TemplateGallery): Back from it is the gallery, not this wizard again.
+        router.replace(`/app/invitations/${body.id}/edit`);
         return;
       }
       throw new Error(`create failed: ${res.status}`);

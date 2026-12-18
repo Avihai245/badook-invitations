@@ -4,7 +4,7 @@ import type { InvitationSummary } from '@/features/invitations/server/host-db';
 // What the event's home knows (server/event-home.ts) for its path: its own time zone (the screens count
 // the days there, council m75-d2), whether the guests' RSVP form has closed (m75-d1: no reminders after
 // the deadline) and whether the package has the highlights film (m75-d4: the deployment's gallery is
-// not the Business plan's film).
+// not the Business plan's film) — after the event, only when the event's gallery has photos (r75-n0).
 
 vi.mock('server-only', () => ({}));
 
@@ -12,6 +12,8 @@ const doc = vi.hoisted(() => ({
   value: null as unknown,
 }));
 const input = vi.hoisted(() => ({ value: null as unknown }));
+/** what the gallery's owner read answers (null: not the host's invitation) */
+const gallery = vi.hoisted(() => ({ value: null as unknown, reads: 0 }));
 
 vi.mock('@/features/planning/server/deps', () => ({
   planningDeps: { rpc: async () => null },
@@ -22,6 +24,14 @@ vi.mock('@/features/flags/server', async () => {
   return { deploymentFeatures: () => new Set(FEATURES), featureInput: async () => input.value };
 });
 vi.mock('@/features/invitations/server/guests', () => ({ guestsDb: { list: async () => [] } }));
+vi.mock('@/features/live-gallery/server/db', () => ({
+  galleryDb: {
+    ownerGet: async () => {
+      gallery.reads++;
+      return gallery.value;
+    },
+  },
+}));
 vi.mock('@/features/invitations/server/host-db', () => ({
   hostDb: { get: async () => doc.value, responses: async () => ({ responses: [] }) },
 }));
@@ -63,11 +73,14 @@ const plan = (plan: 'free' | 'pro' | 'business') => ({
   tools: null,
 });
 
-const load = async () => (await loadEventHome(OWNER, item(), 'https://example.test', NOW))!;
+const load = async (date = '2026-12-28') =>
+  (await loadEventHome(OWNER, item({ date }), 'https://example.test', NOW))!;
 
 beforeEach(() => {
   doc.value = invitation(null);
   input.value = plan('business');
+  gallery.value = null;
+  gallery.reads = 0;
 });
 
 describe('the event home’s facts', () => {
@@ -94,5 +107,31 @@ describe('the event home’s facts', () => {
     expect((await load()).facts.film).toBe(false);
     input.value = plan('free');
     expect((await load()).facts.film).toBe(false);
+  });
+
+  it('after the event, the film waits only when the event’s gallery has photos (r75-n0)', async () => {
+    const owned = (counts: { published: number; pending: number } | null) => ({
+      slug: 'dana-and-noam',
+      status: 'published',
+      timezone: 'Asia/Jerusalem',
+      gallery: counts ? { invitationId: ID, enabled: true } : null,
+      counts,
+    });
+    // two days ago: the gallery was never turned on
+    gallery.value = owned(null);
+    expect((await load('2026-12-16')).facts.film).toBe(false);
+    // turned on, nobody uploaded
+    gallery.value = owned({ published: 0, pending: 0 });
+    expect((await load('2026-12-16')).facts.film).toBe(false);
+    // photos: in the gallery, or waiting for the hosts' approval
+    gallery.value = owned({ published: 12, pending: 0 });
+    expect((await load('2026-12-16')).facts.film).toBe(true);
+    gallery.value = owned({ published: 0, pending: 3 });
+    expect((await load('2026-12-16')).facts.film).toBe(true);
+    // a package without the film is not asked about the gallery at all
+    input.value = plan('pro');
+    gallery.reads = 0;
+    expect((await load('2026-12-16')).facts.film).toBe(false);
+    expect(gallery.reads).toBe(0);
   });
 });

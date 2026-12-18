@@ -90,16 +90,20 @@ let sent: Sent[];
 let stored: Map<string, PlanIdea>;
 /** the status the next delete answers with */
 let deleteStatus: number;
+/** a delete sent as the page closes gets no answer: the page is gone (a reload) */
+let closing: boolean;
 
-function fakeServer(ideas: PlanIdea[]) {
+function fakeServer(ideas: PlanIdea[], status = 200) {
   sent = [];
   stored = new Map(ideas.map((i) => [i.id, i]));
-  deleteStatus = 200;
+  deleteStatus = status;
+  closing = false;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       sent.push({ url, body, keepalive: init?.keepalive === true });
+      if (closing && init?.keepalive) return new Promise<never>(() => {});
       let status = 200;
       let answer: Record<string, unknown> = { ok: true };
       if (body.op === 'save') {
@@ -117,8 +121,8 @@ function fakeServer(ideas: PlanIdea[]) {
   );
 }
 
-function mount(ideas: PlanIdea[] = [linked, note]) {
-  fakeServer(ideas);
+function mount(ideas: PlanIdea[] = [linked, note], status = 200) {
+  fakeServer(ideas, status);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <UiProvider locale="he">
       <ToastProvider label="alert" viewportLabel="alerts" closeLabel="close">
@@ -141,6 +145,7 @@ const undoButtons = () => screen.queryAllByRole('button', { name: C.undo });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 afterEach(() => {
   cleanup();
@@ -260,5 +265,65 @@ describe('leaving before the Undo window runs out', () => {
     await advance(0);
     expect(find(h, LINKED)).toEqual(linked);
     expect(screen.getAllByText(T.toast.deleteFailed).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a reload in the Undo window (r58-n0)', () => {
+  /** The reload: its request reads the plan, then the old page closes and sends the waiting delete. */
+  function reload(h: Mounted) {
+    closing = true;
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    h.unmount();
+    expect(deletes()).toEqual([
+      expect.objectContaining({ body: { op: 'delete', ids: [NOTE] }, keepalive: true }),
+    ]);
+  }
+
+  it('the page that comes up keeps the deleted card off, though the plan it read still has it, and sends its delete again', async () => {
+    const h = mount();
+    act(() => h.result.current.api.remove(find(h, NOTE)));
+    reload(h);
+    // the new page, with the plan as it was read before the delete landed
+    const again = mount([linked, note]);
+    expect(ids(again)).toEqual([LINKED]);
+    expect(again.result.current.api.ideas.map((i) => i.id)).toEqual([LINKED]);
+    await advance(0);
+    expect(deletes()).toEqual([
+      { url: `/api/invitations/${ID}/planning/ideas`, body: { op: 'delete', ids: [NOTE] }, keepalive: false },
+    ]);
+    expect(stored.has(NOTE)).toBe(false);
+    expect(again.result.current.plan.status).toBe('saved');
+    expect(ids(again)).toEqual([LINKED]);
+    // done with: the next page has nothing to send again
+    again.unmount();
+    const third = mount([linked, note]);
+    await advance(0);
+    expect(deletes()).toHaveLength(0);
+    expect(ids(third)).toEqual([LINKED, NOTE]);
+  });
+
+  it('a delete the server refuses then brings the card back and says so', async () => {
+    const h = mount();
+    act(() => h.result.current.api.remove(find(h, NOTE)));
+    reload(h);
+    const again = mount([linked, note], 500);
+    expect(ids(again)).toEqual([LINKED]);
+    await advance(0);
+    expect(ids(again).sort()).toEqual([LINKED, NOTE].sort());
+    expect(screen.getAllByText(T.toast.deleteFailed).length).toBeGreaterThan(0);
+  });
+
+  it('a card Undo brought back stays after a reload, and nothing is deleted', async () => {
+    const h = mount();
+    act(() => h.result.current.api.remove(find(h, NOTE)));
+    fireEvent.click(undoButtons()[0]!);
+    h.unmount();
+    expect(deletes()).toHaveLength(0);
+    const again = mount([linked, note]);
+    await advance(0);
+    expect(ids(again)).toEqual([LINKED, NOTE]);
+    expect(deletes()).toHaveLength(0);
   });
 });

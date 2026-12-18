@@ -32,7 +32,10 @@ export interface HomeFacts {
   gallery: boolean;
   /** the RSVP deadline has passed (the guests' form is closed): no reminders to send (unknown: open) */
   rsvpClosed?: boolean;
-  /** the event's package has the highlights film (Business) — after the event it waits for the host */
+  /**
+   * the event's package has the highlights film (Business) — after the event it waits for the host,
+   * once the event's gallery has photos to make it from (server/event-home.ts)
+   */
   film?: boolean;
 }
 

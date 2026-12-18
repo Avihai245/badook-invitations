@@ -2,6 +2,7 @@ import 'server-only';
 import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { readIntegrations } from '@/features/planning/model/integrations';
+import { galleryDb } from '@/features/live-gallery/server/db';
 import { planningOverview } from '@/features/planning/server/badge';
 import { DEFAULT_ZONE } from '@/features/planning/server/view';
 import { daysBetween, todayIn } from '@/features/planning/model/schedule';
@@ -155,6 +156,23 @@ export async function loadEventHome(
   };
   if (caps.seating !== 'on') seating = null;
 
+  // the highlights film is the package's (Business), made from the gallery's photos: once the event has
+  // passed it is "waiting" only when this event's gallery has some — not when it was never turned on
+  // (the film's page would say there is no gallery, and no guest can add a photo now)
+  const filmOffered =
+    caps.gallery &&
+    features.has('auto_reel') &&
+    !!input &&
+    whyOff('live_gallery', input) === null &&
+    whyOff('auto_reel', input) === null;
+  const film =
+    filmOffered &&
+    (daysLeft >= 0 ||
+      (await galleryDb
+        .ownerGet(item.id, ownerId)
+        .then((g) => !!g?.gallery && (g.counts?.published ?? 0) + (g.counts?.pending ?? 0) > 0)
+        .catch((err) => (console.error('[event home] gallery', err), false))));
+
   const facts: HomeFacts = {
     daysLeft,
     status: item.status,
@@ -176,13 +194,7 @@ export async function loadEventHome(
     eventDay: caps.eventDay === 'on',
     gallery: caps.gallery,
     rsvpClosed,
-    // the highlights film is the package's (Business), from the gallery: only then is it "waiting"
-    film:
-      caps.gallery &&
-      features.has('auto_reel') &&
-      !!input &&
-      whyOff('live_gallery', input) === null &&
-      whyOff('auto_reel', input) === null,
+    film,
   };
   return {
     item,

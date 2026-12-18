@@ -112,7 +112,8 @@ export function QuickAdd() {
 
   return (
     <>
-      <div className="fixed end-4 bottom-[88px] z-50 sm:hidden">
+      {/* toasts sit above the button, not over it (Toast.tsx) */}
+      <div data-toast-above className="fixed end-4 bottom-[88px] z-50 sm:hidden">
         <Menu
           align="end"
           trigger={
@@ -136,6 +137,9 @@ export function QuickAdd() {
       <Dialog
         open={kind !== null}
         onOpenChange={(o) => !o && close()}
+        // what was typed is not thrown away by a tap on the dimmed page (on a phone, how the keyboard
+        // is put away); Esc, the X and "cancel" still close
+        keepOnOutside={!!(text.trim() || date || amount || phone.trim())}
         title={title}
         closeLabel={P.common.close}
         footer={

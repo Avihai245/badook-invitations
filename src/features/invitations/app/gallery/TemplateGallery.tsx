@@ -65,32 +65,66 @@ export function previewClosedHref(href: string): string | null {
 
 /** The history entry a preview opened from a card adds: the design's id under this key. */
 export const PREVIEW_STEP = 'galleryPreview';
+/** On that entry once the preview went on to its wizard ("fill in by hand", "quick create with AI"). */
+export const WIZARD_STEP = 'galleryWizard';
+
+/** The wizard a design's preview went on to: the design and choices, and which of the two. */
+interface Wizard {
+  seed: WizardSeed;
+  mode: CreateMode;
+}
+
+/** The step goes (the Back this sets off finds what it stood for closed already). */
+function stepBack(stepped: { current: boolean }) {
+  stepped.current = false;
+  window.history.back();
+}
 
 /**
- * The preview shown, and the browser's history around it. One opened from a card is a step of its
- * own, like a screen: the phone's (or the browser's) Back closes it and leaves the host in the gallery
- * as it was, filter and all, instead of leaving the gallery; closing it any other way takes that step
- * back, and a reload on it opens it again. One opened from a link (`?template=`) stands on the link's
- * own entry: closing it takes the parameter off the address (previewClosedHref).
+ * The preview or wizard shown, and the browser's history around them. A preview opened from a card is
+ * a step of its own, like a screen: the phone's (or the browser's) Back closes it and leaves the host
+ * in the gallery as it was, filter and all, instead of leaving the gallery; closing it any other way
+ * takes that step back, and a reload on it opens it again. The wizard it goes on to takes over its step
+ * (council r19-n0): Back closes the wizard the same way. Forward onto a step opens again what Back
+ * closed (r19-n1) — the preview, or the wizard with its design and choices (what was typed is gone), so
+ * no Back or Forward press does nothing. A preview opened from a link (`?template=`) stands on the
+ * link's own entry: closing it takes the parameter off the address (previewClosedHref); its wizard gets
+ * a step of its own.
  */
-function usePreview(initialTemplateId: string | null, admin: boolean) {
+function useSteps(initialTemplateId: string | null, admin: boolean) {
   const [preview, setPreview] = useState<string | null>(() => initialPreview(initialTemplateId, admin));
-  /** a step of the history stands for the open preview */
+  const [wizard, setWizard] = useState<Wizard | null>(null);
+  /** a step of the history stands for the open preview or wizard */
   const stepped = useRef(false);
-  useEffect(() => {
-    const kept: unknown = window.history.state?.[PREVIEW_STEP];
-    if (typeof kept === 'string' && initialPreview(kept, admin)) {
+  /** the wizard opened last: Forward onto its step opens it again */
+  const last = useRef<Wizard | null>(null);
+
+  /** Shows what an entry of the history stands for: Back, Forward, a reload on a step. */
+  const follow = useCallback(
+    (state: unknown) => {
+      const step = (state && typeof state === 'object' ? state : {}) as Record<string, unknown>;
+      const id = step[PREVIEW_STEP];
+      if (typeof id !== 'string' || !initialPreview(id, admin)) {
+        stepped.current = false;
+        setPreview(null);
+        setWizard(null);
+        return;
+      }
       stepped.current = true;
-      setPreview(kept);
-    }
-    const onPop = () => {
-      if (!stepped.current) return;
-      stepped.current = false;
-      setPreview(null);
-    };
+      // a wizard this page no longer has (a reload, Back from the editor): its design's preview
+      const again = step[WIZARD_STEP] && last.current?.seed.templateId === id ? last.current : null;
+      setWizard(again);
+      setPreview(again ? null : id);
+    },
+    [admin],
+  );
+  useEffect(() => {
+    if (typeof window.history.state?.[PREVIEW_STEP] === 'string') follow(window.history.state);
+    const onPop = (event: PopStateEvent) => follow(event.state);
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [admin]);
+  }, [follow]);
+
   const open = useCallback((id: string) => {
     setPreview(id);
     if (stepped.current) return;
@@ -100,17 +134,33 @@ function usePreview(initialTemplateId: string | null, admin: boolean) {
   }, []);
   const close = useCallback(() => {
     setPreview(null);
-    if (stepped.current) {
-      // the step goes (the Back this sets off finds the preview closed already)
-      stepped.current = false;
-      window.history.back();
-      return;
-    }
+    if (stepped.current) return stepBack(stepped);
     const href = previewClosedHref(window.location.href);
     // null, not history.state: Next learns the new address and a refresh keeps it (commit dfcdd24)
     if (href) window.history.replaceState(null, '', href);
   }, []);
-  return { preview, open, close };
+  /** The preview goes on to its wizard, on the preview's step (or a step of its own). */
+  const startWizard = useCallback((next: Wizard) => {
+    last.current = next;
+    setPreview(null);
+    setWizard(next);
+    const step = { [PREVIEW_STEP]: next.seed.templateId, [WIZARD_STEP]: true };
+    if (stepped.current) return window.history.replaceState(step, '');
+    const href = previewClosedHref(window.location.href);
+    if (href) window.history.replaceState(null, '', href);
+    window.history.pushState(step, '');
+    stepped.current = true;
+  }, []);
+  /** "fill in by hand" from the AI's questionnaire: the same wizard's step */
+  const switchWizard = useCallback((mode: CreateMode) => {
+    if (last.current) last.current = { ...last.current, mode };
+    setWizard((w) => (w ? { ...w, mode } : null));
+  }, []);
+  const closeWizard = useCallback(() => {
+    setWizard(null);
+    if (stepped.current) stepBack(stepped);
+  }, []);
+  return { preview, open, close, wizard, startWizard, switchWizard, closeWizard };
 }
 
 /**
@@ -177,16 +227,21 @@ export function TemplateGallery({
   const videos = usePreviewVideos();
   const [filter, setFilter] = useState<Filter>(initialType ?? 'all');
   const [previewLocale, setPreviewLocale] = useState<Locale>(locale);
-  const { preview, open: openPreview, close: closePreview } = usePreview(initialTemplateId, admin);
+  const {
+    preview,
+    open: openPreview,
+    close: closePreview,
+    wizard,
+    startWizard,
+    switchWizard,
+    closeWizard,
+  } = useSteps(initialTemplateId, admin);
   /** the card the preview was opened from: the focus goes back to it when the preview or the wizard closes */
   const opener = useRef<HTMLElement | null>(null);
   const chipRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (chipRow.current) revealPressed(chipRow.current);
   }, []);
-  const [wizard, setWizard] = useState<WizardSeed | null>(null);
-  /** the AI questionnaire, or the 3-step wizard */
-  const [mode, setMode] = useState<CreateMode>('ai');
 
   const templates = useMemo(
     () =>
@@ -317,34 +372,35 @@ export function TemplateGallery({
           onClose={closePreview}
           returnFocus={opener}
           ai={offersAi(preview, locale as UiLocale)}
-          onUse={(choice, how) => {
-            closePreview();
-            setMode(how);
-            setWizard({
-              templateId: preview,
-              ...choice,
-              // the type the gallery was filtered by, when this design is made for it
-              eventType:
-                filter !== 'all' &&
-                filter !== 'animated' &&
-                TEMPLATES.get(preview)?.manifest.categories.includes(filter)
-                  ? filter
-                  : null,
-            });
-          }}
+          onUse={(choice, how) =>
+            startWizard({
+              mode: how,
+              seed: {
+                templateId: preview,
+                ...choice,
+                // the type the gallery was filtered by, when this design is made for it
+                eventType:
+                  filter !== 'all' &&
+                  filter !== 'animated' &&
+                  TEMPLATES.get(preview)?.manifest.categories.includes(filter)
+                    ? filter
+                    : null,
+              },
+            })
+          }
         />
       ) : null}
-      {wizard && mode === 'ai' ? (
+      {wizard?.mode === 'ai' ? (
         <AssistantWizard
-          seed={wizard}
-          onClose={() => setWizard(null)}
-          onManual={() => setMode('manual')}
+          seed={wizard.seed}
+          onClose={closeWizard}
+          onManual={() => switchWizard('manual')}
           returnFocus={opener}
         />
       ) : wizard ? (
         <CreateWizard
-          seed={wizard}
-          onClose={() => setWizard(null)}
+          seed={wizard.seed}
+          onClose={closeWizard}
           moreLanguages={moreLanguages}
           returnFocus={opener}
         />

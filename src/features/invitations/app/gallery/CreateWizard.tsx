@@ -217,8 +217,9 @@ export function CreateWizard({
             body: JSON.stringify(planInit(fromStart, templateKeyFor(eventType) ?? 'blank')),
           }).catch(() => null);
         clearAnswers();
-        // The skeleton stays up until the editor replaces this page.
-        router.push(`/app/invitations/${body.id}/edit`);
+        // The skeleton stays up until the editor replaces this page. The editor takes the wizard's
+        // step of the history (TemplateGallery): Back from it is the gallery, not this wizard again.
+        router.replace(`/app/invitations/${body.id}/edit`);
         return;
       }
       throw new Error(`create failed: ${res.status}`);

@@ -10,7 +10,7 @@ import { FIXTURES } from '@/features/invitations/templates/demo';
 import { requireTemplate } from '@/features/invitations/templates/registry';
 import type { Pin, ReviewComment, ReviewState } from '@/features/review/model';
 import { PIN_CSS, PIN_ROOM, PinLayer, freeSpot, pinBox } from '@/features/review/ui/PinLayer';
-import { ReviewScreen } from '@/features/review/ui/ReviewScreen';
+import { ReviewScreen, SETTLE_MS } from '@/features/review/ui/ReviewScreen';
 import { ReviewDrawer } from '@/features/review/ui/host/ReviewDrawer';
 import { ReviewProvider, useReview } from '@/features/review/ui/host/ReviewProvider';
 import { dictFor } from '@/lib/i18n/dict';
@@ -349,6 +349,75 @@ describe('comments placed from the form’s list (m37-d2)', () => {
       expect(s.y).toBeGreaterThanOrEqual(0);
       expect(s.y).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+// ─── r37-n0: a double tap on "send" ────────────────────────────────────────────────────────────
+
+describe('a double tap on “send” on a phone (r37-n0)', () => {
+  it('its second tap deletes nothing: the new thread takes no tap at first, and deleting asks first', async () => {
+    let clock = Date.parse('2026-12-18T10:00:00.000Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    stubLayout();
+    const removes: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as ReviewComment;
+        if (url.endsWith('/api/review/remove')) {
+          removes.push(body);
+          return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        }
+        if (url.endsWith('/api/review/comment')) {
+          const made = comment({ id: body.id, number: 2, name: body.name, body: body.body });
+          return new Response(JSON.stringify({ ok: true, comment: made }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ ok: false }), { status: 500 });
+      }),
+    );
+    familyPage([comment()]);
+    fireEvent.click(screen.getByRole('button', { name: g.add }));
+    fireEvent.click(await screen.findByRole('button', { name: g.pickingKeyboard }));
+    const compose = await screen.findByTestId('review-compose');
+    fireEvent.change(within(compose).getByLabelText(g.name), { target: { value: 'דודה רותי' } });
+    fireEvent.change(within(compose).getByLabelText(g.body), { target: { value: 'אפשר גדול יותר?' } });
+    await act(async () => {
+      fireEvent.click(within(compose).getByRole('button', { name: g.send }));
+    });
+    const thread = await screen.findByTestId('review-thread');
+    await within(thread).findByText('אפשר גדול יותר?');
+
+    // the second tap, 150ms on, on whatever the thread put where "send" was: nothing happens
+    clock += 150;
+    fireEvent.click(within(thread).getByRole('button', { name: g.remove }));
+    fireEvent.click(within(thread).getByRole('button', { name: g.replySend }));
+    expect(removes).toHaveLength(0);
+    expect(within(thread).queryByText(g.removeConfirm)).toBeNull();
+    expect(within(thread).queryByText(g.required)).toBeNull();
+
+    // later, on purpose: asked first, the focus on "keep"; a quick second tap on "yes" deletes nothing
+    clock += SETTLE_MS;
+    const remove = within(thread).getByRole('button', { name: g.remove });
+    fireEvent.click(remove);
+    expect(within(thread).getByRole('group', { name: g.removeConfirm })).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe(g.removeNo);
+    clock += 150;
+    fireEvent.click(within(thread).getByRole('button', { name: g.removeYes }));
+    expect(removes).toHaveLength(0);
+    // "keep": still there, the focus back on "delete"
+    fireEvent.click(within(thread).getByRole('button', { name: g.removeNo }));
+    expect(within(thread).queryByText(g.removeConfirm)).toBeNull();
+    expect(document.activeElement).toBe(within(thread).getByRole('button', { name: g.remove }));
+    expect(removes).toHaveLength(0);
+
+    // asked again and answered "yes": deleted, the thread closes
+    fireEvent.click(within(thread).getByRole('button', { name: g.remove }));
+    clock += SETTLE_MS;
+    await act(async () => {
+      fireEvent.click(within(thread).getByRole('button', { name: g.removeYes }));
+    });
+    expect(removes).toHaveLength(1);
+    await waitFor(() => expect(within(thread).queryByText('אפשר גדול יותר?')).toBeNull());
   });
 });
 

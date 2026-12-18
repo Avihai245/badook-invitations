@@ -313,6 +313,22 @@ body:not(:has(.fab-music)) .rv-toolbar {
   gap: 8px;
   align-items: center;
 }
+/* "delete my comment?" — asked in a box of its own before anything is deleted */
+.rv-confirm {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--rv-line);
+  border-radius: 12px;
+  background: var(--rv-soft);
+}
+.rv-confirm > p {
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.rv-btn[data-danger] {
+  border-color: var(--rv-accent);
+  color: var(--rv-accent);
+}
 
 /* ── comments ── */
 .rv-comments {

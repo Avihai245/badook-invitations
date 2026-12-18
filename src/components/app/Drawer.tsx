@@ -7,7 +7,7 @@ import { useDir, type Dir } from './direction';
 import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
 import { focusMovedOn, focusOpener } from './opener';
-import { escapeUnderToasts } from './Toast';
+import { escapeUnderToasts } from './escape-under-toasts';
 import { cn } from './utils';
 
 export type DrawerProps = {

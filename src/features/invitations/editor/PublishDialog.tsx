@@ -496,7 +496,15 @@ function LinkBox({ url }: { url: string }) {
   const text = 'px-3 py-[7px] text-[14px] leading-6 [overflow-wrap:anywhere] whitespace-pre-wrap';
   return (
     <div className="grid min-w-0 flex-[1_1_16rem]" dir="ltr">
-      <span aria-hidden className={cn(text, 'invisible col-start-1 row-start-1 border')}>
+      {/* on touch screens theme.css sets text fields to 16px (no zoom on focus): the copy follows, or
+          the box is a line short and the link's end is cut off (council m34-d4-left) */}
+      <span
+        aria-hidden
+        className={cn(
+          text,
+          'invisible col-start-1 row-start-1 border [@media(hover:none)_and_(pointer:coarse)]:text-[16px]',
+        )}
+      >
         {url}
       </span>
       <textarea

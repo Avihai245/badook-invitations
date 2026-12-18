@@ -9,6 +9,9 @@ import { plural } from '@/lib/i18n/app';
 import { dictFor } from '@/lib/i18n/dict';
 import { UiProvider } from '@/lib/i18n/provider';
 
+// whole history flows rendered in jsdom (open, Back, Forward, X): up to ~2.5s alone, more on a busy machine
+vi.setConfig({ testTimeout: 15_000 });
+
 // The design gallery (/app/invitations/new without the start wizard): a preview opened from a card is a
 // step of the browser's history (a phone's Back closes it and keeps the gallery as it was), one opened
 // from a link (?template=) leaves the address once closed, the focus comes back to the card, the
@@ -29,7 +32,7 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('@/features/analytics/track', () => ({ track: vi.fn() }));
 
-const { TemplateGallery, previewClosedHref, revealPressed, PREVIEW_STEP } =
+const { TemplateGallery, previewClosedHref, revealPressed, PREVIEW_STEP, WIZARD_STEP } =
   await import('@/features/invitations/app/gallery/TemplateGallery');
 const { AssistantWizard, typedName } = await import('@/features/invitations/app/gallery/AssistantWizard');
 
@@ -132,6 +135,80 @@ describe('a preview opened from a card is a step of the browser’s history', ()
     window.history.pushState(null, '', '/app/invitations/new?gallery=1');
     window.history.back();
     await waitFor(() => expect(window.history.state?.[PREVIEW_STEP]).toBe('sahar-bordeaux'));
+  });
+});
+
+describe('Back and Forward around a preview and its wizard (r19-n0, r19-n1)', () => {
+  /** the dialog on screen, by its title */
+  const shown = () => screen.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
+  const manual = () => t.wizard.title.replace('{template}', 'סהר בורדו');
+  const ai = () => t.assistant.title.replace('{template}', 'סהר בורדו');
+  const sahar = () => screen.getByRole('button', { name: /^הצגת התצוגה המקדימה של סהר בורדו/ });
+
+  it('Forward after Back closed the preview opens it again; the next Back closes it again', async () => {
+    gallery();
+    fireEvent.click(sahar());
+    await waitFor(() => expect(shown()).toBe('סהר בורדו'));
+    const steps = window.history.length;
+    window.history.back();
+    await waitFor(() => expect(preview()).toBeNull());
+    window.history.forward();
+    await waitFor(() => expect(shown()).toBe('סהר בורדו'));
+    window.history.back();
+    await waitFor(() => expect(preview()).toBeNull());
+    // no entry was added on the way
+    expect(window.history.length).toBe(steps);
+  });
+
+  for (const [how, button, title] of [
+    ['by hand', () => t.gallery.preview.useManual, manual],
+    ['with AI', () => t.gallery.preview.useAi, ai],
+  ] as const)
+    it(`Back with the wizard open (${how}) closes it and keeps the gallery as it was; Forward opens it again`, async () => {
+      window.history.replaceState(null, '', '/app/invitations/new?gallery=1&type=wedding');
+      gallery({ initialType: 'wedding' });
+      fireEvent.click(sahar());
+      await waitFor(() => expect(shown()).toBe('סהר בורדו'));
+      const steps = window.history.length;
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: button() }));
+      await waitFor(() => expect(shown()).toBe(title()));
+      // the preview's step became the wizard's
+      expect(window.history.length).toBe(steps);
+      expect(window.history.state?.[WIZARD_STEP]).toBe(true);
+
+      window.history.back();
+      await waitFor(() => expect(preview()).toBeNull());
+      expect(window.location.search).toBe('?gallery=1&type=wedding');
+      expect(document.querySelector('[data-filter="wedding"]')?.getAttribute('aria-pressed')).toBe('true');
+
+      window.history.forward();
+      await waitFor(() => expect(shown()).toBe(title()));
+      // closed with its X: the step is taken back, nothing is left for a Back to close
+      fireEvent.click(closeButton());
+      await waitFor(() => expect(preview()).toBeNull());
+      await waitFor(() => expect(window.history.state?.[PREVIEW_STEP]).toBeUndefined());
+      expect(window.location.search).toBe('?gallery=1&type=wedding');
+    });
+
+  it('a wizard from a link’s preview (?template=) gets a step of its own: Back closes it, in the gallery', async () => {
+    window.history.replaceState(null, '', '/app/invitations/new?template=sahar-bordeaux');
+    gallery({ initialTemplateId: 'sahar-bordeaux' });
+    await waitFor(() => expect(shown()).toBe('סהר בורדו'));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t.gallery.preview.useManual }),
+    );
+    await waitFor(() => expect(shown()).toBe(manual()));
+    expect(window.history.state?.[WIZARD_STEP]).toBe(true);
+    window.history.back();
+    await waitFor(() => expect(preview()).toBeNull());
+    // the link's parameter is off the address: still the gallery, which a reload shows
+    expect(window.location.search).toBe('?gallery=1');
+  });
+
+  it('back on a wizard’s step this page no longer has (Back from the editor, a reload): its design’s preview', async () => {
+    window.history.replaceState({ [PREVIEW_STEP]: 'sahar-bordeaux', [WIZARD_STEP]: true }, '');
+    gallery();
+    await waitFor(() => expect(shown()).toBe('סהר בורדו'));
   });
 });
 

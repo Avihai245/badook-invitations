@@ -33,10 +33,20 @@ function pick(key: LegalDocKey, version: string | undefined) {
   return { active, inForce, chosen };
 }
 
+/**
+ * The tab's title of a page that answers "not found" (its notFound()): the 404's own. Without it the
+ * title the server sent ("Page not found · Badook") gives way, once the page is live, to the site's
+ * default one — the metadata the browser keeps is the page's, not the 404's (council r3-n0).
+ */
+export async function notFoundMetadata(): Promise<Metadata> {
+  const { t } = await getUi();
+  return { title: t.errorPages.notFound.metaTitle };
+}
+
 export async function legalDocMetadata(key: LegalDocKey, version?: string): Promise<Metadata> {
   const { locale, t } = await getUi();
   const { chosen, inForce } = pick(key, version);
-  if (!chosen || !inForce) return {};
+  if (!chosen || !inForce) return notFoundMetadata();
   const meta = legalMetadata(chosen.build(legalContext(locale, chosen.version)), t.brand);
   // an earlier version is a record, not a page to find in a search
   return chosen.version === inForce.version ? meta : { ...meta, robots: { index: false, follow: true } };

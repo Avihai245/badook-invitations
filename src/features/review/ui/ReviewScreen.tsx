@@ -548,7 +548,9 @@ export function ReviewScreen({
                   setState((s) => ({ ...s, comments: s.comments.filter((c) => c.id !== comment.id) }));
                   setThread(null);
                   flash(x.removed);
+                  return null;
                 }
+                return x.errors.failed;
               }}
             />
           ) : null}
@@ -724,6 +726,22 @@ function Composer({
   );
 }
 
+/**
+ * How long a tap waits to count once a comment's thread, or the question before deleting it, is on
+ * screen. The thread opens in the sheet the comment was just sent from, so a phone's double tap (or an
+ * impatient second tap) on "send" lands on it (council r37-n0): such a tap does nothing.
+ */
+export const SETTLE_MS = 1000;
+
+/** Since when something has been on screen: `settled()` says whether a tap on it now was meant for it. */
+function useSettled(on = true) {
+  const since = useRef(0);
+  useEffect(() => {
+    since.current = on ? Date.now() : 0;
+  }, [on]);
+  return useCallback(() => since.current > 0 && Date.now() - since.current >= SETTLE_MS, []);
+}
+
 function Thread({
   comment,
   updatedAt,
@@ -737,14 +755,30 @@ function Thread({
   t: Text;
   mine: boolean;
   onReply: (name: string, body: string) => Promise<string | null>;
-  onRemove: () => Promise<void>;
+  /** null: deleted; else the error to show */
+  onRemove: () => Promise<string | null>;
 }) {
   const x = t.t;
-  const ids = { name: useId(), body: useId() };
+  const ids = { name: useId(), body: useId(), confirm: useId() };
   const [name, setName] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // deleting one's own comment asks first, away from the reply's "send" (where a stray tap falls)
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const settled = useSettled();
+  const confirmSettled = useSettled(confirming);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    // the question takes the focus to its safe answer; answered "keep", it goes back to "delete"
+    if (confirming) keepButton.current?.focus();
+    else if (asked.current) removeButton.current?.focus();
+    asked.current = confirming;
+  }, [confirming]);
   useEffect(() => setName((n) => n || (store.get(NAME_KEY) ?? '')), []);
   const earlier = comment.draftUpdatedAt && Date.parse(comment.draftUpdatedAt) < Date.parse(updatedAt);
   const when = (iso: string) =>
@@ -778,11 +812,68 @@ function Thread({
           ))}
         </ul>
       ) : null}
+      {mine ? (
+        confirming ? (
+          <div className="rv-confirm" role="group" aria-labelledby={ids.confirm}>
+            <p id={ids.confirm}>{x.removeConfirm}</p>
+            {removeError ? (
+              <p className="rv-error" role="alert">
+                {removeError}
+              </p>
+            ) : null}
+            <div className="rv-actions">
+              <button
+                type="button"
+                className="rv-btn"
+                data-danger=""
+                disabled={removing}
+                onClick={async () => {
+                  if (!confirmSettled()) return;
+                  setRemoving(true);
+                  const failed = await onRemove();
+                  setRemoving(false);
+                  setRemoveError(failed);
+                }}
+              >
+                <Trash2 aria-hidden />
+                {x.removeYes}
+              </button>
+              <button
+                ref={keepButton}
+                type="button"
+                className="rv-btn"
+                onClick={() => {
+                  setRemoveError(null);
+                  setConfirming(false);
+                }}
+              >
+                {x.removeNo}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="rv-actions" style={{ marginTop: 10 }}>
+            <button
+              ref={removeButton}
+              type="button"
+              className="rv-btn"
+              onClick={() => {
+                if (settled()) setConfirming(true);
+              }}
+            >
+              <Trash2 aria-hidden />
+              {x.remove}
+            </button>
+          </div>
+        )
+      ) : null}
       <form
         style={{ marginTop: 14 }}
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          // a tap meant for the sheet's "send" before this thread took its place
+          if (!settled()) return;
           if (!name.trim() || !body.trim()) return setError(x.required);
           setBusy(true);
           const failed = await onReply(name.trim(), body.trim());
@@ -820,12 +911,6 @@ function Thread({
           <button type="submit" className="rv-btn" data-primary="" disabled={busy}>
             {x.replySend}
           </button>
-          {mine ? (
-            <button type="button" className="rv-btn" onClick={() => void onRemove()}>
-              <Trash2 aria-hidden />
-              {x.remove}
-            </button>
-          ) : null}
         </div>
       </form>
     </div>
