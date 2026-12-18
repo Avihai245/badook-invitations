@@ -479,7 +479,7 @@ test.describe('guest list', () => {
     await expect(plan).toContainText('מוזמן אחד בלי טלפון');
     // the message as the guest will see it, from the approved template
     await expect(dialog.getByText(/שלום דנה לוי 👋/)).toBeVisible();
-    await expect(dialog.getByText(/נועה & איתי מזמינים אותך לחתונה ביום חמישי, 17 ביוני 2027/)).toBeVisible();
+    await expect(dialog.getByText(/הנכם מוזמנים לחתונה של נועה & איתי 🤍/)).toBeVisible();
     await expect(dialog.getByText('להזמנה ולאישור הגעה', { exact: true })).toBeVisible();
     // the price: Meta's marketing rate for Israel ($0.0353 × 3.7, up to the agora), per message
     await expect(dialog.getByText(/^4 הודעות × .*0\.16.* = .*0\.64/)).toBeVisible();

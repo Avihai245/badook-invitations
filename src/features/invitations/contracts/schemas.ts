@@ -249,6 +249,8 @@ export const RsvpConfigSchema = z.strictObject({
   askEmail: z.boolean().default(true),
   nameFormat: z.enum(['split', 'full']).default('split'),
   askMessage: z.boolean().default(true),
+  // on: a guest may confirm more people than invited (their family), with no request for the hosts
+  allowMoreGuests: z.boolean().optional(),
   perAttendeeDetails: z.boolean(),
   dietary: z.strictObject({
     enabled: z.boolean(),

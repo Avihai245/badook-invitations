@@ -58,7 +58,9 @@ export function templateChain(
     const found = langs.find((t) => t.locale === l);
     if (found && !chain.includes(found)) chain.push(found);
   }
-  if (!chain.length && langs[0]) chain.push(langs[0]);
+  // then the other approved languages: a guest whose language has no template (or only an older one)
+  // still gets the message in one that has
+  for (const l of langs) if (!chain.includes(l)) chain.push(l);
   return chain;
 }
 

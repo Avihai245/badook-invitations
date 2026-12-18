@@ -684,6 +684,9 @@ export const editorEn: EditorDict = {
     },
     rsvp: {
       askChildren: 'Ask about children',
+      allowMore: 'Don’t limit how many come',
+      allowMoreHelp:
+        'On: every guest can confirm as many as are coming, more than invited too (the whole family), and all count as coming. Off: up to the number you set for each guest, and anyone bringing more sends a request you approve.',
       maxAdults: 'Max adults per reply',
       maxChildren: 'Max children',
       requirePhone: 'Phone is required',
@@ -855,8 +858,10 @@ export const editorEn: EditorDict = {
       ogDescription: 'Share description',
       ogDescriptionHelp: 'Filled in from the date and place and kept up to date — you can change it',
       ogImage: 'Share image',
-      ogImageHelp: 'Made from the invitation: its main photo, the names and the date — and kept up to date.',
-      ogImageOwnHelp: 'Your own picture — cropped to a wide card, as in the preview.',
+      ogImageHelp:
+        'Made from the invitation: its main photo, the names and the date — and kept up to date. It is also the picture at the top of the invitation sent on WhatsApp.',
+      ogImageOwnHelp:
+        'Your own picture — cropped to a wide card, as in the preview. It is also at the top of the invitation sent on WhatsApp.',
       ogImageUpload: 'Upload another picture',
       ogImageReplace: 'Replace',
       ogImageReset: 'Back to the automatic image',

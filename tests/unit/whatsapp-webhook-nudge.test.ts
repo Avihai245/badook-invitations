@@ -24,12 +24,23 @@ const optOut = vi.fn(async (_phone: string, _source: string) => true);
 vi.mock('@/features/whatsapp/sender', () => ({
   whatsappDb: { status: async () => true, optOut: (phone: string, source: string) => optOut(phone, source) },
 }));
-vi.mock('@/features/event-day/server/db', () => ({ eventDayDb: { noticeStatus: async () => false } }));
-vi.mock('@/features/live-gallery/server/notices-db', () => ({
-  galleryNoticesDb: { status: async () => false },
+// the statuses land on one of our messages (features/whatsapp/statuses)
+vi.mock('@/features/whatsapp/statuses', () => ({
+  applyStatus: async () => true,
+  keepOrphan: async () => undefined,
 }));
-vi.mock('@/features/album/server/notices-db', () => ({ albumNoticesDb: { status: async () => false } }));
-vi.mock('@/features/whatsapp/notices', () => ({ noticesDb: { status: async () => false } }));
+// guests' messages (features/whatsapp/replies): a stop word hands the phone to the webhook's opt-out
+vi.mock('@/features/whatsapp/replies', async () => {
+  const { isStopRequest } = await import('@/features/whatsapp/opt-out');
+  return {
+    handleInbound: async (
+      messages: { from: string; text: string }[],
+      stop: (phone: string) => Promise<void>,
+    ) => {
+      for (const m of messages) if (isStopRequest(m.text)) await stop(m.from);
+    },
+  };
+});
 
 const { POST } = await import('@/app/api/whatsapp/webhook/route');
 

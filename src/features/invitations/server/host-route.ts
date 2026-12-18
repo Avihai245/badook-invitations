@@ -6,6 +6,7 @@ import { accountFeatures, featuresFor } from '@/features/flags/server';
 import { invitationsEnabled } from '@/lib/feature';
 import { readCappedText } from '@/lib/read-body';
 import { broadcastRefresh } from '@/lib/live/broadcast';
+import type { User } from '@supabase/supabase-js';
 import { getSessionUser } from '@/lib/supabase/session';
 import { voiceDeps } from '@/features/voice/server/deps';
 import { processVoice, queueVoice } from '@/features/voice/server/voice';
@@ -36,6 +37,33 @@ export const hostDeps: HostDeps = {
       if (await queueVoice(id, ownerId, doc, deps)) await processVoice(id, deps).catch(() => undefined);
     }),
 };
+
+/**
+ * The host API's dependencies for one request of this user, with every gate: the plan's limits, the
+ * event's features, the cinematic and live gallery checks, admin. Read lazily, once per request.
+ * The agent (features/agent) builds its tools' dependencies here too, so it is gated exactly like the
+ * screens.
+ */
+export function hostDepsFor(user: Pick<User, 'id' | 'email'>): HostDeps {
+  // the plan's limits, read only by the handlers that need them
+  let entitlements: ReturnType<typeof entitlementsFor> | null = null;
+  const features = new Map<string, Promise<ReadonlySet<Feature>>>();
+  return {
+    ...hostDeps,
+    entitlements: () => (entitlements ??= entitlementsFor(user)),
+    // an event's features (or, for a new one, the host's plan's), read once per request
+    features: (id) => {
+      const key = id ?? '';
+      let pending = features.get(key);
+      if (!pending)
+        features.set(key, (pending = id ? featuresFor(id) : accountFeatures(user).then((a) => a.features)));
+      return pending;
+    },
+    cinematic: cinematicFor,
+    liveGallery: async (invitationId) => (await featuresFor(invitationId)).has('live_gallery'),
+    admin: isAdminEmail(user.email),
+  };
+}
 
 /**
  * Wraps a host API route: feature flag, JSON-only bodies (a cross-site form can't post here; with the
@@ -69,24 +97,7 @@ export async function hostRoute(
   const user = await getSessionUser();
   if (!user) return json(401, { ok: false, code: 'unauthorized' });
   try {
-    // the plan's limits, read only by the handlers that need them
-    let entitlements: ReturnType<typeof entitlementsFor> | null = null;
-    const features = new Map<string, Promise<ReadonlySet<Feature>>>();
-    const deps: HostDeps = {
-      ...hostDeps,
-      entitlements: () => (entitlements ??= entitlementsFor(user)),
-      // an event's features (or, for a new one, the host's plan's), read once per request
-      features: (id) => {
-        const key = id ?? '';
-        let pending = features.get(key);
-        if (!pending)
-          features.set(key, (pending = id ? featuresFor(id) : accountFeatures(user).then((a) => a.features)));
-        return pending;
-      },
-      cinematic: cinematicFor,
-      liveGallery: async (invitationId) => (await featuresFor(invitationId)).has('live_gallery'),
-      admin: isAdminEmail(user.email),
-    };
+    const deps = hostDepsFor(user);
     const result = await handler(user.id, body, deps, { id: user.id, email: user.email ?? null });
     return json(result.status, result.body);
   } catch (err) {

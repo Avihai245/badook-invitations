@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { WHATSAPP_TEMPLATES } from './whatsapp-templates';
 
 const flag = (fallback: boolean) =>
   z
@@ -54,6 +55,16 @@ const ServerEnvSchema = z.object({
   INVITES_FACE_ALBUMS: flag(false),
   // the planning section (tasks, budget, vendors, ideas): off until its migrations are applied
   INVITES_PLANNING: flag(false),
+  // the agent chat (features/agent): the assistant that acts in the host's account. Off until its
+  // migration (supabase/migrations/*_agent.sql) is applied; "admins": the platform's admins only;
+  // "all": every signed-in host. Needs ANTHROPIC_API_KEY.
+  INVITES_AGENT_EXEC: z.enum(['', 'off', 'admins', 'all']).default(''),
+  // its model (Anthropic's id; empty: features/agent-exec/server/model.ts's default) and effort
+  INVITES_AGENT_EXEC_MODEL: z.string().trim().default(''),
+  INVITES_AGENT_EXEC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  // turns a host may run in an hour, and the site's turns a day (a cost ceiling)
+  INVITES_AGENT_EXEC_HOURLY_LIMIT: z.coerce.number().int().nonnegative().default(60),
+  INVITES_AGENT_EXEC_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(3000),
   // comma-separated emails with the top plan and the admin tools (the platform's owners)
   INVITES_ADMIN_EMAILS: z
     .string()
@@ -148,10 +159,19 @@ const ServerEnvSchema = z.object({
   INVITES_GALLERY_AI_MODEL: z.string().trim().default(''),
 
   // ── WhatsApp Business Platform (Cloud API) — the system's official number ──
-  INVITES_WHATSAPP_TOKEN: z.string().default(''),
-  INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
-  INVITES_WHATSAPP_APP_SECRET: z.string().default(''),
-  INVITES_WHATSAPP_VERIFY_TOKEN: z.string().default(''),
+  INVITES_WHATSAPP_TOKEN: z.string().trim().default(''),
+  // the invitation and the RSVP follow-up carry quick-reply buttons (coming / not coming / not sure yet)
+  // and the invitation the event's picture: on together with the templates that have them
+  // (badook_invitation_v2, badook_rsvp_reminder_v2 — docs/whatsapp-setup.md §19)
+  INVITES_WHATSAPP_RSVP_BUTTONS: flag(false),
+  // the templates' names come from the code (lib/whatsapp-templates.ts); on: from the per-message
+  // variables below instead (an override for an emergency, and the end-to-end tests' own names)
+  INVITES_WHATSAPP_TEMPLATES_FROM_ENV: flag(false),
+  INVITES_WHATSAPP_PHONE_NUMBER_ID: z.string().trim().default(''),
+  // the Messaging account that pays for the sends, when the number carries more than one (a partner's too)
+  INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID: z.string().trim().regex(/^\d*$/).default(''),
+  INVITES_WHATSAPP_APP_SECRET: z.string().trim().default(''),
+  INVITES_WHATSAPP_VERIFY_TOKEN: z.string().trim().default(''),
   INVITES_WHATSAPP_TEMPLATE: z.string().trim().min(1).default('badook_invitation'),
   // the languages the template is approved in, as Meta's codes ("he,en,ru,ar"; default he,en): each
   // guest gets theirs, else the invitation's (features/whatsapp/languages.ts) — the invitation's
@@ -174,11 +194,16 @@ const ServerEnvSchema = z.object({
   INVITES_WHATSAPP_REMINDER_TEMPLATE: z.string().trim().default(''),
   // the reminder before the event (the date, time and place) to guests who are coming
   INVITES_WHATSAPP_EVENT_TEMPLATE: z.string().trim().default(''),
+  // the update when the event's details changed, to everyone who has the invitation (docs §15)
+  INVITES_WHATSAPP_UPDATE_TEMPLATE: z.string().trim().default(''),
   // the thank-you after the event, without an album
   INVITES_WHATSAPP_THANKS_TEMPLATE: z.string().trim().default(''),
   // the alert to a host whose scheduled send didn't go out (features/scheduler, docs/whatsapp-setup.md
   // §14), to the phone on their account, once Meta approved it; empty: the email only
   INVITES_WHATSAPP_HOST_ALERT_TEMPLATE: z.string().trim().default(''),
+  // the host's delivery report (docs/whatsapp-setup.md §20) on WhatsApp, once Meta approved it; empty:
+  // the email only
+  INVITES_WHATSAPP_DELIVERY_TEMPLATE: z.string().trim().default(''),
   INVITES_WHATSAPP_API_VERSION: z.string().trim().min(2).default('v26.0'),
   INVITES_WHATSAPP_API_BASE: z
     .url()
@@ -256,12 +281,17 @@ export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 
 let cached: ServerEnv | undefined;
 
+/** The WhatsApp templates' names as the code has them (unless the override says the variables). */
+export function withCodeTemplates(env: ServerEnv): ServerEnv {
+  return env.INVITES_WHATSAPP_TEMPLATES_FROM_ENV ? env : { ...env, ...WHATSAPP_TEMPLATES };
+}
+
 export function serverEnv(): ServerEnv {
   if (!cached) {
     const blankToUndefined = Object.fromEntries(
       Object.entries(process.env).map(([k, v]) => [k, v === '' ? undefined : v]),
     );
-    cached = ServerEnvSchema.parse(blankToUndefined);
+    cached = withCodeTemplates(ServerEnvSchema.parse(blankToUndefined));
   }
   return cached;
 }

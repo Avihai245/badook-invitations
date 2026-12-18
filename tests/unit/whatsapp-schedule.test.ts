@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDaysISO } from '@/features/invitations/lib/dates';
 import { MESSAGE_KINDS, MESSAGE_TEXT, renderMessage, type EventValues } from '@/features/whatsapp/catalog';
 import { LOCALES } from '@/features/invitations/contracts/types';
 import {
@@ -8,6 +9,7 @@ import {
   presetAllowed,
   PRESET_STAGES,
   stageInstant,
+  STAGE_MESSAGES,
   validateSchedule,
   zonedParts,
   type EstimateGuest,
@@ -75,20 +77,46 @@ describe('the suggested dates', () => {
     expect(stages.find((s) => s.key === 'thanks')!.message).toBe('album');
   });
 
-  it('squeezes the follow-ups in order when the event is close', () => {
+  it('squeezes the follow-ups when the event is close, never closer than 3 days apart', () => {
     const { stages, notes } = defaultStages('smart', ctx({ eventDate: '2026-10-20' }));
-    expect(notes).toEqual([{ code: 'compressed' }]);
-    const f = stages.filter((s) => s.kind === 'followup').map((s) => s.date);
-    expect(f).toEqual([...f].sort());
-    expect(new Set(f).size).toBe(3);
-    expect(f.every((d) => d > '2026-10-11' && d < '2026-10-20')).toBe(true);
+    // invitation on the 11th, follow-ups until the 19th: room for two
+    expect(notes).toEqual([{ code: 'tooClose', disabled: 1 }]);
+    const on = stages.filter((s) => s.kind === 'followup' && s.enabled).map((s) => s.date);
+    expect(on).toEqual(['2026-10-15', '2026-10-19']);
   });
 
-  it('turns follow-ups off when there are fewer days than follow-ups', () => {
+  it('turns follow-ups off when there is no room for them', () => {
     const { stages, notes } = defaultStages('smart', ctx({ eventDate: '2026-10-13' }));
-    // invitation tomorrow (11th), the 12th is the only day before the event
-    expect(notes).toContainEqual({ code: 'tooClose', disabled: 2 });
-    expect(stages.filter((s) => s.kind === 'followup' && s.enabled)).toHaveLength(1);
+    // invitation tomorrow (11th): no follow-up can be 3 days after it and before the event
+    expect(notes).toContainEqual({ code: 'tooClose', disabled: 3 });
+    expect(stages.filter((s) => s.kind === 'followup' && s.enabled)).toHaveLength(0);
+  });
+
+  it('keeps the last call 3 days after the last follow-up, or leaves it off', () => {
+    const far = defaultStages('premium', ctx());
+    const call = far.stages.find((s) => s.key === 'custom2')!;
+    expect(call).toMatchObject({ date: '2026-11-16', time: '10:00', enabled: true, message: 'reminder' });
+    const near = defaultStages('premium', ctx({ eventDate: '2026-10-20' }));
+    expect(near.stages.find((s) => s.key === 'custom2')!.enabled).toBe(false);
+  });
+
+  it('keeps Shabbat in Israel: a Saturday follow-up moves, a Saturday event is reminded on Friday', () => {
+    // the 17th of October 2026 is a Saturday: invitation on the 14th (Wednesday), follow-up at +3
+    const { stages } = defaultStages(
+      'smart',
+      ctx({ today: '2026-10-13', eventDate: '2026-11-21', shabbat: true }),
+    );
+    const f1 = stages.find((s) => s.key === 'followup1')!;
+    expect(f1.date).toBe('2026-10-18');
+    // the 21st of November is a Saturday
+    expect(stages.find((s) => s.key === 'event_reminder')).toMatchObject({
+      date: '2026-11-20',
+      time: '12:00',
+    });
+    expect(stages.find((s) => s.key === 'thanks')!.date).toBe('2026-11-22');
+    // without it, as suggested
+    const plain = defaultStages('smart', ctx({ today: '2026-10-13', eventDate: '2026-11-21' }));
+    expect(plain.stages.find((s) => s.key === 'followup1')!.date).toBe('2026-10-17');
   });
 
   it('sends the invitation today when the event is tomorrow, soon after now', () => {
@@ -114,11 +142,16 @@ describe('the suggested dates', () => {
     expect(stages.filter((s) => s.enabled).map((s) => s.key)).toEqual(['thanks']);
   });
 
-  it('spreads evenly', () => {
+  it('spreads evenly, 3 days apart at least', () => {
     expect(followupDates('2026-10-11', '2026-10-17', 3, '2026-10-12')).toEqual({
-      dates: ['2026-10-13', '2026-10-15', '2026-10-17'],
-      enabled: 3,
+      dates: ['2026-10-14', '2026-10-17', '2026-10-17'],
+      enabled: 2,
       compressed: true,
+    });
+    expect(followupDates('2026-10-11', '2026-10-25', 3, '2026-10-24')).toEqual({
+      dates: ['2026-10-14', '2026-10-18', '2026-10-24'],
+      enabled: 3,
+      compressed: false,
     });
   });
 });
@@ -155,6 +188,60 @@ describe('validation', () => {
   it('the suggested Smart sequence is fine', () => {
     const { stages } = defaultStages('smart', ctx());
     expect(validateSchedule('smart', stages, v()).filter((i) => i.level === 'error')).toEqual([]);
+  });
+
+  it('every suggested sequence keeps 3 days between marketing messages', () => {
+    for (const preset of ['basic', 'advanced', 'smart', 'premium'] as const)
+      for (const eventDate of ['2026-10-20', '2026-10-30', '2026-11-18'])
+        expect(
+          validateSchedule(
+            preset,
+            defaultStages(preset, ctx({ eventDate })).stages,
+            v({ plan: 'business' }),
+          ).filter((i) => i.code === 'spacing'),
+          `${preset} ${eventDate}`,
+        ).toEqual([]);
+  });
+
+  it('refuses two marketing messages under 60 hours apart (as they go), the one that ran included', () => {
+    const { stages } = defaultStages('smart', ctx());
+    const inv = stages.find((s) => s.key === 'invitation')!;
+    const at = (days: number, time = inv.time) => ({ date: addDaysISO(inv.date, days), time });
+    const codes = (x: StageDraft[], over = {}) => validateSchedule('smart', x, v(over)).map((i) => i.code);
+    // 2 days and 22 hours: the server sends it
+    expect(codes(stages.map((s) => (s.key === 'followup1' ? { ...s, ...at(3, '09:00') } : s)))).not.toContain(
+      'tooClose',
+    );
+    // at 07:00 it waits for 08:30: still fine; at 23:00 two days later it goes at 08:30 — 69.5 hours
+    expect(codes(stages.map((s) => (s.key === 'followup1' ? { ...s, ...at(2, '23:00') } : s)))).not.toContain(
+      'tooClose',
+    );
+    // 2 days: the server would skip who got the invitation (an error)
+    const close = stages.map((s) => (s.key === 'followup1' ? { ...s, ...at(2) } : s));
+    expect(validateSchedule('smart', close, v())).toContainEqual({
+      level: 'error',
+      code: 'tooClose',
+      key: 'followup1',
+    });
+    // the stage that ran counts too
+    const ran = close.map((s) => (s.key === 'invitation' ? { ...s, status: 'done' as const } : s));
+    expect(
+      validateSchedule('smart', ran, v({ now: stageInstant(inv, 'Asia/Jerusalem') + 3_600_000 })),
+    ).toContainEqual({
+      level: 'error',
+      code: 'tooClose',
+      key: 'followup1',
+    });
+  });
+
+  it('the reminder before the event goes only to who said they’re coming', () => {
+    const { stages } = defaultStages('premium', ctx());
+    const all = stages.map((s) => (s.key === 'custom1' ? { ...s, audience: 'all' as const } : s));
+    expect(validateSchedule('premium', all, v({ plan: 'business' }))).toContainEqual({
+      level: 'error',
+      code: 'audience',
+      key: 'custom1',
+    });
   });
 
   it('refuses what can’t be sent', () => {
@@ -310,24 +397,46 @@ describe('the messages', () => {
       for (const l of LOCALES) {
         const t = MESSAGE_TEXT[kind][l];
         expect(t.body.length).toBeGreaterThan(10);
-        const rendered = renderMessage(kind, l, 'דניאל', values).body;
+        const rendered = renderMessage(kind, l, 'דניאל', values, true).body;
         expect(rendered).not.toMatch(/\{\{\d\}\}/);
         expect(rendered).toContain('דניאל');
       }
   });
 
   it('fills the follow-up, the reminder and the thank-you like guests will see them', () => {
-    expect(renderMessage('reminder', 'he', 'דניאל', values).body).toContain(
-      'דנה & איתי מזמינים אותך לחתונה ביום רביעי, 18 בנובמבר 2026',
-    );
-    const reminder = renderMessage('event_reminder', 'he', 'דניאל', values);
-    expect(reminder.body).toContain('📅 יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
+    const followup = renderMessage('reminder', 'he', 'דניאל', values, true);
+    expect(followup.body).toContain('עוד לא קיבלנו את תשובתכם לגבי ההגעה לחתונה של דנה & איתי');
+    expect(followup.replies).toEqual(['כן, אגיע!', 'לצערי לא אוכל', 'עוד לא יודע/ת']);
+    // the reminder before the event: a reminder of what the guest confirmed (Meta's Utility)
+    const reminder = renderMessage('event_reminder', 'he', 'דניאל', values, true);
+    expect(reminder.body).toContain('תזכורת: אישרתם הגעה לחתונה של דנה & איתי.');
+    expect(reminder.body).toContain('מועד ומקום: יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
+    expect(reminder.replies).toBeUndefined();
     expect(reminder.button).toBe('ניווט לאירוע');
     expect(reminder.link).toBe('way');
-    const thanks = renderMessage('thanks', 'he', 'דניאל', values);
+    const thanks = renderMessage('thanks', 'he', 'דניאל', values, true);
     expect(thanks.body).toContain('תודה שחגגתם איתנו בחתונה שלנו!');
     expect(thanks.button).toBeNull();
-    expect(renderMessage('album', 'he', 'דניאל', values).link).toBe('album');
+    expect(renderMessage('album', 'he', 'דניאל', values, true).link).toBe('album');
+  });
+
+  it('fills the update with the new details and leads to the guest’s own invitation', () => {
+    const update = renderMessage('event_update', 'he', 'דניאל', values, true);
+    expect(update.body).toContain('חל שינוי בפרטי ההזמנה לחתונה של דנה & איתי.');
+    expect(update.body).toContain('📅 יום רביעי, 18 בנובמבר · 19:30 · גן האירועים');
+    expect(update.button).toBe('לפרטים המעודכנים');
+    expect(update.link).toBe('invitation');
+    // never a stage: a change isn't scheduled ahead
+    expect(Object.values(STAGE_MESSAGES).some((m) => m.includes('event_update'))).toBe(false);
+  });
+
+  it('no template starts or ends with a value (Meta refuses that)', () => {
+    for (const kind of MESSAGE_KINDS)
+      for (const l of LOCALES) {
+        const body = MESSAGE_TEXT[kind][l].body.trim();
+        expect(body).not.toMatch(/^\{\{\d\}\}/);
+        expect(body).not.toMatch(/\{\{\d\}\}$/);
+      }
   });
 
   it('no template puts two values side by side (Meta refuses that)', () => {

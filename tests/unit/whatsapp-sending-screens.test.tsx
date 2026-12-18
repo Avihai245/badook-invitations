@@ -94,6 +94,7 @@ const page = (guests: GuestRecord[], over: Partial<GuestsPageData> = {}): Guests
     priceUsd: 0.15,
     langs: [{ locale: 'he', code: 'he' }],
     values: {},
+    buttons: false,
   },
   ...over,
 });
@@ -125,6 +126,12 @@ const hub = (over: Partial<HubData> = {}): HubData => ({
   // Thursday 3 June and Wednesday 16 June 2027 at 11:00 in Israel
   stages: [stage('invitation', '2027-06-03T08:00:00Z'), stage('event_reminder', '2027-06-16T08:00:00Z')],
   history: [],
+  replies: [],
+  maybe: [],
+  rsvpButtons: [],
+  scheduledSends: [],
+  picture: null,
+  slug: 'noa-and-itay',
   approved: ['invitation', 'reminder', 'event_reminder', 'thanks'],
   album: false,
   albumFeature: true,
@@ -313,7 +320,7 @@ describe('sending from my own WhatsApp', () => {
         data={page([guest('a', 'דנה לוי', { phone: '+972521234567' })], {
           plan: 'free',
           credits: 0,
-          whatsapp: { configured: false, priceIls: 0, priceUsd: 0, langs: [], values: {} },
+          whatsapp: { configured: false, priceIls: 0, priceUsd: 0, langs: [], values: {}, buttons: false },
         })}
       />,
     );

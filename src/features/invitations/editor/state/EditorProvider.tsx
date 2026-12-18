@@ -229,6 +229,14 @@ export function EditorProvider({
   const positionKey = `badook:editor-position:${initialMeta.id}`;
   useEffect(() => {
     let stored: Selection | null = null;
+    // a link to one of the panels (`?panel=share`: "the picture comes from here", messages screen)
+    const asked = new URLSearchParams(window.location.search).get('panel');
+    if (asked && (PANEL_IDS as readonly string[]).includes(asked)) {
+      const linked: Selection = { kind: 'panel', panel: asked as PanelId };
+      setSelection(linked);
+      setRailTab((tab) => railTabFor(linked, tab));
+      return;
+    }
     try {
       stored = JSON.parse(sessionStorage.getItem(positionKey) ?? 'null') as Selection | null;
     } catch {

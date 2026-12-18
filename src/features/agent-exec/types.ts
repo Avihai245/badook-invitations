@@ -1,0 +1,73 @@
+/**
+ * The agent chat (features/agent): what the server sends the chat and what the chat shows. Isomorphic —
+ * the turn route writes these as NDJSON lines, the panel reads them.
+ *
+ * Risk levels (docs/chat-agent/ANALYSIS.md §4): R0 reads, R1 reversible writes (done at once, with
+ * undo), R2 significant or hard to reverse (one confirmation card), R3 money, outside people or legal
+ * (a card the host clicks themself). Human-only steps (R4) are never tools.
+ */
+export const RISKS = ['R0', 'R1', 'R2', 'R3'] as const;
+export type Risk = (typeof RISKS)[number];
+
+/** One line of a card: a label and its value. */
+export interface CardLine {
+  label: string;
+  value: string;
+}
+
+/** What the chat draws for a tool's result or a proposal. */
+export interface Card {
+  title: string;
+  lines?: CardLine[];
+  /** a short list (guests, templates, tables…) */
+  items?: string[];
+  /** a page of the app where the host can see it (relative path) */
+  link?: { href: string; label: string };
+  /** a picture to show (a template's poster) */
+  image?: string;
+}
+
+/** A pending action that waits for the host's click. */
+export interface Proposal {
+  actionId: string;
+  risk: Risk;
+  tool: string;
+  card: Card;
+  /** when it stops being valid (ISO) */
+  expiresAt: string;
+}
+
+export type AgentEvent =
+  /** the thread this turn belongs to (first line of every turn) */
+  | { type: 'thread'; threadId: string; invitationId: string | null }
+  /** text the assistant wrote */
+  | { type: 'text'; text: string }
+  /** a tool started (for the "working…" line) */
+  | { type: 'tool'; name: string; label: string }
+  /** a tool's visible result */
+  | { type: 'card'; card: Card; undo?: { actionId: string; label: string } }
+  /** an action waiting for the host's confirmation */
+  | { type: 'proposal'; proposal: Proposal }
+  /** something the chat should reload (the editor's draft, the guest list…) */
+  | { type: 'changed'; what: 'draft' | 'guests' | 'seating' | 'messages' | 'planning' | 'events' }
+  /** the turn stopped at its time budget: the chat posts { continue: true } to go on */
+  | { type: 'continue' }
+  /** a failure the host should see */
+  | { type: 'error'; code: string; message: string }
+  /** the end of the turn */
+  | { type: 'done' };
+
+/** A thread's past, as the panel redraws it after a reload. */
+export interface ThreadView {
+  threadId: string;
+  invitationId: string | null;
+  items: Array<
+    | { kind: 'user'; text: string }
+    | { kind: 'assistant'; text: string }
+    | { kind: 'card'; card: Card }
+    | { kind: 'proposal'; proposal: Proposal; status: string }
+  >;
+}
+
+/** The longest message the host can type. */
+export const MAX_USER_TEXT = 4000;

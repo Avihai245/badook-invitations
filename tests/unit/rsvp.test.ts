@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { InvitationDocument, RsvpSubmission } from '@/features/invitations/contracts/types';
+import {
+  RSVP_UNCAPPED_MAX,
+  type InvitationDocument,
+  type RsvpSubmission,
+} from '@/features/invitations/contracts/types';
 import type { PublishedInvitation } from '@/features/invitations/server/published';
 import {
   MAX_BODY_BYTES,
@@ -431,6 +435,55 @@ describe('RSVP endpoint rules', () => {
       const r = await call(yes({ guestToken, adults: many(2), extraRequested: 2 }), d);
       expect(r.body.ok).toBe(true);
       expect(d.submit.mock.calls[0]![0].response).toMatchObject({ adults_count: 2, extra_requested: 2 });
+    });
+
+    describe('the hosts turned off the limit (allowMoreGuests)', () => {
+      const open = () =>
+        invitation((doc) => {
+          const rsvp = doc.sections.find((x) => x.type === 'rsvp');
+          if (rsvp?.type === 'rsvp') rsvp.data = { ...rsvp.data, allowMoreGuests: true };
+        });
+      const withGuestOpen = (partySize: number | null) => ({
+        ...deps(open()),
+        guest: vi.fn<NonNullable<RsvpDeps['guest']>>(async () => ({ id: 'guest-b', partySize })),
+      });
+      const kids = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({ fullName: `C${i}`, age: 5, dietary: [], dietaryNotes: null }));
+
+      it('a guest invited alone confirms the whole family, all counted (no request)', async () => {
+        const d = withGuestOpen(1);
+        const r = await call(yes({ guestToken, adults: many(4), children: kids(3) }), d);
+        expect(r.body.ok).toBe(true);
+        expect(d.submit.mock.calls[0]![0].response).toMatchObject({
+          guest_id: 'guest-b',
+          adults_count: 4,
+          children_count: 3,
+          extra_requested: null,
+          uncapped: true,
+        });
+      });
+
+      it('the general link too, beyond the section’s maximum, up to the ceiling', async () => {
+        const d = deps(open());
+        expect((await call(yes({ adults: many(12) }), d)).body.ok).toBe(true);
+        expect(d.submit.mock.calls[0]![0].response).toMatchObject({ adults_count: 12, uncapped: true });
+        expect((await call(yes({ adults: many(RSVP_UNCAPPED_MAX + 1) }), deps(open()))).body).toMatchObject({
+          ok: false,
+          fieldErrors: { adults: expect.any(String) },
+        });
+      });
+
+      it('there is nothing to request: everyone counts', async () => {
+        expect(
+          (await call(yes({ guestToken, adults: many(2), extraRequested: 2 }), withGuestOpen(2))).body,
+        ).toMatchObject({ ok: false, fieldErrors: { extraRequested: expect.any(String) } });
+      });
+
+      it('off (as every invitation so far): the database is not told to count beyond the invitation', async () => {
+        const d = withGuest(2);
+        await call(yes({ guestToken, adults: many(2) }), d);
+        expect(d.submit.mock.calls[0]![0].response).not.toHaveProperty('uncapped');
+      });
     });
 
     it('the general link asks for nothing more: the section’s maximum applies', async () => {

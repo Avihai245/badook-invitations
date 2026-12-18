@@ -10,6 +10,8 @@ import type { HubData } from '@/features/whatsapp/hub';
 import { hostApi } from '../api';
 import type { GuestsPageData } from '../../server/guests';
 import { ManualSend } from './ManualSend';
+import { DeliveryReport } from './DeliveryReport';
+import { previewLanguages } from './shared';
 import { MessageHistory } from './MessageHistory';
 import { SmartSchedule } from './SmartSchedule';
 
@@ -152,6 +154,15 @@ export function MessagesScreen({
       </div>
 
       <div className="mt-8">
+        <DeliveryReport
+          history={hub.history}
+          replies={hub.replies}
+          maybe={hub.maybe}
+          names={Object.fromEntries(data.guests.map((g) => [g.id, g.name]))}
+          values={hub.values}
+          slug={hub.slug}
+          locale={previewLanguages(data)[0] ?? data.locale}
+        />
         <MessageHistory rows={hub.history} timeZone={hub.timeZone} />
       </div>
     </div>

@@ -4,6 +4,7 @@ import { processAiPhotos } from '@/features/ai-photos/server/worker';
 import { readyDeps } from '@/features/album/server/deps';
 import { processAlbumNoticeQueue } from '@/features/album/server/notify';
 import { sendAlbumReadyEmails } from '@/features/album/server/ready';
+import { agentMode } from '@/features/agent-exec/server/access';
 import { reportOverdue } from '@/features/billing/server/billing';
 import { consoleLogsHousekeeping } from '@/features/admin/messages/server';
 import { adminDb } from '@/features/admin/server/db';
@@ -27,7 +28,10 @@ import { alertFailedSends } from '@/features/scheduler/server/whatsapp';
 import { mailFailedSends } from '@/features/scheduler/server/email';
 import { processScheduledSends } from '@/features/scheduler/server/run';
 import { cloudApiConfigured } from '@/features/whatsapp/cloud-api';
-import { runDueStages } from '@/features/whatsapp/hub';
+import { runDeliveryReports } from '@/features/whatsapp/delivery-reports';
+import { runDueStages, syncScheduleEvents } from '@/features/whatsapp/hub';
+import { applyOrphanStatuses } from '@/features/whatsapp/statuses';
+import { runScheduledSends } from '@/features/whatsapp/scheduled-sends';
 import { processNotices } from '@/features/whatsapp/notices';
 import { processQueue } from '@/features/whatsapp/sender';
 import { serverEnv } from '@/lib/env';
@@ -109,6 +113,14 @@ export async function runDaily(now: Date) {
   const planning = await sendPlanReminders(now).catch(
     (err) => (console.error('planning reminders failed', err), null),
   );
+  // the agent chat's: attached files after 7 days, conversations 90 days after their last message
+  const agent =
+    agentMode() === 'off'
+      ? null
+      : await Promise.resolve(serviceDb().rpc('agent_purge')).then(
+          (r) => (r.error ? (console.error('agent purge failed', r.error.message), null) : r.data),
+          (err) => (console.error('agent purge failed', err), null),
+        );
   // the AI photos' promise: erased 30 days after the event (features/ai-photos)
   const aiPhotos = await aiPhotosHousekeeping().catch(
     (err) => (console.error('ai photos housekeeping failed', err), null),
@@ -119,6 +131,7 @@ export async function runDaily(now: Date) {
   return {
     ...digests,
     planning,
+    agent,
     aiPhotos,
     hostEvents: (hostEvents as number | null) ?? null,
     purged: (purged as number | null) ?? null,
@@ -144,19 +157,34 @@ export async function runDaily(now: Date) {
  * (features/live-gallery), the album's thank-yous (features/album) and the other scheduled messages
  * (features/whatsapp/notices).
  */
+/** Messages taken from each queue at a time (see runWhatsAppQueue). */
+const CLAIM = 10;
+
 export async function runWhatsAppQueue(budgetMs: number) {
   const total = { sent: 0, failed: 0, retried: 0 };
   const until = Date.now() + budgetMs;
+  // a moved event moves its schedule; statuses Meta sent before our record of them (never throw)
+  const moved = await syncScheduleEvents();
+  await applyOrphanStatuses();
+  // the manual sends set for later whose time has come: queued like a send now (never throws)
+  const later = await runScheduledSends();
   const stages = await runDueStages().catch(
     (err) => (console.error('[jobs] whatsapp stages failed', err), null),
   );
-  for (let round = 0; round < 4 && Date.now() < until; round++) {
-    const r = await processQueue(null, 50);
-    const t = await processNoticeQueue(null, 50);
-    const g = await processGalleryNoticeQueue(null, 50);
-    const a = await processAlbumNoticeQueue(null, 50);
-    const n = await processNotices(null, 50);
-    const results = [r, t, g, a, n];
+  // small claims, until the time is up: a message taken from a queue is sent within seconds, so a
+  // request the platform ends early leaves next to nothing taken and unsent (those are failed, not
+  // sent again — a second try could reach the guest twice). A queue that fails leaves the others be.
+  const none = { sent: 0, failed: 0, retried: 0 };
+  const safe = (name: string, run: Promise<typeof none>) =>
+    run.catch((err) => (console.error(`[jobs] whatsapp ${name} failed`, err), none));
+  for (let round = 0; round < 200 && Date.now() < until; round++) {
+    const results = [
+      await safe('invitations', processQueue(null, CLAIM)),
+      await safe('tables', processNoticeQueue(null, CLAIM)),
+      await safe('gallery', processGalleryNoticeQueue(null, CLAIM)),
+      await safe('album', processAlbumNoticeQueue(null, CLAIM)),
+      await safe('notices', processNotices(null, CLAIM)),
+    ];
     for (const x of results) {
       total.sent += x.sent;
       total.failed += x.failed;
@@ -164,10 +192,15 @@ export async function runWhatsAppQueue(budgetMs: number) {
     }
     if (results.every((x) => x.sent + x.failed + x.retried === 0)) break;
   }
+  // two hours after a round: the host hears how many guests got it, and who didn't (never throws)
+  const reports = await runDeliveryReports();
   // messages left (or failed): the admin console's numbers and queues (it never throws)
   if (total.sent + total.failed > 0) await adminNudge('message');
   // the stages that ran this turn, when any did (the cron's answer says so)
-  return stages?.ran ? { ...total, stages } : total;
+  const out = reports.reported ? { ...total, reports: reports.reported } : total;
+  const withMoved = moved.shifted ? { ...out, shifted: moved.shifted } : out;
+  const withLater = later.sent || later.failed ? { ...withMoved, scheduledSends: later } : withMoved;
+  return stages?.ran ? { ...withLater, stages } : withLater;
 }
 
 /**
@@ -230,7 +263,7 @@ export async function runClock(now = Date.now()) {
   const failureAlerts = await alertFailedSends(failureAlertDeps());
   let whatsapp: { ran: boolean } = { ran: false };
   if (cloudApiConfigured())
-    whatsapp = await runJob('whatsapp', new Date(now - WHATSAPP_EVERY_MS), 120, () =>
+    whatsapp = await runJob('whatsapp', new Date(now - WHATSAPP_EVERY_MS), 50, () =>
       runWhatsAppQueue(15_000),
     ).catch((err) => (console.error('[jobs] whatsapp failed', err), { ran: false }));
   // the invitations read aloud: what publishes queued, and retries that are due (each language is

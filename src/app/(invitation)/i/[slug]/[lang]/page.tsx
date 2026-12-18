@@ -21,15 +21,13 @@ import { voiceForPage } from '@/features/voice/server/page';
 
 type Params = Promise<{ slug: string; lang: string }>;
 
-// ISR (§1.1 rule 5): cached per slug + locale, on the server and the CDN. Every change a guest would
-// see refreshes it on demand (server/revalidate.ts: publishing, edits, features, the account's end);
-// the time limit only catches what changes with the clock — the RSVP deadline passing, a plan ending —
-// within ten minutes. Unknown slugs render on demand.
-export const revalidate = 600;
-export const dynamicParams = true;
-export async function generateStaticParams(): Promise<{ slug: string; lang: string }[]> {
-  return [];
-}
+// Rendered on every visit from the published version in the database — never a cached copy. The page
+// was ISR (cached per slug + locale on the server and the CDN, refreshed by revalidatePath on publish),
+// but on Amplify Hosting revalidatePath doesn't reach the CDN: after a publish guests (and the host)
+// kept getting the previous version for up to ten minutes and more, and hosts read it as "my changes
+// weren't saved" (MASTER_PROMPT §1.1 rule 5's fallback: render the public page dynamically).
+// server/revalidate.ts still runs — it costs nothing and keeps `next start` hosts right too.
+export const dynamic = 'force-dynamic';
 
 function context(
   invitation: PublishedInvitation,

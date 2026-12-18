@@ -1,10 +1,13 @@
 'use client';
 
-import { Search, Send } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Search, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button, Card, Checkbox, cn, Input } from '@/components/app';
+import { Button, Card, Checkbox, cn, Input, Segmented } from '@/components/app';
 import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
 import { packageFor, planForPackage } from '@/features/flags/features';
+import { addDaysISO, zonedTimeToUtc } from '@/features/invitations/lib/dates';
+import { onShabbat, QUIET_END, QUIET_START, SHABBAT_ZONES, zonedParts } from '@/features/whatsapp/schedule';
+import type { ScheduledSend } from '@/features/whatsapp/scheduled-db';
 import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
 import type { HubData } from '@/features/whatsapp/hub';
@@ -12,8 +15,20 @@ import { whatsappReach } from '../../lib/guest-list';
 import { matchesGuestSearch, wasSent } from '../../lib/guest-status';
 import type { GuestRecord, GuestsPageData } from '../../server/guests';
 import { WhatsAppDialog } from '../guests/WhatsAppDialog';
+import { ScheduledSendsList, ScheduleSendDialog } from './ScheduledSends';
 import { SendDialog } from './SendDialog';
 import { availability, MessagePreview, PreviewButton, previewLanguages, TemplatePicker } from './shared';
+
+/**
+ * "Later"'s first suggestion, in the event's zone: the next round half hour at least 30 minutes away,
+ * kept out of the night (09:00 when earlier; tomorrow 09:00 from 21:00).
+ */
+function suggestedLater(timeZone: string): { date: string; time: string } {
+  const soon = zonedParts(Math.ceil((Date.now() + 30 * 60_000) / 1_800_000) * 1_800_000, timeZone);
+  if (soon.time < '09:00') return { date: soon.date, time: '09:00' };
+  if (soon.time >= '21:00') return { date: addDaysISO(soon.date, 1), time: '09:00' };
+  return { date: soon.date, time: soon.time };
+}
 
 /** The RSVP filters of the recipients' list. */
 const FILTERS = ['all', 'not_received', 'unanswered', 'attending', 'declined'] as const;
@@ -39,6 +54,8 @@ const FILTER_OF: Record<MessageKind, Filter> = {
   invitation: 'not_received',
   reminder: 'unanswered',
   event_reminder: 'attending',
+  // everyone who has the invitation: who's coming and who hasn't answered yet
+  event_update: 'all',
   thanks: 'attending',
   album: 'attending',
 };
@@ -58,7 +75,7 @@ export function ManualSend({
   hub: HubData;
   onSent: () => void;
 }) {
-  const { t, fmt, plural, number } = useUi();
+  const { t, fmt, plural, number, date: dateFmt } = useUi();
   const w = t.waMessages;
   const guests = data.guests;
   const [kind, setKind] = useState<MessageKind>('invitation');
@@ -66,6 +83,29 @@ export function ManualSend({
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [sending, setSending] = useState(false);
+  // now, or a date and time in the event's zone (default: today, the next round half hour at least
+  // 30 minutes away — the day follows when that is past midnight)
+  const [when, setWhen] = useState<'now' | 'later'>('now');
+  const [day, setDay] = useState(() => suggestedLater(hub.timeZone).date);
+  const [hour, setHour] = useState(() => suggestedLater(hub.timeZone).time);
+  // choosing "later" again after a while: a fresh suggestion, not one that went by
+  const chooseWhen = (v: 'now' | 'later') => {
+    if (v === 'later') {
+      const s = suggestedLater(hub.timeZone);
+      if (zonedTimeToUtc(day, hour, hub.timeZone).getTime() < Date.now() + 2 * 60_000) {
+        setDay(s.date);
+        setHour(s.time);
+      }
+    }
+    setWhen(v);
+  };
+  const today = zonedParts(Date.now(), hub.timeZone).date;
+  const [sends, setSends] = useState<ScheduledSend[]>(hub.scheduledSends);
+  const later = when === 'later';
+  const atMs = later ? zonedTimeToUtc(day, hour, hub.timeZone).getTime() : 0;
+  const atPast = later && atMs < Date.now() + 2 * 60_000;
+  const atNight = later && (hour < QUIET_END || hour >= QUIET_START);
+  const atShabbat = later && SHABBAT_ZONES.includes(hub.timeZone) && onShabbat(day, hour);
 
   const counts = useMemo(
     () =>
@@ -110,7 +150,9 @@ export function ManualSend({
             ? w.template.unavailable
             : !selected.size
               ? w.manual.pick
-              : null;
+              : atPast
+                ? w.manual.warnPast
+                : null;
   const upsell = data.whatsapp.configured && data.published && a === 'albumPlan';
   const languages = previewLanguages(data);
   const sample = chosen[0]?.name ?? null;
@@ -224,6 +266,66 @@ export function ManualSend({
               })}
             </ul>
           )}
+          <div className="flex flex-col gap-2 border-t border-line px-4 py-3" data-testid="manual-when">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[13.5px] font-bold">{w.manual.step3}</span>
+              <Segmented<'now' | 'later'>
+                label={w.manual.step3}
+                value={when}
+                onValueChange={chooseWhen}
+                options={[
+                  { value: 'now', label: w.manual.when.now },
+                  { value: 'later', label: w.manual.when.later },
+                ]}
+              />
+            </div>
+            {later ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    type="date"
+                    value={day}
+                    aria-label={w.manual.date}
+                    onChange={(ev) => ev.target.value && setDay(ev.target.value)}
+                    className="w-auto"
+                  />
+                  <Input
+                    type="time"
+                    step={300}
+                    value={hour}
+                    aria-label={w.manual.time}
+                    onChange={(ev) => ev.target.value && setHour(ev.target.value)}
+                    className="w-auto"
+                  />
+                  <span className="text-[12px] text-muted">{fmt(w.manual.zone, { zone: hub.timeZone })}</span>
+                </div>
+                {!atPast ? (
+                  <p className="text-[13px] font-semibold" data-testid="manual-when-summary">
+                    {fmt(w.manual.whenSummary, {
+                      day:
+                        day === today
+                          ? w.manual.today
+                          : day === addDaysISO(today, 1)
+                            ? w.manual.tomorrow
+                            : dateFmt(new Date(atMs), {
+                                weekday: 'long',
+                                day: 'numeric',
+                                month: 'long',
+                                timeZone: hub.timeZone,
+                              }),
+                      time: hour,
+                    })}
+                  </p>
+                ) : null}
+                {atNight || atShabbat ? (
+                  <p className="flex items-start gap-1.5 text-[12.5px] text-warning">
+                    <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                    {atShabbat ? w.manual.warnShabbat : w.manual.warnNight}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-4 py-3">
             {upsell ? (
               <PlanUpsell text={blocked} plan={albumPlan} testId="manual-blocked" />
@@ -239,30 +341,59 @@ export function ManualSend({
                 values={hub.values}
                 languages={languages}
                 sampleName={sample}
+                buttons={hub.rsvpButtons}
+                picture={hub.picture}
               />
               <Button
-                variant="whatsapp"
-                icon={<Send />}
+                variant={later ? 'primary' : 'whatsapp'}
+                icon={later ? <CalendarClock /> : <Send />}
                 disabled={!!blocked}
                 onClick={() => setSending(true)}
+                data-testid="manual-send"
               >
-                {selected.size
-                  ? plural(w.manual.send, selected.size, { n: number(selected.size) })
-                  : w.manual.sendNone}
+                {later
+                  ? plural(w.manual.schedule, selected.size, { n: number(selected.size) })
+                  : selected.size
+                    ? plural(w.manual.send, selected.size, { n: number(selected.size) })
+                    : w.manual.sendNone}
               </Button>
             </div>
           </div>
         </Card>
+
+        <ScheduledSendsList data={data} hub={hub} sends={sends} onChange={setSends} />
       </div>
 
       <aside className="hidden lg:block">
         <div className="sticky top-4">
           <p className="mb-2 text-[13px] font-semibold">{w.preview.title}</p>
-          <MessagePreview kind={kind} values={hub.values} languages={languages} sampleName={sample} />
+          <MessagePreview
+            kind={kind}
+            values={hub.values}
+            languages={languages}
+            sampleName={sample}
+            buttons={hub.rsvpButtons}
+            picture={hub.picture}
+          />
         </div>
       </aside>
 
-      {sending && kind === 'invitation' ? (
+      {sending && later ? (
+        <ScheduleSendDialog
+          data={data}
+          kind={kind}
+          chosen={chosen}
+          at={new Date(atMs).toISOString()}
+          timeZone={hub.timeZone}
+          onClose={() => setSending(false)}
+          onDone={(next) => {
+            setSends(next);
+            setSending(false);
+            setSelected(new Set());
+            onSent();
+          }}
+        />
+      ) : sending && kind === 'invitation' ? (
         <WhatsAppDialog
           data={data}
           guests={guests}

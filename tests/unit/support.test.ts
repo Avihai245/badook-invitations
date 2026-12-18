@@ -648,6 +648,7 @@ describe('the support assistant knows every feature', () => {
     const AREAS: Record<string, string | null> = {
       admin: null, // the staff console
       agent: 'הסוכן החכם',
+      'agent-exec': null, // the chat that acts for the host: off by default (INVITES_AGENT_EXEC); it replaces this assistant where it's on
       analytics: null, // the host's path through the app, measured first party (no host-facing use)
       flags: null, // covered feature by feature above
       jobs: null, // background work

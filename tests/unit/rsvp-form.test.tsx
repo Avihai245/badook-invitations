@@ -574,6 +574,63 @@ describe('RSVP form: a personal link', () => {
   });
 });
 
+describe('RSVP form: how many come', () => {
+  const guest = (partySize: number) =>
+    act(() => setGuest({ token: 'GuestTokenCCCCCCCC', name: 'רות לוי', phone: '+972521234567', partySize }));
+  const count = (i: number) => Number(screen.getAllByRole('status')[i]?.textContent ?? 'NaN');
+  const withKids = (slug: string, allowMoreGuests: boolean): RsvpFormConfig => ({
+    ...config(slug),
+    askChildren: true,
+    maxAdults: 4,
+    maxChildren: 4,
+    allowMoreGuests,
+  });
+  const press = (which: 0 | 1, times: number) => {
+    for (let i = 0; i < times; i++)
+      fireEvent.click(screen.getAllByRole('button', { name: t('he', 'rsvp.increase') })[which]!);
+  };
+
+  it('limited (as so far): a guest invited for 2 stops at 2, and asks to bring more', () => {
+    guest(2);
+    render(<RsvpForm config={withKids('limited', false)} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect(screen.getByTestId('rsvp-invited-for')).toBeTruthy();
+    press(0, 5);
+    expect(count(0)).toBe(2);
+    expect(screen.getByTestId('rsvp-bring-more')).toBeTruthy();
+  });
+
+  it('no limit: a guest invited alone counts the whole family, with no request and no "invited for"', async () => {
+    guest(1);
+    answer({ ok: true, responseId: 'r-family', editToken: 'family-token-0123456789' });
+    render(<RsvpForm config={withKids('open', true)} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    expect(screen.queryByTestId('rsvp-invited-for')).toBeNull();
+    press(0, 5); // 6 adults
+    press(1, 3); // 3 children
+    expect([count(0), count(1)]).toEqual([6, 3]);
+    expect(screen.queryByTestId('rsvp-bring-more')).toBeNull();
+    fireEvent.change(screen.getByLabelText(new RegExp(t('he', 'rsvp.fullName'))), {
+      target: { value: 'רות לוי' },
+    });
+    now += 10_000;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: t('he', 'rsvp.submit') }));
+    });
+    expect(sent[0]).toMatchObject({ guestToken: 'GuestTokenCCCCCCCC' });
+    expect((sent[0]!.adults as unknown[]).length).toBe(6);
+    expect((sent[0]!.children as unknown[]).length).toBe(3);
+    expect(sent[0]).not.toHaveProperty('extraRequested');
+  });
+
+  it('no limit on the general link: past the section’s maximum', () => {
+    render(<RsvpForm config={withKids('open-general', true)} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    press(0, 9);
+    expect(count(0)).toBe(10);
+  });
+});
+
 // Version 2 of the legal documents: the extra line on who sees the answers. The page is cached, so the flag
 // comes in the form's config (the server data the page computes); without it the form is as it was.
 describe('RSVP form: the line on who sees the answers (legal documents, version 2)', () => {

@@ -16,6 +16,8 @@ export interface GuestInfo {
   partySize: number | null;
   /** the language the host set for them (null: the invitation's default) */
   language?: string | null;
+  /** their answer, however they gave it (a WhatsApp button, this form, the hosts) */
+  answer?: { attending: boolean; adults: number; children: number } | null;
 }
 
 let current: GuestInfo | null = null;

@@ -6,7 +6,7 @@ import { loadAccount } from '@/features/billing/server/account';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/supabase/session';
-import { configuredTemplateLanguages, templateValues } from '@/features/whatsapp/sender';
+import { buttonKinds, configuredTemplateLanguages, templateValues } from '@/features/whatsapp/sender';
 import { LOCALES, type EventType, type Locale } from '../contracts/types';
 import { formatEventDate } from '../lib/dates';
 import { MAX_IMPORT_ROWS, NAME_MAX, normalizeGuestPhone, phoneFills } from '../lib/guest-import';
@@ -136,6 +136,7 @@ export const guestsDb = {
       phone: string | null;
       partySize: number | null;
       language: Locale | null;
+      answer: { attending: boolean; adults: number; children: number } | null;
     } | null>('guest_open', {
       p_slug: slug,
       p_token: token,
@@ -499,6 +500,8 @@ export interface GuestsPageData {
     langs: { locale: Locale; code: string }[];
     /** the template's values for this invitation in each of those languages (the dialog's previews) */
     values: Partial<Record<Locale, MessageValues>>;
+    /** the invitation goes with the answer buttons and its picture (its template is the one that has them) */
+    buttons: boolean;
   };
 }
 
@@ -567,6 +570,7 @@ export async function loadGuestsPage(
       priceIls: messagePriceIls(env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS),
       langs,
       values: Object.fromEntries(langs.map((l) => [l.locale, templateValues(doc, l.locale)])),
+      buttons: buttonKinds().includes('invitation'),
     },
   };
 }

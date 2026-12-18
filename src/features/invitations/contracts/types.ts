@@ -608,6 +608,9 @@ export type DietaryKey =
   | 'other_allergy'
   | 'kids_meal';
 
+/** How many adults (and children) one reply may count when the hosts don't limit it. */
+export const RSVP_UNCAPPED_MAX = 30;
+
 export interface RsvpConfig {
   title: L10n;
   subtitle: L10n | null;
@@ -619,6 +622,12 @@ export interface RsvpConfig {
   askEmail: boolean; // false → no email field at all
   nameFormat: 'split' | 'full'; // first + last name, or one full-name field
   askMessage: boolean; // the free-text message (messageLabel) — false → not asked
+  /**
+   * on: no limit on how many a guest confirms (up to RSVP_UNCAPPED_MAX of each kind), on a personal
+   * link too, all counted as coming; off (absent): the section's maximum, a personal link its party
+   * size, and anyone beyond that is a request the hosts approve
+   */
+  allowMoreGuests?: boolean;
   perAttendeeDetails: boolean; // false → only counts + primary contact
   dietary: { enabled: boolean; options: DietaryKey[]; note: L10n | null };
   customQuestions: {

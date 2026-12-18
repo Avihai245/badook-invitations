@@ -58,6 +58,8 @@ async function reply(o: {
   children?: number;
   extra?: number;
   name?: string;
+  /** the hosts don't limit the count (rsvp.allowMoreGuests: the server passes it) */
+  uncapped?: boolean;
 }) {
   const adults = o.attending === false ? 0 : (o.adults ?? 1);
   const children = o.attending === false ? 0 : (o.children ?? 0);
@@ -76,6 +78,7 @@ async function reply(o: {
       ip_hash: null,
       guest_id: o.guestId ?? null,
       ...(o.extra ? { extra_requested: o.extra } : {}),
+      ...(o.uncapped ? { uncapped: true } : {}),
     }),
     JSON.stringify([
       ...Array.from({ length: adults }, (_, i) => person('adult', i)),
@@ -139,6 +142,17 @@ describe('a reply counts at most the guest’s invitation', () => {
     expect((await latest(g))[0]).toMatchObject({ adults_count: 3, extra_requested: 1 });
     await reply({ guestId: g, attending: false });
     expect((await latest(g))[0]).toMatchObject({ attending: false, adults_count: 0, extra_requested: null });
+  });
+
+  it('the hosts turned off the limit: a guest invited alone counts the whole family, details kept', async () => {
+    const g = await guest('משפחת אברהם', 1);
+    await reply({ guestId: g, adults: 4, children: 3, uncapped: true });
+    const [r] = await latest(g);
+    expect(r).toMatchObject({ attending: true, adults_count: 4, children_count: 3, extra_requested: null });
+    expect(r.people).toBe(7);
+    // the same reply where the limit holds: the invitation, and the rest a request
+    await reply({ guestId: g, adults: 4, children: 3 });
+    expect((await latest(g))[0]).toMatchObject({ adults_count: 1, children_count: 0, extra_requested: 6 });
   });
 
   it('a guest without a party size, or the general link without a guest: no limit from the list', async () => {

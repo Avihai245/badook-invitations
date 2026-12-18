@@ -35,6 +35,7 @@ export function RsvpView({ section, ctx }: SectionViewProps<SectionOf<'rsvp'>>) 
     askChildren: d.askChildren && d.maxChildren > 0,
     maxAdults: d.maxAdults,
     maxChildren: d.askChildren ? d.maxChildren : 0,
+    allowMoreGuests: !!d.allowMoreGuests,
     requirePhone: d.requirePhone,
     requireEmail: d.askEmail && d.requireEmail,
     askEmail: d.askEmail,

@@ -75,7 +75,7 @@ const page = (guests: GuestRecord[], replies: GuestsPageData['replies'] = []): G
   credits: 0,
   unlimited: false,
   own: {},
-  whatsapp: { configured: false, priceIls: 0, priceUsd: 0, langs: [], values: {} },
+  whatsapp: { configured: false, priceIls: 0, priceUsd: 0, langs: [], values: {}, buttons: false },
 });
 
 function show(data: GuestsPageData) {
