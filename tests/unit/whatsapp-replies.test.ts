@@ -790,4 +790,67 @@ describe('asking guests who already tapped "yes" how many are coming', () => {
     expect(sent[0]!.text).not.toContain('5');
     expect(calls.filter((c) => c.fn === 'whatsapp_count_asked').map((c) => c.args.p_guest_id)).toEqual(['a']);
   });
+  it('sends the guests queued by hand once, a guest with no count only when unset_too, and keeps each outcome', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const base = FIXTURES['wedding-he-en'];
+    const doc = {
+      ...base,
+      event: {
+        ...base.event,
+        date: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+        rsvpDeadline: null,
+      },
+    };
+    const guests: Record<string, object> = {
+      a: { partySize: 2, phone: '+972501111111' },
+      u: { partySize: null, phone: '+972503333333' },
+      n: { partySize: null, phone: '+972505555555' },
+      one: { partySize: 1, phone: '+972506666666' },
+    };
+    const results: Record<string, string> = {};
+    const sent: string[] = [];
+    const { runCountAsks } = await import('@/features/whatsapp/replies');
+    const total = await runCountAsks({
+      rpc: (async (fn: string, args: { p_guest_id: string; p_outcome?: string }) => {
+        if (fn === 'whatsapp_count_ask_claim')
+          return [
+            { guest_id: 'a', unset_too: false },
+            { guest_id: 'u', unset_too: true },
+            { guest_id: 'n', unset_too: false },
+            { guest_id: 'one', unset_too: true },
+          ];
+        if (fn === 'whatsapp_count_ask_result') results[args.p_guest_id] = args.p_outcome!;
+        if (fn === 'whatsapp_rsvp_guest_by_id')
+          return {
+            guestId: args.p_guest_id,
+            name: 'מורן לוי',
+            token: TOKEN,
+            slug: 'x',
+            language: null,
+            document: doc,
+            published: true,
+            ...guests[args.p_guest_id],
+          };
+        return null;
+      }) as never,
+      send: async (to) => {
+        sent.push(to);
+        return { ok: true as const, id: 'wamid.X' };
+      },
+    });
+    expect(total).toEqual({ sent: 2, skipped: 2 });
+    expect(sent).toEqual(['+972501111111', '+972503333333']);
+    expect(results).toEqual({ a: 'sent', u: 'sent', n: 'not_more_than_one', one: 'not_more_than_one' });
+  });
+
+  it('a failing queue never throws', async () => {
+    const { runCountAsks } = await import('@/features/whatsapp/replies');
+    const total = await runCountAsks({
+      rpc: (async () => {
+        throw new Error('db down');
+      }) as never,
+      send: async () => ({ ok: true as const, id: 'x' }),
+    });
+    expect(total).toEqual({ sent: 0, skipped: 0 });
+  });
 });

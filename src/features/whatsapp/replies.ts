@@ -371,6 +371,7 @@ async function countReply(
 export async function askCount(
   guestIds: string[],
   deps: Pick<ReplyDeps, 'rpc' | 'send'> = { rpc, send: (to, m) => postSession(to, m) },
+  opts: { unsetToo?: boolean } = {},
 ): Promise<{ guestId: string; outcome: string }[]> {
   const out: { guestId: string; outcome: string }[] = [];
   for (const id of guestIds) {
@@ -390,7 +391,8 @@ export async function askCount(
       out.push({ guestId: id, outcome: 'not_published' });
       continue;
     }
-    if (!(g.partySize != null && g.partySize > 1)) {
+    // a guest with no invited count set is asked only when queued by name with unsetToo
+    if (!(g.partySize != null ? g.partySize > 1 : !!opts.unsetToo)) {
       out.push({ guestId: id, outcome: 'not_more_than_one' });
       continue;
     }
@@ -422,6 +424,33 @@ export async function askCount(
     out.push({ guestId: id, outcome: 'sent' });
   }
   return out;
+}
+
+/**
+ * The guests queued by hand to be asked how many are coming (whatsapp_count_ask_queue, temporary):
+ * each row is taken once and asked as askCount does; the outcome is kept on the row. Never throws.
+ */
+export async function runCountAsks(
+  deps: Pick<ReplyDeps, 'rpc' | 'send'> = { rpc, send: (to, m) => postSession(to, m) },
+): Promise<{ sent: number; skipped: number }> {
+  const total = { sent: 0, skipped: 0 };
+  try {
+    const rows =
+      (await deps.rpc<{ guest_id: string; unset_too: boolean }[] | null>('whatsapp_count_ask_claim', {
+        p_limit: 20,
+      })) ?? [];
+    for (const row of rows) {
+      const outcome = await askCount([row.guest_id], deps, { unsetToo: row.unset_too })
+        .then((r) => r[0]?.outcome ?? 'error')
+        .catch((err: unknown) => `error: ${String(err)}`);
+      if (outcome === 'sent') total.sent++;
+      else total.skipped++;
+      await deps.rpc('whatsapp_count_ask_result', { p_guest_id: row.guest_id, p_outcome: outcome });
+    }
+  } catch (err) {
+    console.error('[whatsapp] count asks failed', err);
+  }
+  return total;
 }
 
 /**
