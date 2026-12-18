@@ -154,11 +154,12 @@ describe('RSVP form: how many come', () => {
       fireEvent.click(screen.getAllByRole('button', { name: t('he', 'rsvp.increase') })[which]!);
   };
 
-  it('limited (as so far): a guest invited for 2 stops at 2, and asks to bring more', () => {
+  it('limited (as so far): a guest invited for 2 stops at 2, and asks to bring more; the number is never shown', () => {
     guest(2);
     render(<RsvpForm config={withKids('limited', false)} />);
     fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
-    expect(screen.getByTestId('rsvp-invited-for')).toBeTruthy();
+    expect(screen.queryByTestId('rsvp-invited-for')).toBeNull();
+    expect(document.body.textContent).not.toContain('ההזמנה היא');
     press(0, 6);
     expect(count(0)).toBe(2);
     expect(screen.getByTestId('rsvp-bring-more')).toBeTruthy();
