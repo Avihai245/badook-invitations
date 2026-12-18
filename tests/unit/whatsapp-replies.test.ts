@@ -117,6 +117,7 @@ describe('handling a guest’s message', () => {
       partySize: number | null;
       attending: boolean | null;
       adults: number | null;
+      countAsked: boolean;
     }> = {},
   ) => {
     const { FIXTURES } = await import('@/features/invitations/templates/demo');
@@ -144,6 +145,7 @@ describe('handling a guest’s message', () => {
       partySize: 'partySize' in over ? over.partySize : 1,
       attending: over.attending ?? null,
       adults: over.adults ?? null,
+      countAsked: over.countAsked ?? false,
     };
     const calls: { fn: string; args: unknown }[] = [];
     const sent: { to: string; text: string; link?: { url: string } }[] = [];
@@ -155,6 +157,16 @@ describe('handling a guest’s message', () => {
         if (fn === 'whatsapp_rsvp_guest' || fn === 'whatsapp_rsvp_guest_by_id') return guest;
         if (fn === 'whatsapp_rsvp_button')
           return over.button ?? { ok: true, answer: 'yes', attending: true, count: 2, replaced: false };
+        if (fn === 'whatsapp_rsvp_count') {
+          const a = args as { p_adults: number; p_children: number };
+          return {
+            ok: true,
+            attending: a.p_adults + a.p_children > 0,
+            adults: a.p_adults,
+            children: a.p_children,
+            replaced: true,
+          };
+        }
         return null;
       }) as never,
       send: vi.fn(async (to: string, m: { text: string; link?: { url: string } }) => {
@@ -192,13 +204,15 @@ describe('handling a guest’s message', () => {
     );
   });
 
-  it('a "yes" from a guest invited with more people, or with no count set, records nothing and asks for the count at the link', async () => {
+  it('a "yes" from a guest invited with more people, or with no count set, records nothing and asks how many, here or at the link', async () => {
     for (const partySize of [5, null]) {
       const s = await setup({ partySize });
       await s.run([msg({ kind: 'button', text: 'כן, אגיע', payload: `rsvp:yes:${TOKEN}` })]);
       expect(s.calls.some((c) => c.fn === 'whatsapp_rsvp_button')).toBe(false);
+      expect(s.calls.find((c) => c.fn === 'whatsapp_count_asked')?.args).toEqual({ p_guest_id: 'g1' });
       expect(s.sent).toHaveLength(1);
-      expect(s.sent[0]!.text).toContain('מספר המגיעים');
+      expect(s.sent[0]!.text).toContain('כמה תגיעו');
+      expect(s.sent[0]!.text).not.toContain(String(partySize ?? 'x'));
       expect(s.sent[0]!.link?.url).toContain(`g=${TOKEN}`);
       expect(s.deps.notify).not.toHaveBeenCalled();
     }
@@ -255,6 +269,61 @@ describe('handling a guest’s message', () => {
     const again = await setup({ recorded: { new: true, guestId: 'g1', repliedToday: true } });
     await again.run([msg({ text: 'עוד שאלה' })]);
     expect(again.sent).toHaveLength(0);
+  });
+
+  it('after being asked, the number the guest writes is their answer: recorded, confirmed, the host told', async () => {
+    const s = await setup({ partySize: 5, countAsked: true });
+    await s.run([msg({ text: 'נגיע 3' })]);
+    expect(s.calls.find((c) => c.fn === 'whatsapp_rsvp_count')?.args).toMatchObject({
+      p_guest_id: 'g1',
+      p_adults: 3,
+      p_children: 0,
+    });
+    expect(s.sent).toHaveLength(1);
+    expect(s.sent[0]!.text).toContain('3 מבוגרים');
+    expect(s.sent[0]!.link?.url).toContain(`g=${TOKEN}`);
+    expect(s.deps.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reply: expect.objectContaining({ attending: true, adults: 3, children: 0 }),
+      }),
+    );
+    const kids = await setup({ partySize: 5, countAsked: true });
+    await kids.run([msg({ text: '2 מבוגרים וילד אחד' })]);
+    expect(kids.calls.find((c) => c.fn === 'whatsapp_rsvp_count')?.args).toMatchObject({
+      p_adults: 2,
+      p_children: 1,
+    });
+    expect(kids.sent[0]!.text).toContain('2 מבוגרים וילד אחד');
+  });
+
+  it('more than invited is theirs to ask for at the link; a question, or a guest not asked, gets the usual answer', async () => {
+    const over = await setup({ partySize: 2, countAsked: true });
+    await over.run([msg({ text: '4' })]);
+    expect(over.calls.some((c) => c.fn === 'whatsapp_rsvp_count')).toBe(false);
+    expect(over.sent[0]!.text).not.toContain('2');
+    expect(over.sent[0]!.link?.url).toContain(`g=${TOKEN}`);
+    const question = await setup({ partySize: 5, countAsked: true });
+    await question.run([msg({ text: 'אפשר להגיע עם 2 ילדים?' })]);
+    expect(question.calls.some((c) => c.fn === 'whatsapp_rsvp_count')).toBe(false);
+    expect(question.sent[0]!.text).toContain('הודעה אוטומטית');
+    const unclear = await setup({ partySize: 5, countAsked: true });
+    await unclear.run([msg({ text: 'בטח שנגיע, מחכים!' })]);
+    expect(unclear.calls.some((c) => c.fn === 'whatsapp_rsvp_count')).toBe(false);
+    expect(unclear.sent[0]!.text).toContain('כתבו לנו רק מספר');
+    expect(unclear.calls.slice(-2).map((c) => c.fn)).toEqual([
+      'whatsapp_inbound_replied',
+      'whatsapp_inbound_done',
+    ]);
+    const unclearAgain = await setup({
+      partySize: 5,
+      countAsked: true,
+      recorded: { new: true, guestId: 'g1', repliedToday: true },
+    });
+    await unclearAgain.run([msg({ text: 'מחכים!' })]);
+    expect(unclearAgain.sent).toHaveLength(0);
+    const notAsked = await setup({ partySize: 5 });
+    await notAsked.run([msg({ text: '3' })]);
+    expect(notAsked.calls.some((c) => c.fn === 'whatsapp_rsvp_count')).toBe(false);
   });
 
   it('one message failing doesn’t stop the rest, isn’t marked done, and fails the delivery (Meta sends it again)', async () => {
@@ -664,5 +733,61 @@ describe('statuses kept for later', () => {
       p_error: '131026',
     });
     vi.doUnmock('@/lib/supabase/server');
+  });
+});
+
+describe('asking guests who already tapped "yes" how many are coming', () => {
+  it('asks only guests invited with more than one person, with a phone, not stopped, and marks them asked', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const base = FIXTURES['wedding-he-en'];
+    const doc = {
+      ...base,
+      event: {
+        ...base.event,
+        date: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+        rsvpDeadline: null,
+      },
+    };
+    const guests: Record<string, object> = {
+      a: { partySize: 5, phone: '+972501111111' },
+      b: { partySize: 1, phone: '+972502222222' },
+      c: { partySize: null, phone: '+972503333333' },
+      d: { partySize: 2, phone: '+972504444444', optedOut: true },
+    };
+    const calls: { fn: string; args: { p_guest_id: string } }[] = [];
+    const sent: { to: string; text: string }[] = [];
+    const { askCount } = await import('@/features/whatsapp/replies');
+    const out = await askCount(['a', 'b', 'c', 'd'], {
+      rpc: (async (fn: string, args: { p_guest_id: string }) => {
+        calls.push({ fn, args });
+        if (fn === 'whatsapp_rsvp_guest_by_id')
+          return {
+            guestId: args.p_guest_id,
+            name: 'מורן לוי',
+            token: TOKEN,
+            slug: 'x',
+            language: null,
+            document: doc,
+            published: true,
+            ...guests[args.p_guest_id],
+          };
+        return null;
+      }) as never,
+      send: async (to, m) => {
+        sent.push({ to, text: m.text });
+        return { ok: true as const, id: 'wamid.X' };
+      },
+    });
+    expect(out.map((o) => o.outcome)).toEqual([
+      'sent',
+      'not_more_than_one',
+      'not_more_than_one',
+      'opted_out',
+    ]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('+972501111111');
+    expect(sent[0]!.text).toContain('כמה תגיעו');
+    expect(sent[0]!.text).not.toContain('5');
+    expect(calls.filter((c) => c.fn === 'whatsapp_count_asked').map((c) => c.args.p_guest_id)).toEqual(['a']);
   });
 });

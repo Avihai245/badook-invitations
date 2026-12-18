@@ -8,6 +8,7 @@ import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { postSession, type InboundMessage, type SendResult } from './cloud-api';
 import { guestLocale } from './languages';
+import { parseCountReply } from './count-reply';
 import { isStopRequest } from './opt-out';
 import { parseReplyPayload, withAnswerButtons, type RsvpAnswer } from './rsvp-buttons';
 
@@ -58,6 +59,21 @@ interface Recorded {
   busy?: boolean;
 }
 
+const heCount = (adults: number, children: number) =>
+  [
+    adults === 1 ? 'מבוגר אחד' : adults ? `${adults} מבוגרים` : '',
+    children === 1 ? 'ילד אחד' : children ? `${children} ילדים` : '',
+  ]
+    .filter(Boolean)
+    .reduce((a, b) => (a ? `${a} ${/^\d/.test(b) ? 'ו-' : 'ו'}${b}` : b), '');
+const enCount = (adults: number, children: number) =>
+  [
+    adults ? `${adults} ${adults === 1 ? 'adult' : 'adults'}` : '',
+    children ? `${children} ${children === 1 ? 'child' : 'children'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+
 /** What the guest is told back, in their language (the invitation's when it isn't one of these). */
 export const REPLY_TEXT: Record<
   'he' | 'en',
@@ -65,6 +81,12 @@ export const REPLY_TEXT: Record<
     yes: (name: string, event: string, count: number) => string;
     /** "yes" from a guest invited with more than one person: the count is theirs to give, at the link */
     howMany: (name: string) => string;
+    /** the guest's number, written back after being asked, recorded */
+    counted: (name: string, adults: number, children: number) => string;
+    /** more than they were invited with: theirs to ask for in the invitation */
+    countOver: (name: string) => string;
+    /** asked how many, and what they wrote isn't a number we can read: asked once more */
+    countAgain: (name: string) => string;
     no: (name: string) => string;
     maybe: (name: string) => string;
     kept: (name: string, attending: boolean) => string;
@@ -83,7 +105,15 @@ export const REPLY_TEXT: Record<
     yes: (name, event, count) =>
       `תודה ${name}, רשמנו שתגיעו ${event} 🎉\nמספר המגיעים שרשמנו: ${count}. לעדכון המספר או העדפות תזונה לחצו על הכפתור.`,
     howMany: (name) =>
-      `תודה ${name}! כדי שנדע כמה מגיעים, אשרו את ההגעה ובחרו את מספר המגיעים בהזמנה האישית שלכם, בכפתור למטה.`,
+      `תודה ${name}! כמה תגיעו?\nכתבו לנו כאן מספר, למשל 2, או 2 מבוגרים וילד 1.\nאפשר גם לבחור בהזמנה האישית שלכם, בכפתור למטה.`,
+    counted: (name, adults, children) =>
+      adults + children === 0
+        ? `תודה שעדכנת, ${name}. רשמנו שלא תוכלו להגיע.\nאם משהו ישתנה, אפשר לעדכן בכפתור.`
+        : `תודה ${name}, רשמנו שמגיעים ${heCount(adults, children)} 🎉\nלשינוי או להעדפות תזונה לחצו על הכפתור.`,
+    countOver: (name) =>
+      `תודה ${name}! כדי להגיע עם יותר אנשים, בחרו את מספר המגיעים בהזמנה האישית שלכם, בכפתור למטה.`,
+    countAgain: (name) =>
+      `${name}, לא הצלחנו להבין כמה תגיעו 🙏\nכתבו לנו רק מספר, למשל 3, או 2 מבוגרים וילד 1. אפשר גם לבחור בהזמנה בכפתור למטה.`,
     no: (name) => `תודה שעדכנת, ${name}. רשמנו שלא תוכלו להגיע.\nאם משהו ישתנה, אפשר לעדכן בכפתור.`,
     maybe: (name) => `אין בעיה, ${name}. נזכיר שוב בעוד כמה ימים, ואפשר לענות כבר עכשיו בכפתור.`,
     kept: (name, attending) =>
@@ -102,7 +132,15 @@ export const REPLY_TEXT: Record<
     yes: (name, event, count) =>
       `Thank you ${name}, we noted you're coming ${event} 🎉\nPeople we noted: ${count}. To change that or add food preferences, tap the button.`,
     howMany: (name) =>
-      `Thank you ${name}! So we know how many are coming, please confirm and choose the number of guests in your personal invitation, at the button below.`,
+      `Thank you ${name}! How many of you are coming?\nWrite us a number here, for example 2, or 2 adults and 1 child.\nYou can also choose it in your personal invitation, at the button below.`,
+    counted: (name, adults, children) =>
+      adults + children === 0
+        ? `Thanks for letting us know, ${name}. We noted you can't make it.\nIf anything changes, tap the button.`
+        : `Thank you ${name}, we noted ${enCount(adults, children)} coming 🎉\nTo change that or add food preferences, tap the button.`,
+    countOver: (name) =>
+      `Thank you ${name}! To come with more people, choose the number of guests in your personal invitation, at the button below.`,
+    countAgain: (name) =>
+      `${name}, we couldn't tell how many of you are coming 🙏\nPlease write just a number, for example 3, or 2 adults and 1 child. You can also choose it in the invitation, at the button below.`,
     no: (name) =>
       `Thanks for letting us know, ${name}. We noted you can't make it.\nIf anything changes, tap the button.`,
     maybe: (name) =>
@@ -193,6 +231,8 @@ async function answerTap(m: InboundMessage, answer: RsvpAnswer, token: string, d
     !(g.attending === true && (g.adults ?? 0) > 0)
   ) {
     const first = g.name.split(/\s+/)[0] ?? g.name;
+    // the number they write back is recorded (countReply)
+    await deps.rpc('whatsapp_count_asked', { p_guest_id: g.guestId });
     await deps.send(m.from, { text: t.howMany(first), link: { label: t.answer, url: link } });
     return;
   }
@@ -248,6 +288,143 @@ async function answerTap(m: InboundMessage, answer: RsvpAnswer, token: string, d
 }
 
 /**
+ * The number a guest wrote back after being asked how many are coming (temporary: guests invited
+ * with more than one person who got the old invitation with buttons). Recorded as their answer, the
+ * host told as by the form. More than they were invited with is theirs to ask for in the invitation.
+ */
+async function countReply(
+  m: InboundMessage,
+  count: { adults: number; children: number },
+  g: {
+    guestId: string;
+    name: string;
+    token: string;
+    slug: string;
+    language: string | null;
+    invitationId: string;
+    partySize?: number | null;
+  },
+  doc: InvitationDocument,
+  deps: ReplyDeps,
+) {
+  const locale = guestLocale(g.language, doc);
+  const t = textOf(locale);
+  const link = personalLink(g.slug, g.token, locale, doc);
+  const first = g.name.split(/\s+/)[0] ?? g.name;
+  const window = answerWindow(doc, deps.now());
+  if (window !== 'open') {
+    await deps.send(m.from, { text: window === 'over' ? t.over : t.closed });
+    return;
+  }
+  if (!doc.sections.some((s) => s.type === 'rsvp' && s.enabled)) {
+    await deps.send(m.from, { text: t.gone });
+    return;
+  }
+  const rsvp = doc.sections.find((s) => s.type === 'rsvp');
+  const moreAllowed = rsvp?.type === 'rsvp' && !!rsvp.data.allowMoreGuests;
+  const total = count.adults + count.children;
+  if (!moreAllowed && g.partySize != null && g.partySize > 0 && total > g.partySize) {
+    await deps.send(m.from, { text: t.countOver(first), link: { label: t.answer, url: link } });
+    return;
+  }
+  const r = await deps.rpc<{
+    ok: boolean;
+    code?: string;
+    attending?: boolean;
+    adults?: number;
+    children?: number;
+    replaced?: boolean;
+  }>('whatsapp_rsvp_count', {
+    p_guest_id: g.guestId,
+    p_adults: count.adults,
+    p_children: count.children,
+    p_locale: locale,
+    p_at: m.at ?? null,
+  });
+  if (!r?.ok) return;
+  const adults = r.adults ?? count.adults;
+  const children = r.children ?? count.children;
+  await deps.send(m.from, {
+    text: t.counted(first, adults, children),
+    link: { label: total ? t.details : t.change, url: link },
+  });
+  await deps.notify({
+    invitationId: g.invitationId,
+    doc,
+    reply: {
+      name: g.name,
+      attending: total > 0,
+      adults,
+      children,
+      message: null,
+      replaced: !!r.replaced,
+    },
+  });
+}
+
+/**
+ * Asks guests who already tapped "yes" on the old invitation with buttons how many are coming
+ * (temporary, Avihai Dec 18 2026): only guests invited with more than one person, not on the
+ * do-not-send list, with a phone. A free-form message, so it goes only inside the 24 hours their tap
+ * opened. The number they write back is recorded (countReply). Each guest: sent, or why not.
+ */
+export async function askCount(
+  guestIds: string[],
+  deps: Pick<ReplyDeps, 'rpc' | 'send'> = { rpc, send: (to, m) => postSession(to, m) },
+): Promise<{ guestId: string; outcome: string }[]> {
+  const out: { guestId: string; outcome: string }[] = [];
+  for (const id of guestIds) {
+    const g = await deps.rpc<{
+      guestId: string;
+      name: string;
+      token: string;
+      slug: string;
+      language: string | null;
+      document: unknown;
+      published: boolean;
+      partySize?: number | null;
+      phone?: string | null;
+      optedOut?: boolean;
+    } | null>('whatsapp_rsvp_guest_by_id', { p_guest_id: id });
+    if (!g?.published || !g.document) {
+      out.push({ guestId: id, outcome: 'not_published' });
+      continue;
+    }
+    if (!(g.partySize != null && g.partySize > 1)) {
+      out.push({ guestId: id, outcome: 'not_more_than_one' });
+      continue;
+    }
+    if (!g.phone) {
+      out.push({ guestId: id, outcome: 'no_phone' });
+      continue;
+    }
+    if (g.optedOut) {
+      out.push({ guestId: id, outcome: 'opted_out' });
+      continue;
+    }
+    const doc = migrateDocument(g.document);
+    if (answerWindow(doc) !== 'open') {
+      out.push({ guestId: id, outcome: 'rsvp_closed' });
+      continue;
+    }
+    const locale = guestLocale(g.language, doc);
+    const t = textOf(locale);
+    const first = g.name.split(/\s+/)[0] ?? g.name;
+    const sent = await deps.send(g.phone, {
+      text: t.howMany(first),
+      link: { label: t.answer, url: personalLink(g.slug, g.token, locale, doc) },
+    });
+    if (!sent.ok) {
+      out.push({ guestId: id, outcome: `not_sent: ${sent.error}` });
+      continue;
+    }
+    await deps.rpc('whatsapp_count_asked', { p_guest_id: id });
+    out.push({ guestId: id, outcome: 'sent' });
+  }
+  return out;
+}
+
+/**
  * Everything guests sent in one webhook delivery. One message that can't be handled leaves the rest
  * be; at the end the delivery fails (throws) when any couldn't be handled, so Meta delivers it again —
  * a message is marked done only once handled (whatsapp_inbound_done), so a tap is never lost.
@@ -297,22 +474,38 @@ async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<'handled' 
     await deps.send(m.from, { text: REPLY_TEXT.he.stopped + '\n' + REPLY_TEXT.en.stopped });
     return 'handled';
   }
-  // a guest wrote: one automatic answer a day, back to their invitation
-  if (m.kind !== 'text' || !rec.guestId || rec.repliedToday) return 'handled';
+  if (m.kind !== 'text' || !rec.guestId) return 'handled';
   const g = await deps.rpc<{
+    guestId: string;
     name: string;
     token: string;
     slug: string;
     language: string | null;
     document: unknown;
     published: boolean;
+    invitationId?: string;
+    partySize?: number | null;
+    countAsked?: boolean;
   } | null>('whatsapp_rsvp_guest_by_id', { p_guest_id: rec.guestId });
   if (!g?.published || !g.document) return 'handled';
   const doc = migrateDocument(g.document);
   const locale = guestLocale(g.language, doc);
   const t = textOf(locale);
+  // asked in WhatsApp how many are coming (a "yes" tap that couldn't say): the number they wrote
+  if (g.countAsked && g.invitationId) {
+    const count = parseCountReply(m.text);
+    if (count) {
+      await countReply(m, count, { ...g, invitationId: g.invitationId }, doc, deps);
+      return 'handled';
+    }
+  }
+  // a guest wrote: one automatic answer a day, back to their invitation (asked how many and not a
+  // question: asked once more, for a number)
+  if (rec.repliedToday) return 'handled';
+  const first = g.name.split(/\s+/)[0] ?? g.name;
+  const again = !!g.countAsked && !(m.text ?? '').includes('?');
   const sent = await deps.send(m.from, {
-    text: t.auto(g.name.split(/\s+/)[0] ?? g.name),
+    text: again ? t.countAgain(first) : t.auto(first),
     link: { label: t.answer, url: personalLink(g.slug, g.token, locale, doc) },
   });
   if (sent.ok) await deps.rpc('whatsapp_inbound_replied', { p_wa_id: m.id });
