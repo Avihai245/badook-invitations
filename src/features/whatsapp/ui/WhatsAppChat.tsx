@@ -167,6 +167,15 @@ export function WhatsAppChat({
                 dir === 'rtl' ? 'rounded-tr-none' : 'rounded-tl-none',
               )}
             >
+              {message.image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- the template's header, as WhatsApp shows it
+                <img
+                  src={message.image}
+                  alt=""
+                  className="-mx-1.5 mb-1.5 aspect-[1200/630] w-[calc(100%+0.75rem)] max-w-none rounded-[5px] bg-[#e9edef] object-cover"
+                  data-testid="whatsapp-image"
+                />
+              ) : null}
               <p
                 className="text-[14.2px] leading-[19px] break-words whitespace-pre-wrap"
                 data-testid="whatsapp-body"

@@ -185,6 +185,7 @@ export default async function DevWhatsAppPage({ searchParams }: Props) {
       : [],
     maybe: active ? [guests[2]!.id] : [],
     rsvpButtons: true,
+    picture: null,
     slug: 'dana-and-itay',
     approved: ['invitation', 'reminder', 'event_reminder', 'thanks', 'album'],
     album: true,

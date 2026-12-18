@@ -229,6 +229,7 @@ export function ManualSend({
                 languages={languages}
                 sampleName={sample}
                 buttons={hub.rsvpButtons}
+                picture={hub.picture}
               />
               <Button
                 variant="whatsapp"
@@ -254,6 +255,7 @@ export function ManualSend({
             languages={languages}
             sampleName={sample}
             buttons={hub.rsvpButtons}
+            picture={hub.picture}
           />
         </div>
       </aside>

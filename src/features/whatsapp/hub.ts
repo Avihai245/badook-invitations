@@ -33,6 +33,7 @@ import {
   type StageStatus,
 } from './schedule';
 import { configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import { ogVersion } from '@/features/invitations/server/og-image';
 import { alertStage } from './stage-alerts';
 
 /**
@@ -208,6 +209,8 @@ export interface HubData {
   maybe: string[];
   /** the invitation and the follow-up carry answer buttons (and the invitation its picture) */
   rsvpButtons: boolean;
+  /** the picture at the top of the invitation (its share picture) and where the host changes it */
+  picture: { src: string; edit: string } | null;
   /** the invitation's address (the guests' personal links) */
   slug: string;
   /** the messages the system's number can send here (approved templates) */
@@ -262,6 +265,13 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     replies: state.replies ?? [],
     maybe: state.maybe ?? [],
     rsvpButtons: serverEnv().INVITES_WHATSAPP_RSVP_BUTTONS,
+    // what Meta fetches for the header: the published invitation's (none before it is published)
+    picture: inv.published
+      ? {
+          src: `/i/${inv.slug}/opengraph-image?v=${ogVersion(inv.published)}`,
+          edit: `/app/invitations/${id}/edit?panel=share`,
+        }
+      : null,
     slug: inv.slug,
     approved: approvedKinds(),
     album: ctx.albumFeature && state.album,

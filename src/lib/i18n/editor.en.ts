@@ -844,8 +844,10 @@ export const editorEn: EditorDict = {
       ogDescription: 'Share description',
       ogDescriptionHelp: 'Filled in from the date and place and kept up to date — you can change it',
       ogImage: 'Share image',
-      ogImageHelp: 'Made from the invitation: its main photo, the names and the date — and kept up to date.',
-      ogImageOwnHelp: 'Your own picture — cropped to a wide card, as in the preview.',
+      ogImageHelp:
+        'Made from the invitation: its main photo, the names and the date — and kept up to date. It is also the picture at the top of the invitation sent on WhatsApp.',
+      ogImageOwnHelp:
+        'Your own picture — cropped to a wide card, as in the preview. It is also at the top of the invitation sent on WhatsApp.',
       ogImageUpload: 'Upload another picture',
       ogImageReplace: 'Replace',
       ogImageReset: 'Back to the automatic image',

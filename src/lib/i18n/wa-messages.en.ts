@@ -71,6 +71,10 @@ export const waMessagesEn: WaMessagesDict = {
     open: 'Preview',
     label: 'The message as it will appear in {name}’s WhatsApp',
     personal: 'Each guest gets their own name — and their language, when the message is approved in it.',
+    picture:
+      'The picture at the top is the invitation’s “share picture” (editor → Settings → Link & sharing).',
+    pictureEdit: 'Change the picture',
+    answers: 'The buttons answer with one tap; each guest’s own link is in the text.',
     link: {
       invitation: 'The button opens each guest’s personal invitation.',
       way: 'The button opens the way to the event: Waze or Google Maps, and add to calendar.',

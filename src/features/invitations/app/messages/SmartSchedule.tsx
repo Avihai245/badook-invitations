@@ -504,6 +504,7 @@ export function SmartSchedule({
                       values={hub.values}
                       languages={languages}
                       buttons={hub.rsvpButtons}
+                      picture={hub.picture}
                       time={x.time}
                       day={date(stageInstant(x, tz), { day: 'numeric', month: 'long', timeZone: tz })}
                     />
@@ -539,6 +540,7 @@ export function SmartSchedule({
               values={hub.values}
               languages={languages}
               buttons={hub.rsvpButtons}
+              picture={hub.picture}
               time={shownPreview.time}
               day={date(stageInstant(shownPreview, tz), { day: 'numeric', month: 'long', timeZone: tz })}
             />
@@ -878,6 +880,7 @@ function StageEditor({
           values={hub.values}
           languages={languages}
           buttons={hub.rsvpButtons}
+          picture={hub.picture}
           time={d.time}
           day={date(stageInstant(d, hub.timeZone), { day: 'numeric', month: 'long', timeZone: hub.timeZone })}
           frame={false}

@@ -100,6 +100,8 @@ export interface RenderedMessage {
   body: string;
   footer: string;
   button: string | null;
+  /** the picture at the top (the invitation with the answer buttons: its share picture) */
+  image?: string | null;
   /** the quick-reply buttons above the link (the invitation and the RSVP follow-up) */
   replies?: readonly [string, string, string];
   link: MessageLink | null;
