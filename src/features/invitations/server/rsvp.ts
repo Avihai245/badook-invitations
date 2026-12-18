@@ -1,11 +1,12 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { RsvpSubmissionSchema } from '../contracts/schemas';
-import type {
-  DietaryKey,
-  InvitationDocument,
-  RsvpConfig,
-  RsvpResult,
-  RsvpSubmission,
+import {
+  RSVP_UNCAPPED_MAX,
+  type DietaryKey,
+  type InvitationDocument,
+  type RsvpConfig,
+  type RsvpResult,
+  type RsvpSubmission,
 } from '../contracts/types';
 import { t } from '../i18n/dictionary';
 import { endOfDayUtc } from '../lib/dates';
@@ -39,6 +40,8 @@ export interface ResponseRow {
   guest_id?: string | null;
   /** people beyond the guest's invitation they asked to bring (waits for the host's approval) */
   extra_requested?: number | null;
+  /** the hosts don't limit the count (rsvp.allowMoreGuests): nobody beyond the invitation waits */
+  uncapped?: boolean;
 }
 
 export interface AttendeeRow {
@@ -123,7 +126,8 @@ const ALLERGIES: DietaryKey[] = ['nut_allergy', 'other_allergy'];
 /**
  * Rules of the invitation's RSVP section (§3, §6), with localized messages keyed like the form. A
  * personal link's guest (`partySize`) may confirm as many as they were invited with — whatever the
- * section's own maximum — and no more (the database counts no more: the rest is a request).
+ * section's own maximum — and no more (the database counts no more: the rest is a request). When the
+ * hosts don't limit it (`allowMoreGuests`), any link counts up to RSVP_UNCAPPED_MAX of each kind.
  */
 export function validateAgainstConfig(
   sub: RsvpSubmission,
@@ -142,12 +146,19 @@ export function validateAgainstConfig(
   };
 
   if (sub.attending) {
-    const maxAdults = partySize ?? config.maxAdults;
-    const maxChildren = config.askChildren ? (partySize ?? config.maxChildren) : 0;
+    const uncapped = !!config.allowMoreGuests;
+    const party = uncapped ? null : partySize;
+    const maxAdults = uncapped ? RSVP_UNCAPPED_MAX : (party ?? config.maxAdults);
+    const maxChildren = !config.askChildren
+      ? 0
+      : uncapped
+        ? RSVP_UNCAPPED_MAX
+        : (party ?? config.maxChildren);
     if (sub.adults.length < 1 || sub.adults.length > maxAdults) e.adults = req;
     if (sub.children.length > maxChildren) e.children = req;
-    if (partySize !== null && sub.adults.length + sub.children.length > partySize) e.adults = req;
-    if (sub.extraRequested !== undefined && partySize === null) e.extraRequested = req;
+    if (party !== null && sub.adults.length + sub.children.length > party) e.adults = req;
+    // a request to bring more: only beyond a personal link's invitation (with no limit, all count)
+    if (sub.extraRequested !== undefined && party === null) e.extraRequested = req;
     sub.adults.forEach((a, i) => {
       if (i === 0 || config.perAttendeeDetails) {
         if (config.nameFormat === 'full') {
@@ -263,6 +274,8 @@ export function toRows(
       answers,
       ip_hash: ipHash,
       extra_requested: sub.extraRequested ?? null,
+      // the hosts don't limit the count: submit_rsvp counts everyone, nobody waits as a request
+      ...(config.allowMoreGuests ? { uncapped: true } : {}),
     },
     attendees: [...adults, ...children],
   };
