@@ -193,6 +193,17 @@ const nextConfig: NextConfig = {
     '/api/invitations/[id]/share-image': FONT_FILES,
     '/dev/invitations/og/[template]/[lang]/[doc]': FONT_FILES,
   },
+  // The image optimizer's native library comes in a build per C library, and npm installs both Linux
+  // ones (the lockfile names no libc): 18 MB of the musl build went into the server bundle beside the
+  // glibc build Amplify's compute (Amazon Linux) actually loads. Amplify refuses a build output over
+  // 220 MB, and each route adds to it, so what never runs there stays out.
+  outputFileTracingExcludes: {
+    '*': [
+      'node_modules/@img/sharp-libvips-linuxmusl-x64/**/*',
+      'node_modules/@img/sharp-linuxmusl-x64/**/*',
+      'node_modules/@img/sharp-wasm32/**/*',
+    ],
+  },
   // /i/<slug>?lang=en → /i/<slug>/en (no ?lang → /i/<slug>/default): the public invitation is a
   // cacheable path (ISR + CDN) instead of depending on the query. Done here rather than in middleware —
   // responses to middleware rewrites are sent as `private, no-store`, which disables ISR and the CDN.
