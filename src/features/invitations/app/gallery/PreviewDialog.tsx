@@ -1,7 +1,7 @@
 'use client';
 
 import { ExternalLink, Pencil, Sparkles } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import { Button, Dialog, PhoneFrame, Segmented, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import type { Locale, Palette } from '../../contracts/types';
@@ -38,7 +38,8 @@ export function createHelpHide(ai: readonly boolean[]): CreateButton[] {
  * Gallery preview (§9B.3-B): the template's demo invitation live in a phone, with its palette presets
  * and font pairs (its own, then the font library's) switching the preview instantly; then "Quick
  * create with AI" (a few questions: AssistantWizard) or "Fill in manually" (the wizard). `ai`: the
- * questionnaire is offered (the design has Hebrew or English).
+ * questionnaire is offered (the design has Hebrew or English). Those choices stay at the bottom of the
+ * screen while the colors and the font library scroll by (on a phone the window is some 1,800px tall).
  */
 export function PreviewDialog({
   templateId,
@@ -47,6 +48,7 @@ export function PreviewDialog({
   onClose,
   onUse,
   ai = false,
+  returnFocus,
 }: {
   templateId: string;
   locale: Locale;
@@ -54,6 +56,8 @@ export function PreviewDialog({
   onClose: () => void;
   onUse: (choice: DesignChoice, mode: CreateMode) => void;
   ai?: boolean;
+  /** the card it was opened from (Dialog's `returnFocus`) */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const { t, fmt, locale: ui } = useUi();
   const { manifest } = requireTemplate(templateId);
@@ -83,42 +87,12 @@ export function PreviewDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      returnFocus={returnFocus}
       title={fmt(t.gallery.preview.title, { name })}
       description={manifest.description[ui] ?? manifest.description.en}
       closeLabel={t.common.close}
       help={<HelpFor area="preview" inDialog hide={createHelpHide([ai])} />}
       className="max-w-[920px]!"
-      footer={
-        <>
-          <Button variant="ghost" asChild icon={<ExternalLink className="icon-dir" />}>
-            <a href={`/i/demo-${templateId}?lang=${locale}&open=1`} target="_blank" rel="noreferrer">
-              {t.gallery.preview.liveDemo}
-            </a>
-          </Button>
-          {ai ? (
-            <>
-              <Button
-                variant="secondary"
-                icon={<Pencil />}
-                onClick={() => onUse({ paletteId, fontPairId }, 'manual')}
-              >
-                {t.gallery.preview.useManual}
-              </Button>
-              <Button
-                icon={<Sparkles />}
-                title={t.gallery.preview.useAiHint}
-                onClick={() => onUse({ paletteId, fontPairId }, 'ai')}
-              >
-                {t.gallery.preview.useAi}
-              </Button>
-            </>
-          ) : (
-            <Button onClick={() => onUse({ paletteId, fontPairId }, 'manual')}>
-              {t.gallery.preview.use}
-            </Button>
-          )}
-        </>
-      }
     >
       <div className="flex flex-col items-center gap-6 md:flex-row md:items-start">
         <div className="shrink-0">
@@ -130,7 +104,7 @@ export function PreviewDialog({
           />
         </div>
         <div className="flex w-full min-w-0 flex-col gap-5">
-          <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Segmented<Locale>
               label={t.gallery.previewLanguage}
               value={locale}
@@ -140,6 +114,12 @@ export function PreviewDialog({
                 label: l === 'he' ? t.common.hebrew : t.common.english,
               }))}
             />
+            {/* here rather than with the choices below, which then fit in one row on a phone */}
+            <Button variant="ghost" asChild icon={<ExternalLink className="icon-dir" />}>
+              <a href={`/i/demo-${templateId}?lang=${locale}&open=1`} target="_blank" rel="noreferrer">
+                {t.gallery.preview.liveDemo}
+              </a>
+            </Button>
           </div>
           {manifest.palettePresets.length ? (
             <fieldset>
@@ -226,6 +206,34 @@ export function PreviewDialog({
             />
           </fieldset>
         </div>
+      </div>
+      {/* the way on, in sight from the start: it sticks to the bottom of the screen until the window's
+          own end scrolls up to it (the dialog's footer would sit below the whole font library) — flush
+          with the screen's edge, past the overlay's padding (p-4 sm:p-6), so nothing scrolls by under it */}
+      <div
+        data-preview-choices=""
+        className="sticky -bottom-4 z-10 -mx-5 mt-6 -mb-5 flex flex-wrap items-center justify-end gap-2 rounded-b-dialog border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
+        {ai ? (
+          <>
+            <Button
+              variant="secondary"
+              icon={<Pencil />}
+              onClick={() => onUse({ paletteId, fontPairId }, 'manual')}
+            >
+              {t.gallery.preview.useManual}
+            </Button>
+            <Button
+              icon={<Sparkles />}
+              title={t.gallery.preview.useAiHint}
+              onClick={() => onUse({ paletteId, fontPairId }, 'ai')}
+            >
+              {t.gallery.preview.useAi}
+            </Button>
+          </>
+        ) : (
+          <Button onClick={() => onUse({ paletteId, fontPairId }, 'manual')}>{t.gallery.preview.use}</Button>
+        )}
       </div>
     </Dialog>
   );

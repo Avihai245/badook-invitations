@@ -1,7 +1,7 @@
 'use client';
 
 import { Clapperboard, Crown, LayoutGrid } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn, PageHeader, PaletteDots, Segmented } from '@/components/app';
 import { StudioEntry } from '@/features/art-direction/ui/StudioEntry';
 import type { UiLocale } from '@/lib/i18n/app';
@@ -10,6 +10,7 @@ import { EVENT_TYPES, type EventType, type Locale, type TemplateManifest } from 
 import type { AssetBases } from '../../renderer/assets';
 import { templateFileUrl } from '../../renderer/assets';
 import { TEMPLATES } from '../../templates/registry';
+import { opensStartWizard } from '../onboarding/address';
 import { posterImage, posterSample, type PosterText } from '../poster';
 import { TemplatePoster, type PosterTemplate } from '../TemplatePoster';
 import { AssistantWizard, assistantLocale } from './AssistantWizard';
@@ -47,6 +48,83 @@ export function initialPreview(id: string | null | undefined, admin: boolean): s
   if (!id) return null;
   const entry = TEMPLATES.get(id);
   return entry && (entry.manifest.listed || admin) ? id : null;
+}
+
+/**
+ * The address once a preview opened from a link (`?template=`) closes: without the parameter, so a
+ * reload shows the gallery rather than that preview again — and still the gallery (`?gallery=1`), not
+ * the start wizard, when nothing else asks for it. Null: the address has no `?template=`.
+ */
+export function previewClosedHref(href: string): string | null {
+  const url = new URL(href);
+  if (!url.searchParams.has('template')) return null;
+  url.searchParams.delete('template');
+  if (opensStartWizard(Object.fromEntries(url.searchParams))) url.searchParams.set('gallery', '1');
+  return url.pathname + url.search + url.hash;
+}
+
+/** The history entry a preview opened from a card adds: the design's id under this key. */
+export const PREVIEW_STEP = 'galleryPreview';
+
+/**
+ * The preview shown, and the browser's history around it. One opened from a card is a step of its
+ * own, like a screen: the phone's (or the browser's) Back closes it and leaves the host in the gallery
+ * as it was, filter and all, instead of leaving the gallery; closing it any other way takes that step
+ * back, and a reload on it opens it again. One opened from a link (`?template=`) stands on the link's
+ * own entry: closing it takes the parameter off the address (previewClosedHref).
+ */
+function usePreview(initialTemplateId: string | null, admin: boolean) {
+  const [preview, setPreview] = useState<string | null>(() => initialPreview(initialTemplateId, admin));
+  /** a step of the history stands for the open preview */
+  const stepped = useRef(false);
+  useEffect(() => {
+    const kept: unknown = window.history.state?.[PREVIEW_STEP];
+    if (typeof kept === 'string' && initialPreview(kept, admin)) {
+      stepped.current = true;
+      setPreview(kept);
+    }
+    const onPop = () => {
+      if (!stepped.current) return;
+      stepped.current = false;
+      setPreview(null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [admin]);
+  const open = useCallback((id: string) => {
+    setPreview(id);
+    if (stepped.current) return;
+    // (the same address: Next.js copies its own state into the entry)
+    window.history.pushState({ [PREVIEW_STEP]: id }, '');
+    stepped.current = true;
+  }, []);
+  const close = useCallback(() => {
+    setPreview(null);
+    if (stepped.current) {
+      // the step goes (the Back this sets off finds the preview closed already)
+      stepped.current = false;
+      window.history.back();
+      return;
+    }
+    const href = previewClosedHref(window.location.href);
+    // null, not history.state: Next learns the new address and a refresh keeps it (commit dfcdd24)
+    if (href) window.history.replaceState(null, '', href);
+  }, []);
+  return { preview, open, close };
+}
+
+/**
+ * A row of chips that scrolls sideways (a phone's): the pressed one brought to the middle of it, so the
+ * filter the gallery opened on (the start wizard's kind of event) is seen and not left off the screen
+ * while every chip in sight looks unselected.
+ */
+export function revealPressed(row: HTMLElement): void {
+  const chip = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (!chip || row.scrollWidth <= row.clientWidth) return;
+  const r = row.getBoundingClientRect();
+  const c = chip.getBoundingClientRect();
+  // (the same in both directions: a right-to-left row's scrollLeft runs from 0 down)
+  row.scrollLeft += c.left + c.width / 2 - (r.left + r.width / 2);
 }
 
 /** The designs a chip shows. */
@@ -99,7 +177,13 @@ export function TemplateGallery({
   const videos = usePreviewVideos();
   const [filter, setFilter] = useState<Filter>(initialType ?? 'all');
   const [previewLocale, setPreviewLocale] = useState<Locale>(locale);
-  const [preview, setPreview] = useState<string | null>(() => initialPreview(initialTemplateId, admin));
+  const { preview, open: openPreview, close: closePreview } = usePreview(initialTemplateId, admin);
+  /** the card the preview was opened from: the focus goes back to it when the preview or the wizard closes */
+  const opener = useRef<HTMLElement | null>(null);
+  const chipRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chipRow.current) revealPressed(chipRow.current);
+  }, []);
   const [wizard, setWizard] = useState<WizardSeed | null>(null);
   /** the AI questionnaire, or the 3-step wizard */
   const [mode, setMode] = useState<CreateMode>('ai');
@@ -157,6 +241,7 @@ export function TemplateGallery({
       ) : null}
       {/* phones: one row that scrolls sideways; wider screens: the chips wrap */}
       <div
+        ref={chipRow}
         role="group"
         aria-label={t.gallery.filterLabel}
         className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
@@ -213,7 +298,10 @@ export function TemplateGallery({
                 video={video}
                 sample={sample}
                 videos={videos}
-                onOpen={() => setPreview(manifest.id)}
+                onOpen={(card) => {
+                  opener.current = card;
+                  openPreview(manifest.id);
+                }}
               />
             </li>
           ))}
@@ -226,10 +314,11 @@ export function TemplateGallery({
           templateId={preview}
           locale={previewLocale}
           onLocaleChange={setPreviewLocale}
-          onClose={() => setPreview(null)}
+          onClose={closePreview}
+          returnFocus={opener}
           ai={offersAi(preview, locale as UiLocale)}
           onUse={(choice, how) => {
-            setPreview(null);
+            closePreview();
             setMode(how);
             setWizard({
               templateId: preview,
@@ -246,9 +335,19 @@ export function TemplateGallery({
         />
       ) : null}
       {wizard && mode === 'ai' ? (
-        <AssistantWizard seed={wizard} onClose={() => setWizard(null)} onManual={() => setMode('manual')} />
+        <AssistantWizard
+          seed={wizard}
+          onClose={() => setWizard(null)}
+          onManual={() => setMode('manual')}
+          returnFocus={opener}
+        />
       ) : wizard ? (
-        <CreateWizard seed={wizard} onClose={() => setWizard(null)} moreLanguages={moreLanguages} />
+        <CreateWizard
+          seed={wizard}
+          onClose={() => setWizard(null)}
+          moreLanguages={moreLanguages}
+          returnFocus={opener}
+        />
       ) : null}
     </div>
   );
@@ -281,7 +380,8 @@ function GalleryCard({
   video: string | null;
   sample: PosterText;
   videos: ReturnType<typeof usePreviewVideos>;
-  onOpen: () => void;
+  /** with the card's own button (the focus comes back to it) */
+  onOpen: (card: HTMLElement) => void;
 }) {
   const { t, fmt } = useUi();
   const ref = useRef<HTMLVideoElement>(null);
@@ -300,7 +400,7 @@ function GalleryCard({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={(e) => onOpen(e.currentTarget)}
       onMouseEnter={() => videos.hover(ref.current, true)}
       onMouseLeave={() => videos.hover(ref.current, false)}
       aria-label={

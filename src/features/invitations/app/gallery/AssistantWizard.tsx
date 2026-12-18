@@ -2,7 +2,7 @@
 
 import { ArrowUp, Pencil, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { Button, Dialog, Input, Skeleton, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -69,6 +69,17 @@ function parseTime(text: string): string | null {
 }
 
 /**
+ * Typed text as a name (the device's reading, without the AI): null when it can't be one — longer than
+ * a name may be, or carrying a date or a time, i.e. several details in one message whose reading by the
+ * AI failed. Taken anyway, a whole sentence cut in the middle became the host's name.
+ */
+export function typedName(text: string): string | null {
+  const v = text.trim();
+  if (!v || [...v].length > CAPS.hostName || parseDate(v) || parseTime(v)) return null;
+  return v;
+}
+
+/**
  * "Quick create with AI": the design is chosen; a short chat asks only what matters — the event, the
  * names, the date and time, the place, the colors and a personal line — and the invitation is made on
  * the design from the answers, then opens in the editor (where everything else stays a menu away). The
@@ -80,13 +91,16 @@ export function AssistantWizard({
   seed,
   onClose,
   onManual,
+  returnFocus,
 }: {
   seed: WizardSeed;
   onClose: () => void;
   /** the 3-step wizard instead, on the same design */
   onManual: () => void;
+  /** the gallery's card the design was opened from (Dialog's `returnFocus`) */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t, fmt, date: formatDate, locale: ui } = useUi();
+  const { t, fmt, plural, number, date: formatDate, locale: ui } = useUi();
   const a = t.assistant;
   const router = useRouter();
   const { manifest } = requireTemplate(seed.templateId);
@@ -217,14 +231,12 @@ export function AssistantWizard({
       setMessages([...said, { role: 'assistant', content: words ?? question(field, m) }]);
     switch (field) {
       case 'primary':
-      case 'secondary':
-        return advance(
-          { ...draft, [field]: [...v].slice(0, CAPS.hostName).join('') },
-          skipped,
-          said,
-          null,
-          m,
-        );
+      case 'secondary': {
+        const name = typedName(v);
+        // asked again, saying why (the details given with it are asked for after)
+        if (!name) return again(plural(a.nameOnly, CAPS.hostName, { n: number(CAPS.hostName) }));
+        return advance({ ...draft, [field]: name }, skipped, said, null, m);
+      }
       case 'parents':
         return advance({ ...draft, parents: [...v].slice(0, PARENTS_MAX).join('') }, skipped, said, null, m);
       case 'age': {
@@ -433,6 +445,7 @@ export function AssistantWizard({
       <Dialog
         open
         onOpenChange={(open) => !open && !creating && onClose()}
+        returnFocus={returnFocus}
         keepOnOutside
         title={fmt(a.title, { template: templateName })}
         description={a.description}
