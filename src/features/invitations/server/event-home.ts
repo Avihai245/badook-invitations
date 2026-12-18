@@ -21,6 +21,8 @@ export interface EventHomeData {
   url: string;
   /** the event's start, as an instant (ms), for the countdown */
   startsAt: number;
+  /** the event's own time zone, and the whole days to it there (0: today, negative: it has passed) */
+  timeZone: string;
   daysLeft: number;
   facts: HomeFacts;
   rsvp: RsvpSummary;
@@ -82,6 +84,9 @@ export async function loadEventHome(
   const zone = doc.timezone || DEFAULT_ZONE;
   const today = todayIn(zone, new Date(now));
   const daysLeft = daysBetween(today, item.date);
+  // the guests' form closes after the deadline's day (server/rsvp.ts): the published one is theirs
+  const deadline = (inv.published ?? doc).event.rsvpDeadline;
+  const rsvpClosed = !!deadline && daysBetween(today, deadline) < 0;
   const rsvp = rsvpSummary(guests ?? [], replies.responses);
 
   const offer = (why: ReturnType<typeof whyOff> | 'unavailable') =>
@@ -170,11 +175,20 @@ export async function loadEventHome(
     seating,
     eventDay: caps.eventDay === 'on',
     gallery: caps.gallery,
+    rsvpClosed,
+    // the highlights film is the package's (Business), from the gallery: only then is it "waiting"
+    film:
+      caps.gallery &&
+      features.has('auto_reel') &&
+      !!input &&
+      whyOff('live_gallery', input) === null &&
+      whyOff('auto_reel', input) === null,
   };
   return {
     item,
     url: `${publicBase.replace(/\/+$/, '')}/i/${item.slug}`,
     startsAt: zonedInstant(item.date, doc.event.startTime, zone),
+    timeZone: zone,
     daysLeft,
     facts,
     rsvp,

@@ -32,7 +32,7 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Badge, BrandLogo, Button, cn, useDir } from '@/components/app';
 import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { openHelp } from '@/features/support/open';
@@ -91,6 +91,8 @@ export const agentHref = (id: string) => `/app/invitations/${id}/agent`;
 
 export interface EventSpaceData {
   item: InvitationSummary;
+  /** the event's own time zone: the days to it are counted there, as its home counts them */
+  timeZone?: string;
   caps: WorkspaceCaps;
   /** the plan's open tasks, this week's and its budget (null: no plan yet, or no planning) and the seating's numbers */
   plan: { open: number; week: number; totalBudget?: number | null } | null;
@@ -109,7 +111,8 @@ function useStageFacts(d: EventSpaceData): StageFactsSoFar {
     status: d.item.status,
     guests: d.item.guests,
     sent: d.item.sent,
-    daysLeft: today ? daysUntilEvent(d.item.date, today) : null,
+    responses: d.item.responses,
+    daysLeft: today ? daysUntilEvent(d.item.date, today, d.timeZone) : null,
     plan: d.plan,
     seating: d.seating,
   };
@@ -355,7 +358,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
               <bdi>{name}</bdi>
             </span>
             <span className="mt-0.5 block">
-              <CountdownChip date={item.date} />
+              <CountdownChip date={item.date} timeZone={data.timeZone} />
             </span>
           </span>
         </Link>
@@ -374,7 +377,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
           >
             <AgentMark size={24} />
             <span className="min-w-0 truncate">{t.agent.entry.nav}</span>
-            <span className="ms-auto rounded-full bg-brand px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
+            <span className="ms-auto rounded-full bg-brand-strong px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
               {t.agent.entry.badge}
             </span>
           </Link>
@@ -585,7 +588,7 @@ export function EventBar({ data }: { data: EventSpaceData }) {
               timeZone: 'UTC',
             })}
           </span>
-          <CountdownChip date={item.date} className="shrink-0 max-sm:hidden" />
+          <CountdownChip date={item.date} timeZone={data.timeZone} className="shrink-0 max-sm:hidden" />
           {now ? (
             <Link
               href={now.href}
@@ -629,8 +632,15 @@ export function EventBar({ data }: { data: EventSpaceData }) {
             </Button>
           ) : null}
           {tools.includes('invite') && (!live || item.unpublishedChanges) ? (
-            <Button size="sm" icon={<Send className="icon-dir" />} asChild>
-              <Link href={publishHref(item.id)}>{live ? t.editor.publishChanges : w.publish}</Link>
+            // phones: the icon alone, as "open the invitation" — its label left the event's name one letter
+            <Button size="sm" icon={<Send className="icon-dir" />} asChild className="max-sm:px-2.5">
+              <Link
+                href={publishHref(item.id)}
+                aria-label={live ? t.editor.publishChanges : w.publish}
+                data-testid="event-bar-publish"
+              >
+                <span className="max-sm:hidden">{live ? t.editor.publishChanges : w.publish}</span>
+              </Link>
             </Button>
           ) : null}
         </div>
@@ -659,7 +669,7 @@ function useBarNow(d: EventSpaceData, pathname: string): JourneyStep | null {
   const { item, caps } = d;
   const facts = summaryFacts(
     item,
-    daysUntilEvent(item.date, today),
+    daysUntilEvent(item.date, today, d.timeZone),
     // the planning as the home's facts have it: not offered, no plan yet, or its numbers
     !caps.planning
       ? null
@@ -693,6 +703,8 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
   const currentStage = stageOf(current, caps);
   const facts = useStageFacts(data);
   const [sheet, setSheet] = useState<StageKey | 'more' | null>(null);
+  // the tab that opened the sheet: it gets the focus back when the sheet closes
+  const opener = useRef<HTMLButtonElement | null>(null);
   const stages = STAGES.filter((s) => stageItems(s, caps).length);
   const statusLabel = useStatusLabel();
 
@@ -725,7 +737,10 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
                 active={currentStage === s}
                 dot={status?.kind === 'open' || status?.kind === 'toSend' || status?.kind === 'today'}
                 href={only ? itemHref(item.id, only) : undefined}
-                onClick={() => setSheet(s)}
+                onClick={(e) => {
+                  opener.current = e.currentTarget;
+                  setSheet(s);
+                }}
                 expanded={sheet === s}
                 stage={s}
               />
@@ -739,6 +754,7 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
         title={sheet && sheet !== 'more' ? N.stages[sheet] : N.more}
         description={sheet && sheet !== 'more' ? N.stageHint[sheet] : undefined}
         closeLabel={t.common.close}
+        returnFocus={opener}
       >
         {sheet && sheet !== 'more' ? (
           <>
@@ -794,7 +810,7 @@ function BarButton({
   active: boolean;
   /** a link: the event's home, or a stage with one screen */
   href?: string;
-  onClick?: () => void;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   dot?: boolean;
   expanded?: boolean;
   /** the stage it is for: its sheet opens, or (one screen) its screen */
@@ -852,6 +868,7 @@ function Sheet({
   eyebrow,
   description,
   closeLabel,
+  returnFocus,
   children,
 }: {
   open: boolean;
@@ -861,9 +878,15 @@ function Sheet({
   eyebrow?: ReactNode;
   description?: ReactNode;
   closeLabel: string;
+  /**
+   * The tab that opened it: Radix gives the focus back only to a Dialog.Trigger of its own, so without
+   * this it lands on <body> and a keyboard or screen-reader user loses their place in the bar.
+   */
+  returnFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const dir = useDir();
+  const content = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -871,7 +894,20 @@ function Sheet({
           dir={dir}
           className="fixed inset-0 z-[66] bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden"
         >
-          <RadixDialog.Content className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-[24px] bg-surface px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-lg outline-none motion-safe:data-[state=open]:animate-app-dialog-in">
+          <RadixDialog.Content
+            ref={content}
+            onCloseAutoFocus={(event) => {
+              const el = returnFocus?.current;
+              const now = document.activeElement;
+              // closing took the focus somewhere on purpose (the tools' dialog it opened): it stays there
+              const movedOn =
+                now instanceof HTMLElement && now !== document.body && !content.current?.contains(now);
+              if (movedOn || !el?.isConnected) return;
+              event.preventDefault();
+              el.focus();
+            }}
+            className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-[24px] bg-surface px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-lg outline-none motion-safe:data-[state=open]:animate-app-dialog-in"
+          >
             <span aria-hidden className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line-strong" />
             <div className="flex items-start justify-between gap-3 px-1">
               <div>

@@ -118,6 +118,8 @@ export interface StageFacts {
   status: 'draft' | 'published' | 'archived';
   guests: number;
   sent: number;
+  /** every reply, a guest's own or through the general link (a host with no list shares only that) */
+  responses?: number;
   /** whole days to the event (0 on the day, negative after) */
   daysLeft: number;
   /** the plan: none yet (null), or its open tasks and this week's */
@@ -150,7 +152,8 @@ export function stageStatus(stage: StageKey, f: StageFacts): StageStatus {
     case 'invite':
       if (f.status === 'archived') return { kind: 'archived' };
       if (f.status !== 'published') return { kind: 'draft' };
-      if (!f.guests) return { kind: 'notStarted' };
+      // no list: replies through the general link mean it was shared — the replies are coming in
+      if (!f.guests) return f.responses ? { kind: 'inProgress' } : { kind: 'notStarted' };
       return f.sent < f.guests ? { kind: 'toSend', n: f.guests - f.sent } : { kind: 'done' };
     case 'arrange':
       if (!f.seating) return { kind: 'none' };

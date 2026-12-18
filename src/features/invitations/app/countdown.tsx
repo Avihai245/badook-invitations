@@ -5,9 +5,30 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 
-/** Whole days from the visitor's own today to an event date (YYYY-MM-DD): 0 = today, negative = past. */
-export function daysUntilEvent(date: string, now: Date): number {
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+/** Today's date (YYYY-MM-DD) in a time zone; null for a zone the browser doesn't know. */
+function dateIn(timeZone: string, now: Date): string | null {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whole days from today to an event date (YYYY-MM-DD): 0 = today, negative = past. Today in the
+ * event's own time zone when it is given — as the server counts the event's home and its plan, so a
+ * host abroad sees one count on every screen — else the visitor's own.
+ */
+export function daysUntilEvent(date: string, now: Date, timeZone?: string): number {
+  const inZone = timeZone ? dateIn(timeZone, now) : null;
+  const today = inZone
+    ? Date.parse(`${inZone}T00:00:00Z`)
+    : Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((Date.parse(`${date}T00:00:00Z`) - today) / 86_400_000);
 }
 
@@ -29,12 +50,15 @@ export function useToday(): Date | null {
   return today;
 }
 
-/** The countdown's words: "היום!" / "מחר" / "בעוד 12 ימים" / "האירוע עבר". */
-export function useCountdownLabel(date: string): { state: CountdownState; label: string } | null {
+/** The countdown's words: "היום!" / "מחר" / "בעוד 12 ימים" / "האירוע עבר" (in the event's zone, when given). */
+export function useCountdownLabel(
+  date: string,
+  timeZone?: string,
+): { state: CountdownState; label: string } | null {
   const { t, plural, number } = useUi();
   const today = useToday();
   if (!today) return null;
-  const state = countdownState(daysUntilEvent(date, today));
+  const state = countdownState(daysUntilEvent(date, today, timeZone));
   const label =
     state.kind === 'today'
       ? t.list.countdown.today
@@ -50,14 +74,17 @@ export function useCountdownLabel(date: string): { state: CountdownState; label:
  */
 export function CountdownChip({
   date,
+  timeZone,
   variant = 'inline',
   className,
 }: {
   date: string;
+  /** the event's own time zone: its days are counted there (left out: the visitor's) */
+  timeZone?: string;
   variant?: 'poster' | 'inline';
   className?: string;
 }) {
-  const countdown = useCountdownLabel(date);
+  const countdown = useCountdownLabel(date, timeZone);
   if (!countdown) return null;
   const { state, label } = countdown;
   const Icon = state.kind === 'today' ? PartyPopper : state.kind === 'past' ? CalendarCheck2 : CalendarHeart;

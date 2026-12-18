@@ -6,7 +6,7 @@ import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { ItemPoster } from '@/features/invitations/app/ItemPoster';
 import { POSTER_FONT_CSS } from '@/features/invitations/app/poster-fonts';
-import { ownerInvitation } from '@/features/invitations/app/workspace/data';
+import { ownerInvitation, ownerInvitationZone } from '@/features/invitations/app/workspace/data';
 import { InvitationWorkspace } from '@/features/invitations/app/workspace/InvitationWorkspace';
 import { toolsView } from '@/features/invitations/server/tools';
 import { planningTab } from '@/features/planning/server/badge';
@@ -32,12 +32,14 @@ export default async function InvitationLayout({
 }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}`);
-  const [item, input, admin, unread, uiLocale] = await Promise.all([
+  const [item, input, admin, unread, uiLocale, timeZone] = await Promise.all([
     ownerInvitation(user.id, id),
     featureInput(id).catch(() => null),
     mayOpenConsole(user),
     ticketsDb.unread(user.id).catch(() => 0),
     getUiLocale(),
+    // the days to the event are counted in its own zone, on every screen (the home's count too)
+    ownerInvitationZone(user.id, id),
   ]);
   if (!item) notFound();
   // seating and the event day: there when the event has them, or offered when only the package keeps them off
@@ -69,6 +71,7 @@ export default async function InvitationLayout({
       <style dangerouslySetInnerHTML={{ __html: POSTER_FONT_CSS }} />
       <InvitationWorkspace
         item={item}
+        timeZone={timeZone}
         caps={{
           planning: planning !== null,
           seating,

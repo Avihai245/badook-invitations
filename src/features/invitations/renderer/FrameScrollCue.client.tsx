@@ -50,19 +50,36 @@ export function FrameScrollCue() {
     const update = () => {
       frame ||= requestAnimationFrame(measure);
     };
-    const cue = document.querySelector('.hero .cue');
-    const seen = new IntersectionObserver(([entry]) => {
-      heroCueSeen = !!entry?.isIntersecting;
+    // the hero's own arrow, as the page has it now: switching the language in place (renderer/live)
+    // draws the hero again — the arrow watched until then is gone (never "on screen" again), so the new
+    // one is watched instead, and only what is said about it counts
+    let heroCue: Element | null = null;
+    const seen = new IntersectionObserver((entries) => {
+      const entry = entries.filter((e) => e.target === heroCue).pop();
+      if (!entry) return;
+      heroCueSeen = entry.isIntersecting;
       update();
     });
-    if (cue) seen.observe(cue);
+    const watchHeroCue = () => {
+      const cue = document.querySelector('.hero .cue');
+      if (cue === heroCue) return;
+      if (heroCue) seen.unobserve(heroCue);
+      heroCue = cue;
+      // a new arrow in the old one's place keeps its state until it is measured; none: not on screen
+      if (cue) seen.observe(cue);
+      else heroCueSeen = false;
+    };
+    watchHeroCue();
     const resized = new ResizeObserver(update);
     resized.observe(document.body);
     // what changes without a scroll: the cover opening (body.locked goes), a form that opens (a reply's
     // details), a block revealed (it starts rising into place), a question opening, the language
     // switching (lang on <html>)
     const changed = new MutationObserver((records) => {
-      if (records.some((r) => r.type === 'childList')) pressables = null;
+      if (records.some((r) => r.type === 'childList')) {
+        pressables = null;
+        watchHeroCue();
+      }
       update();
     });
     changed.observe(document.body, {

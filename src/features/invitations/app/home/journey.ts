@@ -30,6 +30,10 @@ export interface HomeFacts {
   /** the event day's check-in and the live gallery are offered */
   eventDay: boolean;
   gallery: boolean;
+  /** the RSVP deadline has passed (the guests' form is closed): no reminders to send (unknown: open) */
+  rsvpClosed?: boolean;
+  /** the event's package has the highlights film (Business) — after the event it waits for the host */
+  film?: boolean;
 }
 
 export type StepKey = 'invitation' | 'guests' | 'send' | 'rsvp' | 'plan' | 'seating' | 'day';
@@ -39,10 +43,10 @@ export interface StepVariants {
   invitation: 'publish' | 'changes' | 'done';
   guests: 'add' | 'link' | 'done';
   send: 'waiting' | 'send' | 'share' | 'done';
-  rsvp: 'waiting' | 'follow' | 'remind' | 'match' | 'done';
+  rsvp: 'waiting' | 'follow' | 'remind' | 'match' | 'closed' | 'done';
   plan: 'setup' | 'budget' | 'tasks' | 'onTrack' | 'done';
   seating: 'waiting' | 'start' | 'open' | 'done';
-  day: 'soon' | 'prepare' | 'today' | 'after';
+  day: 'soon' | 'prepare' | 'today' | 'after' | 'over';
 }
 
 /**
@@ -180,9 +184,10 @@ function inviteSteps(id: string, base: string, f: HomeFacts): Draft[] {
       complete: viaLink,
       ready: true,
     });
-  // the replies: after sending; replies to match, then a reminder to whoever didn't answer
+  // the replies: after sending; replies to match, then a reminder to whoever didn't answer — matching
+  // only with a list to match them to (a host who only shares the general link just follows them)
   const sentAll = live && (f.guests > 0 ? f.sent >= f.guests : f.responses > 0);
-  if (f.unmatched > 0)
+  if (f.unmatched > 0 && f.guests > 0)
     out.push({
       key: 'rsvp',
       tool: 'invite',
@@ -200,6 +205,16 @@ function inviteSteps(id: string, base: string, f: HomeFacts): Draft[] {
       href: `${base}/responses`,
       complete: false,
       ready: false,
+    });
+  // the deadline has passed: the guests' form is closed — no reminder leads anywhere, the replies are in
+  else if (f.rsvpClosed && !(f.guests > 0 && f.sent >= f.guests && f.notAnswered === 0))
+    out.push({
+      key: 'rsvp',
+      tool: 'invite',
+      variant: 'closed',
+      href: `${base}/responses`,
+      complete: true,
+      ready: true,
     });
   else if (f.guests > 0 && f.sent >= f.guests && f.notAnswered > 0)
     out.push({
@@ -315,15 +330,25 @@ function seatingStep(base: string, f: HomeFacts, tools: ReadonlySet<ToolKey>): D
 export const DAY_OPENS_DAYS = 14;
 
 function dayStep(base: string, f: HomeFacts): Draft {
+  // after it: the film waits — on a package that has it; else the day is simply behind the host
   if (f.daysLeft < 0)
-    return {
-      key: 'day',
-      tool: 'day',
-      variant: 'after',
-      href: f.gallery ? `${base}/gallery/film` : `${base}/insights`,
-      complete: false,
-      ready: true,
-    };
+    return f.film
+      ? {
+          key: 'day',
+          tool: 'day',
+          variant: 'after',
+          href: `${base}/gallery/film`,
+          complete: false,
+          ready: true,
+        }
+      : {
+          key: 'day',
+          tool: 'day',
+          variant: 'over',
+          href: `${base}/insights`,
+          complete: true,
+          ready: true,
+        };
   if (f.daysLeft === 0)
     return {
       key: 'day',

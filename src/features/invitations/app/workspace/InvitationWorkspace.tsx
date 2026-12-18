@@ -18,6 +18,7 @@ import type { WorkspaceCaps } from './stages';
  */
 export function InvitationWorkspace({
   item,
+  timeZone,
   caps,
   plan = null,
   seating = null,
@@ -27,6 +28,8 @@ export function InvitationWorkspace({
   children,
 }: {
   item: InvitationSummary;
+  /** the event's own time zone: the days to it are counted there */
+  timeZone?: string;
   caps: WorkspaceCaps;
   /** the plan's open tasks, this week's and its budget (null: no plan yet, or no planning) */
   plan?: { open: number; week: number; totalBudget?: number | null } | null;
@@ -40,7 +43,7 @@ export function InvitationWorkspace({
   thumb?: ReactNode;
   children: ReactNode;
 }) {
-  const data = { item, caps, plan, seating, thumb };
+  const data = { item, timeZone, caps, plan, seating, thumb };
   const [toolsOpen, setToolsOpen] = useState(false);
   const openTools = useCallback(() => setToolsOpen(true), []);
   const info = useMemo(

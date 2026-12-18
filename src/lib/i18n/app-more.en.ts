@@ -299,6 +299,11 @@ export const enMore: Pick<AppDict, MoreKey> = {
             body: 'Replies through the general link. Matching one to a guest updates their status.',
             cta: 'Match replies',
           },
+          closed: {
+            title: 'The RSVP deadline has passed',
+            body: 'Guests can’t reply anymore. To reopen replies, extend the deadline in the invitation’s editor.',
+            cta: 'See RSVPs',
+          },
           done: { title: 'Every guest answered', body: 'All the replies in one place.', cta: 'See RSVPs' },
         },
         plan: {
@@ -366,6 +371,12 @@ export const enMore: Pick<AppDict, MoreKey> = {
             title: 'Your moments film is waiting',
             body: 'Every guest photo in one film — share it with everyone.',
             cta: 'The film',
+          },
+          /** after the event, on a package without the film */
+          over: {
+            title: 'The event took place',
+            body: 'Look back at the replies and the event’s numbers.',
+            cta: 'Insights',
           },
         },
       },
@@ -727,6 +738,11 @@ export const enMore: Pick<AppDict, MoreKey> = {
     error: 'Something went wrong. Try sending again.',
     createError: 'We couldn’t create the invitation. Please try again.',
     ageInvalid: 'A number from 1 to 120',
+    nameOnly: {
+      one: 'That doesn’t look like a name. Write only the name here (up to 1 character); we’ll ask for the other details next.',
+      other:
+        'That doesn’t look like a name. Write only the name here (up to {n} characters); we’ll ask for the other details next.',
+    },
   },
   wizard: {
     title: 'New invitation · {template}',

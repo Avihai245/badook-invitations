@@ -69,6 +69,9 @@ describe('stageStatus', () => {
     expect(stageStatus('invite', { ...facts, status: 'draft' })).toEqual({ kind: 'draft' });
     // in the archive: says so, not "not published yet"
     expect(stageStatus('invite', { ...facts, status: 'archived' })).toEqual({ kind: 'archived' });
+    // no list (council m20-d0): nothing yet is "not started"; replies through the general link are not
+    expect(stageStatus('invite', { ...facts, guests: 0 })).toEqual({ kind: 'notStarted' });
+    expect(stageStatus('invite', { ...facts, guests: 0, responses: 1 })).toEqual({ kind: 'inProgress' });
     expect(stageStatus('arrange', facts)).toEqual({ kind: 'notStarted' });
     expect(stageStatus('arrange', { ...facts, seating: { tables: 4, unseated: 2 } })).toEqual({
       kind: 'open',

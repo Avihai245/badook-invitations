@@ -89,6 +89,21 @@ describe('journey — the event’s path by the tools the host chose', () => {
     expect(viaLink.steps.find((s) => s.key === 'send')?.state).toBe('done');
   });
 
+  // council m20-d0: a general-link reply belongs to no guest — with no list there is nobody to match it
+  // to, and the guests screen (where matching happens) shows only "build your list": no dead-end step
+  it('general-link replies with no list are followed, not "waiting to be matched"', () => {
+    const viaLink = run({ status: 'published', responses: 1, unmatched: 1 });
+    expect(viaLink.current).toBeNull();
+    expect(viaLink.steps.find((s) => s.key === 'rsvp')).toMatchObject({
+      variant: 'follow',
+      state: 'waiting',
+    });
+    // with a list, the same reply waits to be matched (the guests screen's banner)
+    expect(current({ status: 'published', guests: 5, sent: 5, responses: 1, unmatched: 1 })).toBe(
+      'rsvp:match',
+    );
+  });
+
   it('changes the guests don’t see yet come first', () => {
     expect(current({ status: 'published', unpublishedChanges: true, guests: 5, sent: 1 })).toBe(
       'invitation:changes',
@@ -129,9 +144,41 @@ describe('journey — the event’s path by the tools the host chose', () => {
     const day = tools('invite', 'day');
     expect(run({ daysLeft: 40 }, day).steps.at(-1)).toMatchObject({ key: 'day', state: 'waiting' });
     expect(current({ daysLeft: 0, status: 'draft' }, day)).toBe('day:today');
-    const after = run({ daysLeft: -3, status: 'published', guests: 5, sent: 5, responses: 5 }, day);
+    const after = run(
+      { daysLeft: -3, status: 'published', guests: 5, sent: 5, responses: 5, film: true },
+      day,
+    );
     expect(after.current?.variant).toBe('after');
     expect(after.current?.href).toBe(`/app/invitations/${ID}/gallery/film`);
     expect(run({ daysLeft: -3 }, day).steps.map((s) => s.key)).toEqual(['day']);
+  });
+
+  // council m75-d4: the film is Business's — on Basic and Premium the home promised "your moments film
+  // is waiting" and its button led to a plan lock
+  it('after the event without the film in the package: no film is promised, the day is simply behind', () => {
+    const day = tools('invite', 'day');
+    const after = run(
+      { daysLeft: -2, status: 'published', guests: 5, sent: 5, responses: 5, film: false },
+      day,
+    );
+    expect(after.current).toBeNull();
+    expect(after.steps.find((s) => s.key === 'day')).toMatchObject({ variant: 'over', state: 'done' });
+    expect(after.steps.some((s) => s.href.endsWith('/gallery/film'))).toBe(false);
+    // the deployment's gallery alone is not the film
+    expect(run({ daysLeft: -2, gallery: true }, day).current).toBeNull();
+  });
+
+  // council m75-d1: once the RSVP deadline has passed the guests' form is closed — a reminder leads them
+  // to "replies are closed", so it is not the one thing to do now
+  it('after the RSVP deadline: no reminder to send, the replies are closed and the path moves on', () => {
+    const open = { status: 'published', guests: 5, sent: 5, notAnswered: 2, responses: 3 } as const;
+    expect(current(open)).toBe('rsvp:remind');
+    const closed = run({ ...open, rsvpClosed: true });
+    expect(closed.current).toBeNull();
+    expect(closed.steps.find((s) => s.key === 'rsvp')).toMatchObject({ variant: 'closed', state: 'done' });
+    // with the seating, the tables come next
+    expect(current({ ...open, rsvpClosed: true }, tools('invite', 'seating'))).toBe('seating:start');
+    // everyone answered before it closed: still "every guest answered"
+    expect(run({ ...open, notAnswered: 0, rsvpClosed: true }).steps.at(-1)?.variant).toBe('done');
   });
 });

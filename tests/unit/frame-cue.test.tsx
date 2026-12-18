@@ -203,3 +203,73 @@ describe('the arrow in a frame', () => {
     expect(clicked).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the arrow beside the hero’s own arrow', () => {
+  // council m14-d0: the language switched in place (renderer/live) draws the hero again; the arrow kept
+  // watching the hero's old arrow, gone from the page and so "not on screen", and showed itself at the
+  // top of the invitation over the hero's own arrow
+  it('stays away while the hero’s arrow is on screen — also once the hero is drawn again', async () => {
+    document.documentElement.setAttribute('data-framed', '');
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 3000 });
+    // an observer reports only what it watches (an arrow it stopped watching says nothing more)
+    const watched = new Set<Element>();
+    let report: (entries: { target: Element; isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+          report = (entries) => {
+            const mine = entries.filter((e) => watched.has(e.target));
+            if (mine.length) cb(mine);
+          };
+        }
+        observe(el: Element) {
+          watched.add(el);
+        }
+        unobserve(el: Element) {
+          watched.delete(el);
+        }
+        disconnect() {
+          watched.clear();
+        }
+      },
+    );
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const hero = () => {
+      const section = node('section', { class: 'hero' });
+      const cue = node('span', { class: 'cue' });
+      section.append(cue);
+      return { section, cue };
+    };
+    const first = hero();
+    document.body.append(first.section);
+    try {
+      render(<FrameScrollCue />);
+      await waitFor(() => expect(document.querySelector('.frame-cue')).not.toBeNull());
+      const arrow = document.querySelector<HTMLElement>('.frame-cue')!;
+      report([{ target: first.cue, isIntersecting: true }]);
+      await waitFor(() => expect(arrow.hasAttribute('data-shown')).toBe(false));
+
+      // the language switches: a new hero in the old one's place, the old arrow off the page
+      const second = hero();
+      first.section.replaceWith(second.section);
+      await new Promise((r) => setTimeout(r, 20));
+      report([{ target: first.cue, isIntersecting: false }]);
+      report([{ target: second.cue, isIntersecting: true }]);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(arrow.hasAttribute('data-shown')).toBe(false);
+
+      // scrolled past the hero: the arrow comes
+      report([{ target: second.cue, isIntersecting: false }]);
+      await waitFor(() => expect(arrow.hasAttribute('data-shown')).toBe(true));
+    } finally {
+      delete (document.documentElement as { scrollHeight?: number }).scrollHeight;
+    }
+  });
+});
