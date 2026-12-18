@@ -231,7 +231,7 @@ describe('the sequence’s follow-ups', () => {
 
   it('keep 60 hours from the guest’s last marketing message (Meta holds back the next one)', async () => {
     await c.query(`update invitation_guests set send_status = 'delivered' where invitation_id = $1`, [inv]);
-    // יוסי got the invitation an hour ago; דנה two days and a half ago
+    // יוסי got the invitation an hour ago; דנה 59.5 hours ago (planned 60 hours apart, sent a little later)
     await call('whatsapp_queue', [inv, OWNER, [guest['יוסי'], guest['דנה']], PRICE, true]);
     const sent = await call<{ id: string; guestName: string }[]>('whatsapp_claim', [inv, 5]);
     for (const [i, m] of sent.entries()) await call('whatsapp_result', [m.id, `wamid.s${i}`, null]);
@@ -241,7 +241,7 @@ describe('the sequence’s follow-ups', () => {
     ]);
     await c.query(`update whatsapp_messages set created_at = $2, claimed_at = $2 where guest_id = $1`, [
       guest['דנה'],
-      hoursAgo(61),
+      hoursAgo(59.5), // the previous stage started 60 hours ago; its message to her went half an hour in
     ]);
     const id = await stageReminder();
     expect(

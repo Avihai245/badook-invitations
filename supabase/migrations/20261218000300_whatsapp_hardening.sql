@@ -294,7 +294,9 @@ begin
     where id = v_msg;
     perform public.whatsapp_notice_refund(v_msg);
   end loop;
-  -- the sequence's RSVP follow-up to a guest who got a marketing message less than 60 hours ago
+  -- the sequence's RSVP follow-up to a guest who got a marketing message less than 56 hours ago: the
+  -- stages are planned at least 60 hours apart (the screen, whatsapp_schedule_shift); the four hours
+  -- between are for a stage's messages that go out over a while (the queue drains in batches)
   -- (Meta holds back the next one): not sent, refunded — the next follow-up reaches them
   for v_msg in
     select n.id from public.whatsapp_notices n
@@ -304,10 +306,10 @@ begin
       and (
         exists (select 1 from public.whatsapp_messages m where m.guest_id = n.guest_id
                 and m.status in ('sent', 'delivered', 'read')
-                and greatest(m.created_at, m.claimed_at) > now() - interval '60 hours')
+                and greatest(m.created_at, m.claimed_at) > now() - interval '56 hours')
         or exists (select 1 from public.whatsapp_notices o where o.guest_id = n.guest_id and o.id <> n.id
                 and o.template = 'reminder' and o.status in ('sent', 'delivered', 'read')
-                and greatest(o.created_at, o.claimed_at) > now() - interval '60 hours'))
+                and greatest(o.created_at, o.claimed_at) > now() - interval '56 hours'))
     for update of n skip locked
   loop
     update public.whatsapp_notices set status = 'skipped', error = 'spacing', next_attempt_at = null

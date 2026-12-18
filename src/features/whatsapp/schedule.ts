@@ -241,7 +241,11 @@ export function quietUntil(ms: number, timeZone: string): number {
   }
   return at;
 }
-/** The fewest hours between two marketing messages to a guest that the server sends (else: skipped). */
+/**
+ * The fewest hours between two marketing stages (the screen and a moved event keep it). The server skips
+ * a guest only under 56 hours (whatsapp_notice_claim): the four between are for a stage's messages that
+ * go out over a while.
+ */
 export const SERVER_SPACING_HOURS = 60;
 
 /** A sequence's stages with dates suggested from the event, and why they moved (notes). */
