@@ -20,6 +20,7 @@ import { COUPLE_EVENTS } from '../../templates/seed-copy';
 import { EVENT_ICONS } from '../event-icons';
 import { nameFields, type NameKey } from '../gallery/CreateWizard';
 import { stepFrom, stepHref, type Step } from './address';
+import { useFollowAddress } from './follow-address';
 import {
   clearDraft,
   parseWhole,
@@ -77,6 +78,8 @@ export function StartWizard({
   const S = t.start;
   const router = useRouter();
   const asked = stepFrom(useSearchParams().get('step'));
+  // Forward onto the designs' address with this screen still shown: the designs, in full
+  useFollowAddress('wizard');
   const [type, setType] = useState<EventType | null>(null);
   const [date, setDate] = useState('');
   const [guests, setGuests] = useState('');

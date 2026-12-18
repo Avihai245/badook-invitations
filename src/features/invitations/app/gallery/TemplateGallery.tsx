@@ -11,6 +11,7 @@ import type { AssetBases } from '../../renderer/assets';
 import { templateFileUrl } from '../../renderer/assets';
 import { TEMPLATES } from '../../templates/registry';
 import { opensStartWizard } from '../onboarding/address';
+import { useFollowAddress } from '../onboarding/follow-address';
 import { posterImage, posterSample, type PosterText } from '../poster';
 import { TemplatePoster, type PosterTemplate } from '../TemplatePoster';
 import { AssistantWizard, assistantLocale } from './AssistantWizard';
@@ -236,6 +237,8 @@ export function TemplateGallery({
     switchWizard,
     closeWizard,
   } = useSteps(initialTemplateId, admin);
+  // Back onto the start wizard's address with the designs still shown: the wizard, in full
+  useFollowAddress('gallery');
   /** the card the preview was opened from: the focus goes back to it when the preview or the wizard closes */
   const opener = useRef<HTMLElement | null>(null);
   const chipRow = useRef<HTMLDivElement>(null);
