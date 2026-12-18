@@ -116,6 +116,8 @@ function readReply(key: string): StoredReply | null {
 interface Draft {
   attending: boolean | null;
   adults: Adult[];
+  /** the guest chose how many adults (until then the form shows 0) */
+  adultsPicked: boolean;
   children: Child[];
   stash: { adults: Adult[]; children: Child[] };
   answers: Record<string, string | boolean>;
@@ -192,6 +194,10 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   const [attending, setAttending] = useState<boolean | null>(kept?.attending ?? null);
   const [adults, setAdults] = useState<Adult[]>(kept?.adults ?? [{}]);
   const [children, setChildren] = useState<Child[]>(kept?.children ?? []);
+  // How many adults come is the guest's own choice: the form starts at 0 (never at the number the
+  // hosts invited them with, nor at a count a WhatsApp button assumed) until they pick one. The list
+  // keeps the person answering (their name and phone) all along.
+  const [adultsPicked, setAdultsPicked] = useState(kept?.adultsPicked ?? false);
   // Removed attendee cards are stashed so decreasing then increasing keeps what was typed (§6.2).
   const stash = useRef<{ adults: Adult[]; children: Child[] }>(kept?.stash ?? { adults: [], children: [] });
   const [answers, setAnswers] = useState<Record<string, string | boolean>>(kept?.answers ?? {});
@@ -226,22 +232,15 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     setDecline((d) => ({ ...d, fullName: d.fullName || guest.name, phone: d.phone || phone }));
   }, [guest, config.nameFormat]);
 
-  // the answer the guest gave another way (a WhatsApp button, the hosts) starts the form, as theirs
+  // the answer the guest gave another way (a WhatsApp button, the hosts) starts the form: coming or
+  // not. How many is chosen here: a "yes" on WhatsApp counted the invitation, which the guest never chose.
   const known = guest?.answer ?? null;
-  // with as many adults and children as they're counted (submitting the form keeps them counted so)
   const presetFromKnown = useRef(false);
   useEffect(() => {
     if (!known || presetFromKnown.current || kept) return;
     presetFromKnown.current = true;
     setAttending((a) => (a === null ? known.attending : a));
-    if (!known.attending) return;
-    const pad = <T,>(list: T[], n: number): T[] =>
-      list.length >= n ? list : [...list, ...Array.from({ length: n - list.length }, () => ({}) as T)];
-    // a form that doesn't ask about children counts everyone as adults (the total is kept)
-    const adults = config.askChildren ? known.adults : known.adults + known.children;
-    setAdults((list) => pad(list, Math.max(1, adults)));
-    if (config.askChildren) setChildren((list) => pad(list, Math.max(0, known.children)));
-  }, [known, kept, config.askChildren]);
+  }, [known, kept]);
 
   // a personal link counts as many as the guest was invited with — whatever the section's maximum —
   // and no more: anyone beyond it is a request the hosts approve (submit_rsvp keeps it apart). When
@@ -258,10 +257,10 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     : uncapped
       ? RSVP_UNCAPPED_MAX
       : party !== null
-        ? Math.max(0, party - adults.length)
+        ? Math.max(0, party - (adultsPicked ? adults.length : 0))
         : config.maxChildren;
   const [extra, setExtra] = useState(0);
-  const full = party !== null && adults.length + children.length >= party;
+  const full = party !== null && adultsPicked && adults.length + children.length >= party;
   useEffect(() => {
     if (party === null) return;
     // a draft from before the link was known: no more than the invitation
@@ -282,6 +281,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     drafts.set(config.slug, {
       attending,
       adults,
+      adultsPicked,
       children,
       stash: stash.current,
       answers,
@@ -290,7 +290,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
       sent: status === 'sent',
       demo,
     });
-  }, [config.slug, attending, adults, children, answers, message, decline, status, demo]);
+  }, [config.slug, attending, adults, adultsPicked, children, answers, message, decline, status, demo]);
 
   // A reply just sent: the (much shorter) "thank you" replaces the form — bring it into view, then a
   // "yes" bursts in the template's particles from the badge as its ring closes.
@@ -320,6 +320,8 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     if (d.attending) {
       setAttending(true);
       setAdults(d.adults.length ? d.adults : [{}]);
+      // the guest's own earlier reply, brought back at their click
+      setAdultsPicked(d.adults.length > 0);
       setChildren(d.children);
     } else {
       setAttending(false);
@@ -352,6 +354,14 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   };
 
   const step = (kind: 'adults' | 'children', delta: 1 | -1) => {
+    // the first "+" on the adults turns the 0 shown into the one answering
+    if (kind === 'adults' && !adultsPicked) {
+      if (delta > 0) {
+        setAdultsPicked(true);
+        setErrors(({ adults: _cleared, ...rest }) => rest);
+      }
+      return;
+    }
     const [list, set, min, max] =
       kind === 'adults'
         ? ([adults, setAdults, 1, maxAdults] as const)
@@ -382,6 +392,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     const e: Errors = {};
     const req = t(L, 'rsvp.error.required');
     if (attending) {
+      if (!adultsPicked) e.adults = t(L, 'rsvp.error.count');
       adults.forEach((p, i) => {
         // without per-attendee details only the primary contact is asked for a name (§3)
         if (i === 0 || config.perAttendeeDetails) {
@@ -733,8 +744,13 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
                 <CoreIcon name="users" size={18} />
                 {t(L, 'rsvp.adults')}
               </p>
-              {stepper('adults', adults.length, 1, maxAdults)}
+              {stepper('adults', adultsPicked ? adults.length : 0, adultsPicked ? 1 : 0, maxAdults)}
             </div>
+            {errors.adults ? (
+              <p className="msg err-count" role="alert" data-testid="rsvp-count-error">
+                {errors.adults}
+              </p>
+            ) : null}
             {config.askChildren ? (
               <div className="srow">
                 <p className="q" id={fid('children-q')}>

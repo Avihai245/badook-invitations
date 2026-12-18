@@ -125,5 +125,6 @@
   },
   "rsvp.bringMore": "ተጨማሪ ሰዎችን ማምጣት ይፈልጋሉ?",
   "rsvp.bringMoreHint": "ጥያቄውን ለአስተናጋጆቹ እናስተላልፋለን፣ እነሱም ያጸድቃሉ።",
-  "rsvp.more": "ተጨማሪ"
+  "rsvp.more": "ተጨማሪ",
+  "rsvp.error.count": "ስንት አዋቂዎች እንደሚመጡ ይምረጡ"
 }
