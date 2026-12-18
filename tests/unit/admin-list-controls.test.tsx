@@ -20,6 +20,13 @@ const { FilterDate, FilterSelect } = await import('@/features/admin/ui/core/Filt
 const { Pager, PastLastPage } = await import('@/features/admin/ui/core/Pager.client');
 const { HintProvider } = await import('@/components/app/Hint');
 
+// a hint opened by the keyboard's focus mounts its bubble (Radix measures it)
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
 const STAFF = { email: 'owner@example.com', role: 'owner' as const, permissions: [] };
 const show = (ui: ReactNode) =>
   render(
@@ -91,13 +98,16 @@ describe('the pager', () => {
     replace.mockImplementation(() => new Promise(() => undefined));
     show(<Pager page={2} pageSize={50} total={417} />);
     const next = screen.getByRole('button', { name: 'הבא' });
-    next.focus();
+    // the keyboard's focus (it opens the hint), drawn before the press as in a browser
+    act(() => next.focus());
     await act(async () => {
       fireEvent.click(next);
     });
     expect(replace).toHaveBeenCalledWith('/app/admin/invitations?q=noa&page=3', { scroll: true });
     expect((next as HTMLButtonElement).disabled).toBe(false);
     expect(document.activeElement).toBe(next);
+    // the click closed the hint that the focus opened
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('past the last page: says which page this is, and "previous" goes to the last one', () => {
