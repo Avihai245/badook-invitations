@@ -490,7 +490,9 @@ export function SupportChat() {
     <>
       {/* always there (the sidebar's help opens the same panel); in the editor a small round button in
           the preview's corner, on computers only: below lg the form fills the screen and the button
-          would sit on its switches, and the editor's top bar has help there (its "?" and its menu) */}
+          would sit on its switches, and the editor's top bar has help there (its "?" and its menu).
+          Not on a full-screen screen (data-fullscreen: the start wizard), which has a help button of its
+          own: in the corner it sat on the wizard's main button at many heights (council m17-d0) */}
       <button
         type="button"
         hidden={open || inAgent}
@@ -502,7 +504,7 @@ export function SupportChat() {
         data-testid="support-launcher"
         data-compact={inEditor ? '' : undefined}
         className={cn(
-          'support-launcher fixed z-[55] flex items-center rounded-full bg-linear-to-br from-brand to-brand-strong text-white shadow-[0_14px_34px_-10px_rgba(122,82,48,0.75)] transition-transform hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus print:hidden',
+          'support-launcher fixed z-[55] flex items-center rounded-full bg-linear-to-br from-brand to-brand-strong text-white shadow-[0_14px_34px_-10px_rgba(122,82,48,0.75)] transition-transform hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus print:hidden [:root:has([data-fullscreen])_&]:hidden',
           inEditor
             ? 'end-5 bottom-5 size-11 justify-center max-lg:hidden'
             : 'end-4 bottom-4 h-13 gap-2.5 ps-1.5 pe-5 max-sm:w-13 max-sm:justify-center max-sm:p-0 sm:end-6 sm:bottom-6',

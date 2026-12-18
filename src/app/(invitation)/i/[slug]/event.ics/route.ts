@@ -3,8 +3,10 @@ import { buildIcs } from '@/features/invitations/lib/calendar';
 import { assetBasesFromEnv } from '@/features/invitations/renderer/assets';
 import {
   eventCalendarEvent,
+  findShownVenue,
   shownVenues,
   venueCalendarEvent,
+  venueKey,
 } from '@/features/invitations/renderer/calendar-event';
 import { buildRenderContext } from '@/features/invitations/renderer/context';
 import { getPublishedInvitation } from '@/features/invitations/server/published';
@@ -26,10 +28,10 @@ export async function GET(request: Request, { params }: { params: Params }) {
   if (!invitation) return notFound();
   const { doc, entry } = invitation;
   const query = new URL(request.url).searchParams;
-  const venues = shownVenues(doc);
   const venueId = query.get('venue');
-  // ?venue=<id> → that venue; none → the first venue, or the event itself (a save-the-date)
-  const venue = venueId ? venues.find((v) => v.id === venueId) : (venues[0] ?? null);
+  // ?venue=<key> → that venue (venueKey: a `where` place seeded with the venues' first id is told
+  // apart); none → the first venue, or the event itself (a save-the-date)
+  const venue = venueId ? findShownVenue(doc, venueId) : (shownVenues(doc)[0] ?? null);
   if (venue === undefined) return notFound();
   const lang = query.get('lang') ?? '';
   const locale: Locale =
@@ -43,7 +45,7 @@ export async function GET(request: Request, { params }: { params: Params }) {
     icsViaRoute: true,
     bases: assetBasesFromEnv({ supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL }),
   });
-  const file = venue ? `${slug}-${venue.id.replace(/[^A-Za-z0-9_-]/g, '')}.ics` : `${slug}.ics`;
+  const file = venue ? `${slug}-${venueKey(doc, venue).replace(/[^A-Za-z0-9_-]/g, '')}.ics` : `${slug}.ics`;
   const event = venue ? venueCalendarEvent(ctx, venue) : eventCalendarEvent(ctx);
   return new Response(buildIcs(event), {
     headers: {

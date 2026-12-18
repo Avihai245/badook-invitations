@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type ReactElement, type ReactNode, type RefObj
 import { useDir, type Dir } from './direction';
 import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
-import { focusMovedOn, focusOpener } from './opener';
+import { focusMovedOn, focusOpener, handFocusOver } from './opener';
 import { cn } from './utils';
 
 export type DialogProps = {
@@ -20,7 +20,9 @@ export type DialogProps = {
    * focus back only to its own trigger, so without one it would land on <body> when the dialog closes
    * and a keyboard or screen-reader user would start again from the top of the page. Left out, the
    * element that had the focus as the dialog opened gets it back (when it is still on the page) — a
-   * menu's item, which is gone by then, hands over to the menu's button (opener.ts).
+   * menu's item, which is gone by then, hands over to the menu's button; a dialog that takes another's
+   * place, to that one's opener; with the focus lost meanwhile (its button disabled while a request
+   * ran), the control pressed last (opener.ts).
    */
   returnFocus?: RefObject<HTMLElement | null>;
   title: ReactNode;
@@ -69,8 +71,12 @@ export function Dialog({
   // in a passive effect, after this layout effect).
   const opener = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (!open || trigger || returnFocus) return;
-    opener.current = focusOpener();
+    if (!open) return;
+    if (!trigger && !returnFocus) opener.current = focusOpener();
+    const to = returnFocus ?? (trigger ? null : opener);
+    // closing as another window opens in its place (the form → the plan's limit): that one gives the
+    // focus back where this one would have (opener.ts)
+    return () => handFocusOver(to?.current);
   }, [open, trigger, returnFocus]);
   const back = returnFocus ?? (trigger ? undefined : opener);
   const content = useRef<HTMLDivElement>(null);

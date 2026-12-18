@@ -129,6 +129,7 @@ export const guestsHe = {
     noMobile: 'לאף מוזמן אין טלפון נייד שאפשר לשלוח אליו בוואטסאפ.',
     notConfigured: 'השליחה מהמספר של Badook עוד לא חוברה. אפשר לשלוח מהוואטסאפ שלכם, ליד כל מוזמן.',
     notPublished: 'צריך לפרסם את ההזמנה לפני השליחה.',
+    archived: 'ההזמנה בארכיון. צריך להחזיר אותה מהארכיון לפני השליחה.',
   },
   /** the list is empty: three steps to get going */
   guide: {
@@ -269,6 +270,9 @@ export const guestsHe = {
   noMatches: 'אין מוזמנים שמתאימים לסינון.',
   notPublished: 'ההזמנה עוד לא פורסמה — הקישורים האישיים והשליחה בוואטסאפ יעבדו אחרי הפרסום.',
   publish: 'לעורך ולפרסום',
+  /** an event in the archive: its links don't open for guests until it is brought back */
+  archived: 'ההזמנה בארכיון — הקישורים האישיים והשליחה בוואטסאפ יעבדו שוב אחרי שתחזירו אותה מהארכיון.',
+  restore: 'להחזרה מהארכיון',
   greeting: {
     edit: 'עריכת הברכה האישית',
   },
@@ -397,6 +401,7 @@ export const guestsHe = {
     notConfigured:
       'השליחה בוואטסאפ עוד לא חוברה במערכת. בינתיים אפשר לשלוח מהוואטסאפ שלכם — לחצו "שליחה מהוואטסאפ שלי" ליד כל מוזמן.',
     notPublished: 'צריך לפרסם את ההזמנה לפני השליחה.',
+    archived: 'ההזמנה בארכיון. צריך להחזיר אותה מהארכיון לפני השליחה.',
     recipients: 'למי לשלוח',
     toUnsent: 'למי שעוד לא קיבל ({n})',
     toSelected: 'למסומנים ({n})',
@@ -442,6 +447,7 @@ export const guestsHe = {
     blocked: {
       notConfigured: 'השליחה בוואטסאפ עוד לא חוברה',
       notPublished: 'צריך לפרסם את ההזמנה קודם',
+      archived: 'צריך להחזיר את ההזמנה מהארכיון קודם',
       nobody: 'אין למי לשלוח',
       credits: { one: 'צריך עוד קרדיט אחד כדי לשלוח', other: 'צריך עוד {n} קרדיטים כדי לשלוח' },
       consent: 'סמנו את האישור כדי לשלוח',

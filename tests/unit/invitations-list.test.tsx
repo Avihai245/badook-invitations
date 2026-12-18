@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/app';
@@ -133,5 +133,36 @@ describe('the events list', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(more));
+  });
+
+  it('duplicating past the plan’s events: closing the limit gives the focus back to the ⋯ (r22-n1)', async () => {
+    // the ⋯ is disabled while the copy is asked for: the menu can't give it the focus back meanwhile
+    let answer = (_: Response) => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((r) => (answer = r))),
+    );
+    try {
+      show([item(), item({ id: 'inv-2', slug: 'dana-and-roy' })]);
+      const more = screen.getAllByRole('button', { name: new RegExp(`^${t.common.more}`) })[1]!;
+      more.focus();
+      fireEvent.keyDown(more, { key: 'Enter' });
+      const copy = await screen.findByRole('menuitem', { name: t.list.menu.duplicate });
+      copy.focus();
+      fireEvent.click(copy);
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      expect(document.activeElement).not.toBe(more);
+      await act(async () =>
+        answer(new Response(JSON.stringify({ ok: false, code: 'plan_limit', limit: 1 }), { status: 402 })),
+      );
+      const dialog = await screen.findByRole('dialog');
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(more));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

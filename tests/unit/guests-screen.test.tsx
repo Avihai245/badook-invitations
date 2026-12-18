@@ -298,3 +298,25 @@ describe('the attendance dialog', () => {
     expect(screen.queryByTestId('answer-drops-details')).toBeNull();
   });
 });
+
+// An event in the archive (r22-n0): the guest list says so — not "not published yet" with the way to the
+// editor — and offers the way back; a draft still says it isn't published.
+describe('an event in the archive', () => {
+  it('says it is archived, with the way back to its home (where it is brought back)', () => {
+    show({ ...page(LIST), published: false, archived: true });
+    expect(screen.queryByText(g.notPublished)).toBeNull();
+    expect(screen.getByText(g.archived)).toBeTruthy();
+    const back = screen.getByRole('link', { name: g.restore });
+    expect(back.getAttribute('href')).toBe('/app/invitations/inv-1');
+    expect(screen.queryByRole('link', { name: g.publish })).toBeNull();
+  });
+
+  it('a draft still says it is not published yet, with the way to the editor', () => {
+    show({ ...page(LIST), published: false });
+    expect(screen.getByText(g.notPublished)).toBeTruthy();
+    expect(screen.getByRole('link', { name: g.publish }).getAttribute('href')).toBe(
+      '/app/invitations/inv-1/edit',
+    );
+    expect(screen.queryByText(g.archived)).toBeNull();
+  });
+});

@@ -153,3 +153,112 @@ describe('a dialog whose row moves the focus elsewhere as it closes', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'venue' }));
   });
 });
+
+// A button disabled while its request runs ("duplicate", "restore", "let's go") loses the focus to <body>
+// on the way (Chromium blurs it), and the window that answers — the plan's limit — opens with nothing
+// to give it back to (council r17-n0, r21-n0, r22-n1): the control the person pressed gets it back.
+function AsyncRefusal({ answer }: { answer: Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button">before</button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await answer;
+          setBusy(false);
+          setOpen(true);
+        }}
+      >
+        duplicate
+      </button>
+      <div>some text</div>
+      {open ? <Dialog open onOpenChange={setOpen} title="limit" closeLabel="close" /> : null}
+    </>
+  );
+}
+
+describe('a window that answers a request its button started', () => {
+  it('gives the focus back to that button, though the button lost it while it waited', async () => {
+    let done = () => {};
+    render(<AsyncRefusal answer={new Promise<void>((r) => (done = r))} />);
+    const button = screen.getByRole('button', { name: 'duplicate' });
+    fireEvent.pointerDown(button);
+    button.focus();
+    // the focus leaves the button as it is disabled (Chromium blurs it; jsdom can't blur a disabled one)
+    button.blur();
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => done());
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+    await settle();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await settle();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('not when the person pressed somewhere else since (no jump back to an old control)', async () => {
+    let done = () => {};
+    render(<AsyncRefusal answer={new Promise<void>((r) => (done = r))} />);
+    const button = screen.getByRole('button', { name: 'duplicate' });
+    button.focus();
+    button.blur();
+    fireEvent.click(button);
+    // a tap on the page's text while it waits: the focus is the page's, not the button's
+    fireEvent.pointerDown(screen.getByText('some text'));
+    await act(async () => done());
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+    await settle();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await settle();
+    expect(document.activeElement).not.toBe(button);
+  });
+});
+
+// A window that takes the place of another in one go (the guest form → the plan's limit, the follow-up →
+// the plan's limit): the focus goes back to the button that opened the first, not to <body>.
+function Replaced() {
+  const [which, setWhich] = useState<'form' | 'limit' | null>(null);
+  return (
+    <>
+      <button type="button">before</button>
+      <button type="button" onClick={() => setWhich('form')}>
+        add a guest
+      </button>
+      {which === 'form' ? (
+        <Dialog open onOpenChange={(o) => !o && setWhich(null)} title="form" closeLabel="close">
+          <button type="button" onClick={() => setWhich('limit')}>
+            save
+          </button>
+        </Dialog>
+      ) : null}
+      {which === 'limit' ? (
+        <Dialog open onOpenChange={(o) => !o && setWhich(null)} title="limit" closeLabel="close" />
+      ) : null}
+    </>
+  );
+}
+
+describe('a window opened in place of another', () => {
+  it('gives the focus back to the button that opened the first', async () => {
+    render(<Replaced />);
+    const opener = screen.getByRole('button', { name: 'add a guest' });
+    opener.focus();
+    fireEvent.click(opener);
+    const save = await screen.findByRole('button', { name: 'save' });
+    await settle();
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'limit' })).toBeTruthy());
+    await settle();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await settle();
+    expect(document.activeElement).toBe(opener);
+  });
+});

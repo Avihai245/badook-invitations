@@ -1,10 +1,10 @@
 'use client';
 
-import { ArrowRight, Loader2, X } from 'lucide-react';
+import { ArrowRight, CircleHelp, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Button, Field, Input, cn, rovingKeyDown } from '@/components/app';
+import { Button, Field, IconButton, Input, cn, rovingKeyDown } from '@/components/app';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { templateKeyFor } from '@/features/planning/templates';
 import { useUi } from '@/lib/i18n/client';
@@ -30,6 +30,7 @@ import {
   type StartAnswers,
 } from './answers';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
+import { openHelp } from '@/features/support/open';
 
 /** The kinds of events a host starts from here (a save-the-date starts from the gallery). */
 export const START_TYPES: EventType[] = [
@@ -248,11 +249,10 @@ export function StartWizard({
   };
 
   return (
-    // full screen (data-fullscreen: the app's bars step aside; start-bg: its glow, site-app.css)
+    // full screen (data-fullscreen: the app's bars and its floating help button step aside; start-bg: its
+    // glow, site-app.css)
     <div className="start-bg min-h-dvh" data-testid="start-wizard" data-fullscreen="">
-      {/* the bottom keeps room for the help button in the corner (52px from 16px up; from 640px, 24px
-          up): the footer's main button would sit under it on a screen the questions don't fill */}
-      <div className="mx-auto flex min-h-dvh max-w-[920px] flex-col px-4 pt-5 pb-22 sm:px-8 sm:pt-8 sm:pb-24">
+      <div className="mx-auto flex min-h-dvh max-w-[920px] flex-col px-4 pt-5 pb-6 sm:px-8 sm:pt-8 sm:pb-10">
         <header className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] font-semibold text-muted">{fmt(S.progress, { n: number(step) })}</p>
@@ -447,13 +447,25 @@ export function StartWizard({
           ) : null}
 
           <footer className="mt-auto flex items-center justify-between gap-3 pt-8">
-            {step > 1 ? (
-              <Button type="button" variant="ghost" onClick={back} disabled={busy}>
-                {S.back}
-              </Button>
-            ) : (
-              <span />
-            )}
+            <div className="flex items-center gap-1">
+              {step > 1 ? (
+                <Button type="button" variant="ghost" onClick={back} disabled={busy}>
+                  {S.back}
+                </Button>
+              ) : null}
+              {/* help, here: the app's floating help button steps aside on this full screen (data-fullscreen)
+                  — in its corner it sat on the main button next to it at many heights (council m17-d0) */}
+              <IconButton
+                label={t.support.launcher}
+                tooltip
+                tooltipSide="top"
+                onClick={() => openHelp()}
+                className="pointer-coarse:size-11"
+                data-testid="start-help"
+              >
+                <CircleHelp />
+              </IconButton>
+            </div>
             {step > 1 ? (
               <Button
                 type="submit"

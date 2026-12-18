@@ -32,8 +32,17 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Badge, BrandLogo, Button, cn, useDir } from '@/components/app';
+import { handFocusOver } from '@/components/app/opener';
 import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
@@ -887,6 +896,13 @@ function Sheet({
 }) {
   const dir = useDir();
   const content = useRef<HTMLDivElement>(null);
+  // closing as another window opens in its place ("add or remove tools" → the tools): that one gives
+  // the focus back to the tab — the sheet's button is gone by then (components/app/opener.ts)
+  useLayoutEffect(() => {
+    if (!open) return;
+    const tab = returnFocus?.current;
+    return () => handFocusOver(tab);
+  }, [open, returnFocus]);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>

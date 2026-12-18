@@ -659,3 +659,37 @@ describe('RSVP form: the line on who sees the answers (legal documents, version 
     expect(RSVP_NOTES.en.answers).toContain('hosts');
   });
 });
+
+// A personal link's "we'd like to bring more": the hosts approved it, so the guest is invited with them
+// and they are counted as adults (owner_extra_decision). Editing the reply in that browser refilled the
+// copy kept before the approval — one adult, the request — and sending it took the approved person
+// off the count (council r12-n0).
+describe('editing a reply whose "bring more" the hosts approved', () => {
+  const askedMore: Draft = {
+    attending: true,
+    answers: {},
+    message: null,
+    adults: [{ fullName: 'שקד רז', phone: '0501234567' }],
+    children: [],
+    extraRequested: 1,
+  };
+  const split = { ...asked, nameFormat: 'split' as const };
+
+  it('comes back with the approved people as adults, and no request left to send', () => {
+    // invited as 1, asked for 1 more, approved: invited as 2
+    const d = fitStoredReply(askedMore, split, 2);
+    if (!d.attending) throw new Error('a yes stays a yes');
+    expect(d.adults).toHaveLength(2);
+    expect(d.adults[0]).toMatchObject({ firstName: 'שקד', lastName: 'רז', phone: '0501234567' });
+    expect(d.adults[1]).toMatchObject({});
+    expect(d.adults[1]?.firstName).toBeUndefined();
+    expect(d.extraRequested ?? 0).toBe(0);
+  });
+
+  it('a request still waiting (or declined) comes back as it was', () => {
+    const d = fitStoredReply(askedMore, split, 1);
+    if (!d.attending) throw new Error('a yes stays a yes');
+    expect(d.adults).toHaveLength(1);
+    expect(d.extraRequested).toBe(1);
+  });
+});

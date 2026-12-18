@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Dialog } from '@/components/app';
+import { OpenTools } from '@/features/invitations/app/workspace/context';
 import type { InvitationSummary } from '@/features/invitations/server/host-db';
 import { dictFor } from '@/lib/i18n/dict';
 import { UiProvider } from '@/lib/i18n/provider';
@@ -99,6 +101,45 @@ describe('a stage’s sheet on the phone’s bottom bar', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await waitFor(() => expect(document.activeElement).toBe(tab));
     }
+  });
+});
+
+describe('the tools, opened from a stage’s sheet', () => {
+  // the sheet's "add or remove tools" closes the sheet and opens the tools: closing them gives the focus
+  // back to the tab that opened the sheet, not to <body> — the sheet's button is gone by then (r21-n1)
+  function WithTools() {
+    const [open, setOpen] = useState(false);
+    return (
+      <UiProvider locale="he">
+        <OpenTools.Provider value={() => setOpen(true)}>
+          <EventBottomBar
+            data={{ item: item(), caps: { ...caps, tools: [...caps.tools] }, plan: null, seating: null }}
+          />
+          <Dialog open={open} onOpenChange={setOpen} title="tools" closeLabel="close">
+            <input aria-label="field" />
+          </Dialog>
+        </OpenTools.Provider>
+      </UiProvider>
+    );
+  }
+
+  it('gives the focus back to the tab when they close', async () => {
+    render(<WithTools />);
+    const tab = screen.getByRole('button', { name: t.workspace.nav.stages.invite });
+    tab.focus();
+    fireEvent.click(tab);
+    const sheet = await screen.findByRole('dialog', { name: t.workspace.nav.stages.invite });
+    const add = within(sheet).getByRole('button', { name: new RegExp(t.workspace.nav.addTools) });
+    add.focus();
+    fireEvent.click(add);
+    const tools = await screen.findByRole('dialog', { name: 'tools' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: t.workspace.nav.stages.invite })).toBeNull(),
+    );
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    fireEvent.keyDown(tools, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(tab));
   });
 });
 

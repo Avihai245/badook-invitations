@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HintProvider, ToastProvider } from '@/components/app';
 import { readDraft, saveDraft, type StartDraft } from '@/features/invitations/app/onboarding/answers';
+import { SUPPORT_OPEN } from '@/features/support/open';
 import { dictFor } from '@/lib/i18n/dict';
 import { UiProvider } from '@/lib/i18n/provider';
 
@@ -174,6 +175,42 @@ describe('the start wizard', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/invitations', expect.anything());
     expect(screen.queryByText(S.needs.error)).toBeNull();
     expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it('closing the package’s limit gives the focus back to "let’s go", though it lost it while it waited', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ ok: false, code: 'plan_limit', limit: 1 }), { status: 402 }),
+    );
+    await walkToDetails();
+    const go = screen.getByRole('button', { name: S.needs.cta });
+    fireEvent.pointerDown(go);
+    go.focus();
+    // disabled while the event is made: the browser takes the focus from it (r17-n0)
+    go.blur();
+    fireEvent.click(go);
+    const dialog = await screen.findByRole('dialog');
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: S.needs.cta })),
+    );
+  });
+
+  it('has a help button of its own, on every screen (the floating one steps aside: m17-d0)', async () => {
+    const asked = vi.fn();
+    window.addEventListener(SUPPORT_OPEN, asked);
+    show();
+    fireEvent.click(screen.getByRole('button', { name: t.support.launcher }));
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect((asked.mock.calls[0]![0] as CustomEvent).detail).toEqual({ tab: 'guide' });
+    fireEvent.click(screen.getByRole('radio', { name: t.eventTypes.wedding }));
+    await onScreen(S.needs.title);
+    // next to Back, before the main button
+    const footer = screen.getByRole('button', { name: S.next }).closest('footer')!;
+    expect(within(footer).getByRole('button', { name: t.support.launcher })).toBeTruthy();
+    expect(screen.getByTestId('start-wizard').hasAttribute('data-fullscreen')).toBe(true);
+    window.removeEventListener(SUPPORT_OPEN, asked);
   });
 
   it('refuses a date that has passed, and the date gets the focus', async () => {

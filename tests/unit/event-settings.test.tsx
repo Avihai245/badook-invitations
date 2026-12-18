@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/app';
@@ -98,5 +98,44 @@ describe('event settings at the plan’s limit', () => {
     fireEvent.click(screen.getByRole('button', { name: t.eventSettings.duplicate.cta }));
     await waitFor(() => expect(document.body.textContent).toContain(t.common.error));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('closing the plan’s limit gives the focus back (r36-n0)', () => {
+  // the button is disabled while the request runs, and the browser takes the focus from it then
+  const press = async (name: string) => {
+    const button = screen.getByRole('button', { name });
+    fireEvent.pointerDown(button);
+    button.focus();
+    button.blur();
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    return dialog;
+  };
+
+  it('to "duplicate", closed with Escape', async () => {
+    answer(402, { code: 'plan_limit', limit: 1 });
+    show();
+    fireEvent.keyDown(await press(t.eventSettings.duplicate.cta), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: t.eventSettings.duplicate.cta }),
+      ),
+    );
+  });
+
+  it('to "bring it back", closed with "later"', async () => {
+    answer(402, { code: 'plan_limit', limit: 3 });
+    show('archived');
+    await press(t.eventSettings.archive.restore);
+    fireEvent.click(screen.getByRole('button', { name: t.billing.upgrade.later }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: t.eventSettings.archive.restore }),
+      ),
+    );
   });
 });

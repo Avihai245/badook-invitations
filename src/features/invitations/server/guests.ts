@@ -443,6 +443,8 @@ export interface GuestsPageData {
   id: string;
   slug: string;
   published: boolean;
+  /** in the archive: not "not published yet" — its links open again once it is brought back */
+  archived?: boolean;
   /** "נועה & איתי" · "יום חמישי, 17 ביוני 2027" in the host's language when the invitation has it */
   title: string;
   dateLine: string;
@@ -506,6 +508,7 @@ export async function loadGuestsPage(
     id: inv.id,
     slug: inv.slug,
     published: inv.status === 'published',
+    archived: inv.status === 'archived',
     title: hostsLine(doc.hosts, locale),
     dateLine: formatEventDate(doc, locale),
     eventType: inv.eventType,

@@ -70,3 +70,18 @@ describe('on a touch screen', () => {
     expect(media).toEqual(['(hover: hover)']);
   });
 });
+
+// A required yes/no question's "*" sits in a <span class="req"> inside the chip's span (RsvpForm): the
+// chip's pill — border, round corners, padding, the ticked colour — is the label's own span, not every
+// span in it, or the star became a second, unticked pill inside the chip (council r27-n0).
+describe('a chip of the RSVP form', () => {
+  it('draws its pill on the label’s own span only', () => {
+    const descendant: string[] = [];
+    root.walkRules((rule: Rule) => {
+      for (const s of rule.selectors) if (/\.chip(:[\w-]+)?\s+span\b/.test(s)) descendant.push(s);
+    });
+    expect(descendant).toEqual([]);
+    expect(decls('.chip > span', 'border-radius')).toEqual(['999px']);
+    expect(decls('.chip > span', 'padding')).toEqual(['4px 12px']);
+  });
+});

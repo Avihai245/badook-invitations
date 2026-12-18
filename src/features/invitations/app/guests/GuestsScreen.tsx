@@ -207,7 +207,9 @@ export function GuestsScreen({
   const sendBlocked = !data.whatsapp.configured
     ? g.sendBlocked.notConfigured
     : !data.published
-      ? g.sendBlocked.notPublished
+      ? data.archived
+        ? g.sendBlocked.archived
+        : g.sendBlocked.notPublished
       : !guests.length
         ? g.sendBlocked.empty
         : !reachable.length
@@ -587,11 +589,16 @@ export function GuestsScreen({
           />
         </div>
 
+        {/* in the archive (council r22-n0): said as the strip says it, with the way back (the event's
+            home brings it back, at the plan's limit with the way to a bigger plan) */}
         {!data.published ? (
           <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-warning-line bg-warning-bg px-4 py-3 text-[13px] text-warning">
-            {g.notPublished}
-            <Link href={`/app/invitations/${data.id}/edit`} className="font-semibold underline">
-              {g.publish}
+            {data.archived ? g.archived : g.notPublished}
+            <Link
+              href={data.archived ? `/app/invitations/${data.id}` : `/app/invitations/${data.id}/edit`}
+              className="font-semibold underline"
+            >
+              {data.archived ? g.restore : g.publish}
             </Link>
           </p>
         ) : null}

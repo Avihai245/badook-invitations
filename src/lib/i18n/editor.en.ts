@@ -13,6 +13,7 @@ export const editorEn: EditorDict = {
     offline: 'You’re offline — changes will be saved when you’re back online',
     invalid: 'A value is invalid, so the changes weren’t saved',
     leave: 'You have unsaved changes. Leave anyway?',
+    short: { saved: 'Saved', offline: 'Offline', failed: 'Not saved' },
   },
   undo: 'Undo',
   redo: 'Redo',

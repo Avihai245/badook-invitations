@@ -4585,7 +4585,8 @@ body.lb-open {
   inset: 0;
   cursor: pointer;
 }
-.chip span {
+/* the pill is the label's own span (>): a required yes/no question's "*" inside it is plain text (r27-n0) */
+.chip > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -4742,14 +4743,14 @@ body.lb-open {
   .chip input:checked + span .ic {
     animation: radioPop 0.55s var(--spring-pop);
   }
-  .chip span {
+  .chip > span {
     transition:
       background-color 0.15s,
       border-color 0.15s,
       color 0.15s,
       transform 0.45s var(--spring-pop);
   }
-  .chip:active span {
+  .chip:active > span {
     transform: scale(0.93);
     transition-duration: 0.15s, 0.15s, 0.15s, 0.08s;
   }

@@ -14,6 +14,8 @@ export const editorHe = {
     offline: 'אין חיבור לאינטרנט — השינויים יישמרו כשהחיבור יחזור',
     invalid: 'אחד הערכים לא תקין, ולכן השינויים לא נשמרו',
     leave: 'יש שינויים שעוד לא נשמרו. לצאת בכל זאת?',
+    /** the narrowest phones (under 360px): the line beside the names, in a word or two */
+    short: { saved: 'נשמר', offline: 'אין חיבור', failed: 'לא נשמר' },
   },
   undo: 'ביטול',
   redo: 'ביצוע מחדש',

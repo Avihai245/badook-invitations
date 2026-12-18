@@ -86,7 +86,8 @@ export function Topbar({
         <ArrowLeft aria-hidden size={18} strokeWidth={1.75} className="icon-dir" />
       </Link>
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold">
+        {/* a phone: a closer, slimmer badge — the hosts' names keep their room ("נועה & איתי" at 360px) */}
+        <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold max-sm:gap-1">
           <h1 className="truncate">
             {title ? (
               <>
@@ -105,7 +106,7 @@ export function Topbar({
               still read out) — it would run over the buttons */}
           <Badge
             variant={published ? 'live' : meta.status === 'archived' ? 'neutral' : 'draft'}
-            className="max-[359px]:sr-only"
+            className="max-[359px]:sr-only max-sm:px-1.5"
           >
             {stage === stageShort ? (
               stage
@@ -360,6 +361,15 @@ function SaveLine({ status }: { status: SaveStatus }) {
           : status === 'invalid'
             ? s.invalid
             : s.failed;
+  // the narrowest phones: a word or two that fit beside the names (the whole line is still read out)
+  const short =
+    status === 'saved'
+      ? s.short.saved
+      : busy
+        ? s.saving
+        : status === 'offline'
+          ? s.short.offline
+          : s.short.failed;
   const Icon =
     status === 'saved' ? Check : busy ? LoaderCircle : status === 'offline' ? CloudOff : CircleAlert;
   return (
@@ -374,7 +384,10 @@ function SaveLine({ status }: { status: SaveStatus }) {
         strokeWidth={1.75}
         className={cn('shrink-0', busy && 'motion-safe:animate-spin')}
       />
-      <span className="truncate">{text}</span>
+      <span className="truncate max-[360px]:sr-only">{text}</span>
+      <span aria-hidden className="truncate min-[360px]:hidden">
+        {short}
+      </span>
     </div>
   );
 }

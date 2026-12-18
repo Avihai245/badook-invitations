@@ -193,8 +193,17 @@ export function fitStoredReply(
     const [first = '', ...rest] = p.fullName.trim().split(/\s+/);
     return { ...p, firstName: first, lastName: rest.join(' ') };
   };
+  // "we'd like to bring more" that the hosts approved: they counted those people as adults and invited
+  // the guest with them all (owner_extra_decision) — the edit comes back with them, as people without
+  // details, not with the request the server no longer has (sent again, the reply lost them: r12-n0)
+  const asked = draft.extraRequested ?? 0;
+  const approved =
+    asked > 0 && party !== null && party >= draft.adults.length + draft.children.length + asked;
+  const people = approved
+    ? [...draft.adults, ...Array.from({ length: asked }, (): Adult => ({}))]
+    : draft.adults;
   // a personal link counts as many as the guest was invited with (as the form's steppers do)
-  const adults = (draft.adults.length ? draft.adults : [{}])
+  const adults = (people.length ? people : [{}])
     .slice(0, Math.max(1, party ?? form.maxAdults))
     .map((p) => ({ ...name(p), ...diet(p) }));
   const maxChildren = !form.askChildren
@@ -203,7 +212,7 @@ export function fitStoredReply(
       ? Math.max(0, party - adults.length)
       : form.maxChildren;
   const children = draft.children.slice(0, maxChildren).map((c) => ({ ...c, ...diet(c) }));
-  return { ...draft, answers, adults, children };
+  return { ...draft, answers, adults, children, ...(approved ? { extraRequested: 0 } : {}) };
 }
 
 /** The notes under the form and in its "thank you": the invitation's own quiet UI text. */

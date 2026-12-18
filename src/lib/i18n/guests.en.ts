@@ -131,6 +131,7 @@ export const guestsEn: typeof guestsHe = {
     notConfigured:
       "Sending from Badook's number isn't connected yet. You can send from your own WhatsApp, next to each guest.",
     notPublished: 'Publish the invitation before sending it.',
+    archived: 'The invitation is in the archive. Bring it back before sending it.',
   },
   guide: {
     title: "Let's build your guest list",
@@ -270,6 +271,9 @@ export const guestsEn: typeof guestsHe = {
   notPublished:
     "The invitation isn't published yet — personal links and WhatsApp sending start working once it is.",
   publish: 'Go to the editor to publish',
+  archived:
+    'The invitation is in the archive — personal links and WhatsApp sending work again once you bring it back.',
+  restore: 'Bring it back',
   greeting: {
     edit: 'Edit the personal greeting',
   },
@@ -403,6 +407,7 @@ export const guestsEn: typeof guestsHe = {
     notConfigured:
       "WhatsApp sending isn't connected yet. Meanwhile you can send from your own WhatsApp — use “Send from my WhatsApp” next to each guest.",
     notPublished: 'Publish the invitation before sending it.',
+    archived: 'The invitation is in the archive. Bring it back before sending it.',
     recipients: 'Send to',
     toUnsent: "Guests who haven't got it ({n})",
     toSelected: 'Selected guests ({n})',
@@ -451,6 +456,7 @@ export const guestsEn: typeof guestsHe = {
     blocked: {
       notConfigured: "WhatsApp sending isn't connected yet",
       notPublished: 'Publish the invitation first',
+      archived: 'Bring the invitation back from the archive first',
       nobody: 'Nobody to send to',
       credits: { one: 'You need 1 more credit to send', other: 'You need {n} more credits to send' },
       consent: 'Tick the confirmation to send',
