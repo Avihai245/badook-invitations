@@ -28,6 +28,7 @@ import {
   Images,
   CaseSensitive,
   Clock,
+  EyeOff,
   Gift,
   GripVertical,
   Heart,
@@ -130,8 +131,21 @@ export const SECTION_ICONS: Record<IconKey, LucideIcon> = {
   share: Share2,
 };
 
-/** Sections move up and down only. */
-const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+/**
+ * Sections move up and down only, and a row stays inside the visible list. Held past the list's edge, a
+ * row's offset would add to the list's scroll area, and the auto-scroll would chase it on into empty
+ * space without end (a phone's sheet, a finger held near its bottom); kept inside, the list scrolls only
+ * as far as its last section.
+ */
+export const restrictToList: Modifier = ({ transform, draggingNodeRect, scrollableAncestorRects }) => {
+  const list = scrollableAncestorRects[0];
+  let y = transform.y;
+  if (draggingNodeRect && list) {
+    if (draggingNodeRect.top + y < list.top) y = list.top - draggingNodeRect.top;
+    else if (draggingNodeRect.bottom + y > list.bottom) y = list.bottom - draggingNodeRect.bottom;
+  }
+  return { ...transform, x: 0, y };
+};
 
 export const iconOf = (section: Section): LucideIcon =>
   SECTION_ICONS[
@@ -147,7 +161,14 @@ const COMPACT_HIDE = 'lg:max-xl:hidden';
 const COMPACT_SR = 'lg:max-xl:sr-only';
 
 /** The editor's rail (§9B.3-D): tabs Sections · Design · Settings; the section list reorders by drag. */
-export function Rail({ onNavigate }: { onNavigate?: () => void }) {
+export function Rail({
+  onNavigate,
+  onDragging,
+}: {
+  onNavigate?: () => void;
+  /** a section is being moved (by pointer or keyboard) — e.g. the sheet then leaves Escape to the move */
+  onDragging?: (on: boolean) => void;
+}) {
   const { railTab, setRailTab } = useEditor();
   const review = useReview();
   const { t } = useUi();
@@ -205,7 +226,7 @@ export function Rail({ onNavigate }: { onNavigate?: () => void }) {
         className="min-h-0 flex-1 overflow-auto p-2"
       >
         {railTab === 'sections' ? (
-          <SectionList onNavigate={onNavigate} />
+          <SectionList onNavigate={onNavigate} onDragging={onDragging} />
         ) : (
           <PanelList
             label={railTab === 'design' ? r.designLabel : r.settingsLabel}
@@ -265,6 +286,7 @@ function RowButton({
   onClick,
   flagged,
   comments = 0,
+  off = false,
 }: {
   icon: LucideIcon;
   name: string;
@@ -273,6 +295,8 @@ function RowButton({
   flagged?: IssueMark;
   /** the family's open comments on it (features/review) */
   comments?: number;
+  /** hidden on the invitation (its switch is off) */
+  off?: boolean;
 }) {
   const { t, plural } = useUi();
   const r = t.editor.rail;
@@ -288,14 +312,35 @@ function RowButton({
         if (ev.detail === 0 && !ev.currentTarget.closest('[role="dialog"]')) focusEditorForm();
       }}
       // the dot's meaning, as the row's description (its name stays the section's name)
-      title={[name, flagged && (flagged === 'error' ? r.issueError : r.issueWarning), commentsText]
+      title={[
+        name,
+        off && r.hidden,
+        flagged && (flagged === 'error' ? r.issueError : r.issueWarning),
+        commentsText,
+      ]
         .filter(Boolean)
         .join(' · ')}
       data-issue={flagged}
+      data-off={off || undefined}
       className="relative flex h-full min-w-0 flex-1 items-center gap-2 text-start outline-offset-[-2px] lg:max-xl:flex-none lg:max-xl:justify-center lg:max-xl:px-3"
     >
-      <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-muted" />
+      <Icon
+        aria-hidden
+        size={16}
+        strokeWidth={1.75}
+        className={cn('shrink-0', off ? 'text-faint' : 'text-muted')}
+      />
       <span className={cn('truncate', COMPACT_SR)}>{name}</span>
+      {off ? (
+        // the 64px rail has no switch and no name to show it: a crossed eye at the icon's corner
+        <span
+          aria-hidden
+          data-testid="rail-hidden-mark"
+          className="hidden size-3.5 place-items-center rounded-full bg-surface text-muted lg:max-xl:absolute lg:max-xl:end-1 lg:max-xl:bottom-1.5 lg:max-xl:grid"
+        >
+          <EyeOff size={10} strokeWidth={2.25} />
+        </span>
+      ) : null}
       {comments ? (
         <span
           data-testid="rail-comments"
@@ -414,6 +459,7 @@ function SortableRow({
         onClick={onSelect}
         flagged={flagged}
         comments={comments}
+        off={!section.enabled}
       />
       <SectionHelp helpKey={sectionHelpKey(section)} name={name} className={COMPACT_HIDE} />
       <Switch
@@ -428,7 +474,13 @@ function SortableRow({
 
 // ─── lists ─────────────────────────────────────────────────────────────────────────────────────
 
-function SectionList({ onNavigate }: { onNavigate?: () => void }) {
+function SectionList({
+  onNavigate,
+  onDragging,
+}: {
+  onNavigate?: () => void;
+  onDragging?: (on: boolean) => void;
+}) {
   const { doc, template, selection, select, apply, issues, showIssues } = useEditor();
   const { t, locale } = useUi();
   const e = t.editor;
@@ -477,6 +529,7 @@ function SectionList({ onNavigate }: { onNavigate?: () => void }) {
     onDragCancel: ({ active }) => fmt(d.cancelled, { name: nameOf(active.id) }),
   };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    onDragging?.(false);
     if (!over || active.id === over.id) return;
     apply((doc) => {
       const from = doc.sections.findIndex((s) => s.id === active.id);
@@ -514,8 +567,10 @@ function SectionList({ onNavigate }: { onNavigate?: () => void }) {
         id={dndId}
         sensors={sensors}
         collisionDetection={closestCenter}
-        modifiers={[restrictToVerticalAxis]}
+        modifiers={[restrictToList]}
+        onDragStart={() => onDragging?.(true)}
         onDragEnd={onDragEnd}
+        onDragCancel={() => onDragging?.(false)}
         accessibility={{
           announcements,
           screenReaderInstructions: { draggable: d.instructions },

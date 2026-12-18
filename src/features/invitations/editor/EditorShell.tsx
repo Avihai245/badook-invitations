@@ -144,12 +144,17 @@ export function EditorShell({
       highlight,
       // the opening, played again; on a phone the editor shows the preview for it, as for a section
       replay: () => {
+        // (the opening plays from the top: not the section chosen while the preview was hidden)
+        revealLater.current = false;
         setMobileView('preview');
         replay();
       },
       // a section's motion, played in the phone; on a phone the editor shows the preview for it
       play: (path: string, ms: number, options?: { show?: boolean }) => {
-        if (options?.show !== false) setMobileView('preview');
+        if (options?.show !== false) {
+          revealLater.current = false;
+          setMobileView('preview');
+        }
         playSection(path, ms);
       },
     }),
@@ -157,7 +162,11 @@ export function EditorShell({
   );
 
   // Selecting a section scrolls the preview to it (not when the frame itself asked for it: it's in view).
+  // A phone on the form has the preview hidden, where nothing scrolls: the section chosen (or just
+  // added) there is shown when the host switches to the preview.
   const fromFrame = useRef(false);
+  const revealLater = useRef(false);
+  const previewShown = desktop || mobileView === 'preview';
   const selectedIndex =
     editor.selection.kind === 'section'
       ? doc.sections.findIndex((s) => s.id === (editor.selection as { id: string }).id)
@@ -165,11 +174,19 @@ export function EditorShell({
   useEffect(() => {
     if (fromFrame.current) {
       fromFrame.current = false;
+      revealLater.current = false;
       return;
     }
-    if (selectedIndex >= 0) channel.reveal(`sections.${selectedIndex}`);
+    revealLater.current = !previewShown && selectedIndex >= 0;
+    if (previewShown && selectedIndex >= 0) channel.reveal(`sections.${selectedIndex}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on selection changes only
   }, [editor.selection]);
+  useEffect(() => {
+    if (!previewShown || !revealLater.current) return;
+    revealLater.current = false;
+    if (selectedIndex >= 0) channel.reveal(`sections.${selectedIndex}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the preview comes into view
+  }, [previewShown]);
 
   const [device, setDevice] = useState<Device>('mobile');
   const [sheet, setSheet] = useState(false);

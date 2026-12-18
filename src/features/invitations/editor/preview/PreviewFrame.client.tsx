@@ -125,15 +125,21 @@ export function PreviewFrame({
       const msg = e.data;
       if (msg.type === 'ping') post({ type: 'ready' });
       else if (msg.type === 'reveal') {
-        const found = closestRenderedPath(
-          msg.path,
-          (p) => !!document.querySelector(`[data-edit-path="${CSS.escape(p)}"]`),
-        );
-        const el = found
-          ? document.querySelector<HTMLElement>(`[data-edit-path="${CSS.escape(found)}"]`)
-          : null;
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        const reveal = () => {
+          const found = closestRenderedPath(
+            msg.path,
+            (p) => !!document.querySelector(`[data-edit-path="${CSS.escape(p)}"]`),
+          );
+          const el = found
+            ? document.querySelector<HTMLElement>(`[data-edit-path="${CSS.escape(found)}"]`)
+            : null;
+          const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          el?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        };
+        // like a play: a section just added (or a phone's preview shown again) is on the page only once
+        // the document sent with it is (a play waiting there places the page itself)
+        if (rendering.current) afterRender.current ??= reveal;
+        else reveal();
       } else if (msg.type === 'doc') {
         rendering.current = true;
         setState({ doc: msg.doc, locale: msg.locale, cinematic: msg.cinematic ?? true });

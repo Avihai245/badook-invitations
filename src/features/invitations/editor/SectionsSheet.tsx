@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
+import { useEffect, useRef } from 'react';
 import { IconButton, ModalScope, useDir } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { Rail } from './Rail';
@@ -18,6 +19,12 @@ export function SectionsSheet({
 }) {
   const { t } = useUi();
   const dir = useDir();
+  // a section being moved: Escape cancels the move ("Esc cancels", the list's instructions say) and
+  // leaves the sheet open
+  const dragging = useRef(false);
+  useEffect(() => {
+    dragging.current = false;
+  }, [open]);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {/* the rail's "?" cards keep "in the guide" and "ask the assistant": the sheet closes first, so
@@ -30,6 +37,9 @@ export function SectionsSheet({
           <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden">
             <RadixDialog.Content
               dir={dir}
+              onEscapeKeyDown={(e) => {
+                if (dragging.current) e.preventDefault();
+              }}
               className="fixed inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none"
             >
               <div className="flex items-center justify-between border-b border-line px-4 py-2">
@@ -44,7 +54,7 @@ export function SectionsSheet({
               </div>
               <RadixDialog.Description className="sr-only">{t.editor.rail.label}</RadixDialog.Description>
               <div className="flex min-h-0 flex-1 flex-col [&_aside]:min-h-0 [&_aside]:flex-1">
-                <Rail onNavigate={onNavigate} />
+                <Rail onNavigate={onNavigate} onDragging={(on) => (dragging.current = on)} />
               </div>
             </RadixDialog.Content>
           </RadixDialog.Overlay>

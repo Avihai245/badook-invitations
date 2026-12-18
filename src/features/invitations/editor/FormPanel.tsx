@@ -6,7 +6,7 @@ import { Button, Card, cn, IconButton, Menu, Switch, useMedia, useToast } from '
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { borrowedCopy } from '../templates/seed-document';
-import { LOCKED_TYPES } from './catalog';
+import { LOCKED_TYPES, placeOf, restoreSection, SINGLE } from './catalog';
 import { AssistBar } from './AssistBar';
 import { sectionName, useFocusRequest } from './fields/fields';
 import { EDITOR_FORM_ID } from './form-focus';
@@ -21,13 +21,16 @@ import { SectionHelp, sectionHelpKey } from './SectionHelp';
 
 /** The form panel (§9B.3-D): title + helper line, then the cards of the selected section or panel. */
 export function FormPanel({ className }: { className?: string }) {
-  const { doc, defaults, selection, select, apply, undo, features } = useEditor();
+  const { doc, defaults, selection, select, apply, features } = useEditor();
   const desktop = useMedia('(min-width: 1024px)', true);
   const { t, locale } = useUi();
   const { toast } = useToast();
   const e = t.editor;
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
+  // the document as it is now, for the "undo" of a toast that outlives the render it was made in
+  const docNow = useRef(doc);
+  docNow.current = doc;
   useFocusRequest(ref);
   // the editor's main landmark (one per page): the skip link's and a keyboard-chosen rail row's target
   const landmark = { id: EDITOR_FORM_ID, tabIndex: -1, 'data-testid': 'form-panel' } as const;
@@ -82,7 +85,8 @@ export function FormPanel({ className }: { className?: string }) {
             ...(pos < middle.length - 1
               ? [{ label: m.moveDown, icon: <ArrowDown />, onSelect: () => moveTo(pos + 1) }]
               : []),
-            ...(section.type !== 'rsvp'
+            // a section an invitation has once (the RSVP, the guests' gallery) has no copy
+            ...(!SINGLE.includes(section.type)
               ? [
                   {
                     label: m.duplicate,
@@ -113,6 +117,7 @@ export function FormPanel({ className }: { className?: string }) {
               onSelect: () => {
                 const neighbour =
                   middle[pos + 1] ?? middle[pos - 1] ?? doc.sections.find((s) => s.type === 'hero');
+                const place = placeOf(doc, section.id);
                 apply((d) => ({ ...d, sections: d.sections.filter((s) => s.id !== section.id) }), null);
                 if (neighbour) select({ kind: 'section', id: neighbour.id });
                 toast({
@@ -120,8 +125,14 @@ export function FormPanel({ className }: { className?: string }) {
                   action: {
                     label: m.undo,
                     altText: t.editor.undo,
+                    // this section back where it was, into the document as it is by now: not an undo of
+                    // whatever happened last (a switch flipped since, another section deleted after it)
                     onClick: () => {
-                      undo();
+                      if (!restoreSection(docNow.current, section, place)) {
+                        toast({ title: fmt(m.undoGone, { name: title }) });
+                        return;
+                      }
+                      apply((d) => restoreSection(d, section, place) ?? d, null);
                       select({ kind: 'section', id: section.id });
                     },
                   },

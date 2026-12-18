@@ -18,6 +18,32 @@ export interface PreparedImage {
   height: number;
 }
 
+const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
+
+/**
+ * The picture type a file's first bytes say (JPEG, PNG, GIF, WebP, AVIF, HEIC), else null. Every photo
+ * type starts with its own signature, so a "photo" without one isn't a photo (a page, a text file or a
+ * PDF named party.jpg) — as the live gallery tells (live-gallery/client/process.ts).
+ */
+export function imageSignature(head: Uint8Array): string | null {
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
+  if (head[0] === 0x89 && ascii(head, 1, 4) === 'PNG') return 'image/png';
+  if (ascii(head, 0, 4) === 'GIF8') return 'image/gif';
+  if (ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 12) === 'WEBP') return 'image/webp';
+  if (ascii(head, 4, 8) === 'ftyp') {
+    const brand = ascii(head, 8, 12);
+    if (/^avi[fs]$/.test(brand)) return 'image/avif';
+    if (/^(heic|heix|heim|heis|hevc|hevx|mif1|msf1)$/.test(brand)) return 'image/heic';
+  }
+  return null;
+}
+
+/** Whether a file that says it is a photo starts like one (its first 16 bytes). */
+export async function looksLikeImage(file: Blob): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  return imageSignature(head) !== null;
+}
+
 const encode = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 

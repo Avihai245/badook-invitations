@@ -22,7 +22,7 @@ import {
   wazeByDefault,
   type WizardInput,
 } from '../templates/seed-document';
-import { uniqueId } from './paths';
+import { insertAt, uniqueId } from './paths';
 
 export type TextKind = Extract<Section, { type: 'text' }>['data']['kind'];
 
@@ -85,8 +85,8 @@ export const CATALOG: readonly CatalogEntry[] = [
 /** Section types that exist exactly once and can't be added, removed or moved. */
 export const LOCKED_TYPES: readonly SectionType[] = ['hero', 'footer'];
 
-/** Section types an invitation has at most once. */
-const SINGLE: readonly SectionType[] = ['rsvp', 'live_gallery'];
+/** Section types an invitation has at most once (not added a second time, not duplicated). */
+export const SINGLE: readonly SectionType[] = ['rsvp', 'live_gallery'];
 
 /**
  * Entries the host can add now: ≤ 1 RSVP and one gallery section — the gallery's only while the event
@@ -284,4 +284,44 @@ export function insertionIndex(doc: InvitationDocument, selectedId: string | nul
   const end = footer === -1 ? doc.sections.length : footer;
   const sel = selectedId ? doc.sections.findIndex((s) => s.id === selectedId) : -1;
   return sel >= 0 && sel < end ? sel + 1 : end;
+}
+
+/** Where a section stood: its neighbours' ids and its index (for putting it back after a delete). */
+export interface SectionPlace {
+  index: number;
+  after: string | null;
+  before: string | null;
+}
+
+export function placeOf(doc: InvitationDocument, id: string): SectionPlace {
+  const index = doc.sections.findIndex((s) => s.id === id);
+  return {
+    index,
+    after: doc.sections[index - 1]?.id ?? null,
+    before: doc.sections[index + 1]?.id ?? null,
+  };
+}
+
+/**
+ * A deleted section put back into the document as it is NOW (the changes made since stay): after the
+ * section it followed, else before the one that followed it, else at its old index — between the hero
+ * and the footer. The document itself when the section is already back (an undo from the top bar);
+ * null when it can't come back: another section took its id, or one of its once-only type was added.
+ */
+export function restoreSection(
+  doc: InvitationDocument,
+  section: Section,
+  place: SectionPlace,
+): InvitationDocument | null {
+  const same = doc.sections.find((s) => s.id === section.id);
+  if (same) return same === section ? doc : null;
+  if (SINGLE.includes(section.type) && doc.sections.some((s) => s.type === section.type)) return null;
+  const find = (id: string | null) => (id ? doc.sections.findIndex((s) => s.id === id) : -1);
+  const after = find(place.after);
+  const before = find(place.before);
+  const at = after >= 0 ? after + 1 : before >= 0 ? before : place.index;
+  const hero = doc.sections.findIndex((s) => s.type === 'hero');
+  const footer = doc.sections.findIndex((s) => s.type === 'footer');
+  const end = footer === -1 ? doc.sections.length : footer;
+  return insertAt(doc, 'sections', section, Math.min(Math.max(at, hero + 1), end));
 }

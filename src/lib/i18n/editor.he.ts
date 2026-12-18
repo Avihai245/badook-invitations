@@ -68,6 +68,8 @@ export const editorHe = {
     am: 'העתקה מהאמהרית',
   },
   unpublishedChanges: 'יש שינויים שלא פורסמו',
+  /** the invitation's status in a phone's top bar (one word, beside the hosts' names) */
+  statusShort: { draft: 'טיוטה', published: 'פורסמה', archived: 'בארכיון' },
   /** a premium design on a plan without premium designs (the top bar's badge) */
   premium: {
     badge: 'פרימיום',
@@ -98,6 +100,8 @@ export const editorHe = {
     /** the dots next to a section (their tooltips) */
     issueWarning: 'יש כאן משהו לבדוק',
     issueError: 'צריך לתקן כאן משהו לפני הפרסום',
+    /** a hidden section's row (its tooltip) */
+    hidden: 'מוסתר בהזמנה',
     dnd: {
       instructions:
         'כדי להזיז סקשן: לחצו רווח או Enter, הזיזו עם החצים, ולחצו שוב רווח או Enter כדי להניח. Esc מבטל.',
@@ -421,7 +425,8 @@ export const editorHe = {
     before: 'לפני האירוע ובמהלכו',
     beforeHelp: 'מזמין את האורחים להעלות תמונות. בלי טקסט משלכם מופיע טקסט מוכן.',
     after: 'אחרי האירוע',
-    afterHelp: 'מהבוקר שאחרי האירוע הסקשן מוביל לאלבום.',
+    afterHelp:
+      'מהבוקר שאחרי האירוע הסקשן מוביל לאלבום, עם הטקסט הזה. כשאין אלבום הוא מוביל לגלריה, עם טקסט מוכן.',
     display: 'תצוגה',
     showQr: 'קוד QR ליד הכפתור',
     showQrHelp: 'במסך מחשב: אורח שקורא את ההזמנה במחשב סורק ומעלה מהטלפון.',
@@ -443,6 +448,7 @@ export const editorHe = {
     deleted: 'הסקשן "{name}" נמחק',
     duplicated: 'הסקשן "{name}" שוכפל',
     undo: 'ביטול',
+    undoGone: 'מאז נוסף סקשן "{name}" אחר, אז הסקשן שנמחק לא הוחזר. אפשר לחזור אחורה בכפתור "ביטול" שלמעלה.',
   },
   canvas: {
     live: 'תצוגה חיה',
@@ -901,6 +907,7 @@ export const editorHe = {
     failed: 'ההעלאה נכשלה. נסו שוב.',
     tooLarge: 'הקובץ גדול מדי (עד {max})',
     badType: 'סוג הקובץ לא נתמך',
+    unreadable: 'הקובץ הזה לא נפתח כתמונה. בחרו תמונה אחרת.',
     replace: 'החלפה',
     remove: 'הסרה',
     focal: 'נקודת מיקוד',

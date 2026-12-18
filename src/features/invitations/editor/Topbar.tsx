@@ -70,11 +70,13 @@ export function Topbar({
   const e = t.editor;
   const title = titleNames(doc, ui);
   const published = meta.status === 'published';
+  const stage = t.status[meta.status];
+  const stageShort = e.statusShort[meta.status];
   // what the drawers opened from the ⋯ menu give the focus back to (its items are gone by then)
   const more = useRef<HTMLButtonElement>(null);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3 max-sm:gap-2 max-sm:px-2">
       <Link
         href={`/app/invitations/${meta.id}`}
         aria-label={e.back}
@@ -98,9 +100,21 @@ export function Topbar({
               t.eventTypes[doc.eventType]
             )}
           </h1>
-          {/* an archived invitation says so (not "not published yet"): publishing brings it back */}
-          <Badge variant={published ? 'live' : meta.status === 'archived' ? 'neutral' : 'draft'}>
-            {t.status[meta.status]}
+          {/* an archived invitation says so (not "not published yet"): publishing brings it back. A
+              phone has a word for it, so the hosts' names keep their room; the narrowest, none (it is
+              still read out) — it would run over the buttons */}
+          <Badge
+            variant={published ? 'live' : meta.status === 'archived' ? 'neutral' : 'draft'}
+            className="max-[359px]:sr-only"
+          >
+            {stage === stageShort ? (
+              stage
+            ) : (
+              <>
+                <span className="max-sm:hidden">{stage}</span>
+                <span className="sm:hidden">{stageShort}</span>
+              </>
+            )}
           </Badge>
           {published && meta.unpublishedChanges ? (
             <Badge variant="warning" className="max-md:hidden">

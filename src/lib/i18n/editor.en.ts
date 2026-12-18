@@ -63,6 +63,7 @@ export const editorEn: EditorDict = {
     am: 'Copy from Amharic',
   },
   unpublishedChanges: 'Unpublished changes',
+  statusShort: { draft: 'Draft', published: 'Live', archived: 'Archived' },
   premium: {
     badge: 'Premium',
     label: 'Premium design: what does it mean?',
@@ -91,6 +92,7 @@ export const editorEn: EditorDict = {
     addSectionTitle: 'Which section?',
     issueWarning: 'Something to check here',
     issueError: 'Something here must be fixed before publishing',
+    hidden: 'Hidden on the invitation',
     dnd: {
       instructions:
         'To move a section, press Space or Enter, move it with the arrow keys, then press Space or Enter again to drop it. Escape cancels.',
@@ -421,7 +423,8 @@ export const editorEn: EditorDict = {
     before: 'Before and during the event',
     beforeHelp: 'Invites guests to upload their photos. Without your own words, ready text shows.',
     after: 'After the event',
-    afterHelp: 'From the morning after the event, the section leads to the album.',
+    afterHelp:
+      'From the morning after the event, the section leads to the album, with this text. Without an album it leads to the gallery, with ready-made text.',
     display: 'Display',
     showQr: 'QR code beside the button',
     showQrHelp: 'On a computer screen: a guest reading there scans it and uploads from their phone.',
@@ -443,6 +446,8 @@ export const editorEn: EditorDict = {
     deleted: 'Section “{name}” deleted',
     duplicated: 'Section “{name}” duplicated',
     undo: 'Undo',
+    undoGone:
+      'Another “{name}” section was added since, so the deleted one wasn’t brought back. Use the “Undo” button at the top to go back.',
   },
   canvas: {
     live: 'Live preview',
@@ -907,6 +912,7 @@ export const editorEn: EditorDict = {
     failed: 'The upload failed. Please try again.',
     tooLarge: 'The file is too large (up to {max})',
     badType: 'This file type isn’t supported',
+    unreadable: 'This file doesn’t open as a picture. Choose another one.',
     replace: 'Replace',
     remove: 'Remove',
     focal: 'Focal point',
