@@ -34,6 +34,7 @@ import { applyOrphanStatuses } from '@/features/whatsapp/statuses';
 import { runScheduledSends } from '@/features/whatsapp/scheduled-sends';
 import { processNotices } from '@/features/whatsapp/notices';
 import { runCountAsks } from '@/features/whatsapp/replies';
+import { runTemplateSubmits } from '@/features/whatsapp/template-submit';
 import { processQueue } from '@/features/whatsapp/sender';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
@@ -171,6 +172,8 @@ export async function runWhatsAppQueue(budgetMs: number) {
   const later = await runScheduledSends();
   // guests queued by hand to be asked how many are coming (temporary; never throws)
   const asked = await runCountAsks();
+  // templates queued by hand to be submitted to Meta (never throws)
+  const templates = await runTemplateSubmits();
   const stages = await runDueStages().catch(
     (err) => (console.error('[jobs] whatsapp stages failed', err), null),
   );
@@ -203,7 +206,10 @@ export async function runWhatsAppQueue(budgetMs: number) {
   const out = reports.reported ? { ...total, reports: reports.reported } : total;
   const withMoved = moved.shifted ? { ...out, shifted: moved.shifted } : out;
   const withLater = later.sent || later.failed ? { ...withMoved, scheduledSends: later } : withMoved;
-  const withAsked = asked.sent || asked.skipped ? { ...withLater, countAsks: asked } : withLater;
+  const withSubmits = templates.submitted
+    ? { ...withLater, templatesSubmitted: templates.submitted }
+    : withLater;
+  const withAsked = asked.sent || asked.skipped ? { ...withSubmits, countAsks: asked } : withSubmits;
   return stages?.ran ? { ...withAsked, stages } : withAsked;
 }
 
