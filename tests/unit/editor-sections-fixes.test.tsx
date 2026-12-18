@@ -305,6 +305,43 @@ describe('a phone', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: e.sectionsSheet })).toBeNull());
   });
 
+  // council r99-n1: the sheet opens from the bar without a Radix trigger, and gave the focus to <body>
+  it.each(['escape', 'close'] as const)(
+    'the sheet gives the focus back to the bar’s button that opened it (%s)',
+    async (how) => {
+      wide = false;
+      shell();
+      const tabs = screen.getByRole('navigation', { name: e.mobileTabs.label });
+      const design = within(tabs).getByRole('button', { name: e.mobileTabs.design });
+      design.focus();
+      fireEvent.click(design);
+      const sheet = await screen.findByRole('dialog', { name: e.sectionsSheet });
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      if (how === 'escape') fireEvent.keyDown(document.activeElement ?? sheet, { key: 'Escape' });
+      else fireEvent.click(within(sheet).getByRole('button', { name: he.common.close }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: e.sectionsSheet })).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(design));
+    },
+  );
+
+  it('a section chosen in the sheet with the keyboard takes the focus on to its form', async () => {
+    wide = false;
+    shell();
+    const tabs = screen.getByRole('navigation', { name: e.mobileTabs.label });
+    const edit = within(tabs).getByRole('button', { name: e.mobileTabs.edit });
+    edit.focus();
+    fireEvent.click(edit);
+    const sheet = await screen.findByRole('dialog', { name: e.sectionsSheet });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    // Enter on the row: a click with no pointer (detail 0)
+    fireEvent.click(within(sheet).getByRole('button', { name: e.names.rsvp }), { detail: 0 });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: e.sectionsSheet })).toBeNull());
+    await waitFor(() => expect(document.activeElement?.id).toBe('editor-form'));
+    // and stays there (the sheet, closing, doesn't take it back to the bar)
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(document.activeElement?.id).toBe('editor-form');
+  });
+
   it('the top bar names the draft in one word (the long badge text only from 640px)', () => {
     wide = false;
     shell();

@@ -248,6 +248,16 @@ describe('the guests’ album', () => {
     ).toBe('off');
   });
 
+  // council r69-n0: a plan that ended isn't the hosts closing the album — the page may say they did
+  // only when it was their own switch
+  it('tells off by the hosts apart from off because the event can’t use it', async () => {
+    const byHosts = await api.albumPage(token, deps({ album: settings({ enabled: false }) }));
+    expect(byHosts).toMatchObject({ state: 'off', offByHosts: true });
+    const lapsed = await api.albumPage(token, deps({ features: FEATURES.filter((f) => f !== 'album') }));
+    expect(lapsed).toMatchObject({ state: 'off', offByHosts: false });
+    expect((await api.albumPage(token, deps()))?.offByHosts).toBe(false);
+  });
+
   it('fresh links for a page left open — only when open, within the rate limit', async () => {
     expect((await api.albumRefresh({ a: token }, '1.1.1.1', deps())).status).toBe(200);
     expect((await api.albumRefresh({ a: token }, '1.1.1.1', deps({ now: BEFORE }))).body.code).toBe('soon');

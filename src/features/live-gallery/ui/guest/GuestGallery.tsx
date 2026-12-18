@@ -56,6 +56,7 @@ import { MediaViewer } from '../MediaViewer';
 import { GuestTextProvider, fmt, useGuestText, type GuestLocale } from '../guest-text';
 import { ackKey, legalPage, privacyRequestLink, readAck, reportLink, writeAck } from '../legal';
 import { ReportLink } from '../ReportLink';
+import { ConfirmSheet } from './ConfirmSheet';
 import { FeedGrid } from './FeedGrid';
 import { FeedPost } from './FeedPost';
 import { groupPosts, isStory, mergeLikes, toggled, type Post } from './posts';
@@ -1350,69 +1351,5 @@ function CodeGate({ token, onAccepted }: { token: string; onAccepted(code: strin
         {t.code.submit}
       </button>
     </form>
-  );
-}
-
-/** A small confirmation (no big dialog library on guests' phones). */
-function ConfirmSheet({
-  title,
-  body,
-  confirm,
-  cancel,
-  onConfirm,
-  onCancel,
-}: {
-  title: string;
-  body: string;
-  confirm: string;
-  cancel: string;
-  onConfirm(): void;
-  onCancel(): void;
-}) {
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    first.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-  return (
-    <div
-      className="fixed inset-0 z-[95] grid items-end bg-black/40 p-3 sm:place-items-center"
-      onClick={onCancel}
-    >
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="gallery-confirm-title"
-        aria-describedby="gallery-confirm-body"
-        className="w-full max-w-[420px] rounded-[18px] bg-surface p-5 text-ink shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="gallery-confirm-title" className="text-[17px] font-bold">
-          {title}
-        </h2>
-        <p id="gallery-confirm-body" className="mt-1 text-[14px] text-muted">
-          {body}
-        </p>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <button
-            ref={first}
-            type="button"
-            onClick={onCancel}
-            className="h-11 rounded-[10px] border border-line font-semibold"
-          >
-            {cancel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="h-11 rounded-[10px] bg-danger-strong font-semibold text-white"
-          >
-            {confirm}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

@@ -51,6 +51,11 @@ export interface AlbumEvent {
 export interface AlbumPageData {
   slug: string;
   state: AlbumState;
+  /**
+   * Off because the hosts turned it off (the album or its gallery) — not because the event can't use
+   * it now (its plan ended, the site doesn't offer it). Only then may the page say the hosts closed it.
+   */
+  offByHosts?: boolean;
   /** when it opens (the morning after, or the hosts' choice) */
   opensAt: string | null;
   event: AlbumEvent;

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedItem } from '@/features/live-gallery/types';
 import { GuestTextProvider } from '@/features/live-gallery/ui/guest-text';
+import { ConfirmSheet } from '@/features/live-gallery/ui/guest/ConfirmSheet';
 import { StoriesTray } from '@/features/live-gallery/ui/guest/StoriesTray';
 import { StoryViewer } from '@/features/live-gallery/ui/guest/StoryViewer';
 import { groupStories, type Story } from '@/features/live-gallery/ui/guest/stories';
@@ -404,5 +406,92 @@ describe('the tray', () => {
   it('has no "+" when it does not', () => {
     mountTray();
     expect(screen.queryByRole('button', { name: new RegExp(H.stories.addLabel) })).toBeNull();
+  });
+});
+
+// council r73-n1: the delete confirmation over the guest's own story, on a computer — Escape closed the
+// story under it and left the confirmation, Tab went out to the page, and cancelling left the focus on
+// the page. The confirmation is the top layer.
+describe('the delete confirmation over the story', () => {
+  /** The guests' page as it puts the two together (GuestGallery). */
+  function Page({ all, own, onRemove }: { all: Story[]; own: string; onRemove: () => void }) {
+    const [open, setOpen] = useState(true);
+    const [confirming, setConfirming] = useState<string | null>(null);
+    return (
+      <GuestTextProvider locale="he">
+        <button type="button">header</button>
+        {open ? (
+          <StoryViewer
+            stories={all}
+            startKey="n:דנה"
+            nameOf={nameOf}
+            onClose={() => setOpen(false)}
+            onWatched={() => undefined}
+            canDelete={(i) => i.id === own}
+            onDelete={(i) => setConfirming(i.id)}
+            suspended={!!confirming}
+          />
+        ) : null}
+        {confirming ? (
+          <ConfirmSheet
+            title={H.mine.confirmTitle}
+            body={H.mine.confirmBody}
+            confirm={H.mine.confirm}
+            cancel={H.mine.cancel}
+            onConfirm={() => (setConfirming(null), onRemove())}
+            onCancel={() => setConfirming(null)}
+          />
+        ) : null}
+      </GuestTextProvider>
+    );
+  }
+  function openConfirm() {
+    const all = stories();
+    const own = all.find((x) => x.name === 'דנה')!.items[0]!.id;
+    render(<Page all={all} own={own} onRemove={() => undefined} />);
+    const remove = within(viewer()).getByRole('button', { name: H.mine.delete });
+    remove.focus();
+    fireEvent.click(remove);
+    const dialog = screen.getByRole('alertdialog');
+    return { remove, dialog };
+  }
+  const key = (k: string, init: KeyboardEventInit = {}) =>
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: k, bubbles: true, ...init });
+
+  it('Escape closes only the confirmation, and the focus is back on the story’s "delete"', () => {
+    const { remove, dialog } = openConfirm();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: H.mine.cancel }));
+    key('Escape');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByTestId('story-viewer')).toBeTruthy();
+    expect(document.activeElement).toBe(remove);
+    // and the next Escape closes the story
+    key('Escape');
+    expect(screen.queryByTestId('story-viewer')).toBeNull();
+  });
+
+  it('Tab goes round its two buttons, never to the story or the page behind it', () => {
+    const { dialog } = openConfirm();
+    const [cancel, confirm] = within(dialog).getAllByRole('button');
+    // (between the two the browser moves on by itself; the ends go round)
+    confirm!.focus();
+    key('Tab');
+    expect(document.activeElement).toBe(cancel);
+    key('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(confirm);
+    // the focus that got out (a click on the page behind) comes back in
+    screen.getByRole('button', { name: 'header' }).focus();
+    key('Tab');
+    expect(document.activeElement).toBe(cancel);
+  });
+
+  it('the arrows don’t move the story under it, and cancelling gives the focus back to "delete"', () => {
+    const { remove, dialog } = openConfirm();
+    const before = segments();
+    key('ArrowLeft');
+    expect(segments()).toEqual(before);
+    fireEvent.click(within(dialog).getByRole('button', { name: H.mine.cancel }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(remove);
   });
 });

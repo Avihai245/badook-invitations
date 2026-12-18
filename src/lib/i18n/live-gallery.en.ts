@@ -65,6 +65,8 @@ export const liveGalleryEn: LiveGalleryDict = {
     open: 'Open for uploads',
     paused: 'Uploads paused',
     scheduled: 'Opens {date}',
+    /** the same, on a device whose clock isn't the event's (a host abroad) */
+    scheduledClock: 'Opens {date} ({city} time)',
     ended: 'Uploads closed',
     off: 'Off',
   },

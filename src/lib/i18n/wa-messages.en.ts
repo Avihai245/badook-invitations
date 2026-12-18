@@ -123,6 +123,8 @@ export const waMessagesEn: WaMessagesDict = {
   history: {
     title: 'What was sent',
     intro: 'Every message from the official number, with its status: sent, delivered, read or failed.',
+    /** after the intro, when the device's clock isn't the event's */
+    clock: 'Times are in {city} time.',
     empty: 'No messages were sent from the official number yet.',
     all: 'All',
     scheduled: 'Scheduled',

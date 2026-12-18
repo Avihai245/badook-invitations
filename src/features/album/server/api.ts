@@ -389,6 +389,8 @@ interface Resolved {
   doc: InvitationDocument;
   settings: AlbumSettings;
   state: AlbumState;
+  /** off by the hosts' own switch (the album's or the gallery's), not because the event can't use it */
+  offByHosts: boolean;
   opensAt: Date | null;
 }
 
@@ -401,19 +403,22 @@ export async function resolveAlbum(token: unknown, deps: AlbumDeps): Promise<Res
   if (!doc) return null;
   const features = await deps.features(lookup.invitation.id);
   const opensAt = albumOpensAt(lookup.album.opensAt, doc);
+  const feature = features.has('album');
+  const state = albumState({
+    feature,
+    enabled: lookup.album.enabled,
+    galleryEnabled: lookup.gallery.enabled,
+    opensAt,
+    now: deps.now(),
+  });
   return {
     invitationId: lookup.invitation.id,
     slug: lookup.invitation.slug,
     doc,
     settings: lookup.album,
     opensAt,
-    state: albumState({
-      feature: features.has('album'),
-      enabled: lookup.album.enabled,
-      galleryEnabled: lookup.gallery.enabled,
-      opensAt,
-      now: deps.now(),
-    }),
+    state,
+    offByHosts: state === 'off' && feature,
   };
 }
 
@@ -430,6 +435,7 @@ export async function albumPage(token: string, deps: AlbumDeps): Promise<AlbumPa
   return {
     slug: r.slug,
     state: r.state,
+    offByHosts: r.offByHosts,
     opensAt: r.opensAt?.toISOString() ?? null,
     event,
     title: words(r.settings.title, event.locales),

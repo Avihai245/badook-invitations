@@ -2,12 +2,18 @@
 
 import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { IconButton, ModalScope, useDir } from '@/components/app';
+import { focusMovedOn, focusOpener } from '@/components/app/opener';
 import { useUi } from '@/lib/i18n/client';
 import { Rail } from './Rail';
 
-/** The rail as a bottom sheet on small screens (EditorShell). */
+/**
+ * The rail as a bottom sheet on small screens (EditorShell). It opens from the phone's bar ("edit",
+ * "design") without a Radix trigger, so Radix would give the focus to <body> as it closes: it goes back
+ * to the bar's button that opened it (Escape, "close"), or stays where the choice of a section put it
+ * (the form, Rail's focusEditorForm).
+ */
 export function SectionsSheet({
   open,
   onOpenChange,
@@ -25,6 +31,12 @@ export function SectionsSheet({
   useEffect(() => {
     dragging.current = false;
   }, [open]);
+  // who had the focus as it opened: read before Radix moves it in (as components/app/Dialog does)
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) opener.current = focusOpener();
+  }, [open]);
+  const content = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {/* the rail's "?" cards keep "in the guide" and "ask the assistant": the sheet closes first, so
@@ -36,9 +48,18 @@ export function SectionsSheet({
               help bubbles, which open in portals — may still be scrolled by touch. */}
           <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-[rgba(28,25,23,0.4)] motion-safe:data-[state=open]:animate-app-fade-in lg:hidden">
             <RadixDialog.Content
+              ref={content}
               dir={dir}
               onEscapeKeyDown={(e) => {
                 if (dragging.current) e.preventDefault();
+              }}
+              onCloseAutoFocus={(event) => {
+                // a section chosen with the keyboard took the focus on to the form: it stays there
+                if (focusMovedOn(content.current)) return event.preventDefault();
+                const el = opener.current;
+                if (!el?.isConnected) return;
+                event.preventDefault();
+                el.focus();
               }}
               className="fixed inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-dialog bg-surface shadow-lg outline-none"
             >

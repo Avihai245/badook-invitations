@@ -395,6 +395,20 @@ function InvitationCard({
   const used = budget && budget.committed > 0 ? Math.round((budget.committed / budget.total) * 100) : null;
   const NextIcon = next ? TOOL_ICONS[next.tool] : null;
   const more = useRef<HTMLButtonElement>(null);
+  // the ⋯ is disabled while its action runs (duplicate, restore from the archive): the menu, closing,
+  // couldn't give it the focus back and the focus fell to <body> — it gets it once the action is over
+  // (unless the person went on somewhere else meanwhile, or a window opened in answer took it)
+  const waited = useRef(false);
+  useEffect(() => {
+    if (busy) {
+      waited.current = true;
+      return;
+    }
+    if (!waited.current) return;
+    waited.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) more.current?.focus();
+  }, [busy]);
 
   return (
     <article

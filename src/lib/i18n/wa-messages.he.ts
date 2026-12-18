@@ -120,6 +120,8 @@ export const waMessagesHe = {
   history: {
     title: 'מה נשלח',
     intro: 'כל ההודעות מהמספר הרשמי, עם הסטטוס של כל אחת: נשלחה, נמסרה, נקראה או נכשלה.',
+    /** after the intro, when the device's clock isn't the event's */
+    clock: 'השעות לפי שעון {city}.',
     empty: 'עוד לא נשלחו הודעות מהמספר הרשמי.',
     all: 'הכול',
     scheduled: 'מתוזמן',

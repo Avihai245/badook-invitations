@@ -64,6 +64,8 @@ export const liveGalleryHe = {
     open: 'פתוחה להעלאה',
     paused: 'ההעלאה מושהית',
     scheduled: 'תיפתח ב־{date}',
+    /** the same, on a device whose clock isn't the event's (a host abroad) */
+    scheduledClock: 'תיפתח ב־{date} (לפי שעון {city})',
     ended: 'ההעלאה נסגרה',
     off: 'כבויה',
   },

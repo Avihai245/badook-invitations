@@ -10,7 +10,11 @@ export const albumGuestEn: AlbumGuestDict = {
     title: 'This link doesn’t work',
     body: 'The hosts may have replaced it with a new one. Ask them for the current link.',
   },
-  off: { title: 'The album is closed', body: 'The hosts closed the album.' },
+  off: {
+    title: 'The album is closed',
+    body: 'The hosts closed the album.',
+    inactive: 'The event’s album isn’t active right now.',
+  },
   soon: {
     title: 'The album is almost ready',
     body: 'All the moments of the event are being arranged into one album. It opens on {date}.',

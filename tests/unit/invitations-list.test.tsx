@@ -165,4 +165,31 @@ describe('the events list', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('duplicating: once the copy is made, the focus is back on the ⋯ it came from (r99-n0)', async () => {
+    let answer = (_: Response) => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((r) => (answer = r))),
+    );
+    try {
+      show([item(), item({ id: 'inv-2', slug: 'dana-and-roy' })]);
+      const more = screen.getAllByRole('button', { name: new RegExp(`^${t.common.more}`) })[1]!;
+      more.focus();
+      fireEvent.keyDown(more, { key: 'Enter' });
+      const copy = await screen.findByRole('menuitem', { name: t.list.menu.duplicate });
+      copy.focus();
+      fireEvent.click(copy);
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      // disabled while the copy is asked for: the focus is nowhere
+      expect(document.activeElement).toBe(document.body);
+      await act(async () =>
+        answer(new Response(JSON.stringify({ ok: true, slug: 'dana-and-roy-copy' }), { status: 200 })),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(more));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

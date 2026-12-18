@@ -68,7 +68,13 @@ export default async function AlbumPage({ params, searchParams }: { params: Para
     if (locale) rest.set('lang', locale);
     redirect(`/e/${data.slug}/album?${rest}`);
   }
-  if (data.state === 'off') return <AlbumUnavailable locale={locale ?? data.event.defaultLocale} off />;
+  if (data.state === 'off')
+    return (
+      <AlbumUnavailable
+        locale={locale ?? data.event.defaultLocale}
+        off={data.offByHosts ? 'hosts' : 'inactive'}
+      />
+    );
   const { fontCss, ...view } = data;
   return (
     <>

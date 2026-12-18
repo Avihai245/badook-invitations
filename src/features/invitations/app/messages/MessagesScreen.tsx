@@ -152,7 +152,7 @@ export function MessagesScreen({
       </div>
 
       <div className="mt-8">
-        <MessageHistory rows={hub.history} />
+        <MessageHistory rows={hub.history} timeZone={hub.timeZone} />
       </div>
     </div>
   );

@@ -53,6 +53,8 @@ import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
 import { FaceSearchCard } from '@/features/faces/ui/FaceSearchCard';
 import { FilmCard } from '@/features/film/ui/FilmCard';
 import { planRefusal } from '@/features/flags/features';
+import { zoneCity } from '@/features/scheduler/time';
+import { useDeviceTimeZone } from '@/features/scheduler/ui/useDeviceTimeZone';
 import { useUi } from '@/lib/i18n/client';
 import { GALLERY } from '../../config';
 import { useLiveRefresh } from '@/lib/live/client';
@@ -96,6 +98,7 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
   const L = t.liveGallery;
   const { toast } = useToast();
   const router = useRouter();
+  const mine = useDeviceTimeZone();
   const [view, setView] = useState<HostGalleryView>(initial.view);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -308,10 +311,21 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
   }
 
   const counts = view.counts!;
+  // when it opens, on the event's clock: the same on the server and in the browser (each runtime's own
+  // zone would make the hour jump as the page wakes, with React's hydration error), named when the
+  // device's clock is another (a host abroad)
+  const zone = view.timezone;
   const stateLabel =
     g.state === 'scheduled' && g.opensAt
-      ? fmt(L.state.scheduled, {
-          date: date(g.opensAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      ? fmt(mine && mine !== zone ? L.state.scheduledClock : L.state.scheduled, {
+          date: date(g.opensAt, {
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: zone,
+          }),
+          city: zoneCity(zone, locale),
         })
       : L.state[g.state];
   const projector = view.features.projector;

@@ -307,9 +307,9 @@ function RowButton({
       aria-current={selected || undefined}
       onClick={(ev) => {
         onClick();
-        // chosen with Enter or Space (no pointer): the keyboard goes on to the form it opened — not in
-        // the phone's sheet, which closes and hands the focus back by itself
-        if (ev.detail === 0 && !ev.currentTarget.closest('[role="dialog"]')) focusEditorForm();
+        // chosen with Enter or Space (no pointer): the keyboard goes on to the form it opened — from the
+        // phone's sheet too, which closes on the choice (it keeps the focus where this puts it)
+        if (ev.detail === 0) focusEditorForm();
       }}
       // the dot's meaning, as the row's description (its name stays the section's name)
       title={[

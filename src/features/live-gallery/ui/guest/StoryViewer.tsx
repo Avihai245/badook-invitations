@@ -167,6 +167,8 @@ export function StoryViewer({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // a confirmation on top (ConfirmSheet) has the keys: Escape closes it, not the story under it
+      if (suspended) return;
       const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
       const back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
       // a modal: Tab goes round the viewer's own buttons, never to the page hidden behind it
@@ -181,7 +183,7 @@ export function StoryViewer({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dir, advance, retreat, onClose]);
+  }, [dir, advance, retreat, onClose, suspended]);
 
   // an item with nothing to wait for starts at once; the next ones are fetched ahead
   const src = item ? (item.display ?? item.thumb) : null;

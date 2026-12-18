@@ -12,8 +12,9 @@ import type { PartnersPageData } from '@/features/admin/partners/server';
 // opened them (an ⓘ, not a hover-only tooltip); its income tile writes agorot as the line under it.
 
 vi.mock('next/link', () => ({
-  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
-    <a href={href} {...rest}>
+  // `scroll`: whether Next takes the page to the link's #section (false: it stays where it was)
+  default: ({ href, children, scroll, ...rest }: { href: string; children: ReactNode; scroll?: boolean }) => (
+    <a href={href} data-scroll={scroll === undefined ? undefined : String(scroll)} {...rest}>
       {children}
     </a>
   ),
@@ -95,8 +96,8 @@ const DATA: PartnersPageData = {
   },
 };
 
-function show() {
-  render(
+function show(data: PartnersPageData = DATA) {
+  return render(
     <ToastProvider label="הודעות" viewportLabel="הודעות" closeLabel="סגירה">
       <AdminUiProvider
         locale="he"
@@ -104,7 +105,7 @@ function show() {
         realtime={null}
       >
         <HintProvider>
-          <PartnersScreen data={DATA} />
+          <PartnersScreen data={data} />
         </HintProvider>
       </AdminUiProvider>
     </ToastProvider>,
@@ -131,5 +132,46 @@ describe('the Badook Events page on a phone', () => {
     const html = screen.getByTestId('admin-partners').textContent ?? '';
     expect(html).toContain('39.20');
     expect(html).not.toMatch(/39\.2(?!0)/);
+  });
+});
+
+// council r98-n1: "next" to the short last page left the screen where the long page had been scrolled,
+// below the new rows (the API's health); and with "next" gone (disabled there) the focus fell to <body>
+describe('the accounts’ pages', () => {
+  const pageOf = (page: number): PartnersPageData => ({
+    ...DATA,
+    accounts: { ...DATA.accounts, total: 56, pageSize: 50, page },
+  });
+
+  it('another page is taken to the top of the accounts list (its link is not kept from scrolling)', () => {
+    show(pageOf(1));
+    const pager = screen.getByRole('navigation', { name: /עמוד 1/ });
+    const next = within(pager).getByRole('link', { name: /הבא/ });
+    expect(next.getAttribute('href')).toMatch(/page=2.*#accounts$/);
+    expect(next.getAttribute('data-scroll')).not.toBe('false');
+  });
+
+  it('on the last page, where "next" is disabled, the focus goes to the list’s heading', () => {
+    const view = show(pageOf(1));
+    const next = within(screen.getByRole('navigation', { name: /עמוד 1/ })).getByRole('link', {
+      name: /הבא/,
+    });
+    next.focus();
+    fireEvent.click(next);
+    // the new page: the link it had the focus on is now a disabled button
+    view.rerender(
+      <ToastProvider label="הודעות" viewportLabel="הודעות" closeLabel="סגירה">
+        <AdminUiProvider
+          locale="he"
+          staff={{ email: 'f@example.com', role: 'finance', permissions: ['partners.view', 'finance.view'] }}
+          realtime={null}
+        >
+          <HintProvider>
+            <PartnersScreen data={pageOf(2)} />
+          </HintProvider>
+        </AdminUiProvider>
+      </ToastProvider>,
+    );
+    expect(document.activeElement?.id).toBe('accounts-title');
   });
 });

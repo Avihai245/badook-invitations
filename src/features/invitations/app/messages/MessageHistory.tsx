@@ -4,6 +4,8 @@ import { CalendarClock, Hand } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge, Button, Card, cn, type BadgeVariant } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
+import { zoneCity } from '@/features/scheduler/time';
+import { useDeviceTimeZone } from '@/features/scheduler/ui/useDeviceTimeZone';
 import { MESSAGE_KINDS, type MessageKind } from '@/features/whatsapp/catalog';
 import type { HistoryRow } from '@/features/whatsapp/hub';
 
@@ -21,11 +23,15 @@ const PAGE = 30;
 /**
  * Every message the system's number sent for the event — the invitation, the reminders, the
  * thank-yous, sent now or by a stage — the newest first, with its status as WhatsApp reported it
- * (queued → sent → delivered → read, or failed) and the totals; filtered by message.
+ * (queued → sent → delivered → read, or failed) and the totals; filtered by message. The times are on
+ * the event's clock, as the stages' are — the same on the server and in the browser (the runtime's own
+ * zone differs between them: the hour would jump as the page woke, with React's hydration error) — and
+ * the clock is named when it isn't the device's (a host abroad).
  */
-export function MessageHistory({ rows }: { rows: readonly HistoryRow[] }) {
-  const { t, fmt, number, date } = useUi();
+export function MessageHistory({ rows, timeZone }: { rows: readonly HistoryRow[]; timeZone: string }) {
+  const { t, fmt, number, date, locale } = useUi();
   const w = t.waMessages;
+  const mine = useDeviceTimeZone();
   const [kind, setKind] = useState<MessageKind | 'all'>('all');
   const [limit, setLimit] = useState(PAGE);
   const present = useMemo(() => MESSAGE_KINDS.filter((k) => rows.some((r) => r.kind === k)), [rows]);
@@ -36,7 +42,12 @@ export function MessageHistory({ rows }: { rows: readonly HistoryRow[] }) {
     <Card padding="none" className="overflow-hidden" data-testid="message-history">
       <div className="flex flex-col gap-2 border-b border-line p-4">
         <h2 className="text-[15px] font-bold">{w.history.title}</h2>
-        <p className="text-[13px] text-muted">{w.history.intro}</p>
+        <p className="text-[13px] text-muted">
+          {w.history.intro}
+          {mine && mine !== timeZone
+            ? ` ${fmt(w.history.clock, { city: zoneCity(timeZone, locale) })}`
+            : null}
+        </p>
         {rows.length ? (
           <>
             <p className="text-[13px] font-medium">
@@ -93,7 +104,13 @@ export function MessageHistory({ rows }: { rows: readonly HistoryRow[] }) {
                   {w.kinds[r.kind]}
                 </span>
                 <span className="text-muted tabular-nums">
-                  {date(r.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  {date(r.at, {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    timeZone,
+                  })}
                 </span>
                 <Badge variant={STATUS_BADGE[r.status] ?? 'neutral'}>
                   {w.history.status[r.status as keyof typeof w.history.status] ?? r.status}

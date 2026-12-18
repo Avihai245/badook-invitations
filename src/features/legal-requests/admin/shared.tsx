@@ -1,7 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  type FocusEvent as ReactFocusEvent,
+  type RefObject,
+} from 'react';
 import { useToast } from '@/components/app';
 import type { AppDict } from '@/lib/i18n/app';
 import type { Emailed } from '../server/admin-api';
@@ -55,4 +61,42 @@ export function useLegalAction(s: AdminStrings) {
     },
     [router, s, toast],
   );
+}
+
+/**
+ * The decisions' buttons (`data-action` on each): one that had the focus — given back to it as its
+ * confirmation closed — may be gone with the page's refresh after the decision ("hide" becomes
+ * "restore", "keep" resolves the report and takes the decisions away). The focus would fall to <body>
+ * and a keyboard or screen-reader user would start again from the top: it goes to the button that took
+ * its place (`swap`), else to the decisions' heading. Spread the result on the buttons' container.
+ */
+export function useFocusAfterDecision(
+  heading: RefObject<HTMLElement | null>,
+  swap: (action: string) => string | null = () => null,
+) {
+  const box = useRef<HTMLDivElement>(null);
+  // the decision whose button has the focus (kept when the button is taken away with it)
+  const focused = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const was = focused.current;
+    const el = box.current;
+    if (!was || !el || el.querySelector(`[data-action="${was}"]`)) return;
+    focused.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const next = swap(was);
+    const to = next ? el.querySelector<HTMLElement>(`[data-action="${next}"]`) : null;
+    (to ?? heading.current)?.focus();
+  });
+  return {
+    ref: box,
+    onFocus: (e: ReactFocusEvent<HTMLDivElement>) => {
+      focused.current =
+        (e.target as HTMLElement).closest('[data-action]')?.getAttribute('data-action') ?? null;
+    },
+    // moved on to somewhere else (a window, another control); a button taken away has none to go to
+    onBlur: (e: ReactFocusEvent<HTMLDivElement>) => {
+      if (e.relatedTarget) focused.current = null;
+    },
+  };
 }

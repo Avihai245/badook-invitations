@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/features/support/tickets/admin/shared';
 import { LEGAL_REQUESTS, NOTE_REQUIRED_ACTIONS, type ReportAction } from '../config';
 import type { AdminReport } from '../types';
 import { Fact, Notices, Timeline, Typed, type NoticeState } from './parts';
-import { useLegalAction, type AdminStrings } from './shared';
+import { useFocusAfterDecision, useLegalAction, type AdminStrings } from './shared';
 
 const WITH_DIALOG: readonly ReportAction[] = ['hide', 'restore', 'remove', 'keep', 'dismiss', 'close'];
 
@@ -20,6 +20,8 @@ export function itemState(s: AdminStrings, status: string, reason: string | null
   return why ? `${state} (${why})` : state;
 }
 const RESOLVED = ['actioned', 'dismissed', 'closed'];
+/** A decision's button that the decision takes away, and the one that takes its place. */
+const SWAP: Partial<Record<string, ReportAction>> = { hide: 'restore', restore: 'hide' };
 
 /**
  * One report: what was reported and by whom (contact details only for roles with users.pii — the database
@@ -33,6 +35,8 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
   const [noteError, setNoteError] = useState(false);
   const [confirm, setConfirm] = useState<ReportAction | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const decisions = useFocusAfterDecision(heading, (a) => SWAP[a] ?? null);
   const mayAct = can('support.reply');
   const resolved = RESOLVED.includes(r.status);
   const item = r.item;
@@ -216,7 +220,12 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
 
       <Card padding="md" asChild>
         <section aria-labelledby="report-actions">
-          <h3 id="report-actions" className="text-[14px] font-bold">
+          <h3
+            id="report-actions"
+            ref={heading}
+            tabIndex={-1}
+            className="text-[14px] font-bold outline-hidden"
+          >
             {s.actions.title}
           </h3>
           {mayAct ? (
@@ -237,7 +246,7 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
                   data-testid="report-note"
                 />
               </Field>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2" {...decisions}>
                 {actions.map((a) => (
                   <Button
                     key={a}
@@ -246,6 +255,7 @@ export function ReportDetail({ s, report: r, back }: { s: AdminStrings; report: 
                     }
                     size="sm"
                     onClick={() => choose(a)}
+                    data-action={a}
                     data-testid={`report-action-${a}`}
                   >
                     {s.actions[a]}
