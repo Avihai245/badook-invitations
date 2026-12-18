@@ -760,11 +760,8 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
                 {stepper('children', children.length, 0, maxChildren)}
               </div>
             ) : null}
-            {party !== null ? (
-              <p className="note" data-testid="rsvp-invited-for">
-                {t(L, 'rsvp.invitedFor', { n: party })}
-              </p>
-            ) : null}
+            {/* how many the hosts invited the guest with is never shown: the guest chooses who comes
+                (Avihai, Dec 18 2026). Past it, the steppers stop and "bring more" asks the hosts. */}
             {full ? (
               <>
                 <div className="srow" data-testid="rsvp-bring-more">
