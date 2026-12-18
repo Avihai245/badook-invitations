@@ -398,6 +398,9 @@ const FUNCTIONS = new Set([
   'whatsapp_count_asked',
   'whatsapp_count_ask_claim',
   'whatsapp_count_ask_result',
+  // templates queued to be submitted to Meta (20261218000900)
+  'whatsapp_template_submit_claim',
+  'whatsapp_template_submit_result',
   'whatsapp_notice_requeue',
   'whatsapp_notice_status',
   'whatsapp_notice_pending',
