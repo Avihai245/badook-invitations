@@ -469,32 +469,38 @@ export default function GrandPrix({ place }: SceneProps) {
           <StartLights lit={i} u={url} />
         </Piece>
       ))}
-      {/* checkered flags waving on both sides */}
+      {/* checkered flags waving on both sides. The wiggle turns a group inside the drawing, not the
+          <svg> box: tilted, each box sits a few px past the scene's edge, and a box turning there
+          changes the scene's overflow — the browser counts that as every piece shifting (CLS). Both
+          turn about the flag's foot (50% 90%: the group's own box is the drawing's viewBox). */}
       <Piece
         vb={[0, 0, 120, 110]}
-        anim="wiggle"
         style={{
           left: cm(small ? 3 : 2),
           top: small ? cm(16) : unit(22),
           width: unit(small ? 22 : 26),
           rotate: '-8deg',
+          transformOrigin: '50% 90%',
         }}
       >
-        <CheckeredFlag />
+        <g data-anim="wiggle">
+          <CheckeredFlag />
+        </g>
       </Piece>
       <Piece
         vb={[0, 0, 120, 110]}
-        anim="wiggle"
         flip
         style={{
           right: cm(small ? 3 : 2),
           top: small ? cm(18) : unit(24),
           width: unit(small ? 22 : 26),
           rotate: '8deg',
-          animationDelay: '-2.5s',
+          transformOrigin: '50% 90%',
         }}
       >
-        <CheckeredFlag />
+        <g data-anim="wiggle" style={{ animationDelay: '-2.5s' }}>
+          <CheckeredFlag />
+        </g>
       </Piece>
       {/* the circuit */}
       <Piece
