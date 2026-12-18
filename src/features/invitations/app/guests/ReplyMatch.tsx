@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Dialog, Select, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { hostApi, loginUrl } from '../api';
+import { ComingSplit } from './Attendance';
 import { suggestGuests } from '../../lib/rsvp-summary';
 import { guestPhone } from '../../lib/guest-list';
 import type { GuestRecord, GuestsPageReply } from '../../server/guests';
@@ -122,9 +123,16 @@ function ReplyRow({
             </span>
           ) : null}
         </p>
-        <Badge variant={reply.attending ? 'live' : 'neutral'}>
-          {reply.attending ? plural(u.coming, people, { n: number(people) }) : u.declined}
-        </Badge>
+        <span className="inline-flex flex-col items-end gap-0.5">
+          <Badge variant={reply.attending ? 'live' : 'neutral'}>
+            {reply.attending ? plural(u.coming, people, { n: number(people) }) : u.declined}
+          </Badge>
+          {reply.attending && reply.children > 0 ? (
+            <span className="text-[12px] text-muted" data-reply-split={reply.id}>
+              <ComingSplit adults={reply.adults} kids={reply.children} />
+            </span>
+          ) : null}
+        </span>
       </div>
       {done !== null ? (
         <p className="mt-3 flex items-center gap-1.5 text-[13.5px] font-semibold text-success">
