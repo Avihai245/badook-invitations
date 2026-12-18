@@ -19,6 +19,8 @@ export const eventDayHe = {
     turnOn: 'להפעיל את יום האירוע',
     turnOnHint: 'מחזיר את הרישום בכניסה ואת מפת האולם החיה להזמנה הזאת.',
   },
+  /** the name of the screen's "?" (its bubble's title alone says nothing out of context) */
+  helpLabel: 'הסבר על מסך יום האירוע',
   help: {
     title: 'מה יש כאן',
     kpis: 'כמה אנשים ומשפחות הגיעו מתוך מי שאישר הגעה (ומי שהושב בלי לאשר), מתעדכן מכל עמדות הכניסה.',

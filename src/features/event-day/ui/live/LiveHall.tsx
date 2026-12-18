@@ -319,7 +319,7 @@ export function LiveHall({ initial, planBase }: { initial: DayView; planBase: st
   };
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
+      label={E.helpLabel}
       title={E.help.title}
       items={HELP.map(({ key, icon: Icon }) => ({
         icon: <Icon />,

@@ -337,6 +337,7 @@ export const liveGalleryEn: LiveGalleryDict = {
     projectorRotate: 'Creates a new screen link; the old one stops updating.',
   },
   help: {
+    label: 'About the live gallery’s buttons',
     title: 'What each button does',
     items: {
       link: {

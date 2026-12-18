@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { IconButton, ModalScope, useDir } from '@/components/app';
-import { focusMovedOn, focusOpener } from '@/components/app/opener';
+import { focusMovedOn, focusOpener, handFocusOver } from '@/components/app/opener';
 import { useUi } from '@/lib/i18n/client';
 import { Rail } from './Rail';
 
@@ -40,8 +40,15 @@ export function SectionsSheet({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {/* the rail's "?" cards keep "in the guide" and "ask the assistant": the sheet closes first, so
-          the help panel isn't left behind its overlay, where a tap on it would only close the sheet */}
-      <ModalScope handOff={() => onOpenChange(false)}>
+          the help panel isn't left behind its overlay, where a tap on it would only close the sheet —
+          and the panel, closing, gives the focus back to the bar's button that opened the sheet, not
+          to the card's button, gone with the sheet */}
+      <ModalScope
+        handOff={() => {
+          handFocusOver(opener.current, content.current);
+          onOpenChange(false);
+        }}
+      >
         <RadixDialog.Portal>
           {/* The sheet is inside the overlay, as in components/app/Dialog: the overlay is what locks the
               page's scroll, and only what is under it in the React tree — the "add section" list and the

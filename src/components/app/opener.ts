@@ -33,13 +33,22 @@ if (typeof document !== 'undefined') {
  * the render is over.
  */
 let handed: HTMLElement | null = null;
+/** The window that handed the focus over, when it said so (it may not show as closed yet). */
+let handedFrom: Element | null = null;
 
-/** A dialog, drawer or sheet closes: a window opening in its place now gives the focus back to `el`. */
-export function handFocusOver(el: HTMLElement | null | undefined) {
+/**
+ * A dialog, drawer or sheet closes: a window opening in its place now gives the focus back to `el`.
+ * `from`, the closing window's content, for one that closes on its own say before the window in its
+ * place opens (a sheet's "?" card opening the help panel): the focus is still in it, not yet closed.
+ */
+export function handFocusOver(el: HTMLElement | null | undefined, from?: Element | null) {
   if (!el?.isConnected) return;
   handed = el;
+  handedFrom = from ?? null;
   queueMicrotask(() => {
-    if (handed === el) handed = null;
+    if (handed !== el) return;
+    handed = null;
+    handedFrom = null;
   });
 }
 
@@ -56,7 +65,11 @@ export function focusOpener(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   const now = asOpener(document.activeElement);
   // the closing window may still be on the page (its exit animation), with the focus inside it
-  if (handed?.isConnected && (!now || now.closest('[role="dialog"][data-state="closed"]'))) return handed;
+  if (
+    handed?.isConnected &&
+    (!now || now.closest('[role="dialog"][data-state="closed"]') || handedFrom?.contains(now))
+  )
+    return handed;
   if (now) return now;
   return pressed?.isConnected ? pressed : null;
 }

@@ -336,6 +336,7 @@ export const liveGalleryHe = {
     projectorRotate: 'יוצר קישור חדש למסך; הישן מפסיק להתעדכן.',
   },
   help: {
+    label: 'הסבר על הכפתורים בגלריה החיה',
     title: 'מה כל כפתור עושה',
     items: {
       link: {

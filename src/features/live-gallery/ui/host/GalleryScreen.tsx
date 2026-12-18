@@ -222,7 +222,7 @@ export function GalleryScreen({ initial }: { initial: HostPageData }) {
 
   const help = (
     <AreaHelp
-      label={t.common.helpLabel}
+      label={L.help.label}
       title={L.help.title}
       items={(Object.keys(L.help.items) as (keyof Help)[]).map((key) => {
         const Icon = HELP_ICONS[key];

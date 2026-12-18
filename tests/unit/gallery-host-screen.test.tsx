@@ -273,3 +273,22 @@ describe('an item a report hid', () => {
     expect(document.querySelector(`li[data-item="${B}"]`)!.getAttribute('data-status')).toBe('hidden');
   });
 });
+
+describe('the screen’s "?" (council r83-n1)', () => {
+  it('is named for the live gallery, not "this area"', () => {
+    answer({}, view());
+    wrap(<GalleryScreen initial={page(view())} />);
+    const help = screen.getAllByTestId('area-help')[0]!;
+    expect(help.getAttribute('aria-label')).toBe('הסבר על הכפתורים בגלריה החיה');
+    expect(help.getAttribute('aria-label')).not.toBe(dictFor('he').common.helpLabel);
+  });
+
+  it('the event day’s is named for its screen too (LiveHall passes eventDay.helpLabel)', () => {
+    for (const locale of ['he', 'en'] as const) {
+      const d = dictFor(locale);
+      expect(d.eventDay.helpLabel).toBeTruthy();
+      expect(d.eventDay.helpLabel).not.toBe(d.common.helpLabel);
+      expect(d.liveGallery.help.label).not.toBe(d.common.helpLabel);
+    }
+  });
+});

@@ -21,6 +21,7 @@ export const eventDayEn: EventDayDict = {
     turnOn: 'Turn the event day on',
     turnOnHint: 'Brings back check-in at the door and the live hall map for this invitation.',
   },
+  helpLabel: 'About the event day screen',
   help: {
     title: 'What’s here',
     kpis: 'How many people and families arrived out of everyone who said they’re coming (and anyone seated without replying), updated from every entrance station.',
