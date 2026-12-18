@@ -31,7 +31,11 @@ export async function planningOverview(
       p_owner: ownerId,
       p_today: todayIn(DEFAULT_ZONE, new Date(now)),
     }),
-    planTaskStates(invitationId),
+    // the states only sharpen the progress count: when they can't be read, the overview's own totals do
+    planTaskStates(invitationId).catch((err: unknown) => {
+      console.error('[planning overview] task states', err);
+      return null;
+    }),
   ]);
   // planning_overview checks the owner; the states read beside it are dropped when it says no
   if (!raw) return null;
@@ -39,7 +43,9 @@ export async function planningOverview(
   const facts = raw.facts ? factsOf({ invitation: raw.invitation, facts: raw.facts }, summary, today) : null;
   const derived = (key: SystemKey | null) => (key && facts ? systemTaskDone(key, facts) : null);
   const tasks: TaskView[] = (raw.tasks ?? []).map((t) => ({ ...t, derived: derived(t.systemKey) }));
-  const progress = taskProgress(states.map((t) => ({ status: t.status, derived: derived(t.systemKey) })));
+  const progress = states
+    ? taskProgress(states.map((t) => ({ status: t.status, derived: derived(t.systemKey) })))
+    : { total: (raw.taskTotals?.total ?? 0) - (raw.taskTotals?.skipped ?? 0), done: raw.taskTotals?.done ?? 0 };
   return { raw, tasks, today, progress };
 }
 

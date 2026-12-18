@@ -472,7 +472,11 @@ export async function noticesState(
     deps.db.notices(id, userId),
     deps.db.ownerGet(id, userId),
     deps.notify.account(userId),
-    deps.db.failedNotices(id),
+    // the failed messages only mark their families' rows: when they can't be read, the dialog still opens
+    deps.db.failedNotices(id).catch((err: unknown) => {
+      console.error('[seating notices] failed messages', err);
+      return [];
+    }),
   ]);
   if (!state || !owned) return notFound;
   const inv = owned.invitation;

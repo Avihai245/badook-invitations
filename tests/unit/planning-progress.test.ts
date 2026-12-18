@@ -10,13 +10,17 @@ vi.mock('server-only', () => ({}));
 const state = vi.hoisted(() => ({
   raw: null as unknown,
   states: [] as { status: string; systemKey: string | null }[],
+  statesFail: false,
 }));
 
 const input = vi.hoisted(() => ({ value: null as unknown }));
 
 vi.mock('@/features/planning/server/deps', () => ({
   planningDeps: { rpc: async () => state.raw },
-  planTaskStates: async () => state.states,
+  planTaskStates: async () => {
+    if (state.statesFail) throw new Error('plan_tasks: not found');
+    return state.states;
+  },
 }));
 vi.mock('@/features/flags/server', async () => {
   const { FEATURES } = await import('@/features/flags/features');
@@ -127,6 +131,7 @@ const summary = (i: InvitationSummary) => ({
 });
 
 beforeEach(() => {
+  state.statesFail = false;
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   input.value = {
@@ -191,6 +196,18 @@ describe('the plan’s progress on the event’s home and in its navigation', ()
     const home = await loadEventHome(OWNER, item(), 'https://example.test', NOW);
     expect(home!.planning!.tasks.week).toBe(1);
     expect(home!.planning!.tasks.next?.id).toBe(first.id);
+  });
+
+  it('the task states can’t be read: the plan still shows, counted from the overview’s own totals', async () => {
+    plan('2027-08-01', [task({ status: 'done' }), task({ dueDate: '2027-06-01' }), task({ status: 'skipped' })]);
+    state.statesFail = true;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const home = await loadEventHome(OWNER, item(), 'https://example.test', NOW);
+    expect(home!.planning).not.toBeNull();
+    expect(home!.planning!.tasks).toMatchObject({ total: 2, done: 1 });
+    expect(home!.facts.planning).toMatchObject({ planned: true, open: 1 });
+    expect(logged).toHaveBeenCalledWith('[planning overview] task states', expect.any(Error));
+    logged.mockRestore();
   });
 
   it('the budget card on the overview follows the plan’s settings', async () => {

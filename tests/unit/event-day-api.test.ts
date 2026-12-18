@@ -565,6 +565,16 @@ describe('telling guests their table', () => {
       null,
     ]);
     expect(w.calls.find((c) => c.fn === 'failedNotices')!.args).toEqual([INV]);
+    // the failed messages can't be read: the dialog still opens, its rows just aren't marked
+    w.answers.failedNotices = {
+      then: (_: unknown, reject: (e: Error) => void) => reject(new Error('seating_notices: not found')),
+    };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unreadable = await host.noticesState(OWNER, INV, 'https://site', w.deps);
+    expect(unreadable.status).toBe(200);
+    expect((unreadable.body.rows as { failed?: unknown }[]).map((r) => r.failed ?? null)).toEqual([null, null]);
+    expect(logged).toHaveBeenCalledWith('[seating notices] failed messages', expect.any(Error));
+    logged.mockRestore();
     const notReady = hostWorld({ ready: false });
     expect((await notReady.deps.notify.ready()) || null).toBeNull();
     expect(
