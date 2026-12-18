@@ -14,8 +14,12 @@ export const facesEn: FacesDict = {
     body: 'When it is on, guests can find the photos they appear in — after they explicitly agree. Face codes are deleted 30 days after the event.',
     cta: 'Turn face search on',
   },
-  status: '{scanned} of {photos} photos ready for search · {faces} faces',
-  excluded: '{n} faces removed from search at guests’ request',
+  status: '{scanned} of {photos} photos ready for search · {faces}',
+  faceCount: { one: '1 face', other: '{n} faces' },
+  excluded: {
+    one: '1 face removed from search at guests’ request',
+    other: '{n} faces removed from search at guests’ request',
+  },
   optouts: {
     one: '1 guest asked not to appear in searches',
     other: '{n} guests asked not to appear in searches',

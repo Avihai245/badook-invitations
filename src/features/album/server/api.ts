@@ -247,6 +247,7 @@ async function viewOf(
     event: {
       eventType: event.eventType,
       date: event.date,
+      timezone: event.timezone,
       locales: event.locales,
       defaultLocale: event.defaultLocale,
       names: event.names,

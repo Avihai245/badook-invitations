@@ -35,7 +35,12 @@ export function FaceSearchCard({ id, initial }: { id: string; initial: FaceHostV
   const prepare = async () => {
     const controller = new AbortController();
     abort.current = controller;
-    setProgress({ done: 0, total: Math.max(0, view.state.photos - view.state.scanned), phase: 'model' });
+    setProgress({
+      done: 0,
+      total: Math.max(0, view.state.photos - view.state.scanned),
+      phase: 'model',
+      faces: 0,
+    });
     const outcome = await prepareFaces(id, setProgress, controller.signal);
     abort.current = null;
     setProgress(null);
@@ -65,7 +70,10 @@ export function FaceSearchCard({ id, initial }: { id: string; initial: FaceHostV
   const planName = t.liveGallery.plans[f.plan];
   const ready = f.on && s.gallery && view.window.open;
   const left = Math.max(0, s.photos - s.scanned);
-  const percent = s.photos ? Math.round((s.scanned / s.photos) * 100) : 0;
+  // while it is being prepared, the status and the bar follow the run (the view is read again at the end)
+  const scanned = Math.min(s.photos, s.scanned + (progress?.done ?? 0));
+  const faces = s.faces + (progress?.faces ?? 0);
+  const percent = s.photos ? Math.round((scanned / s.photos) * 100) : 0;
   return (
     <Card padding="lg" className="flex flex-col gap-3" data-testid="face-search-card">
       <div className="flex items-start gap-3">
@@ -114,9 +122,9 @@ export function FaceSearchCard({ id, initial }: { id: string; initial: FaceHostV
           <div>
             <p className="text-[13.5px] font-semibold" data-testid="face-search-status">
               {fmt(F.status, {
-                scanned: number(s.scanned),
+                scanned: number(scanned),
                 photos: number(s.photos),
-                faces: number(s.faces),
+                faces: plural(F.faceCount, faces, { n: number(faces) }),
               })}
             </p>
             <span aria-hidden className="mt-2 flex h-2 overflow-hidden rounded-full bg-subtle">
@@ -126,7 +134,7 @@ export function FaceSearchCard({ id, initial }: { id: string; initial: FaceHostV
               />
             </span>
             <ul className="mt-2 grid gap-0.5 text-[12.5px] text-muted">
-              {s.excluded ? <li>{fmt(F.excluded, { n: number(s.excluded) })}</li> : null}
+              {s.excluded ? <li>{plural(F.excluded, s.excluded, { n: number(s.excluded) })}</li> : null}
               {s.optouts ? <li>{plural(F.optouts, s.optouts, { n: number(s.optouts) })}</li> : null}
               {view.window.until ? (
                 <li>

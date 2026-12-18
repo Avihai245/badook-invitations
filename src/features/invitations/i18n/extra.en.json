@@ -43,6 +43,9 @@
   "liveGallery.cta.before": "To the event’s gallery",
   "liveGallery.cta.during": "Upload your photos",
   "liveGallery.cta.after": "See the album",
+  "liveGallery.feedTitle": "The event’s gallery",
+  "liveGallery.feedBody": "All the photos and videos guests shared from the event.",
+  "liveGallery.cta.feed": "To the gallery",
   "liveGallery.soon": "On the day of the event, upload the photos you take right here.",
   "liveGallery.qr": "Scan to upload from your phone",
   "liveGallery.qrAfter": "Scan to see it on your phone",
@@ -56,5 +59,6 @@
   "rsvp.bringMore": "Want to bring more people?",
   "rsvp.bringMoreHint": "We'll pass the request to the hosts for their approval.",
   "rsvp.more": "More",
+  "rsvp.choose": "Choose an answer",
   "rsvp.error.changed": "We couldn't save your reply — the hosts may have just updated the form. Refresh the page and send it again."
 }

@@ -11,9 +11,13 @@ interface Texts {
   body: string;
   afterTitle: string;
   afterBody: string;
+  /** after the event without an album: the gallery's feed (the album's words would promise one) */
+  feedTitle: string;
+  feedBody: string;
   before: string;
   during: string;
   after: string;
+  feed: string;
   soon: string;
   qr: string;
   qrAfter: string;
@@ -39,6 +43,7 @@ export function LiveGalleryCard({
   initial,
   showQr,
   editPath,
+  preview = false,
   texts,
 }: {
   /** the upload page (null in the editor before the gallery is on) */
@@ -52,6 +57,11 @@ export function LiveGalleryCard({
   initial: GalleryPhase;
   showQr: boolean;
   editPath?: string;
+  /**
+   * the editor: the hosts' words for after the event show as guests will see them with an album, and
+   * the QR code (when on) shows even without the gallery's address
+   */
+  preview?: boolean;
   texts: Texts;
 }) {
   const [phase, setPhase] = useState<GalleryPhase>(initial);
@@ -90,8 +100,9 @@ export function LiveGalleryCard({
         ? galleryHref(url, guest?.token ?? token, lang)
         : null;
 
-  // the QR code: made for the address as it is now (the guest's personal link may arrive later)
-  const full = href ? (href.startsWith('http') ? href : `${base}${href}`) : null;
+  // the QR code: made for the address as it is now (the guest's personal link may arrive later); in
+  // the editor, which has no gallery address, for the site's: the hosts see the switch work
+  const full = href ? (href.startsWith('http') ? href : `${base}${href}`) : preview && base ? base : null;
   const [qr, setQr] = useState<{ for: string; svg: string } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -135,22 +146,26 @@ export function LiveGalleryCard({
   const svg = qr && qr.for === full ? qr.svg : null;
 
   const after = phase === 'after';
-  const title = after ? texts.afterTitle : texts.title;
-  const body = after ? texts.afterBody : texts.body;
-  const cta = phase === 'before' ? texts.before : phase === 'during' ? texts.during : texts.after;
+  // after the event: the album's words only when the button leads to an album
+  const feed = after && !album && !preview;
+  const title = feed ? texts.feedTitle : after ? texts.afterTitle : texts.title;
+  const body = feed ? texts.feedBody : after ? texts.afterBody : texts.body;
+  const cta =
+    phase === 'before' ? texts.before : phase === 'during' ? texts.during : feed ? texts.feed : texts.after;
+  const textPath = (key: 'title' | 'body') =>
+    feed
+      ? undefined
+      : editPath && `${editPath}.${after ? `after${key === 'title' ? 'Title' : 'Body'}` : key}`;
   return (
     <div className="lg-card card reveal" data-phase={phase} ref={box}>
       <div className="lg-main">
         <span className="lg-icon" aria-hidden>
           <Icon name="camera" size={26} />
         </span>
-        <h2
-          className="sec-title"
-          data-edit-path={editPath && `${editPath}.${after ? 'afterTitle' : 'title'}`}
-        >
+        <h2 className="sec-title" data-edit-path={textPath('title')}>
           {title}
         </h2>
-        <p className="sec-body" data-edit-path={editPath && `${editPath}.${after ? 'afterBody' : 'body'}`}>
+        <p className="sec-body" data-edit-path={textPath('body')}>
           {body}
         </p>
         {phase === 'before' ? <p className="lg-soon">{texts.soon}</p> : null}

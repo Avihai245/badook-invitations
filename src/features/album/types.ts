@@ -98,7 +98,11 @@ export interface HostAlbumView {
     qr: { svg: string; png: string } | null;
   } | null;
   counts: { images: number; videos: number };
-  event: Pick<AlbumEvent, 'eventType' | 'date' | 'locales' | 'defaultLocale' | 'names' | 'phrase'>;
+  /** timezone: the event's clock, for when the album opens (not the browser's) */
+  event: Pick<
+    AlbumEvent,
+    'eventType' | 'date' | 'timezone' | 'locales' | 'defaultLocale' | 'names' | 'phrase'
+  >;
 }
 
 /** An item in the hosts' studio: the album's photo, whether it is left out, and its score. */

@@ -43,7 +43,7 @@ export const aiPhotosGuestHe = {
   },
   what: {
     label: 'מה לעשות?',
-    placeholder: 'למשל: תוסיף את {name} לתמונה כשהוא שותה מים',
+    placeholder: 'למשל: להוסיף את {name} לתמונה עם כוס מים ביד',
     ideas: 'רעיונות',
   },
   style: {
@@ -92,6 +92,7 @@ export const aiPhotosGuestHe = {
     too_large: 'התמונה גדולה מדי. נסו אחרת.',
     offline: 'אין חיבור לאינטרנט. בדקו ונסו שוב.',
     off: 'המארחים כיבו את האפשרות הזאת.',
+    no_people: 'מי שבחרתם כבר לא ברשימה. בחרו מחדש.',
     shared: 'התמונה כבר בגלריה.',
     no_gallery: 'הגלריה סגורה כרגע.',
     full: 'הגלריה מלאה.',

@@ -484,7 +484,7 @@ export function SendLinkDialog({
                 ? N.unlimited
                 : short
                   ? shortText
-                  : fmt(N.cost, { n: number(toSend.length), credits: number(data.credits) })}
+                  : `${plural(N.cost, toSend.length, { n: number(toSend.length) })} · ${plural(N.credits, data.credits, { n: number(data.credits) })}`}
             </p>
           ) : null}
           {data.ready && toSend.length ? (

@@ -18,7 +18,7 @@ import type { HostAlbumView } from '../types';
  * that has it, or the switch.
  */
 export function AlbumCard({ initial }: { initial: HostAlbumView }) {
-  const { t, fmt, date, number, locale } = useUi();
+  const { t, fmt, date, number, plural, locale } = useUi();
   const A = t.album;
   const { toast } = useToast();
   const [view, setView] = useState(initial);
@@ -97,12 +97,14 @@ export function AlbumCard({ initial }: { initial: HostAlbumView }) {
             >
               {a.state === 'soon' && a.opensAt
                 ? fmt(A.state.soon, {
+                    // the event's clock, as guests are told (not this browser's)
                     date: date(a.opensAt, {
                       weekday: 'long',
                       day: 'numeric',
                       month: 'short',
                       hour: '2-digit',
                       minute: '2-digit',
+                      timeZone: view.event.timezone,
                     }),
                   })
                 : A.state[a.state]}
@@ -148,7 +150,18 @@ export function AlbumCard({ initial }: { initial: HostAlbumView }) {
       ) : (
         <>
           <p className="text-[13px] font-semibold" data-testid="album-counts">
-            {fmt(A.card.photos, { photos: number(view.counts.images), videos: number(view.counts.videos) })}
+            {fmt(A.card.counts, {
+              items: [
+                view.counts.images || !view.counts.videos
+                  ? plural(A.card.photoCount, view.counts.images, { n: number(view.counts.images) })
+                  : null,
+                view.counts.videos
+                  ? plural(A.card.videoCount, view.counts.videos, { n: number(view.counts.videos) })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            })}
           </p>
           <div className="flex flex-wrap gap-2">
             {a.url ? (

@@ -75,9 +75,12 @@ export const filmEn: FilmDict = {
     ready: 'A beat of {bpm} per minute',
     readyTitle: 'The beat found in the song',
     failed: 'We couldn’t read this song. Try another file (MP3, M4A, WAV).',
+    invitationFailed: 'We couldn’t load the invitation’s song. Choose another song, or a film without music.',
+    pickFile: 'Choose an audio file, or a film without music.',
     noInvitationSong: 'The invitation has no song — choose a file, or a film without music.',
     tooBig: 'The file is too big (up to {mb}MB).',
     short: 'The song is shorter than the length you chose, so the film will be about {n} seconds.',
+    fewShots: 'There aren’t enough shots for the length you chose, so the film will be about {n} seconds.',
     silent: 'Without music: cuts at a steady pace.',
   },
   shots: {

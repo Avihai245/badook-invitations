@@ -47,7 +47,7 @@ export const albumGuestEn: AlbumGuestDict = {
     close: 'Close',
     next: 'Next',
     previous: 'Previous',
-    position: '{n} of {total}',
+    position: '{i} of {n}',
   },
   downloadOne: 'Download',
   share: 'Share the album',

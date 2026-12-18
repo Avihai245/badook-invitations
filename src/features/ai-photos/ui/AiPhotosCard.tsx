@@ -15,7 +15,7 @@ import { AiExplainer } from './AiExplainer';
  * has it, or the switch.
  */
 export function AiPhotosCard({ initial }: { initial: HostAiView }) {
-  const { t, fmt, number } = useUi();
+  const { t, fmt, number, plural } = useUi();
   const P = t.aiPhotos;
   const { toast } = useToast();
   const [view, setView] = useState(initial);
@@ -83,7 +83,7 @@ export function AiPhotosCard({ initial }: { initial: HostAiView }) {
         <>
           {view.counts.used ? (
             <p className="text-[13px] font-semibold">
-              {fmt(P.card.counts, {
+              {plural(P.card.counts, view.counts.done, {
                 done: number(view.counts.done),
                 used: number(view.counts.used),
                 limit: number(s.perEvent),

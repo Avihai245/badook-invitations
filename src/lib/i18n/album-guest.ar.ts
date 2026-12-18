@@ -68,7 +68,7 @@ export const albumGuestAr: AlbumGuestDict = {
     close: 'إغلاق',
     next: 'التالي',
     previous: 'السابق',
-    position: '{n} من {total}',
+    position: '{i} من {n}',
   },
   downloadOne: 'تنزيل',
   share: 'مشاركة الألبوم',

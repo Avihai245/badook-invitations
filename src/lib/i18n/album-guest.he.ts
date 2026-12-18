@@ -50,7 +50,7 @@ export const albumGuestHe = {
     close: 'סגירה',
     next: 'הבא',
     previous: 'הקודם',
-    position: '{n} מתוך {total}',
+    position: '{i} מתוך {n}',
   },
   downloadOne: 'הורדה',
   share: 'שיתוף האלבום',

@@ -46,7 +46,7 @@ export const aiPhotosGuestAr: AiPhotosGuestDict = {
   },
   what: {
     label: 'ماذا نفعل؟',
-    placeholder: 'مثلًا: أضف {name} إلى الصورة وهو يشرب الماء',
+    placeholder: 'مثلًا: أضف {name} إلى الصورة مع كأس ماء',
     ideas: 'أفكار',
   },
   style: {
@@ -95,6 +95,7 @@ export const aiPhotosGuestAr: AiPhotosGuestDict = {
     too_large: 'الصورة كبيرة جدًا. جرّبوا صورة أخرى.',
     offline: 'لا يوجد اتصال بالإنترنت. تحققوا وحاولوا مجددًا.',
     off: 'أوقف أصحاب المناسبة هذه الميزة.',
+    no_people: 'من اخترتموه لم يعد في القائمة. اختاروا من جديد.',
     shared: 'الصورة موجودة في المعرض بالفعل.',
     no_gallery: 'المعرض مغلق الآن.',
     full: 'المعرض ممتلئ.',

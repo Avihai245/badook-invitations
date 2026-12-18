@@ -52,7 +52,7 @@ export const albumGuestRu: AlbumGuestDict = {
     close: 'Закрыть',
     next: 'Следующее',
     previous: 'Предыдущее',
-    position: '{n} из {total}',
+    position: '{i} из {n}',
   },
   downloadOne: 'Скачать',
   share: 'Поделиться альбомом',

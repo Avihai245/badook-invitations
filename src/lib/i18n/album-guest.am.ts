@@ -47,7 +47,7 @@ export const albumGuestAm: AlbumGuestDict = {
     close: 'ዝጋ',
     next: 'ቀጣይ',
     previous: 'ቀዳሚ',
-    position: '{n} ከ{total}',
+    position: '{i} ከ{n}',
   },
   downloadOne: 'አውርድ',
   share: 'አልበሙን አጋራ',

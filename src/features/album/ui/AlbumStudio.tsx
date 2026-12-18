@@ -50,6 +50,7 @@ import { ALBUM_SHARE_MESSAGE, albumLinkIn } from '../messages';
 import type { AlbumLayout, HostAlbumView, StudioItem } from '../types';
 
 type Help = ReturnType<typeof useUi>['t']['album']['help']['items'];
+type Words = Partial<Record<Locale, string>>;
 const HELP_ICONS: Record<keyof Help, LucideIcon> = {
   when: CalendarClock,
   what: Images,
@@ -88,7 +89,7 @@ export function AlbumStudio({ initial }: { initial: HostAlbumView }) {
       }
       setView(res.body.view);
       if (done) toast({ title: done, variant: 'success' });
-      return true;
+      return res.body.view;
     },
     [id, S.failed, toast],
   );
@@ -124,13 +125,19 @@ export function AlbumStudio({ initial }: { initial: HostAlbumView }) {
   const [title, setTitle] = useState(a.title);
   const [message, setMessage] = useState(a.message);
   const [saving, setSaving] = useState(false);
-  const dirty =
-    JSON.stringify(title) !== JSON.stringify(a.title) ||
-    JSON.stringify(message) !== JSON.stringify(a.message);
+  // changed: compared as the server keeps the words (trimmed, empty ones left out), language by language
+  const same = (draft: Words, saved: Words) =>
+    locales.every((l) => (draft[l]?.trim() ?? '') === (saved[l] ?? ''));
+  const dirty = !same(title, a.title) || !same(message, a.message);
   const saveWords = async () => {
     setSaving(true);
-    await patch({ title, message }, S.saved);
+    const saved = await patch({ title, message }, S.saved);
     setSaving(false);
+    // the fields show what was saved (the spaces at the ends are gone)
+    if (saved && saved.album) {
+      setTitle(saved.album.title);
+      setMessage(saved.album.message);
+    }
   };
   const defaultMessage = fill(ALBUM_GUEST[wordsLocale].message, {
     event: view.event.phrase[wordsLocale] ?? '',
@@ -177,6 +184,8 @@ export function AlbumStudio({ initial }: { initial: HostAlbumView }) {
     link.click();
   };
 
+  // when it opens, on the event's clock (as guests are told), not this browser's
+  const timeZone = view.event.timezone;
   const morning =
     a.opensAt && !a.custom
       ? date(a.opensAt, {
@@ -185,6 +194,7 @@ export function AlbumStudio({ initial }: { initial: HostAlbumView }) {
           month: 'long',
           hour: '2-digit',
           minute: '2-digit',
+          timeZone,
         })
       : null;
   const help = (
@@ -218,6 +228,7 @@ export function AlbumStudio({ initial }: { initial: HostAlbumView }) {
                       month: 'short',
                       hour: '2-digit',
                       minute: '2-digit',
+                      timeZone,
                     }),
                   })
                 : A.state[a.state]}

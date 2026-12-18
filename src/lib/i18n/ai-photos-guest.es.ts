@@ -94,6 +94,7 @@ export const aiPhotosGuestEs: AiPhotosGuestDict = {
     too_large: 'Esa foto es demasiado grande. Prueba con otra.',
     offline: 'Sin conexión a internet. Revísala e inténtalo de nuevo.',
     off: 'Los anfitriones desactivaron esta opción.',
+    no_people: 'Las personas que elegiste ya no están en la lista. Elige de nuevo.',
     shared: 'La foto ya está en la galería.',
     no_gallery: 'La galería está cerrada ahora.',
     full: 'La galería está llena.',

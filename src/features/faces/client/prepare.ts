@@ -16,6 +16,8 @@ export interface PrepareProgress {
   /** photos left when this run started (its own ones included) */
   total: number;
   phase: 'model' | 'faces';
+  /** faces found in this run so far */
+  faces: number;
 }
 
 export type PrepareOutcome =
@@ -36,14 +38,14 @@ export async function prepareFaces(
   const total = Math.max(0, view.state.photos - view.state.scanned);
   let done = 0;
   let faces = 0;
-  onProgress({ done, total, phase: 'model' });
+  onProgress({ done, total, phase: 'model', faces });
   let engine;
   try {
     engine = await loadFaceEngine();
   } catch {
     return { ok: false, error: 'unsupported', done };
   }
-  onProgress({ done, total, phase: 'faces' });
+  onProgress({ done, total, phase: 'faces', faces });
   while (pending.length) {
     if (signal.aborted) return { ok: false, error: 'aborted', done };
     const results: { id: string; faces: Face[] }[] = [];
@@ -66,7 +68,7 @@ export async function prepareFaces(
     if (!res.ok || !res.body) return { ok: false, error: 'failed', done };
     done += results.length;
     faces += res.body.faces;
-    onProgress({ done, total: Math.max(total, done), phase: 'faces' });
+    onProgress({ done, total: Math.max(total, done), phase: 'faces', faces });
     pending = res.body.pending;
   }
   return { ok: true, done, faces };

@@ -4,6 +4,7 @@
 import { ChevronLeft, ChevronRight, Pause, Play, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { FeedItem } from '../../types';
+import { trapTab } from '../focus-trap';
 import { fmt, useGuestText } from '../guest-text';
 import { ReportLink } from '../ReportLink';
 import { StoryAvatar } from './StoriesTray';
@@ -88,6 +89,7 @@ export function StoryViewer({
   const index = Math.max(0, found);
   const item = story?.items[index];
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -167,6 +169,8 @@ export function StoryViewer({
     const onKey = (e: KeyboardEvent) => {
       const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
       const back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+      // a modal: Tab goes round the viewer's own buttons, never to the page hidden behind it
+      if (trapTab(e, rootRef.current)) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === forward) advance();
       else if (e.key === back) retreat();
@@ -276,6 +280,7 @@ export function StoryViewer({
 
   return (
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={fmt(S.viewerLabel, { name })}
