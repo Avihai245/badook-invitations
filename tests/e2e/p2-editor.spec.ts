@@ -251,8 +251,9 @@ test.describe('hero background', () => {
       .click();
     await saved(page);
     const video = frame.locator('.hero-media video');
-    // the still goes up like any photo: WebP (JPEG where the browser can't write it)
-    await expect(video).toHaveAttribute('poster', /\/invitation-media\/.+\.(webp|jpg)$/);
+    // the still goes up like any photo: WebP (JPEG where the browser can't write it) — as it is, or
+    // through the image optimizer when the build allows the storage's host (a build with the Supabase URL)
+    await expect(video).toHaveAttribute('poster', /(?:\/|%2F)invitation-media(?:\/|%2F).+\.(?:webp|jpg)(?:$|&)/);
     await expect(video).toHaveAttribute('muted', '');
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
 
