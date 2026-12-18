@@ -218,6 +218,7 @@ describe('POST …/seating/words', () => {
           unclear: [],
         },
       })),
+      arrange: vi.fn(async () => ({ status: 'refused' as const })),
     },
     ...over,
   });
@@ -259,9 +260,42 @@ describe('POST …/seating/words', () => {
     expect(capped.status).toBe(429);
   });
 
+  it('the account’s daily count is asked first — an account past it never touches the site’s', async () => {
+    const limits = (allow: (key: string) => boolean) => {
+      const hits: [string, number][] = [];
+      const d = deps({
+        rateHit: async (key, limit) => {
+          hits.push([key, limit]);
+          return allow(key);
+        },
+        rateKey: (s, v) => `${s}:${v}`,
+        aiLimits: { perAccount: 10, site: 2000 },
+        // "change it in words" counts on its own: not this tool's number
+        arrangeLimit: 30,
+      });
+      return { d, hits };
+    };
+    const open = limits(() => true);
+    expect((await readWords(OWNER, ID, { text: 'abc def' }, open.d)).status).toBe(200);
+    expect(open.hits).toEqual([
+      [`account:${OWNER}`, 10],
+      ['site:all', 2000],
+    ]);
+
+    const over = limits((key) => !key.startsWith('account:'));
+    const res = await readWords(OWNER, ID, { text: 'abc def' }, over.d);
+    expect([res.status, res.body.code]).toEqual([429, 'rate_limited']);
+    expect(over.hits).toEqual([[`account:${OWNER}`, 10]]);
+    expect(over.d.ai!.readWords).not.toHaveBeenCalled();
+
+    const siteFull = limits((key) => key.startsWith('account:'));
+    expect((await readWords(OWNER, ID, { text: 'abc def' }, siteFull.d)).status).toBe(429);
+    expect(siteFull.hits).toHaveLength(2);
+  });
+
   it('a refusal, a failure and an answer with nothing in it, each its own code', async () => {
     const withAi = (r: Awaited<ReturnType<NonNullable<SeatingDeps['ai']>['readWords']>>) =>
-      deps({ ai: { readWords: async () => r } });
+      deps({ ai: { readWords: async () => r, arrange: async () => r } });
     expect((await readWords(OWNER, ID, { text: 'abc def' }, withAi({ status: 'refused' }))).body.code).toBe(
       'refused',
     );

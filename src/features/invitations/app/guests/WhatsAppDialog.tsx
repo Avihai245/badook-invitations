@@ -264,7 +264,17 @@ export function WhatsAppDialog({
       className="max-w-[600px]"
       footer={
         phase === 'done' ? (
-          <Button onClick={onClose}>{t.common.close}</Button>
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              {t.common.close}
+            </Button>
+            {/* the next thing to watch after sending: who answered */}
+            <Button asChild>
+              <Link href={`/app/invitations/${data.id}/responses`} data-testid="whatsapp-to-responses">
+                {w.toResponses}
+              </Link>
+            </Button>
+          </>
         ) : (
           <>
             {phase === 'review' && blocked ? (

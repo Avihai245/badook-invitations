@@ -13,6 +13,8 @@ import type { PlanningAi } from './types';
  */
 
 export interface AiConfig {
+  /** whose API answers: Anthropic's Messages API (the default) or OpenAI's Chat Completions */
+  provider?: 'anthropic' | 'openai';
   apiKey: string;
   model: string;
   apiBase: string;
@@ -199,8 +201,17 @@ export function tidySteps(
 
 /** Models that don't take the structured-output parameter answer without it (remembered per server). */
 let structuredUnsupported = false;
+// OpenAI's own (a deployment may hold both keys): the schema it refused, the effort, the token parameter
+const openAiKnown = {
+  noFormat: false,
+  noEffort: false,
+  tokenParam: null as 'max_tokens' | 'max_completion_tokens' | null,
+};
 export const resetPlanningAiState = () => {
   structuredUnsupported = false;
+  openAiKnown.noFormat = false;
+  openAiKnown.noEffort = false;
+  openAiKnown.tokenParam = null;
 };
 
 interface MessagesResponse {
@@ -221,9 +232,23 @@ export async function ask(
   schema: object,
   maxTokens: number,
   fetchImpl: typeof fetch,
+  /**
+   * `budgetMs`: all the attempts together take no longer than this, and a request that ran out of time
+   * is not sent again — for answers a person is waiting for behind a host that cuts long requests
+   * (Amplify: ~30 s). The answer is then `{ status: 'error', error: 'timeout' }`.
+   */
+  opts: { budgetMs?: number } = {},
 ): Promise<Called> {
+  if (config.provider === 'openai')
+    return askOpenAi(config, system, user, schema, maxTokens, fetchImpl, opts);
   let lastError = 'no answer';
+  const deadline = opts.budgetMs ? Date.now() + opts.budgetMs : null;
   for (let attempt = 0; attempt < 3; attempt++) {
+    const left = deadline === null ? TIMEOUT_MS : deadline - Date.now();
+    if (left < 2_000) {
+      lastError = 'timeout';
+      break;
+    }
     const structured = !structuredUnsupported;
     let res: Response;
     try {
@@ -241,10 +266,14 @@ export async function ask(
           messages: [{ role: 'user', content: user }],
           ...(structured ? { output_config: { format: { type: 'json_schema', schema } } } : {}),
         }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)),
       });
     } catch (err) {
       lastError = err instanceof Error ? err.name || err.message : 'request failed';
+      if (deadline !== null && /Timeout|Abort/i.test(lastError)) {
+        lastError = 'timeout';
+        break;
+      }
       continue;
     }
     const body = (await res.json().catch(() => null)) as MessagesResponse | null;
@@ -273,6 +302,142 @@ export async function ask(
     break;
   }
   return { status: 'error', error: lastError };
+}
+
+interface ChatCompletionResponse {
+  choices?: { message?: { content?: string | null; refusal?: string | null }; finish_reason?: string }[];
+  error?: { type?: string; code?: string; message?: string };
+}
+
+/** The token cap's name: gpt-4* and gpt-3.5* take max_tokens, the reasoning families the other. */
+const openAiTokenParam = (model: string): 'max_tokens' | 'max_completion_tokens' =>
+  /^(gpt-4|gpt-3\.5)/i.test(model) ? 'max_tokens' : 'max_completion_tokens';
+
+/**
+ * ask() over OpenAI's Chat Completions API: the same prompt, one JSON answer in the schema (strict
+ * structured output, else JSON mode with the schema spelled out), the same attempts, budget and answers.
+ * On the reasoning families the cap counts the reasoning too, so it is doubled, at low effort.
+ */
+async function askOpenAi(
+  config: AiConfig,
+  system: string,
+  user: string,
+  schema: object,
+  maxTokens: number,
+  fetchImpl: typeof fetch,
+  opts: { budgetMs?: number },
+): Promise<Called> {
+  let lastError = 'no answer';
+  const deadline = opts.budgetMs ? Date.now() + opts.budgetMs : null;
+  const reasoning = /^(gpt-5|o\d)/i.test(config.model);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const left = deadline === null ? TIMEOUT_MS : deadline - Date.now();
+    if (left < 2_000) {
+      lastError = 'timeout';
+      break;
+    }
+    const structured = !openAiKnown.noFormat;
+    const effort = reasoning && !openAiKnown.noEffort;
+    const tokenParam = openAiKnown.tokenParam ?? openAiTokenParam(config.model);
+    let res: Response;
+    try {
+      res = await fetchImpl(`${config.apiBase}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
+        body: JSON.stringify({
+          model: config.model,
+          [tokenParam]: reasoning ? maxTokens * 2 : maxTokens,
+          messages: [
+            { role: 'system', content: system },
+            ...(structured
+              ? []
+              : [
+                  {
+                    role: 'system',
+                    content: `Answer with one JSON object only, exactly in this JSON Schema:\n${JSON.stringify(schema)}`,
+                  },
+                ]),
+            { role: 'user', content: user },
+          ],
+          response_format: structured
+            ? { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } }
+            : { type: 'json_object' },
+          ...(effort ? { reasoning_effort: 'low' } : {}),
+        }),
+        signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)),
+      });
+    } catch (err) {
+      lastError = err instanceof Error ? err.name || err.message : 'request failed';
+      if (deadline !== null && /Timeout|Abort/i.test(lastError)) {
+        lastError = 'timeout';
+        break;
+      }
+      continue;
+    }
+    const body = (await res.json().catch(() => null)) as ChatCompletionResponse | null;
+    if (!res.ok) {
+      const message = body?.error?.message ?? '';
+      lastError = `${res.status} ${body?.error?.type ?? body?.error?.code ?? ''}`.trim();
+      if (res.status === 400) {
+        const other = tokenParam === 'max_tokens' ? 'max_completion_tokens' : 'max_tokens';
+        if (message.includes(tokenParam) && message.includes(other) && !openAiKnown.tokenParam) {
+          openAiKnown.tokenParam = other;
+          continue;
+        }
+        if (effort && /reasoning_effort|reasoning\.effort/i.test(message)) {
+          openAiKnown.noEffort = true;
+          continue;
+        }
+        if (structured && /response_format|json_schema|structured output|schema/i.test(message)) {
+          openAiKnown.noFormat = true;
+          continue;
+        }
+      }
+      if (res.status === 429 || res.status >= 500) {
+        const wait = Math.min(3_000, Number(res.headers.get('retry-after') ?? 1) * 1000 || 1000);
+        await new Promise((r) => setTimeout(r, wait));
+        continue;
+      }
+      break;
+    }
+    const choice = Array.isArray(body?.choices) ? body.choices[0] : undefined;
+    if (choice?.message?.refusal) return { status: 'refused' };
+    const json = jsonOf(typeof choice?.message?.content === 'string' ? choice.message.content : '');
+    if (json) return { status: 'ok', json };
+    lastError = choice?.finish_reason === 'length' ? 'cut short' : 'not the expected JSON';
+    break;
+  }
+  return { status: 'error', error: lastError };
+}
+
+/**
+ * The model of the tools that read the host's words (change the invitation in words, the seating in
+ * words): Anthropic's when it is set up, like the site's other AI features; else OpenAI's (its key alone
+ * is enough: INVITES_AI_MODEL_OPENAI has a default). null: neither.
+ */
+export function wordsAiConfig(env: {
+  ANTHROPIC_API_KEY: string;
+  INVITES_AI_MODEL: string;
+  INVITES_AI_API_BASE: string;
+  OPENAI_API_KEY: string;
+  INVITES_AI_MODEL_OPENAI: string;
+  INVITES_AI_API_BASE_OPENAI: string;
+}): AiConfig | null {
+  if (env.ANTHROPIC_API_KEY && env.INVITES_AI_MODEL)
+    return {
+      provider: 'anthropic',
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: env.INVITES_AI_MODEL,
+      apiBase: env.INVITES_AI_API_BASE,
+    };
+  if (env.OPENAI_API_KEY && env.INVITES_AI_MODEL_OPENAI)
+    return {
+      provider: 'openai',
+      apiKey: env.OPENAI_API_KEY,
+      model: env.INVITES_AI_MODEL_OPENAI,
+      apiBase: env.INVITES_AI_API_BASE_OPENAI,
+    };
+  return null;
 }
 
 /** The AI the planning tools use, or null when this deployment has none (the tools say so). */

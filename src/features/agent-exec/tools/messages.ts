@@ -19,6 +19,7 @@ import {
   type MessageKind,
 } from '@/features/whatsapp/catalog';
 import {
+  cancelScheduledSend as cancelScheduledSendApi,
   continueMessages,
   hubState,
   loadHub,
@@ -74,6 +75,7 @@ const KIND_HE: Record<MessageKind, string> = {
   invitation: 'ההזמנה',
   reminder: 'תזכורת לאישור הגעה',
   event_reminder: 'תזכורת לאירוע',
+  event_update: 'עדכון פרטי האירוע',
   thanks: 'תודה',
   album: 'תודה עם האלבום',
 };
@@ -431,6 +433,19 @@ const getMessagingState = defineTool({
           };
         }),
         recentMessages: { byKind: history, rows: hub.history.length },
+        // messages set for a time with schedule_message (the "send" tab's "later"); cancel_scheduled_message
+        scheduledMessages: hub.scheduledSends.map((s) => {
+          const at = zonedParts(Date.parse(s.sendAt), hub.timeZone);
+          return {
+            sendId: s.id,
+            kind: s.kind,
+            guests: s.guests,
+            date: at.date,
+            time: at.time,
+            status: s.status,
+            ...(s.outcome ? { outcome: s.outcome } : {}),
+          };
+        }),
         datedSends: sends
           ? sends.map((s) => ({
               kind: s.kind,
@@ -1101,6 +1116,193 @@ const cancelMessageSchedule = defineTool({
   },
 });
 
+// ─── one message set for a time (whatsapp/hub.ts sendMessages with `at`; scheduled-sends.ts) ──────────
+
+const DateField = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+  .describe("YYYY-MM-DD on the event's clock");
+const TimeField = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+  .describe("HH:mm on the event's clock");
+
+const ScheduleMessageInput = z.strictObject({
+  invitationId: InvitationIdSchema,
+  kind: z
+    .enum(MESSAGE_KINDS)
+    .describe(
+      'The message: invitation · reminder (RSVP) · event_reminder (the event is coming) · event_update (the details changed) · thanks · album',
+    ),
+  audience: z
+    .enum([...MESSAGE_AUDIENCES, 'unsent'])
+    .optional()
+    .describe(
+      'Who, picked now: for the invitation unsent (default) / all / guests / group; for the others as in send_message (default: the audience the message suits)',
+    ),
+  guestIds: GuestIdsSchema.optional(),
+  group: GroupSchema.optional(),
+  resend: z
+    .boolean()
+    .optional()
+    .describe('The invitation only: also guests who already have it (paid again)'),
+  date: DateField,
+  time: TimeField,
+});
+type ScheduleMessageInput = z.infer<typeof ScheduleMessageInput>;
+
+const INVITATION_AUDIENCES = ['unsent', 'all', 'guests', 'group'] as const;
+
+/** The recipients as a send now would pick them, and the moment on the event's clock. */
+async function planScheduled(ctx: ToolContext, input: ScheduleMessageInput) {
+  const { invitationId, guestIds, group } = input;
+  let r;
+  if (input.kind === 'invitation') {
+    const audience = input.audience ?? 'unsent';
+    if (!(INVITATION_AUDIENCES as readonly string[]).includes(audience))
+      return {
+        error: 'audience',
+        message: 'For the invitation the audience is unsent, all, guests or group.',
+      };
+    r = await planInvitations(ctx, {
+      invitationId,
+      audience: audience as (typeof INVITATION_AUDIENCES)[number],
+      guestIds,
+      group,
+      resend: input.resend,
+    });
+    if (!('error' in r)) r = { ...r, audience };
+  } else {
+    if (input.audience === 'unsent')
+      return { error: 'audience', message: '"unsent" is for the invitation; use not_received.' };
+    r = await planMessage(ctx, {
+      invitationId,
+      kind: input.kind,
+      audience: input.audience as SendMessageInput['audience'],
+      guestIds,
+      group,
+    });
+  }
+  if ('error' in r) return r;
+  const timeZone = r.hub.timeZone;
+  if (!localExists(input.date, input.time, timeZone))
+    return { error: 'no_such_time', message: 'That time does not exist on that day (the clocks jump).' };
+  const at = localMoment(input.date, input.time, timeZone);
+  if (at.getTime() <= ctx.now()) return { error: 'past', message: 'That moment has passed.' };
+  return { ...r, timeZone, at: at.toISOString() };
+}
+
+const scheduleMessageTool = defineTool({
+  name: 'schedule_message',
+  group: 'messages',
+  label: 'מכין תזמון של הודעה',
+  description:
+    "Set one chosen WhatsApp message (the invitation, a reminder, the event reminder, an update, thanks or the album) to go to an audience at a date and time on the event's clock, from the system's number. The recipients are picked now; when it goes, who no longer suits it (answered meanwhile, opted out) is left out and not charged, and the credits are taken then. This only PROPOSES: the host sees when, the recipients, the text and the cost, and confirms it themselves. The invitation must be published and the message approved. Undo with cancel_scheduled_message. For a whole timed sequence use save_message_schedule; for the gallery link or the album thanks at a time, schedule_gallery_link / schedule_album_thanks.",
+  input: ScheduleMessageInput,
+  risk: 'R3',
+  event: true,
+  async preview(ctx, input) {
+    const r = await planScheduled(ctx, input);
+    if ('error' in r) return r;
+    const { page, hub, plan, audience } = r;
+    if (!page.whatsapp.configured)
+      return { error: 'not_configured', message: "The system's WhatsApp number isn't set up on this site." };
+    if (!page.published) return { error: 'not_published', message: 'Publish the invitation first.' };
+    if (!hub.approved.includes(input.kind))
+      return { error: 'template', message: "This message's template isn't approved on this site yet." };
+    if (input.kind === 'album' && !hub.album)
+      return {
+        error: 'feature_off',
+        message: "The album isn't available for this event (plan) or isn't on.",
+      };
+    const n = plan.send.length;
+    if (!n) return { error: 'nobody', message: 'Nobody in that audience can get this message.' };
+    if (n > MAX_IDS) return { error: 'too_many', message: `At most ${MAX_IDS} guests per send.` };
+    const locale = previewLocale(hub.values, undefined, page.locale);
+    const values = locale ? hub.values[locale] : undefined;
+    const text =
+      locale && values ? renderMessage(input.kind, locale, plan.send[0]?.name ?? '', values).body : null;
+    const skipped = skippedLine(plan);
+    return {
+      title: `תזמון ${KIND_HE[input.kind]} ב־WhatsApp ל־${n} מוזמנים`,
+      lines: [
+        { label: 'מתי', value: `${when(input.date, input.time)} (${r.timeZone})` },
+        {
+          label: 'נמענים',
+          value: `${n} (${AUDIENCE_HE[audience as keyof typeof AUDIENCE_HE]}${input.group ? `: ${input.group}` : ''})`,
+        },
+        ...(skipped ? [skipped] : []),
+        ...(input.resend ? [{ label: 'שליחה חוזרת', value: 'גם למי שכבר קיבל, בתשלום נוסף' }] : []),
+        CHANNEL_LINE,
+        ...costLines(n, page.whatsapp.priceIls, page.credits, page.unlimited),
+        { label: 'חיוב', value: 'הקרדיטים יורדים ברגע השליחה, רק על מי שההודעה עדיין מתאימה לו' },
+        ...(text ? [{ label: 'נוסח', value: excerpt(text) }] : []),
+        CONSENT_LINE,
+      ],
+      items: sampleItems(plan.send.map((g) => g.name)),
+      link: messagesLink(input.invitationId),
+    };
+  },
+  async run(ctx, input) {
+    const r = await planScheduled(ctx, input);
+    if ('error' in r) return toolError(r.error, r.message);
+    const guestIds = r.plan.send.map((g) => g.id);
+    if (!guestIds.length) return toolError('nobody', 'Nobody in that audience can get this message.');
+    const res = await sendMessages(ctx.userId, input.invitationId, {
+      kind: input.kind,
+      guestIds,
+      consent: true,
+      ...(input.kind === 'invitation' && input.resend ? { resend: true } : {}),
+      at: r.at,
+    });
+    return fromApi(res, (body) => {
+      const sendId = String(body.id ?? '');
+      return {
+        data: { scheduled: true, sendId, guests: num(body.guests), at: r.at },
+        card: {
+          title: `${KIND_HE[input.kind]} תתוזמן ל־${when(input.date, input.time)}`,
+          lines: [{ label: 'נמענים', value: String(num(body.guests)) }],
+          link: messagesLink(input.invitationId),
+        },
+        ...(sendId
+          ? {
+              undo: {
+                tool: 'cancel_scheduled_message',
+                input: { invitationId: input.invitationId, sendId },
+                label: 'ביטול ההודעה המתוזמנת',
+              },
+            }
+          : {}),
+        changed: ['messages'],
+      };
+    });
+  },
+});
+
+const CancelScheduledMessageInput = z.strictObject({
+  invitationId: InvitationIdSchema,
+  sendId: z.uuid().describe("The message's sendId (get_messaging_state scheduledMessages)"),
+});
+
+const cancelScheduledMessageTool = defineTool({
+  name: 'cancel_scheduled_message',
+  group: 'messages',
+  label: 'מבטל הודעה מתוזמנת',
+  description:
+    'Take back a message set for later with schedule_message that has not gone yet. Done at once, nothing is charged; setting it again needs the host’s confirmation.',
+  input: CancelScheduledMessageInput,
+  risk: 'R1',
+  event: true,
+  async run(ctx, { invitationId, sendId }): Promise<ToolOutcome> {
+    const res = await cancelScheduledSendApi(ctx.userId, invitationId, { sendId });
+    return fromApi(res, () => ({
+      data: { canceled: sendId },
+      card: { title: 'ההודעה המתוזמנת בוטלה' },
+      changed: ['messages'],
+    }));
+  },
+});
+
 // ─── dated sends: the gallery link, the album's thank-you (features/scheduler) ──────────────────────
 
 const DatedInput = z.strictObject({
@@ -1303,6 +1505,8 @@ export const messageTools: ToolDef[] = [
   previewMessageText,
   sendInvitationsTool,
   sendMessageTool,
+  scheduleMessageTool,
+  cancelScheduledMessageTool,
   continueSendingTool,
   saveMessageSchedule,
   activateMessageSchedule,

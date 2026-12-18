@@ -1,9 +1,13 @@
 import type { AppDict, MoreKey } from './app.he';
+import { collectionNotesEn } from './collection-notes.en';
+import { legalRequestsEn } from './legal-requests.en';
 import { ticketsEn } from './tickets.en';
 
 /** The host app's screens that only the /app pages show, English (see app-more.he.ts). */
 export const enMore: Pick<AppDict, MoreKey> = {
   tickets: ticketsEn,
+  legalRequests: legalRequestsEn,
+  collectionNotes: collectionNotesEn,
   workspace: {
     label: 'Invitation navigation',
     back: 'All invitations',
@@ -31,6 +35,14 @@ export const enMore: Pick<AppDict, MoreKey> = {
         arrange: 'Seating',
         celebrate: 'On the day',
       },
+      /** the phone's bottom bar: one short word each (the full names are read to screen readers) */
+      homeShort: 'Home',
+      stagesShort: {
+        plan: 'Plan',
+        invite: 'Invitation',
+        arrange: 'Tables',
+        celebrate: 'Event day',
+      },
       stageHint: {
         plan: 'Tasks, budget and vendors',
         invite: 'Design, guests, sending and RSVPs',
@@ -44,8 +56,8 @@ export const enMore: Pick<AppDict, MoreKey> = {
         vendors: 'Vendors',
         ideas: 'Notes & ideas',
         design: 'Invitation design',
-        guests: 'Guests',
-        share: 'Send & share',
+        guests: 'Guests & sending',
+        share: 'General link & QR',
         responses: 'RSVPs',
         seating: 'Seating plan',
         live: 'Event day',
@@ -103,6 +115,8 @@ export const enMore: Pick<AppDict, MoreKey> = {
     tips: 'Good to know',
     next: 'Read next',
     openFull: 'Open as a page',
+    /** in an article, inside an event: a link to the screen the article explains */
+    takeMeThere: 'Take me there',
     back: 'The whole guide',
     readGuide: 'In the guide',
     pageTitle: 'The guide',
@@ -184,7 +198,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
       notLive: 'The invitation isn’t published yet',
       live: 'The invitation is published',
       daysLeft: { one: 'Tomorrow!', other: 'In {n} days' },
-      share: 'Send & share',
+      share: 'General link & QR',
     },
     /** over the widgets — only the ones with something to show */
     progressTitle: 'How it’s going',
@@ -260,7 +274,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
           done: {
             title: 'The invitation was sent',
             body: 'Now just wait for the replies.',
-            cta: 'Send & share',
+            cta: 'Sending to guests',
           },
         },
         rsvp: {
@@ -557,6 +571,12 @@ export const enMore: Pick<AppDict, MoreKey> = {
     duplicated: 'Copy created: {slug}',
     archived: 'Invitation archived',
     unarchived: 'Invitation restored',
+    confirmArchive: {
+      title: 'Archive "{name}"?',
+      live: "The invitation is published: once archived, guests can't open it or RSVP. You can restore it any time.",
+      draft: 'The invitation moves to the archive and out of the list. You can restore it any time.',
+      confirm: 'Archive',
+    },
     showArchived: { one: 'Archive (1)', other: 'Archive ({n})' },
     hideArchived: 'Back to invitations',
     emptyTitle: 'No invitations yet',
@@ -810,6 +830,9 @@ export const enMore: Pick<AppDict, MoreKey> = {
     emptyDraftTitle: 'This invitation isn’t published yet',
     emptyDraftBody: 'Once it’s published, guests can RSVP and their replies show up here right away.',
     toPublish: 'Publish the invitation',
+    /** the empty state with a guest list that wasn't sent yet, and the way from the replies to the seating */
+    toSend: 'Send on WhatsApp',
+    toSeating: 'Seat them',
     emptyArchivedTitle: 'This invitation is archived',
     emptyArchivedBody:
       'Its link is off for now. You can bring it back from the archive on your invitations list.',

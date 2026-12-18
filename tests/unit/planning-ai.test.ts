@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FEATURES, NO_OVERRIDES, type Feature, type FeatureInput } from '@/features/flags/features';
 import { aiOperation } from '@/features/planning/server/ai-api';
-import { planningAi, resetPlanningAiState, tidyDraft, tidySteps } from '@/features/planning/server/ai';
+import {
+  ask,
+  planningAi,
+  resetPlanningAiState,
+  tidyDraft,
+  tidySteps,
+  wordsAiConfig,
+} from '@/features/planning/server/ai';
 import type { PlanningAi, PlanningDeps } from '@/features/planning/server/types';
 
 vi.mock('server-only', () => ({}));
@@ -155,6 +162,137 @@ describe('asking the model', () => {
         JSON.stringify({ summary: 'סיכום', steps: [{ title: 'לשאול מחיר', category: 'dj' }] }),
       )) as never)!.summarizeIdea({ text: 'DJ נחמד', locale: 'he' });
     expect(res).toEqual({ status: 'ok', summary: 'סיכום', steps: [{ title: 'לשאול מחיר', category: 'dj' }] });
+  });
+});
+
+describe('asking the model on OpenAI', () => {
+  beforeEach(() => resetPlanningAiState());
+  const OA = {
+    provider: 'openai' as const,
+    apiKey: 'sk-oa',
+    model: 'gpt-5-mini',
+    apiBase: 'https://oa.test',
+  };
+  const SCHEMA = {
+    type: 'object',
+    properties: { a: { type: 'string' } },
+    required: ['a'],
+    additionalProperties: false,
+  };
+  const completion = (content: string | null, more: Record<string, unknown> = {}, finish = 'stop') =>
+    new Response(
+      JSON.stringify({
+        choices: [{ message: { role: 'assistant', content, refusal: null, ...more }, finish_reason: finish }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  const oaError = (status: number, message: string) =>
+    new Response(JSON.stringify({ error: { message, type: 'invalid_request_error' } }), { status });
+  const sent = (f: ReturnType<typeof vi.fn>, i = 0) => {
+    const [url, init] = f.mock.calls[i] as unknown as [
+      string,
+      { headers: Record<string, string>; body: string },
+    ];
+    return { url, headers: init.headers, body: JSON.parse(init.body) };
+  };
+
+  it('one POST to Chat Completions: bearer key, the prompt and the data, a strict schema, low effort', async () => {
+    const f = vi.fn(async () => completion('{"a":"ב"}'));
+    expect(await ask(OA, 'RULES', 'DATA', SCHEMA, 1000, f as never)).toEqual({
+      status: 'ok',
+      json: { a: 'ב' },
+    });
+    const { url, headers, body } = sent(f);
+    expect(url).toBe('https://oa.test/v1/chat/completions');
+    expect(headers.authorization).toBe('Bearer sk-oa');
+    expect(body.model).toBe('gpt-5-mini');
+    expect(body.max_completion_tokens).toBe(2000);
+    expect(body.messages).toEqual([
+      { role: 'system', content: 'RULES' },
+      { role: 'user', content: 'DATA' },
+    ]);
+    expect(body.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'answer', strict: true, schema: SCHEMA },
+    });
+    expect(body.reasoning_effort).toBe('low');
+  });
+
+  it('a gpt-4 model: max_tokens as given, no effort', async () => {
+    const f = vi.fn(async () => completion('{"a":"x"}'));
+    await ask({ ...OA, model: 'gpt-4.1' }, 'R', 'D', SCHEMA, 1000, f as never);
+    expect(sent(f).body.max_tokens).toBe(1000);
+    expect(sent(f).body).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('a refusal, a cut answer and a failure', async () => {
+    expect(
+      await ask(OA, 'R', 'D', SCHEMA, 1000, (async () => completion(null, { refusal: 'no' })) as never),
+    ).toEqual({
+      status: 'refused',
+    });
+    expect(
+      await ask(OA, 'R', 'D', SCHEMA, 1000, (async () => completion('{"a":', {}, 'length')) as never),
+    ).toEqual({
+      status: 'error',
+      error: 'cut short',
+    });
+    expect(
+      (await ask(OA, 'R', 'D', SCHEMA, 1000, (async () => oaError(401, 'bad key')) as never)).status,
+    ).toBe('error');
+  });
+
+  it('a refused schema: JSON mode with the shape spelled out; refused effort and token parameter: without them', async () => {
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(
+        oaError(400, "Unsupported parameter: 'reasoning_effort' is not supported with this model."),
+      )
+      .mockResolvedValueOnce(oaError(400, "Invalid schema for response_format 'answer'"))
+      .mockResolvedValueOnce(completion('{"a":"x"}'));
+    expect((await ask(OA, 'R', 'D', SCHEMA, 1000, f as never)).status).toBe('ok');
+    const last = sent(f, 2).body;
+    expect(last).not.toHaveProperty('reasoning_effort');
+    expect(last.response_format).toEqual({ type: 'json_object' });
+    expect(last.messages[1].content).toContain(JSON.stringify(SCHEMA));
+  });
+
+  it('the token parameter a model asks for is used from then on', async () => {
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(
+        oaError(400, "Unsupported parameter: 'max_completion_tokens'. Use 'max_tokens' instead."),
+      )
+      .mockResolvedValue(completion('{"a":"x"}'));
+    expect((await ask({ ...OA, model: 'custom' }, 'R', 'D', SCHEMA, 1000, f as never)).status).toBe('ok');
+    expect(sent(f, 1).body).toHaveProperty('max_tokens');
+    await ask({ ...OA, model: 'custom' }, 'R', 'D', SCHEMA, 1000, f as never);
+    expect(sent(f, 2).body).toHaveProperty('max_tokens');
+  });
+});
+
+describe('the model of the tools that read the host’s words', () => {
+  const env = {
+    ANTHROPIC_API_KEY: '',
+    INVITES_AI_MODEL: '',
+    INVITES_AI_API_BASE: 'https://api.anthropic.com',
+    OPENAI_API_KEY: '',
+    INVITES_AI_MODEL_OPENAI: 'gpt-5-mini',
+    INVITES_AI_API_BASE_OPENAI: 'https://api.openai.com',
+  };
+  it('Anthropic when it is set up; else OpenAI; else none', () => {
+    expect(wordsAiConfig(env)).toBeNull();
+    expect(wordsAiConfig({ ...env, OPENAI_API_KEY: 'sk-o' })).toEqual({
+      provider: 'openai',
+      apiKey: 'sk-o',
+      model: 'gpt-5-mini',
+      apiBase: 'https://api.openai.com',
+    });
+    expect(
+      wordsAiConfig({ ...env, OPENAI_API_KEY: 'sk-o', ANTHROPIC_API_KEY: 'sk-a', INVITES_AI_MODEL: 'm' }),
+    ).toMatchObject({ provider: 'anthropic', apiKey: 'sk-a', model: 'm' });
+    // a key with no model is not set up
+    expect(wordsAiConfig({ ...env, ANTHROPIC_API_KEY: 'sk-a' })).toBeNull();
   });
 });
 

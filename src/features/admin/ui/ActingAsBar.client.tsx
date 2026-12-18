@@ -2,16 +2,19 @@
 
 import { LogOut, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 
 const WORDS = {
   he: {
     acting: 'תמיכה מרחוק: אתם בחשבון של',
     exit: 'חזרה לממשק הניהול',
+    failed: 'החזרה לממשק הניהול לא הצליחה. נסו שוב.',
   },
   en: {
     acting: 'Remote support: you are in the account of',
     exit: 'Back to the console',
+    failed: "Couldn't go back to the console. Try again.",
   },
 };
 
@@ -23,6 +26,7 @@ export function ActingAsBar({ who }: { who: string }) {
   const { locale } = useUi();
   const w = locale === 'he' ? WORDS.he : WORDS.en;
   const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
   const exit = async () => {
     setBusy(true);
     try {
@@ -31,10 +35,13 @@ export function ActingAsBar({ who }: { who: string }) {
         headers: { 'content-type': 'application/json' },
         body: '{}',
       });
+      if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json().catch(() => null)) as { redirect?: string } | null;
       window.location.assign(body?.redirect ?? '/app/admin/users');
     } catch {
+      // still in the customer's account: say so, and the button is there again
       setBusy(false);
+      toast({ title: w.failed, variant: 'danger' });
     }
   };
   return (

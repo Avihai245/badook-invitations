@@ -120,6 +120,7 @@ export function SmartSchedule({
       startTime: hub.startTime,
       rsvpDeadline: hub.rsvpDeadline,
       album: hub.album && hub.approved.includes('album'),
+      shabbat: tz === 'Asia/Jerusalem',
     };
   };
   /** A preset's stages: those that already ran stay, the rest suggested anew. */
@@ -347,11 +348,18 @@ export function SmartSchedule({
                 <Card
                   padding="md"
                   className={cn(
-                    'flex flex-col gap-2',
-                    previewKey === x.key && 'ring-2 ring-brand',
+                    'flex flex-col gap-2 transition-shadow lg:cursor-pointer lg:hover:shadow-md',
+                    shownPreview?.key === x.key && 'lg:ring-2 lg:ring-brand',
                     !x.enabled && 'opacity-70',
                   )}
                   data-stage={x.key}
+                  aria-current={shownPreview?.key === x.key ? 'true' : undefined}
+                  // a click anywhere on the message (not on its buttons or switch) shows it in the preview beside
+                  onClick={(ev) => {
+                    if ((ev.target as HTMLElement).closest('button, a, input, label, [role="switch"]'))
+                      return;
+                    setPreviewKey(x.key);
+                  }}
                 >
                   <div className="flex items-start gap-3">
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-[13px] font-bold text-brand-deep">
@@ -495,6 +503,8 @@ export function SmartSchedule({
                       kind={x.message}
                       values={hub.values}
                       languages={languages}
+                      buttons={hub.rsvpButtons}
+                      picture={hub.picture}
                       time={x.time}
                       day={date(stageInstant(x, tz), { day: 'numeric', month: 'long', timeZone: tz })}
                     />
@@ -529,6 +539,8 @@ export function SmartSchedule({
               kind={shownPreview.message}
               values={hub.values}
               languages={languages}
+              buttons={hub.rsvpButtons}
+              picture={hub.picture}
               time={shownPreview.time}
               day={date(stageInstant(shownPreview, tz), { day: 'numeric', month: 'long', timeZone: tz })}
             />
@@ -867,6 +879,8 @@ function StageEditor({
           kind={d.message}
           values={hub.values}
           languages={languages}
+          buttons={hub.rsvpButtons}
+          picture={hub.picture}
           time={d.time}
           day={date(stageInstant(d, hub.timeZone), { day: 'numeric', month: 'long', timeZone: hub.timeZone })}
           frame={false}

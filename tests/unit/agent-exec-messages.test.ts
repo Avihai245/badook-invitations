@@ -14,6 +14,7 @@ const hub = vi.hoisted(() => ({
   saveSchedule: vi.fn(),
   sendMessages: vi.fn(),
   continueMessages: vi.fn(),
+  cancelScheduledSend: vi.fn(),
 }));
 const guests = vi.hoisted(() => ({ loadGuestsPage: vi.fn() }));
 const sched = vi.hoisted(() => ({ getSchedule: vi.fn(), setSchedule: vi.fn(), cancelSchedule: vi.fn() }));
@@ -180,7 +181,13 @@ const hubData = (over: Partial<HubData> = {}): HubData => ({
       stageId: null,
     },
   ],
-  approved: ['invitation', 'reminder', 'event_reminder', 'thanks', 'album'],
+  replies: [],
+  maybe: [],
+  rsvpButtons: [],
+  scheduledSends: [],
+  picture: null,
+  slug: 'noa-itay',
+  approved: ['invitation', 'reminder', 'event_reminder', 'event_update', 'thanks', 'album'],
   album: true,
   albumFeature: true,
   checkins: false,
@@ -229,6 +236,7 @@ const WRITES = [
   hub.saveSchedule,
   hub.sendMessages,
   hub.continueMessages,
+  hub.cancelScheduledSend,
   sched.setSchedule,
   sched.cancelSchedule,
   runners.gallery_link.send,
@@ -255,6 +263,8 @@ describe('the catalogue', () => {
       preview_message_text: 'R0',
       send_invitations: 'R3',
       send_message: 'R3',
+      schedule_message: 'R3',
+      cancel_scheduled_message: 'R1',
       continue_sending: 'R1',
       save_message_schedule: 'R2',
       activate_message_schedule: 'R3',
@@ -311,6 +321,9 @@ describe('the catalogue', () => {
       ['schedule_gallery_link', { invitationId: INV, date: '1.2.2027', time: '11:00' }],
       ['schedule_album_thanks', { invitationId: INV, date: '2027-02-01', time: '25:00' }],
       ['cancel_scheduled_send', { invitationId: INV, kind: 'invitation' }],
+      ['schedule_message', { invitationId: INV, kind: 'reminder', date: '2027-02-01' }],
+      ['schedule_message', { invitationId: INV, kind: 'gallery_link', date: '2027-02-01', time: '11:00' }],
+      ['cancel_scheduled_message', { invitationId: INV, sendId: 'x' }],
       ['preview_message_text', { invitationId: INV, kind: 'reminder', locale: 'de' }],
     ];
     for (const [name, raw] of bad)
@@ -538,6 +551,105 @@ describe('send_message', () => {
       ok: false,
       error: 'template',
     });
+  });
+});
+
+describe('schedule_message', () => {
+  const SEND = '99999999-9999-4999-8999-999999999999';
+  it('previews the time, the recipients and the text — and schedules nothing', async () => {
+    const card = (await preview('schedule_message', {
+      invitationId: INV,
+      kind: 'reminder',
+      date: '2027-02-01',
+      time: '11:00',
+    })) as Card;
+    expect(card.title).toContain('תזכורת לאישור הגעה');
+    expect(card.items).toEqual(['יוסי לוי']);
+    expect(card.lines?.[0]).toMatchObject({ label: 'מתי', value: expect.stringContaining('11:00') });
+    expectNoWrites();
+  });
+
+  it("sends the moment on the event's clock through sendMessages, with an undo", async () => {
+    hub.sendMessages.mockResolvedValue(ok({ scheduled: true, id: SEND, guests: 1, scheduledSends: [] }));
+    const out = await run('schedule_message', {
+      invitationId: INV,
+      kind: 'reminder',
+      date: '2027-02-01',
+      time: '11:00',
+    });
+    // 11:00 in Jerusalem in winter is 09:00 UTC
+    expect(hub.sendMessages).toHaveBeenCalledWith(USER, INV, {
+      kind: 'reminder',
+      guestIds: [G2],
+      consent: true,
+      at: '2027-02-01T09:00:00.000Z',
+    });
+    expect(out).toMatchObject({
+      ok: true,
+      data: { scheduled: true, sendId: SEND, guests: 1 },
+      undo: { tool: 'cancel_scheduled_message', input: { invitationId: INV, sendId: SEND } },
+      changed: ['messages'],
+    });
+  });
+
+  it('the invitation goes to who has not got it, and only invitation audiences', async () => {
+    hub.sendMessages.mockResolvedValue(ok({ scheduled: true, id: SEND, guests: 1 }));
+    await run('schedule_message', {
+      invitationId: INV,
+      kind: 'invitation',
+      date: '2027-02-01',
+      time: '11:00',
+    });
+    const body = hub.sendMessages.mock.calls[0]?.[2] as { kind: string; guestIds: string[] };
+    expect(body.kind).toBe('invitation');
+    expect(body.guestIds.length).toBeGreaterThan(0);
+    expect(
+      await preview('schedule_message', {
+        invitationId: INV,
+        kind: 'invitation',
+        audience: 'attending',
+        date: '2027-02-01',
+        time: '11:00',
+      }),
+    ).toMatchObject({ error: 'audience' });
+  });
+
+  it('refuses a past moment, an unpublished invitation and a template not approved', async () => {
+    expect(
+      await preview('schedule_message', {
+        invitationId: INV,
+        kind: 'thanks',
+        date: '2020-01-01',
+        time: '11:00',
+      }),
+    ).toMatchObject({ error: 'past' });
+    guests.loadGuestsPage.mockResolvedValue(page({ published: false }));
+    expect(
+      await preview('schedule_message', {
+        invitationId: INV,
+        kind: 'thanks',
+        date: '2027-02-01',
+        time: '11:00',
+      }),
+    ).toMatchObject({ error: 'not_published' });
+    guests.loadGuestsPage.mockResolvedValue(page());
+    hub.loadHub.mockResolvedValue(hubData({ approved: ['invitation'] }));
+    expect(
+      await preview('schedule_message', {
+        invitationId: INV,
+        kind: 'thanks',
+        date: '2027-02-01',
+        time: '11:00',
+      }),
+    ).toMatchObject({ error: 'template' });
+    expectNoWrites();
+  });
+
+  it('cancel_scheduled_message takes it back by its id', async () => {
+    hub.cancelScheduledSend.mockResolvedValue(ok({ scheduledSends: [] }));
+    const out = await run('cancel_scheduled_message', { invitationId: INV, sendId: SEND });
+    expect(hub.cancelScheduledSend).toHaveBeenCalledWith(USER, INV, { sendId: SEND });
+    expect(out).toMatchObject({ ok: true, changed: ['messages'] });
   });
 });
 

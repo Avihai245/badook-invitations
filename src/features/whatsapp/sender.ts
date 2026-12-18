@@ -2,12 +2,15 @@ import 'server-only';
 import { migrateDocument } from '@/features/invitations/contracts/migrate';
 import type { InvitationDocument, Locale } from '@/features/invitations/contracts/types';
 import { EVENT_PHRASE } from '@/features/invitations/lib/event-phrases';
-import { formatDate } from '@/features/invitations/lib/dates';
+import { formatDate, formatTime } from '@/features/invitations/lib/dates';
+import { firstVenue } from '@/features/invitations/renderer/calendar-event';
 import { hostsLine } from '@/features/invitations/lib/text';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { missingTemplate, sendTemplate, type SendResult, type TemplateMessage } from './cloud-api';
 import { templateChain, templateLanguages, valuesLocale, type TemplateLanguage } from './languages';
+import { replyPayloads } from './rsvp-buttons';
+import { eventRange } from '@/features/invitations/lib/dates';
 
 /**
  * Sends the queued WhatsApp invitations (supabase/migrations/*_guests_accounts_messaging.sql and
@@ -32,6 +35,8 @@ interface Claimed {
   toPhone: string;
   /** this try's number (1 = the first) */
   attempts?: number;
+  /** Meta held it back once (its per-person cap) and this is the try a day later */
+  retried?: boolean;
   guestName: string | null;
   guestToken: string | null;
   /** the language the host set for the guest (null: the invitation's default) */
@@ -54,13 +59,27 @@ export function templateValues(
   return {
     hosts: hostsLine(doc.hosts, valuesLocale(locale, doc)),
     event: EVENT_PHRASE[locale][doc.eventType],
-    date: formatDate(doc.event.date, locale, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }),
+    date: whenLine(doc, locale, true),
   };
+}
+
+/**
+ * When and where in one line — "יום שני, 2 במרץ 2026 · 19:30 · חוות אלנבי" (the year on the
+ * invitation; the reminder before the event leaves it out). Time and place only when the invitation
+ * has them.
+ */
+export function whenLine(doc: InvitationDocument, locale: Locale, year: boolean): string {
+  const values = valuesLocale(locale, doc);
+  const venue = firstVenue({ doc } as Parameters<typeof firstVenue>[0]);
+  const date = formatDate(venue?.date ?? doc.event.date, locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(year ? { year: 'numeric' as const } : {}),
+  });
+  const time = formatTime(venue?.startTime ?? doc.event.startTime, locale, doc.event.timeFormat);
+  const place = venue ? (venue.name[values] ?? venue.name[doc.defaultLocale] ?? '').trim() : '';
+  return [date, time, place].filter(Boolean).join(' · ');
 }
 
 /**
@@ -85,8 +104,51 @@ export function templateMessage(
     guestName: m.guestName ?? '',
     ...templateValues(doc, lang.locale),
     linkSuffix: query ? `${m.slug}?${query}` : m.slug,
+    ...rsvpButtons('invitation', m.slug, m.guestToken),
     ref: m.id,
   };
+}
+
+/**
+ * With the templates that have them (INVITES_WHATSAPP_RSVP_BUTTONS): the guest's three answer buttons,
+ * and the invitation's picture at the top — the same picture a shared link shows.
+ */
+export function rsvpButtons(
+  kind: 'invitation' | 'reminder',
+  slug: string,
+  token: string | null,
+  picture = true,
+): { quickReplies?: string[]; headerImage?: string } {
+  const env = serverEnv();
+  if (!token || !buttonKinds().includes(kind)) return {};
+  return {
+    quickReplies: replyPayloads(token),
+    ...(picture ? { headerImage: `${env.INVITES_PUBLIC_BASE_URL}/i/${slug}/opengraph-image` } : {}),
+  };
+}
+
+/**
+ * The messages that go with the answer buttons: INVITES_WHATSAPP_RSVP_BUTTONS on, and that message's
+ * template the one that has them (its name ends in _v2, docs/whatsapp-setup.md §19) — each switches
+ * once its own template is approved and named in its setting, not waiting for the other.
+ */
+export function buttonKinds(): ('invitation' | 'reminder')[] {
+  const env = serverEnv();
+  if (!env.INVITES_WHATSAPP_RSVP_BUTTONS) return [];
+  return [
+    ...(env.INVITES_WHATSAPP_TEMPLATE.endsWith('_v2') ? (['invitation'] as const) : []),
+    ...(env.INVITES_WHATSAPP_REMINDER_TEMPLATE.endsWith('_v2') ? (['reminder'] as const) : []),
+  ];
+}
+
+/** A try a day after Meta held the message back is pointless once the event has started. */
+export function tooLate(retried: boolean | undefined, doc: InvitationDocument, now = Date.now()): boolean {
+  if (!retried) return false;
+  try {
+    return eventRange(doc).start.getTime() <= now;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -131,21 +193,27 @@ export async function processQueue(
   for (let i = 0; i < claimed.length; i += CONCURRENCY) {
     await Promise.all(
       claimed.slice(i, i + CONCURRENCY).map(async (m) => {
-        const doc = migrateDocument(m.document);
-        const outcome = await sendInLanguage(m, doc, send);
-        if (outcome.ok) {
-          await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: outcome.id, p_error: null });
-          result.sent++;
-        } else if (outcome.retryable) {
-          const again = await rpc<boolean>('whatsapp_requeue', {
-            p_message_id: m.id,
-            p_error: outcome.error,
-            p_wait_seconds: retryWait(m.attempts ?? 1),
-          });
-          if (again) result.retried++;
-          else result.failed++;
-        } else {
-          await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: null, p_error: outcome.error });
+        // one message that can't be handled leaves the rest of the batch be
+        try {
+          const doc = migrateDocument(m.document);
+          const outcome = await sendInLanguage(m, doc, send);
+          if (outcome.ok) {
+            await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: outcome.id, p_error: null });
+            result.sent++;
+          } else if (outcome.retryable) {
+            const again = await rpc<boolean>('whatsapp_requeue', {
+              p_message_id: m.id,
+              p_error: outcome.error,
+              p_wait_seconds: retryWait(m.attempts ?? 1),
+            });
+            if (again) result.retried++;
+            else result.failed++;
+          } else {
+            await rpc('whatsapp_result', { p_message_id: m.id, p_wa_id: null, p_error: outcome.error });
+            result.failed++;
+          }
+        } catch (err) {
+          console.error('[whatsapp] message failed to process', m.id, err);
           result.failed++;
         }
       }),

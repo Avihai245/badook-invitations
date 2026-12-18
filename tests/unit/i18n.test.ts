@@ -227,8 +227,11 @@ describe('messages in each language', () => {
       const { body, button, footer } = TEMPLATE_TEXT[l];
       for (const n of [1, 2, 3, 4]) expect(body, `${l} {{${n}}}`).toContain(`{{${n}}}`);
       expect(body, l).not.toMatch(/\}\}\s*\{\{/);
-      expect(button.length, l).toBeLessThanOrEqual(25);
+      expect(button?.length ?? 0, l).toBeLessThanOrEqual(25);
       expect(footer.length, l).toBeLessThanOrEqual(60);
+      // Meta's quick replies: three, 25 characters at most each
+      expect(TEMPLATE_TEXT[l].replies, l).toHaveLength(3);
+      for (const r of TEMPLATE_TEXT[l].replies ?? []) expect(r.length, l).toBeLessThanOrEqual(25);
       expect(fillTemplate(body, ['a', 'b', 'c', 'd'])).not.toMatch(/\{\{/);
     }
   });

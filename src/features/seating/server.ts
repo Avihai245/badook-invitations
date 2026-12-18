@@ -8,7 +8,9 @@ import { invitationsEnabled } from '@/lib/feature';
 import { serviceDb } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/supabase/session';
 import type { ApiResult, SaveAnswer, SeatingDeps } from './api';
+import { wordsAiConfig } from '@/features/planning/server/ai';
 import { seatingAi } from './server-ai';
+import { readCappedText } from '@/lib/read-body';
 
 /** The floor plans' bucket (supabase/migrations/*_seating.sql). */
 export const PLAN_BUCKET = 'venue-plans';
@@ -38,14 +40,11 @@ export const seatingDeps: SeatingDeps = {
     return { path: data.path, url: data.signedUrl, token: data.token };
   },
   newId: randomUUID,
-  // the same model, key and daily cap as the plan's AI tools
+  // the same key and daily cap as the plan's AI tools
   get ai() {
     const env = serverEnv();
-    return seatingAi(
-      env.ANTHROPIC_API_KEY && env.INVITES_AI_MODEL
-        ? { apiKey: env.ANTHROPIC_API_KEY, model: env.INVITES_AI_MODEL, apiBase: env.INVITES_AI_API_BASE }
-        : null,
-    );
+    // Anthropic's when it is set up, else OpenAI's (the smart agent's seating comes here too)
+    return seatingAi(wordsAiConfig(env));
   },
   async rateHit(key, limit, windowSeconds) {
     const { data, error } = await serviceDb().rpc('gallery_rate_hit', {
@@ -60,6 +59,10 @@ export const seatingDeps: SeatingDeps = {
   get aiLimits() {
     const env = serverEnv();
     return { perAccount: env.INVITES_PLANNING_AI_DAILY_LIMIT, site: env.INVITES_AI_DAILY_LIMIT };
+  },
+  // "change it in words" counts on its own, like the invitation editor's
+  get arrangeLimit() {
+    return serverEnv().INVITES_EDIT_AI_DAILY_LIMIT;
   },
 };
 
@@ -88,8 +91,8 @@ export async function seatingRoute(
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     if (!(request.headers.get('content-type') ?? '').startsWith('application/json'))
       return json(415, { ok: false, code: 'unsupported_media_type' });
-    const text = await request.text();
-    if (text.length > MAX_SEATING_JSON) return json(413, { ok: false, code: 'too_large' });
+    const text = await readCappedText(request, MAX_SEATING_JSON);
+    if (text === null) return json(413, { ok: false, code: 'too_large' });
     try {
       body = text ? JSON.parse(text) : {};
     } catch {

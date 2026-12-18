@@ -49,7 +49,8 @@ export const STAGE_MESSAGES: Record<StageKind, readonly MessageKind[]> = {
 export const STAGE_AUDIENCES: Record<StageKind, readonly Audience[]> = {
   invitation: ['not_received'],
   followup: ['unanswered'],
-  event_reminder: ['attending', 'all'],
+  // a reminder of what the guest confirmed (Meta's Utility): only to who said they're coming
+  event_reminder: ['attending'],
   thanks: ['attending', 'all', 'arrived'],
   custom: AUDIENCES,
 };
@@ -58,6 +59,8 @@ export const MESSAGE_AUDIENCE: Record<MessageKind, Audience> = {
   invitation: 'not_received',
   reminder: 'unanswered',
   event_reminder: 'attending',
+  // sent from the screen only (never a stage): a change isn't scheduled ahead
+  event_update: 'all',
   thanks: 'attending',
   album: 'attending',
 };
@@ -116,10 +119,18 @@ export interface ScheduleContext {
   inviteDate?: ISODate | null;
   /** the album can go with the thank-you (the plan has it and it's on) */
   album: boolean;
+  /** keep the suggested times off Shabbat (an event in Israel) */
+  shabbat?: boolean;
 }
 
 export const DEFAULT_TIME: HHmm = '11:00';
 const FOLLOWUP_GAPS = [3, 7] as const;
+/**
+ * The fewest days between two marketing messages to the same guest (the invitation, the RSVP
+ * follow-ups, the last call): Meta holds back marketing messages from a person who gets many
+ * (131049), and guests tire of them.
+ */
+export const MIN_MARKETING_GAP_DAYS = 3;
 /** The last follow-up's distance from the event (and from the RSVP deadline, one day). */
 const LAST_FOLLOWUP_BEFORE_EVENT = 5;
 
@@ -141,8 +152,8 @@ function soonTime(now: HHmm): HHmm | null {
 
 /**
  * Spreads `n` follow-ups over the days after the invitation up to `last`: the usual gaps when they fit
- * in order, else evenly over the days there are — and when there are fewer days than follow-ups, one a
- * day and the rest off.
+ * in order, else evenly — and never closer than MIN_MARKETING_GAP_DAYS to the invitation or to each
+ * other: what doesn't fit is off (the last ones), at the last day.
  */
 export function followupDates(
   invite: ISODate,
@@ -151,19 +162,30 @@ export function followupDates(
   idealLast: ISODate,
 ): { dates: ISODate[]; enabled: number; compressed: boolean } {
   if (n === 0) return { dates: [], enabled: 0, compressed: false };
+  const gap = MIN_MARKETING_GAP_DAYS;
   // three days after the invitation, a week after it, and (a third) a few days before the event
   const ideal = [...FOLLOWUP_GAPS.map((g) => addDaysISO(invite, g)), idealLast].slice(0, n);
-  const ordered = ideal.every((d, i) => d > (i ? ideal[i - 1]! : invite) && d <= last);
+  const ordered = ideal.every((d, i) => daysBetween(i ? ideal[i - 1]! : invite, d) >= gap && d <= last);
   if (ordered) return { dates: ideal, enabled: n, compressed: false };
-  const window = daysBetween(invite, last);
-  if (window >= n) {
-    const dates = Array.from({ length: n }, (_, i) => addDaysISO(invite, Math.round(((i + 1) * window) / n)));
-    return { dates, enabled: n, compressed: true };
-  }
-  const fit = Math.max(0, window);
-  const dates = Array.from({ length: n }, (_, i) => addDaysISO(invite, Math.min(i + 1, Math.max(fit, 1))));
+  const window = Math.max(0, daysBetween(invite, last));
+  const fit = Math.min(n, Math.floor(window / gap));
+  // floor keeps every step at least window / fit ≥ gap days; the last one lands on `last`
+  const dates = Array.from({ length: n }, (_, i) =>
+    i < fit ? addDaysISO(invite, Math.floor(((i + 1) * window) / fit)) : last,
+  );
   return { dates, enabled: fit, compressed: true };
 }
+
+/** 0 = Sunday … 6 = Saturday. */
+export const weekdayOf = (d: ISODate) =>
+  new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay();
+/** Friday from 16:00 to Saturday 20:00: many guests in Israel keep Shabbat. */
+export const onShabbat = (date: ISODate, time: HHmm) => {
+  const w = weekdayOf(date);
+  return (w === 5 && time >= '16:00') || (w === 6 && time < '20:00');
+};
+/** A Saturday's date and time moved off Shabbat (Saturday evening, after it ends). */
+const AFTER_SHABBAT: HHmm = '20:30';
 
 /** A sequence's stages with dates suggested from the event, and why they moved (notes). */
 export function defaultStages(
@@ -177,6 +199,9 @@ export function defaultStages(
   const tomorrow = addDaysISO(ctx.today, 1);
   // the invitation: the host's day, else tomorrow — today when tomorrow is the event's day
   let invite = ctx.inviteDate && ctx.inviteDate >= ctx.today ? ctx.inviteDate : tomorrow;
+  // tomorrow is Saturday: Sunday, when the event is later than that
+  if (ctx.shabbat && !ctx.inviteDate && weekdayOf(invite) === 6 && addDaysISO(invite, 1) < ctx.eventDate)
+    invite = addDaysISO(invite, 1);
   if (invite >= ctx.eventDate) invite = ctx.today;
   const inviteTime = invite === ctx.today ? (soonTime(ctx.now) ?? DEFAULT_TIME) : DEFAULT_TIME;
   // follow-ups end the day before the event, or the day before the RSVP deadline
@@ -187,12 +212,35 @@ export function defaultStages(
   const idealLast = minDate(addDaysISO(ctx.eventDate, -LAST_FOLLOWUP_BEFORE_EVENT), last);
   const followupKeys = keys.filter((k) => k.startsWith('followup'));
   const f = followupDates(invite, last, followupKeys.length, idealLast);
+  // a follow-up on a Saturday: the Sunday after, or the Friday before, when the gaps allow it
+  if (ctx.shabbat)
+    for (let i = 0; i < f.enabled; i++) {
+      const d = f.dates[i]!;
+      if (weekdayOf(d) !== 6) continue;
+      const prev = i ? f.dates[i - 1]! : invite;
+      const next = i + 1 < f.enabled ? f.dates[i + 1]! : null;
+      const fits = (c: ISODate) =>
+        c <= last &&
+        daysBetween(prev, c) >= MIN_MARKETING_GAP_DAYS &&
+        (!next || daysBetween(c, next) >= MIN_MARKETING_GAP_DAYS);
+      const sunday = addDaysISO(d, 1);
+      const friday = addDaysISO(d, -1);
+      if (fits(sunday)) f.dates[i] = sunday;
+      else if (fits(friday)) f.dates[i] = friday;
+    }
+  const lastFollowup = f.enabled ? f.dates[f.enabled - 1]! : invite;
   if (f.enabled < followupKeys.length)
     notes.push({ code: 'tooClose', disabled: followupKeys.length - f.enabled });
   else if (f.compressed) notes.push({ code: 'compressed' });
   // the reminder: the event's morning — or the evening before, for an event that starts before noon
   const morningEvent = ctx.startTime < '12:00';
   if (morningEvent && keys.includes('event_reminder')) notes.push({ code: 'eveReminder' });
+
+  /** A suggested moment moved off Shabbat (when asked): Saturday to its evening, Friday's afternoon earlier. */
+  const offShabbat = (date: ISODate, time: HHmm): { date: ISODate; time: HHmm } => {
+    if (!ctx.shabbat || !onShabbat(date, time)) return { date, time };
+    return weekdayOf(date) === 6 ? { date, time: AFTER_SHABBAT } : { date, time: '12:00' };
+  };
 
   const stages = keys.map((key): StageDraft => {
     const kind = kindOfKey(key);
@@ -211,41 +259,49 @@ export function defaultStages(
           enabled: i < f.enabled,
         };
       }
-      case 'event_reminder':
-        return {
-          ...base,
-          message: 'event_reminder',
-          audience: 'attending',
-          date: morningEvent ? dayBefore : ctx.eventDate,
-          time: morningEvent ? '19:00' : '10:00',
-        };
-      case 'thanks':
+      case 'event_reminder': {
+        let at = offShabbat(morningEvent ? dayBefore : ctx.eventDate, morningEvent ? '19:00' : '10:00');
+        // an event on Saturday: its reminder before Shabbat begins, on Friday
+        if (ctx.shabbat && !morningEvent && weekdayOf(ctx.eventDate) === 6)
+          at = { date: dayBefore, time: '12:00' };
+        return { ...base, message: 'event_reminder', audience: 'attending', ...at };
+      }
+      case 'thanks': {
+        // the day after; a Saturday thank-you waits for Sunday
+        const day = addDaysISO(ctx.eventDate, 1);
+        const date = ctx.shabbat && weekdayOf(day) === 6 ? addDaysISO(day, 1) : day;
         return {
           ...base,
           message: ctx.album ? 'album' : 'thanks',
           audience: 'attending',
-          date: addDaysISO(ctx.eventDate, 1),
+          date,
           time: '12:00',
         };
+      }
       case 'custom':
         // two extra touches before the event: an early reminder to who's coming, a last call to who hasn't answered
-        return key === 'custom1'
-          ? {
-              ...base,
-              message: 'event_reminder',
-              audience: 'attending',
-              date: maxDate(addDaysISO(ctx.eventDate, -3), addDaysISO(invite, 1)),
-              time: '19:00',
-              enabled: daysBetween(invite, ctx.eventDate) > 3,
-            }
-          : {
-              ...base,
-              message: 'reminder',
-              audience: 'unanswered',
-              date: maxDate(addDaysISO(ctx.eventDate, -2), addDaysISO(invite, 1)),
-              time: '10:00',
-              enabled: daysBetween(invite, ctx.eventDate) > 2,
-            };
+        if (key === 'custom1')
+          return {
+            ...base,
+            message: 'event_reminder',
+            audience: 'attending',
+            ...offShabbat(maxDate(addDaysISO(ctx.eventDate, -3), addDaysISO(invite, 1)), '19:00'),
+            enabled: daysBetween(invite, ctx.eventDate) > 3,
+          };
+        {
+          // the last call: a marketing message too — MIN_MARKETING_GAP_DAYS after the last follow-up
+          const date = maxDate(
+            addDaysISO(ctx.eventDate, -2),
+            addDaysISO(lastFollowup, MIN_MARKETING_GAP_DAYS),
+          );
+          return {
+            ...base,
+            message: 'reminder',
+            audience: 'unanswered',
+            ...offShabbat(date, '10:00'),
+            enabled: date < ctx.eventDate && date <= last,
+          };
+        }
     }
   });
   // an event already behind: only what comes after it is left
@@ -298,6 +354,7 @@ export type IssueCode =
   | 'notConfigured'
   | 'night'
   | 'shabbat'
+  | 'spacing'
   | 'noCheckins';
 
 export interface Issue {
@@ -347,6 +404,8 @@ export function validateSchedule(
     const add = (level: Issue['level'], code: IssueCode) => issues.push({ level, code, key: s.key });
     if (!STAGE_MESSAGES[s.kind].includes(s.message)) add('error', 'message');
     if (!STAGE_AUDIENCES[s.kind].includes(s.audience)) add('error', 'audience');
+    // the reminder before the event tells the guest they confirmed: never to anyone else
+    else if (s.message === 'event_reminder' && s.audience !== 'attending') add('error', 'audience');
     if (!Number.isFinite(at) || at < ctx.now + 60_000) add('error', 'past');
     if (s.message === 'album' && !ctx.album)
       add(
@@ -362,12 +421,22 @@ export function validateSchedule(
     if (s.audience === 'arrived' && !ctx.checkins) add('warning', 'noCheckins');
     if (Number.isFinite(at)) {
       const { time, weekday } = zonedParts(at, ctx.timeZone);
-      if (time < '08:00' || time >= '22:00') add('warning', 'night');
+      if (time < '09:00' || time >= '21:00') add('warning', 'night');
       // Friday afternoon to Saturday night: many guests keep Shabbat
       else if ((weekday === 5 && time >= '16:00') || (weekday === 6 && time < '20:00'))
         add('warning', 'shabbat');
     }
   }
+  // two marketing messages to the same guests less than MIN_MARKETING_GAP_DAYS apart (the invitation
+  // and those who haven't answered: one guest may get both)
+  const marketing = live
+    .filter((s) => s.message === 'invitation' || s.message === 'reminder')
+    .map((s) => ({ key: s.key, at: stageInstant(s, ctx.timeZone) }))
+    .filter((s) => Number.isFinite(s.at))
+    .sort((a, b) => a.at - b.at);
+  for (let i = 1; i < marketing.length; i++)
+    if (marketing[i]!.at - marketing[i - 1]!.at < (MIN_MARKETING_GAP_DAYS - 0.5) * 86_400_000)
+      issues.push({ level: 'warning', code: 'spacing', key: marketing[i]!.key });
   return issues;
 }
 

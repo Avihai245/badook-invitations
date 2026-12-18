@@ -10,12 +10,12 @@
 2. **APIs & Services → OAuth consent screen** (או Google Auth Platform → Branding):
    - שם האפליקציה: Badook, מייל תמיכה ולוגו.
    - Authorized domains: `badooks.com`.
-   - קישורים: מדיניות פרטיות `https://invitations.badooks.com/privacy`, תנאי שימוש `https://invitations.badooks.com/terms`.
+   - קישורים: מדיניות פרטיות `https://rsvp.badooks.com/privacy`, תנאי שימוש `https://rsvp.badooks.com/terms`.
    - Scopes: רק `openid`, `email` ו־`profile`, שלא דורשים אימות מיוחד של Google.
    - Audience: **External**, ואחר כך **Publish app** (במצב Testing רק משתמשי בדיקה יכולים להיכנס).
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**.
-   - Authorized JavaScript origins: `https://invitations.badooks.com`
+   - Authorized JavaScript origins: `https://rsvp.badooks.com`
    - Authorized redirect URIs: `https://ulbdxqwziikrginjqqbv.supabase.co/auth/v1/callback` (הכתובת של Supabase, לא של האתר).
 4. שומרים. מקבלים **Client ID** ו־**Client Secret**.
 
@@ -23,8 +23,8 @@
 
 1. **Authentication → Sign In / Providers → Google**: מפעילים, ומדביקים את ה־Client ID וה־Client Secret. (ה־Secret נשאר רק שם. לא צריך אותו באתר או ב־Amplify.)
 2. **Authentication → URL Configuration**:
-   - Site URL: `https://invitations.badooks.com`
-   - Redirect URLs: מוסיפים `https://invitations.badooks.com/**` (עם הכוכביות: הכתובת שחוזרים אליה היא `/auth/callback` עם פרמטרים, כמו `?next=`). כתובת בדומיין של ה־Site URL תמיד מתקבלת; כל כתובת אחרת (למשל הכתובת של Amplify, `*.amplifyapp.com`) חייבת להתאים לאחת הכתובות ברשימה, כולל הפרמטרים.
+   - Site URL: `https://rsvp.badooks.com`
+   - Redirect URLs: מוסיפים `https://rsvp.badooks.com/**` (עם הכוכביות: הכתובת שחוזרים אליה היא `/auth/callback` עם פרמטרים, כמו `?next=`). כתובת בדומיין של ה־Site URL תמיד מתקבלת; כל כתובת אחרת (למשל הכתובת של Amplify, `*.amplifyapp.com`) חייבת להתאים לאחת הכתובות ברשימה, כולל הפרמטרים.
 
    המערכת שולחת ל־Supabase את הכתובת שהמשתמש גולש בה (גם כש־`INVITES_PUBLIC_BASE_URL` עוד מצביע על הכתובת של Amplify). כתובת שלא מתקבלת גורמת ל־Supabase לחזור ל־Site URL, כלומר לדף הבית עם `?code=…` (או `?error=…`). האתר מזהה את זה ומעביר ל־`/auth/callback`, כך שהכניסה מסתיימת גם אז, אבל הדף שהמשתמש ביקש (`next`) הולך לאיבוד. לכן כדאי שההגדרות יהיו נכונות.
 

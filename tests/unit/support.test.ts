@@ -152,7 +152,7 @@ describe('the support assistant', () => {
     expect(escaped).toBe('נכנסים לרשימת המוזמנים (/app/invitations/:id/guests/) ולוחצים');
     expect(linkifyLabeledPaths(escaped, null)).toContain('לרשימת המוזמנים](/app/invitations/:id/guests/)');
     expect(normalizeAnswer('ב-`/app/billing`')).toBe('ב-/app/billing');
-    expect(supportPageName('/app/invitations/:id/guests', 'he')).toBe('מוזמנים');
+    expect(supportPageName('/app/invitations/:id/guests', 'he')).toBe('מוזמנים ושליחה');
     expect(supportPageName('/app/guide/budget-gauge', 'he')).toBe('המדריך');
     expect(supportPageName('/app/guide/no-such-article', 'he')).toBeNull();
     expect(supportPageName('/app/billing', 'en')).toBe('Plans');
@@ -641,6 +641,8 @@ describe('the support assistant knows every feature', () => {
     // each area → a phrase the manual uses for it; internal areas (no host-facing use) are listed as null
     const AREAS: Record<string, string | null> = {
       admin: null, // the staff console
+      agent: 'הסוכן החכם',
+      'agent-exec': null, // the chat that acts for the host: off by default (INVITES_AGENT_EXEC); it replaces this assistant where it's on
       analytics: null, // the host's path through the app, measured first party (no host-facing use)
       flags: null, // covered feature by feature above
       jobs: null, // background work
@@ -648,6 +650,7 @@ describe('the support assistant knows every feature', () => {
       support: 'פנייה לצוות',
       partner: null, // partners' console
       legal: 'פרטיות',
+      'legal-requests': 'דיווח על תוכן',
       'ai-photos': 'צילומי AI עם בעלי השמחה',
       scheduler: 'תזמון שליחה לתאריך ושעה',
       album: 'האלבום שאחרי האירוע',

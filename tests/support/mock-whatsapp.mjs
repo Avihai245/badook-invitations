@@ -30,6 +30,11 @@
 // and one with "garbage" / "זבל" answers something that isn't JSON. Each request is remembered
 // (GET /__ai/planning).
 //
+// The smart agent (POST /v1/messages, not streamed, a `system` LIST whose first text opens with the
+// agent's prompts — features/agent/model/prompt.ts): a small reader of the phrases the tests write
+// (answerAgent), answering the whole JSON of the profile's schema. Each request is remembered
+// (GET /__ai/agent). "נפילה" / "crash" fails (overloaded); "לאט" / "slow" answers after a few seconds.
+//
 // Seating rules in words (POST /v1/messages, the seating prompt — features/seating/words.ts): each
 // comma-separated wish is matched to the units whose name (or group) it mentions — "near the stage" /
 // "ליד הבמה" a zone wish, "not" / "לא" apart, else together; a wish that names nobody comes back as
@@ -51,6 +56,8 @@ const translateRequests = [];
 const artAiRequests = [];
 const planningAiRequests = [];
 const seatingAiRequests = [];
+const arrangeAiRequests = [];
+const assistAiRequests = [];
 let n = 0;
 
 const ANSWERS = [
@@ -99,6 +106,77 @@ const ANSWERS = [
   },
 ];
 
+/**
+ * OpenAI's Chat Completions (POST /v1/chat/completions): the smart agent on OpenAI's key — the same
+ * reader as above, answered in OpenAI's shape. Anything else here is not expected: a 404.
+ */
+async function answerChatCompletions(req, res) {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  let body = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    // not JSON
+  }
+  const opening = textOf(body?.messages?.find((m) => m.role === 'system')?.content);
+  if (opening.startsWith('You run an event for its host')) return answerAgent(res, body, 'event', 'openai');
+  if (opening.startsWith('You start a new event for its host'))
+    return answerAgent(res, body, 'start', 'openai');
+  // the tools that read the host's words (the editor's and the seating's): the Messages API's stand-ins
+  // above, asked in their shape and answered back in OpenAI's
+  const system = (body?.messages ?? []).filter((m) => m.role === 'system').map((m) => textOf(m.content));
+  const handler = opening.startsWith('You help a host seat')
+    ? answerSeating
+    : opening.startsWith('You arrange the tables')
+      ? answerArrange
+      : opening.startsWith('You edit a digital invitation')
+        ? answerAssist
+        : null;
+  if (!handler)
+    return json(res, 404, { error: { message: 'Unknown request', type: 'invalid_request_error' } });
+  const asMessages = {
+    model: body.model,
+    system: system[0],
+    messages: body.messages.filter((m) => m.role !== 'system'),
+    ...(body.response_format?.type === 'json_schema'
+      ? {
+          output_config: { format: { type: 'json_schema', schema: body.response_format.json_schema.schema } },
+        }
+      : {}),
+  };
+  let status = 200;
+  const back = {
+    get destroyed() {
+      return res.destroyed;
+    },
+    writeHead(code) {
+      status = code;
+    },
+    end(text) {
+      const out = JSON.parse(String(text ?? '{}'));
+      if (status !== 200)
+        return json(res, status, {
+          error: { message: out.error?.message ?? 'error', type: out.error?.type },
+        });
+      const content = (out.content ?? []).map((b) => (b.type === 'text' ? b.text : '')).join('');
+      return json(res, 200, {
+        id: `chatcmpl_e2e_${Date.now()}`,
+        object: 'chat.completion',
+        model: body.model,
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content, refusal: null },
+            finish_reason: out.stop_reason === 'max_tokens' ? 'length' : 'stop',
+          },
+        ],
+      });
+    },
+  };
+  return handler(back, asMessages);
+}
+
 async function answerAi(req, res) {
   if (req.headers['x-api-key'] !== aiKey)
     return json(res, 401, {
@@ -108,11 +186,18 @@ async function answerAi(req, res) {
   let raw = '';
   for await (const chunk of req) raw += chunk;
   const body = JSON.parse(raw || '{}');
+  const opening = Array.isArray(body.system) ? String(body.system[0]?.text ?? '') : '';
+  if (opening.startsWith('You run an event for its host')) return answerAgent(res, body, 'event');
+  if (opening.startsWith('You start a new event for its host')) return answerAgent(res, body, 'start');
   if (typeof body.system === 'string' && body.system.includes('art director')) return answerArt(res, body);
   if (typeof body.system === 'string' && body.system.startsWith('You help a host plan'))
     return answerPlanning(res, body);
   if (typeof body.system === 'string' && body.system.startsWith('You help a host seat'))
     return answerSeating(res, body);
+  if (typeof body.system === 'string' && body.system.startsWith('You arrange the tables'))
+    return answerArrange(res, body);
+  if (typeof body.system === 'string' && body.system.startsWith('You edit a digital invitation'))
+    return answerAssist(res, body);
   const photo = Array.isArray(body.messages?.[0]?.content)
     ? body.messages[0].content.find((c) => c?.type === 'image')
     : null;
@@ -224,6 +309,378 @@ function answerSeating(res, body) {
     content: [{ type: 'text', text: JSON.stringify(out) }],
     stop_reason: 'end_turn',
     usage: { input_tokens: 500, output_tokens: 80 },
+  });
+}
+
+/**
+ * "Change the plan in words" (src/features/seating/arrange.ts): a small reader of the phrases the
+ * tests write, clause by clause (split on commas) — add N tables (of M), name table N "X", clear /
+ * delete table N, make table N a table of M, seat <names> at table N, "everyone" → auto.
+ */
+const agentAiRequests = [];
+
+const textOf = (content) =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((c) => (c?.type === 'text' ? String(c.text ?? '') : '')).join('\n\n')
+      : '';
+
+const NO_WHO = { refs: [], names: [], group: '', status: 'any' };
+const AGENT_EVENT_TYPES = [
+  [/חתונה|wedding/i, 'wedding'],
+  [/אירוסין|engagement/i, 'engagement'],
+  [/חינה|henna/i, 'henna'],
+  [/בר מצוו?ה|bar mitzvah/i, 'bar_mitzvah'],
+  [/בת מצוו?ה|bat mitzvah/i, 'bat_mitzvah'],
+  [/ברית|brit/i, 'brit'],
+  [/יום הולדת|birthday/i, 'birthday'],
+];
+
+/** The event chat's answer to the host's last words (every key of AGENT_EVENT_SCHEMA, always). */
+function agentEventAnswer(host) {
+  const out = {
+    edit: '',
+    seating: { instruction: '', auto: 'no', tables: 0, seats: 0 },
+    addGuests: [],
+    updateGuests: [],
+    removeGuests: { ...NO_WHO },
+    setAnswers: [],
+    show: { list: 'none', who: { ...NO_WHO } },
+    publish: false,
+    screen: 'none',
+    options: [],
+    suggestions: [],
+    reply: '',
+  };
+  const tables = host.match(/(\d+)\s*(?:שולחנות|tables)/i);
+  const seats = host.match(/(?:של|of)\s*(\d+)/i);
+  const add = host.match(
+    /(?:הוסי(?:ף|פו)|להוסיף|add) את ([^,.\n]+?)(?:\s+(\[\[tel\d+\]\]))?(?:\s+(\d+) (?:אנשים|people))?\s*$/im,
+  );
+  const remove = host.match(/(?:הסי?רו?|להסיר|מחקו?|remove) את ([^,.\n]+)/i);
+  const coming = host.match(/(?:סמנו?|mark) ש?(.+?) (לא )?(?:מגיעי?ם?|מגיעה|coming)/i);
+  if (/שתי פעולות|two things/i.test(host)) {
+    // two writes in one answer: the product keeps the first and says the second waits
+    out.edit = 'כותרת החלק "ברוכים הבאים"';
+    out.publish = true;
+    out.reply = 'הכנתי את שני הדברים.';
+  } else if (/בוצע|done already/i.test(host)) {
+    // a model that claims it did something: the product says what is true instead
+    out.publish = true;
+    out.reply = 'פרסמתי את ההזמנה, הכל בוצע.';
+  } else if (/מי לא ענה|who hasn.t answered/i.test(host)) {
+    out.show = { list: 'guests', who: { ...NO_WHO, status: 'no_answer' } };
+    out.reply = 'אלה המוזמנים שעוד לא ענו.';
+    out.suggestions = ['איך שולחים תזכורת?'];
+  } else if (/מי מגיע|who is coming/i.test(host)) {
+    out.show = { list: 'guests', who: { ...NO_WHO, status: 'coming' } };
+    out.reply = 'אלה המוזמנים שאישרו הגעה.';
+  } else if (tables && /הוסי|להוסיף|add/i.test(host)) {
+    out.seating.tables = Number(tables[1]);
+    out.seating.seats = seats ? Number(seats[1]) : 10;
+    out.reply = 'הכנתי את השולחנות לאישור.';
+  } else if (/הושי?בו? את כולם|seat everyone/i.test(host)) {
+    out.seating.auto = 'confirmed';
+    out.reply = 'אפשר להושיב את כל מי שאישר הגעה.';
+  } else if (/הושי?ב|להושיב|לפנות|seat |clear /i.test(host)) {
+    out.seating.instruction = host;
+    out.reply = 'הכנתי את השינוי בשולחנות לאישור.';
+  } else if (add) {
+    out.addGuests = [
+      { name: add[1].trim(), phone: add[2] ?? '', partySize: add[3] ? Number(add[3]) : 0, group: '' },
+    ];
+    out.reply = 'הכנתי את המוזמן להוספה.';
+  } else if (remove) {
+    out.removeGuests = { ...NO_WHO, names: [remove[1].trim()] };
+    out.reply = 'הכנתי את ההסרה לאישור.';
+  } else if (coming) {
+    out.setAnswers = [
+      { who: { ...NO_WHO, names: [coming[1].trim()] }, answer: coming[2] ? 'declined' : 'coming', count: 0 },
+    ];
+    out.reply = 'הכנתי את העדכון לאישור.';
+  } else if (/פרסמו?|לפרסם|publish/i.test(host)) {
+    out.publish = true;
+    out.reply = 'אפשר לפרסם את ההזמנה.';
+  } else if (/שנו?[ ה]|לשנות|כותרת|הסתיר|change|title|hide/i.test(host)) {
+    out.edit = host.replace(/^(?:שנו?|לשנות|change)\s+(?:את\s+)?/i, '');
+    out.reply = 'הכנתי את השינוי לאישור.';
+  } else if (/איך שולחים|how do i send/i.test(host)) {
+    out.screen = 'guests_send';
+    out.reply = 'שולחים את ההזמנה ממסך השליחה.';
+  } else if (/שתי אפשרויות|options/i.test(host)) {
+    out.reply = 'מה מתאים יותר?';
+    out.options = ['מי לא ענה?', 'לפרסם את ההזמנה'];
+  } else {
+    out.reply = 'אפשר לעזור עם ההזמנה, המוזמנים והשולחנות. מה תרצו לעשות?';
+    out.suggestions = ['מי לא ענה?'];
+  }
+  return out;
+}
+
+/** The start chat's answer: the details the host's words hold (every key of AGENT_START_SCHEMA). */
+function agentStartAnswer(host) {
+  const details = {
+    eventType: '',
+    primary: '',
+    secondary: '',
+    parents: '',
+    age: 0,
+    date: '',
+    startTime: '',
+    venueName: '',
+    venueAddress: '',
+  };
+  details.eventType = AGENT_EVENT_TYPES.find(([re]) => re.test(host))?.[1] ?? '';
+  const pair = host.match(/(?:של|of)\s+([^\s,]+)\s+(?:ו-?|and\s+)([^\s,]+)/i);
+  const one = host.match(/(?:של|of)\s+([^\s,]+)/i);
+  if (pair) [details.primary, details.secondary] = [pair[1], pair[2]];
+  else if (one) details.primary = one[1];
+  const iso = host.match(/\b(20\d\d)-(\d\d)-(\d\d)\b/);
+  const dmy = host.match(/\b(\d{1,2})[./](\d{1,2})[./](20\d\d)\b/);
+  if (iso) details.date = iso[0];
+  else if (dmy) details.date = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  const time = host.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (time) details.startTime = `${time[1].padStart(2, '0')}:${time[2]}`;
+  const venue = host.match(/(?:באולם|at)\s+["״“]([^"״”]+)["״”]/i);
+  if (venue) details.venueName = venue[1];
+  const any = Object.values(details).some(Boolean);
+  return {
+    details,
+    templates: [],
+    screen: /האירועים שלי|my events/i.test(host) ? 'events' : 'none',
+    options: any ? [] : ['חתונה', 'בר מצווה', 'יום הולדת'],
+    suggestions: [],
+    reply: any ? 'מעולה, רשמתי. מה עוד חסר?' : 'איזה אירוע חוגגים?',
+  };
+}
+
+async function answerAgent(res, body, profile, provider = 'anthropic') {
+  const last = body.messages?.at(-1);
+  const whole = textOf(last?.content);
+  const host = whole.includes("The host's message:\n")
+    ? whole.slice(whole.lastIndexOf("The host's message:\n") + 20).trim()
+    : whole.trim();
+  agentAiRequests.push({
+    profile,
+    provider,
+    model: body.model,
+    structured:
+      provider === 'openai' ? body.response_format?.type === 'json_schema' : !!body.output_config?.format,
+    system:
+      provider === 'openai'
+        ? body.messages.filter((m) => m.role === 'system').map((m) => textOf(m.content))
+        : body.system.map((b) => b.text),
+    messages: body.messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({ role: m.role, content: textOf(m.content) })),
+    host,
+  });
+  if (last?.role !== 'user' || body.stream)
+    return json(res, 400, {
+      type: 'error',
+      error: { type: 'invalid_request_error', message: 'bad request' },
+    });
+  if (/נפילה|crash/i.test(host))
+    return json(res, 529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } });
+  if (/לאט|slow/i.test(host)) await new Promise((r) => setTimeout(r, 4000));
+  if (res.destroyed) return;
+  const out = profile === 'event' ? agentEventAnswer(host) : agentStartAnswer(host);
+  if (provider === 'openai')
+    return json(res, 200, {
+      id: `chatcmpl_e2e_agent_${agentAiRequests.length}`,
+      object: 'chat.completion',
+      model: body.model,
+      choices: [
+        {
+          index: 0,
+          message: { role: 'assistant', content: JSON.stringify(out), refusal: null },
+          finish_reason: 'stop',
+        },
+      ],
+      usage: { prompt_tokens: 2400, completion_tokens: 160, prompt_tokens_details: { cached_tokens: 2000 } },
+    });
+  return json(res, 200, {
+    id: `msg_e2e_agent_${agentAiRequests.length}`,
+    type: 'message',
+    role: 'assistant',
+    model: body.model,
+    content: [{ type: 'text', text: JSON.stringify(out) }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 2400, output_tokens: 160, cache_read_input_tokens: 2000 },
+  });
+}
+
+function answerArrange(res, body) {
+  let task = null;
+  try {
+    task = JSON.parse(String(body.messages?.[0]?.content ?? ''));
+  } catch {
+    // not the expected request
+  }
+  arrangeAiRequests.push({ model: body.model, structured: !!body.output_config?.format, task });
+  const units = Array.isArray(task?.units) ? task.units : [];
+  const out = {
+    add_tables: [],
+    edit_tables: [],
+    clear_tables: [],
+    unseat: [],
+    seat: [],
+    remove_tables: [],
+    rules: [],
+    zones: [],
+    accessible_units: [],
+    auto: false,
+    unclear: [],
+    reply: 'הכנתי את השינויים.',
+  };
+  const edit = (table, patch) =>
+    out.edit_tables.push({
+      table,
+      name: null,
+      seats: null,
+      shape: null,
+      new_number: null,
+      accessible: null,
+      ...patch,
+    });
+  for (const clause of String(task?.instruction ?? '').split(/[,،]/)) {
+    const c = clause.trim();
+    if (!c) continue;
+    const table = Number(c.match(/(?:שולחן|table)\s*(\d+)/i)?.[1] ?? NaN);
+    const add = c.match(/(?:הוסי|להוסיף|add)\D*(\d+)\s*(?:שולחנות|tables)/i);
+    const of = Number(c.match(/(?:של|of)\s*(\d+)/i)?.[1] ?? NaN);
+    const quoted = c.match(/["״“]([^"״”]+)["״”]/)?.[1];
+    if (add)
+      out.add_tables.push({
+        count: Number(add[1]),
+        shape: /מלבנ|rect/i.test(c) ? 'rect' : 'round',
+        seats: Number.isFinite(of) ? of : 10,
+        name: quoted ?? null,
+        near: /במה|stage/i.test(c) ? 'stage' : null,
+      });
+    else if (/כולם|everyone/i.test(c)) out.auto = true;
+    else if (!Number.isFinite(table)) out.unclear.push(c);
+    else if (/לפנות|clear/i.test(c)) out.clear_tables.push(table);
+    else if (/למחוק|delete/i.test(c)) out.remove_tables.push(table);
+    else if (quoted) edit(table, { name: quoted });
+    else if (Number.isFinite(of)) edit(table, { seats: of });
+    else if (/להושיב|seat/i.test(c)) {
+      const words = c.split(/\s+/).filter((x) => x.length > 2 && !/להושיב|שולחן|seat|table/i.test(x));
+      const named = units
+        .filter((u) => words.some((x) => u.name.includes(x) || (u.group && u.group.includes(x))))
+        .map((u) => u.ref);
+      if (named.length) out.seat.push({ units: named, table });
+      else out.unclear.push(c);
+    } else out.unclear.push(c);
+  }
+  return json(res, 200, {
+    id: `msg_e2e_arrange_${arrangeAiRequests.length}`,
+    type: 'message',
+    role: 'assistant',
+    model: body.model,
+    content: [{ type: 'text', text: JSON.stringify(out) }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 700, output_tokens: 120 },
+  });
+}
+
+/**
+ * "Change the invitation in words" (src/features/invitations/assist/edits.ts): a small reader of the
+ * phrases the tests write, clause by clause (split on commas) — the title of a section "X", hide a
+ * section, add questions, add a quote "X", the time HH:MM, a colour #RRGGBB; a photo is not its to change.
+ */
+function answerAssist(res, body) {
+  let task = null;
+  try {
+    task = JSON.parse(String(body.messages?.[0]?.content ?? ''));
+  } catch {
+    // not the expected request
+  }
+  assistAiRequests.push({ model: body.model, structured: !!body.output_config?.format, task });
+  const inv = task?.invitation ?? {};
+  const sections = Array.isArray(inv.sections) ? inv.sections : [];
+  const out = {
+    set: [],
+    add_sections: [],
+    remove_sections: [],
+    move_sections: [],
+    add_items: [],
+    remove_items: [],
+    colours: [],
+    font: null,
+    unclear: [],
+    reply: 'הכנתי את השינויים.',
+  };
+  const KINDS = [
+    [/ספירה|countdown/i, 'countdown'],
+    [/סיפור|story/i, 'story'],
+    [/שאלות|questions/i, 'faq'],
+    [/מתנות|gifts/i, 'gifts'],
+    [/לבוש|dress/i, 'dress_code'],
+    [/סדר|schedule/i, 'timeline'],
+  ];
+  const sectionIn = (c) => {
+    const kind = KINDS.find(([re]) => re.test(c))?.[1];
+    return kind ? sections.find((s) => s.kind === kind) : undefined;
+  };
+  for (const clause of String(task?.instruction ?? '').split(/[,،]/)) {
+    const c = clause.trim();
+    if (!c) continue;
+    const quoted = c.match(/["״“]([^"״”]+)["״”]/)?.[1];
+    const time = c.match(/\b(\d{1,2}:\d{2})\b/)?.[1];
+    const hex = c.match(/#[0-9a-f]{6}\b/i)?.[0];
+    const section = sectionIn(c);
+    if (/תמונה|photo/i.test(c)) out.unclear.push('להחליף תמונה');
+    else if (/ציטוט|quote/i.test(c) && quoted) {
+      const id = (inv.canAdd ?? []).find((x) => x.kind === 'quote')?.id ?? 'quote';
+      out.add_sections.push({ kind: 'quote', after: null, note: 'ציטוט חדש' });
+      out.set.push({ path: `sections.@${id}.data.text`, value: quoted, note: 'הטקסט של הציטוט' });
+    } else if (/למחוק|delete/i.test(c) && section)
+      out.remove_sections.push({ id: section.id, note: `מחיקת ${section.id}` });
+    else if (/להסתיר|hide/i.test(c) && section)
+      out.set.push({
+        path: `sections.@${section.id}.enabled`,
+        value: false,
+        note: `להסתיר את ${section.id}`,
+      });
+    else if (/להוסיף שאלות|add questions/i.test(c) && section?.list) {
+      out.add_items.push({
+        list: section.list,
+        replace: true,
+        items: [
+          [
+            { key: 'q', value: 'יש חניה במקום?' },
+            { key: 'a', value: 'כן, חניה חינם לכל האורחים.' },
+          ],
+          [
+            { key: 'q', value: 'יש הסעות?' },
+            { key: 'a', value: 'הסעה תצא מתל אביב בשעה 18:00.' },
+          ],
+        ],
+        note: 'שתי שאלות על חניה והסעות',
+      });
+      out.set.push({ path: `sections.@${section.id}.enabled`, value: true, note: 'להציג את השאלות' });
+    } else if (/כותרת|title/i.test(c) && section && quoted)
+      out.set.push({
+        path: `sections.@${section.id}.data.title`,
+        value: quoted,
+        note: `כותרת חדשה: ${quoted}`,
+      });
+    else if (/שעה|time/i.test(c) && time)
+      out.set.push({ path: 'event.startTime', value: time.padStart(5, '0'), note: `האירוע מתחיל ב־${time}` });
+    else if (/צבע|colour|color/i.test(c) && hex)
+      out.colours.push({ key: 'accent', value: hex, note: 'צבע חדש' });
+    else out.unclear.push(c);
+  }
+  return json(res, 200, {
+    id: `msg_e2e_assist_${assistAiRequests.length}`,
+    type: 'message',
+    role: 'assistant',
+    model: body.model,
+    content: [{ type: 'text', text: JSON.stringify(out) }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 3000, output_tokens: 200 },
   });
 }
 
@@ -469,8 +926,13 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/__ai/translate') return json(res, 200, translateRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/planning') return json(res, 200, planningAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/seating') return json(res, 200, seatingAiRequests);
+  if (req.method === 'GET' && url.pathname === '/__ai/agent') return json(res, 200, agentAiRequests);
+  if (req.method === 'GET' && url.pathname === '/__ai/arrange') return json(res, 200, arrangeAiRequests);
+  if (req.method === 'GET' && url.pathname === '/__ai/assist') return json(res, 200, assistAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/art') return json(res, 200, artAiRequests);
   if (req.method === 'POST' && url.pathname === '/v1/messages') return answerAi(req, res);
+  if (req.method === 'POST' && url.pathname === '/v1/chat/completions')
+    return answerChatCompletions(req, res);
   if (req.method === 'GET' && url.pathname === '/__ai/images') return json(res, 200, imageRequests);
   if (url.pathname.startsWith('/v1/responses')) return answerImages(req, res, url);
   const match = url.pathname.match(/^\/v[\d.]+\/(\d+)\/messages$/);

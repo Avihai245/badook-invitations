@@ -28,7 +28,9 @@ import { alertFailedSends } from '@/features/scheduler/server/whatsapp';
 import { mailFailedSends } from '@/features/scheduler/server/email';
 import { processScheduledSends } from '@/features/scheduler/server/run';
 import { cloudApiConfigured } from '@/features/whatsapp/cloud-api';
+import { runDeliveryReports } from '@/features/whatsapp/delivery-reports';
 import { runDueStages } from '@/features/whatsapp/hub';
+import { runScheduledSends } from '@/features/whatsapp/scheduled-sends';
 import { processNotices } from '@/features/whatsapp/notices';
 import { processQueue } from '@/features/whatsapp/sender';
 import { serverEnv } from '@/lib/env';
@@ -43,6 +45,15 @@ import { dailyDue, LOCAL_EVERY_MS, WHATSAPP_EVERY_MS } from './schedule';
  */
 
 export type JobName = 'daily' | 'whatsapp' | 'local';
+
+async function legalMaintenance() {
+  // its tables come with the legal migration, applied by hand before the owner turns version 2 on:
+  // until then there is nothing to keep and the call would only fail every day
+  if (!serverEnv().INVITES_LEGAL_V2) return null;
+  const { data, error } = await serviceDb().rpc('legal_maintenance');
+  if (error) throw new Error(error.message);
+  return data as { reports: number; requests: number; hashes: number } | null;
+}
 
 /**
  * The daily run: the hosts' RSVP summaries, the purge, the billing checks, the templates sync, the
@@ -93,6 +104,10 @@ export async function runDaily(now: Date) {
   const support = await supportHousekeeping().catch(
     (err) => (console.error('support tickets housekeeping failed', err), null),
   );
+  // reports and privacy requests: resolved ones are erased two years after, the hashed addresses after 30 days
+  const legal = await legalMaintenance().catch(
+    (err) => (console.error('legal housekeeping failed', err), null),
+  );
   // the weekly planning email: the week's tasks and payments (a no-op while planning is not offered)
   const planning = await sendPlanReminders(now).catch(
     (err) => (console.error('planning reminders failed', err), null),
@@ -130,6 +145,7 @@ export async function runDaily(now: Date) {
     logs,
     admin,
     support,
+    legal,
   };
 }
 
@@ -140,19 +156,31 @@ export async function runDaily(now: Date) {
  * (features/live-gallery), the album's thank-yous (features/album) and the other scheduled messages
  * (features/whatsapp/notices).
  */
+/** Messages taken from each queue at a time (see runWhatsAppQueue). */
+const CLAIM = 10;
+
 export async function runWhatsAppQueue(budgetMs: number) {
   const total = { sent: 0, failed: 0, retried: 0 };
   const until = Date.now() + budgetMs;
+  // the manual sends set for later whose time has come: queued like a send now (never throws)
+  const later = await runScheduledSends();
   const stages = await runDueStages().catch(
     (err) => (console.error('[jobs] whatsapp stages failed', err), null),
   );
-  for (let round = 0; round < 4 && Date.now() < until; round++) {
-    const r = await processQueue(null, 50);
-    const t = await processNoticeQueue(null, 50);
-    const g = await processGalleryNoticeQueue(null, 50);
-    const a = await processAlbumNoticeQueue(null, 50);
-    const n = await processNotices(null, 50);
-    const results = [r, t, g, a, n];
+  // small claims, until the time is up: a message taken from a queue is sent within seconds, so a
+  // request the platform ends early leaves next to nothing taken and unsent (those are failed, not
+  // sent again — a second try could reach the guest twice). A queue that fails leaves the others be.
+  const none = { sent: 0, failed: 0, retried: 0 };
+  const safe = (name: string, run: Promise<typeof none>) =>
+    run.catch((err) => (console.error(`[jobs] whatsapp ${name} failed`, err), none));
+  for (let round = 0; round < 200 && Date.now() < until; round++) {
+    const results = [
+      await safe('invitations', processQueue(null, CLAIM)),
+      await safe('tables', processNoticeQueue(null, CLAIM)),
+      await safe('gallery', processGalleryNoticeQueue(null, CLAIM)),
+      await safe('album', processAlbumNoticeQueue(null, CLAIM)),
+      await safe('notices', processNotices(null, CLAIM)),
+    ];
     for (const x of results) {
       total.sent += x.sent;
       total.failed += x.failed;
@@ -160,10 +188,14 @@ export async function runWhatsAppQueue(budgetMs: number) {
     }
     if (results.every((x) => x.sent + x.failed + x.retried === 0)) break;
   }
+  // two hours after a round: the host hears how many guests got it, and who didn't (never throws)
+  const reports = await runDeliveryReports();
   // messages left (or failed): the admin console's numbers and queues (it never throws)
   if (total.sent + total.failed > 0) await adminNudge('message');
   // the stages that ran this turn, when any did (the cron's answer says so)
-  return stages?.ran ? { ...total, stages } : total;
+  const out = reports.reported ? { ...total, reports: reports.reported } : total;
+  const withLater = later.sent || later.failed ? { ...out, scheduledSends: later } : out;
+  return stages?.ran ? { ...withLater, stages } : withLater;
 }
 
 /**
@@ -226,7 +258,7 @@ export async function runClock(now = Date.now()) {
   const failureAlerts = await alertFailedSends(failureAlertDeps());
   let whatsapp: { ran: boolean } = { ran: false };
   if (cloudApiConfigured())
-    whatsapp = await runJob('whatsapp', new Date(now - WHATSAPP_EVERY_MS), 120, () =>
+    whatsapp = await runJob('whatsapp', new Date(now - WHATSAPP_EVERY_MS), 50, () =>
       runWhatsAppQueue(15_000),
     ).catch((err) => (console.error('[jobs] whatsapp failed', err), { ran: false }));
   // the invitations read aloud: what publishes queued, and retries that are due (each language is

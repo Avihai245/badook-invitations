@@ -557,8 +557,17 @@ test('the editor: "Animated invitation" turns a design into a film — in the pr
   }
   await expect(page.getByRole('heading', { level: 2, name: 'סגנון ותנועה' })).toBeVisible();
   await page.getByRole('switch', { name: 'הרקע זז עם הגלילה' }).click();
+  // a phone shows the form or the page: the page gets the change when it is the one shown
+  if (phone) await tabs.getByRole('button', { name: 'תצוגה' }).click();
   await expect(frame.locator('.inv[data-film]')).toBeAttached({ timeout: 15_000 });
   await expect(frame.locator('.sc-layer')).toHaveCount(1);
+  if (phone) {
+    await tabs.getByRole('button', { name: 'עיצוב' }).click();
+    await page
+      .getByRole('dialog', { name: 'כל הסקשנים' })
+      .getByRole('button', { name: 'סגנון ותנועה', exact: true })
+      .click();
+  }
   await page
     .getByRole('radiogroup', { name: 'מה מרחף מעל הרקע' })
     .getByRole('radio', { name: 'פרפרים' })

@@ -2,7 +2,7 @@
 
 import { ChevronDown, Ellipsis, Handshake, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { Badge, Button, Card, IconButton, Menu, cn, type BadgeVariant } from '@/components/app';
+import { Badge, Button, Card, IconButton, InfoTip, Menu, cn, type BadgeVariant } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { categoryOver, itemAmount, itemVariance, type CategoryRow } from '../../model/budget-view';
 import type { ItemStatus } from '../../model/categories';
@@ -101,11 +101,7 @@ export function CategoryCard({
                 )}
               />
               <span className="truncate text-[15px] font-bold">{name}</span>
-              {category.required && !past ? (
-                <span className="inline-flex" title={C.requiredHint}>
-                  <Badge variant="info">{C.required}</Badge>
-                </span>
-              ) : null}
+              {category.required && !past ? <Badge variant="info">{C.required}</Badge> : null}
               <span className="ms-auto shrink-0 text-[12.5px] text-muted">
                 {plural(C.items, items.length, { n: number(items.length) })}
               </span>
@@ -139,6 +135,10 @@ export function CategoryCard({
               </span>
             ) : null}
           </button>
+          {/* what "required" means: a tap opens it (a title= never shows on a phone) */}
+          {category.required && !past ? (
+            <InfoTip text={C.requiredHint} label={t.common.explain} className="mt-4" />
+          ) : null}
           <Menu
             trigger={
               <IconButton label={fmt(C.menu, { name })} className="mt-1.5 min-h-11 min-w-11">

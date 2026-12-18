@@ -145,5 +145,8 @@ export function hostsLine(
 ): string {
   const primary = hosts.primary[locale]?.trim() ?? '';
   const secondary = hosts.secondary?.[locale]?.trim();
-  return secondary ? `${primary} ${hosts.joiner?.[locale]?.trim() || '&'} ${secondary}` : primary;
+  if (!secondary) return primary;
+  const joiner = hosts.joiner?.[locale]?.trim() || '&';
+  // the Hebrew "and" is a prefix: "נועה ואיתי", never "נועה ו איתי"
+  return joiner === 'ו' ? `${primary} ו${secondary}` : `${primary} ${joiner} ${secondary}`;
 }

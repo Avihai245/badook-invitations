@@ -32,7 +32,10 @@ import {
   type StageKind,
   type StageStatus,
 } from './schedule';
-import { configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import { buttonKinds, configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import { ogVersion } from '@/features/invitations/server/og-image';
+import { scheduledDb, type ScheduledSend } from './scheduled-db';
+import { alertStage } from './stage-alerts';
 
 /**
  * The guests' WhatsApp section on the server: its state (the sequence, its stages and what became of
@@ -89,6 +92,22 @@ export interface HistoryRow {
   error: string | null;
   at: string;
   stageId: string | null;
+  /** Meta held it back (its per-person cap): it goes again at this time */
+  retryAt?: string | null;
+  /** the guest's phone and personal token (the host sends it from their own WhatsApp) */
+  phone?: string | null;
+  token?: string | null;
+}
+
+/** A guest's message to the system's number (a typed message, a tapped answer, a photo…). */
+export interface ReplyRow {
+  id: string;
+  guestId: string | null;
+  name: string | null;
+  phone: string;
+  kind: 'text' | 'button' | 'other';
+  body: string | null;
+  at: string;
 }
 
 export type ScheduleStatus = 'draft' | 'active' | 'paused' | 'canceled';
@@ -105,6 +124,9 @@ interface HubState {
   album: boolean;
   checkins: boolean;
   history: HistoryRow[];
+  replies?: ReplyRow[];
+  /** guests who tapped "not sure yet" and haven't answered */
+  maybe?: string[];
 }
 
 export const hubDb = {
@@ -170,7 +192,11 @@ export const hubDb = {
       p_guest_ids: guestIds,
       p_price_usd: priceUsd,
       p_template: template,
-      p_audience: null,
+      // checked again right before it goes out, as a stage's: "you haven't answered" never reaches
+      // who answered meanwhile, "you confirmed" only who did
+      // by hand: a reminder to whoever hasn't answered (also a guest the invitation never reached),
+      // the reminder before the event to who's coming — both checked again when it goes
+      p_audience: template === 'reminder' ? 'no_answer' : template === 'event_reminder' ? 'attending' : null,
       p_stage_id: null,
     }),
 };
@@ -180,6 +206,18 @@ export interface HubData {
   schedule: HubState['schedule'];
   stages: StoredStage[];
   history: HistoryRow[];
+  /** what guests wrote to the system's number about this event, newest first */
+  replies: ReplyRow[];
+  /** guests who tapped "not sure yet" and haven't answered */
+  maybe: string[];
+  /** the invitation and the follow-up carry answer buttons (and the invitation its picture) */
+  rsvpButtons: MessageKind[];
+  /** sends set for later on the "send" tab (and the last week's that ran) */
+  scheduledSends: ScheduledSend[];
+  /** the picture at the top of the invitation (its share picture) and where the host changes it */
+  picture: { src: string; edit: string } | null;
+  /** the invitation's address (the guests' personal links) */
+  slug: string;
   /** the messages the system's number can send here (approved templates) */
   approved: MessageKind[];
   /** the album can go with the thank-you: the plan has it and the album is on */
@@ -229,11 +267,26 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     schedule: state.schedule,
     stages: state.stages,
     history: state.history,
+    replies: state.replies ?? [],
+    maybe: state.maybe ?? [],
+    rsvpButtons: buttonKinds(),
+    scheduledSends: await scheduledDb.list(id, userId).catch((err: unknown) => {
+      console.error('[whatsapp] scheduled sends unavailable', err);
+      return [];
+    }),
+    // what Meta fetches for the header: the published invitation's (none before it is published)
+    picture: inv.published
+      ? {
+          src: `/i/${inv.slug}/opengraph-image?v=${ogVersion(inv.published)}`,
+          edit: `/app/invitations/${id}/edit?panel=share`,
+        }
+      : null,
+    slug: inv.slug,
     approved: approvedKinds(),
     album: ctx.albumFeature && state.album,
     albumFeature: ctx.albumFeature,
     checkins: state.checkins,
-    values: Object.fromEntries([...locales].map((l) => [l, eventValues(doc, l)])),
+    values: Object.fromEntries([...locales].map((l) => [l, { ...eventValues(doc, l), link: inv.slug }])),
     timeZone: doc.timezone,
     eventDate: doc.event.date,
     startTime: doc.event.startTime,
@@ -380,6 +433,8 @@ const SendSchema = z.strictObject({
   consent: z.literal(true),
   /** the invitation only: also guests who already have it (paid again) */
   resend: z.boolean().optional(),
+  /** later: the moment to send it (scheduled-sends.ts); none — now */
+  at: z.iso.datetime({ offset: true }).optional(),
 });
 
 /** Messages sent right away in the request; the page asks for the rest batch by batch. */
@@ -406,7 +461,8 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
   if (!isUuid(id)) return fail(404, 'not_found');
   const parsed = SendSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
-  const { kind, guestIds, resend } = parsed.data;
+  const { kind, guestIds, resend, at } = parsed.data;
+  if (at) return scheduleSend(userId, id, { kind, guestIds, resend: !!resend, at });
   if (kind === 'invitation') return sendInvitations(userId, id, { guestIds, consent: true, resend });
   if (!cloudApiConfigured()) return fail(503, 'not_configured');
   if (!approvedKinds().includes(kind)) return fail(503, 'template');
@@ -442,6 +498,42 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
     ...first,
     ...(await progress(id)),
   });
+}
+
+/**
+ * A send set for later (`at`): checked as far as it can be now — the system's number, the message
+ * approved, the invitation published — and kept; at its time it goes through sendMessages like a send
+ * now (scheduled-sends.ts runScheduledSends), credits taken then.
+ */
+async function scheduleSend(
+  userId: string,
+  id: string,
+  s: { kind: MessageKind; guestIds: string[]; resend: boolean; at: string },
+): Promise<ApiResult> {
+  if (!cloudApiConfigured()) return fail(503, 'not_configured');
+  if (!approvedKinds().includes(s.kind)) return fail(503, 'template');
+  const inv = await hostDb.get(id, userId);
+  if (!inv) return fail(404, 'not_found');
+  if (inv.status !== 'published') return fail(409, 'not_published');
+  const r = await scheduledDb.add(id, userId, s.kind, s.guestIds, s.resend, s.at);
+  if (!r) return fail(404, 'not_found');
+  if (!r.ok) return fail(422, r.code);
+  return ok({
+    ok: true,
+    scheduled: true,
+    id: r.id,
+    guests: r.guests,
+    scheduledSends: await scheduledDb.list(id, userId),
+  });
+}
+
+/** DELETE /api/invitations/:id/whatsapp/messages — { sendId }: a send set for later, cancelled. */
+export async function cancelScheduledSend(userId: string, id: string, raw: unknown): Promise<ApiResult> {
+  if (!isUuid(id)) return fail(404, 'not_found');
+  const sendId = (raw as { sendId?: unknown } | null)?.sendId;
+  if (typeof sendId !== 'string' || !isUuid(sendId)) return fail(400, 'invalid');
+  if (!(await scheduledDb.cancel(id, userId, sendId))) return fail(404, 'not_found');
+  return ok({ ok: true, scheduledSends: await scheduledDb.list(id, userId) });
 }
 
 /** POST /api/invitations/:id/whatsapp/messages/process — the next batch of every queue of the event. */
@@ -490,7 +582,11 @@ export async function runDueStages(limit = 20): Promise<{ ran: number; failed: n
       const r = await hubDb.run(stage.id, approved, album, price, admin, planOk);
       if (!r) continue;
       out.ran++;
-      if (r.status !== 'done') out.failed++;
+      if (r.status !== 'done') {
+        out.failed++;
+        // the host hears of it right away (email, and WhatsApp on their account's phone)
+        await alertStage(r.id);
+      }
     } catch (err) {
       console.error('[whatsapp schedule] stage failed to run', stage.id, err);
     }

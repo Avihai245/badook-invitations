@@ -390,6 +390,39 @@ test.describe('host editor on a phone', () => {
     await sheet.getByRole('button', { name: 'אישור הגעה', exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('heading', { level: 2, name: 'אישור הגעה' })).toBeVisible();
+
+    // trying the reply form on the page keeps the host on the page: a choice, a stepper or a field is
+    // not "take me to edit this" (the host of the screen recording was thrown to the form at every tap)
+    await tabs.getByRole('button', { name: 'תצוגה' }).click();
+    const iframe = page.locator('iframe[title="תצוגה מקדימה של ההזמנה"]');
+    const frame = page.frameLocator('iframe[title="תצוגה מקדימה של ההזמנה"]');
+    const form = frame.locator('[data-insight-area="rsvp"]');
+    await form.scrollIntoViewIfNeeded();
+    await form.getByText('לצערנו לא נוכל להגיע').click();
+    await expect(form.getByLabel(/שם מלא/)).toBeVisible();
+    await expect(iframe).toBeVisible();
+    await form.getByText('כן, נגיע!').click();
+    await expect(iframe).toBeVisible();
+    await expect(form).toContainText('פרטי המבוגרים');
+    await form
+      .getByLabel(/שם (פרטי|מלא)/)
+      .first()
+      .click();
+    await expect(iframe).toBeVisible();
+    // a text of the page is still the way to its form
+    await frame.getByRole('heading', { name: 'אישור הגעה' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'אישור הגעה' })).toBeVisible();
+    await expect(iframe).toBeHidden();
+
+    // "details per guest" turned off: the one answering gives a name and a phone as plain fields — not
+    // under "the adults' details" and "guest 1", which read as if the setting were ignored
+    await page.getByRole('switch', { name: 'שם והעדפות לכל אורח' }).click();
+    await tabs.getByRole('button', { name: 'תצוגה' }).click();
+    await form.scrollIntoViewIfNeeded();
+    await form.getByText('כן, נגיע!').click();
+    await expect(form.getByLabel(/שם (פרטי|מלא)/).first()).toBeVisible();
+    await expect(form).not.toContainText('פרטי המבוגרים');
+    await expect(form).not.toContainText('אורח/ת 1');
     // no horizontal scroll at 390px
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

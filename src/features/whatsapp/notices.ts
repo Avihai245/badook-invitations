@@ -15,11 +15,18 @@ import {
   type TemplateSend,
 } from './cloud-api';
 import { guestLocale, templateChain, valuesLocale, type TemplateLanguage } from './languages';
-import { configuredTemplateLanguages, retryWait, templateValues, type ProcessResult } from './sender';
+import {
+  configuredTemplateLanguages,
+  retryWait,
+  rsvpButtons,
+  templateValues,
+  tooLate,
+  type ProcessResult,
+} from './sender';
 
 /**
- * The templates that had no queue of their own — the RSVP follow-up, the reminder before the event
- * and the thank-you without an album (supabase/migrations/*_whatsapp_schedule.sql, whatsapp_notices) —
+ * The templates that had no queue of their own — the RSVP follow-up, the reminder before the event,
+ * the update when the event's details changed and the thank-you without an album (supabase/migrations/*_whatsapp_schedule.sql, whatsapp_notices) —
  * sent like every other message of the system's number: claimed in batches, in the guest's language
  * when the template is approved in it (else the next of the chain), a temporary failure waits and
  * tries again (3 tries), a failure refunds its credit, nothing is sent twice. The claim checks each
@@ -33,6 +40,7 @@ export function templateName(kind: MessageKind): string {
     invitation: env.INVITES_WHATSAPP_TEMPLATE,
     reminder: env.INVITES_WHATSAPP_REMINDER_TEMPLATE,
     event_reminder: env.INVITES_WHATSAPP_EVENT_TEMPLATE,
+    event_update: env.INVITES_WHATSAPP_UPDATE_TEMPLATE,
     thanks: env.INVITES_WHATSAPP_THANKS_TEMPLATE,
     album: env.INVITES_WHATSAPP_ALBUM_TEMPLATE,
   }[kind];
@@ -41,7 +49,7 @@ export function templateName(kind: MessageKind): string {
 /** The messages the system's number can send here: WhatsApp is connected and the template approved. */
 export function approvedKinds(): MessageKind[] {
   if (!cloudApiConfigured()) return [];
-  return (['invitation', 'reminder', 'event_reminder', 'thanks', 'album'] as const).filter(
+  return (['invitation', 'reminder', 'event_reminder', 'event_update', 'thanks', 'album'] as const).filter(
     (k) => !!templateName(k),
   );
 }
@@ -72,9 +80,11 @@ export function eventValues(doc: InvitationDocument, locale: Locale): EventValue
 export interface ClaimedNotice {
   id: string;
   invitationId: string;
-  template: 'reminder' | 'event_reminder' | 'thanks';
+  template: 'reminder' | 'event_reminder' | 'event_update' | 'thanks';
   toPhone: string;
   attempts?: number;
+  /** Meta held it back once (its per-person cap) and this is the try a day later */
+  retried?: boolean;
   guestName: string | null;
   guestToken: string | null;
   guestLanguage?: string | null;
@@ -116,19 +126,23 @@ export function noticeMessage(
   lang: TemplateLanguage,
 ): TemplateSend {
   const values = eventValues(doc, lang.locale);
+  const answers = m.template === 'reminder' ? rsvpButtons('reminder', m.slug, m.guestToken, false) : {};
+  if (answers.quickReplies) values.link = invitationSuffix(m, doc);
   return {
     to: m.toPhone,
     template: templateName(m.template),
     lang: lang.code,
     body: messageParams(m.template, m.guestName ?? '', values),
     // the thank-you has no button; the reminder before the event opens the way there (after the site's
-    // "/e/": navigation), the RSVP reminder the guest's invitation (after "/i/")
+    // "/e/": navigation), the RSVP reminder and the update the guest's invitation (after "/i/")
     button:
-      m.template === 'thanks'
+      m.template === 'thanks' || answers.quickReplies
         ? null
         : m.template === 'event_reminder'
           ? waySuffix(m, doc)
           : invitationSuffix(m, doc),
+    // the RSVP follow-up: the guest answers with a tap, like on the invitation (no picture)
+    ...answers,
     ref: m.id,
   };
 }
@@ -168,22 +182,29 @@ export async function processNotices(
   for (let i = 0; i < claimed.length; i += CONCURRENCY) {
     await Promise.all(
       claimed.slice(i, i + CONCURRENCY).map(async (m) => {
-        const doc = migrateDocument(m.document);
-        let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
-        if (!templateName(m.template)) outcome = { ok: false, error: 'template', retryable: false };
-        else
-          for (const lang of templateChain(m.guestLanguage, doc, languages())) {
-            outcome = await send(noticeMessage(m, doc, lang));
-            if (!missingTemplate(outcome)) break;
+        // one notice that can't be handled leaves the rest of the batch be
+        try {
+          const doc = migrateDocument(m.document);
+          let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
+          if (!templateName(m.template)) outcome = { ok: false, error: 'template', retryable: false };
+          else if (tooLate(m.retried, doc)) outcome = { ok: false, error: 'event_started', retryable: false };
+          else
+            for (const lang of templateChain(m.guestLanguage, doc, languages())) {
+              outcome = await send(noticeMessage(m, doc, lang));
+              if (!missingTemplate(outcome)) break;
+            }
+          if (outcome.ok) {
+            await db.result(m.id, outcome.id, null);
+            result.sent++;
+          } else if (outcome.retryable) {
+            if (await db.requeue(m.id, outcome.error, retryWait(m.attempts ?? 1))) result.retried++;
+            else result.failed++;
+          } else {
+            await db.result(m.id, null, outcome.error);
+            result.failed++;
           }
-        if (outcome.ok) {
-          await db.result(m.id, outcome.id, null);
-          result.sent++;
-        } else if (outcome.retryable) {
-          if (await db.requeue(m.id, outcome.error, retryWait(m.attempts ?? 1))) result.retried++;
-          else result.failed++;
-        } else {
-          await db.result(m.id, null, outcome.error);
+        } catch (err) {
+          console.error('[whatsapp] notice failed to process', m.id, err);
           result.failed++;
         }
       }),

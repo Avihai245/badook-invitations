@@ -211,6 +211,36 @@ describe('the plan’s limit on active invitations', () => {
     expect(await active(OWNER2)).toBe(1);
   });
 
+  it('a save-the-date’s first full invitation is free — a second one counts like any other', async () => {
+    const OWNER3 = '66666666-6666-4666-8666-666666666664';
+    await c.query(`insert into auth.users (id, email) values ($1, 'std@example.com')`, [OWNER3]);
+    await commit('account_get', [OWNER3]);
+    const std = await commit<{ id: string }>('create_invitation', [
+      OWNER3,
+      'sahar-bordeaux',
+      'save_the_date',
+      'std-limit',
+      doc,
+    ]);
+    await commit('account_note_limit', [OWNER3, 1]);
+    const followUp = (slug: string) =>
+      commit<{ id: string }>('create_invitation', [OWNER3, 'sahar-bordeaux', 'wedding', slug, doc, std.id]);
+    // the save-the-date fills the plan; its full invitation still comes free
+    const full = await followUp('std-limit-full');
+    // …but only one: more of them would be free invitations without end
+    await expect(followUp('std-limit-more')).rejects.toThrow(/plan_limit/);
+    // the first one archived: its replacement is the free one now, and coming back would make two
+    await commit('set_invitation_archived', [full.id, OWNER3, true]);
+    const again = await followUp('std-limit-again');
+    await expect(commit('set_invitation_archived', [full.id, OWNER3, false])).rejects.toThrow(/plan_limit/);
+    // editing and publishing the free one is never stopped
+    await commit('publish_invitation', [again.id, OWNER3]);
+    // with room in the plan, a second one is fine (and counts)
+    await commit('account_note_limit', [OWNER3, 2]);
+    await commit('set_invitation_archived', [full.id, OWNER3, false]);
+    await expect(followUp('std-limit-third')).rejects.toThrow(/plan_limit/);
+  });
+
   it('none of the new functions is reachable with the public keys', async () => {
     for (const role of ['anon', 'authenticated'] as const) {
       for (const sql of [
@@ -223,5 +253,49 @@ describe('the plan’s limit on active invitations', () => {
           as(c, role, role === 'authenticated' ? OWNER : null, () => c.query(sql)),
         ).rejects.toThrow(/permission denied/);
     }
+  });
+});
+
+describe('Tranzila purchases charged but still pending', () => {
+  it('lists a pending purchase with a charge claimed over the minutes given — not a fresh one, a paid one or another provider’s', async () => {
+    const make = async (provider: string, status: string, ageMinutes: number) => {
+      const id = (
+        await c.query(
+          `insert into billing_checkouts (user_id, product, amount, provider, status, created_at)
+           values ($1, 'pro', 39.2, $2, $3, now() - make_interval(mins => $4)) returning id`,
+          [OWNER, provider, status, ageMinutes],
+        )
+      ).rows[0].id as string;
+      await c.query(
+        `insert into billing_claims (id, created_at) values ($1, now() - make_interval(mins => $2))`,
+        [`tranzila:checkout:${id}:abc`, ageMinutes - 1],
+      );
+      return id;
+    };
+    const stuck = await make('tranzila', 'pending', 60);
+    await make('tranzila', 'pending', 5); // charged a few minutes ago: still being settled
+    await make('tranzila', 'paid', 60);
+    await make('payplus', 'pending', 60);
+    const unclaimed = (
+      await c.query(
+        `insert into billing_checkouts (user_id, product, amount, provider, status, created_at)
+         values ($1, 'pro', 39.2, 'tranzila', 'pending', now() - interval '1 hour') returning id`,
+        [OWNER],
+      )
+    ).rows[0].id;
+    const list = await as(
+      c,
+      'service_role',
+      null,
+      async () => (await c.query(`select public.billing_tranzila_stuck(15, 7) as r`)).rows[0].r,
+    );
+    expect(list.map((x: { id: string }) => x.id)).toEqual([stuck]);
+    expect(list[0]).toMatchObject({ userId: OWNER, product: 'pro' });
+    expect(list.map((x: { id: string }) => x.id)).not.toContain(unclaimed);
+    // the browser's roles can't call it
+    for (const role of ['anon', 'authenticated'] as const)
+      await expect(
+        as(c, role, null, async () => c.query(`select public.billing_tranzila_stuck(15, 7)`)),
+      ).rejects.toThrow(/permission denied/);
   });
 });

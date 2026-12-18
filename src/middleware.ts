@@ -1,6 +1,15 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { authAnswerRedirect, isSuspended, loginPath, signedInLanding } from '@/lib/supabase/auth-paths';
+import { legacyRedirect } from '@/lib/legacy-host';
+import {
+  SIGNED_IN_COOKIE,
+  authAnswerRedirect,
+  isSuspended,
+  loginPath,
+  sessionCookieOptions,
+  signedInCookie,
+  signedInLanding,
+} from '@/lib/supabase/auth-paths';
 
 /**
  * Runs on the Node.js runtime — no Edge anywhere (MASTER_PROMPT §1.1 rule 4). Only the host app and the
@@ -25,6 +34,13 @@ const runtimeEnv = (name: string): string | undefined => process.env[name] || un
 
 export async function middleware(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
+  // the former address (invitations.badooks.com) → the configured one, same path and query (legacy-host.ts)
+  const moved = legacyRedirect(
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
+    runtimeEnv('INVITES_PUBLIC_BASE_URL'),
+    pathname + search,
+  );
+  if (moved) return NextResponse.redirect(moved, 308);
   const answer = authAnswerRedirect(pathname, searchParams);
   if (answer) return NextResponse.redirect(new URL(answer, request.url));
   if (pathname.startsWith('/dev')) {
@@ -38,7 +54,9 @@ export async function middleware(request: NextRequest) {
   if (!url || !key) return NextResponse.next();
 
   let response = NextResponse.next({ request });
+  const cookieOptions = sessionCookieOptions(runtimeEnv('INVITES_PUBLIC_BASE_URL'));
   const supabase = createServerClient(url, key, {
+    cookieOptions,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (list) => {
@@ -58,10 +76,18 @@ export async function middleware(request: NextRequest) {
   if (suspended) await supabase.auth.signOut().catch(() => undefined);
   const user = suspended ? null : found;
 
+  // the home page's "signed in?" marker follows the session (auth-paths.ts SIGNED_IN_COOKIE)
+  const marked = (res: NextResponse) => {
+    if (user || request.cookies.has(SIGNED_IN_COOKIE)) {
+      const marker = signedInCookie(!!user, cookieOptions.secure);
+      res.cookies.set(SIGNED_IN_COOKIE, marker.value, marker.options);
+    }
+    return res;
+  };
   const redirectTo = (path: string) => {
     const target = NextResponse.redirect(new URL(path, request.url));
     for (const cookie of response.cookies.getAll()) target.cookies.set(cookie);
-    return target;
+    return marked(target);
   };
   if (!user && pathname.startsWith('/app')) {
     return redirectTo(
@@ -72,13 +98,15 @@ export async function middleware(request: NextRequest) {
   }
   if (user && (pathname === '/' || pathname === '/login' || pathname === '/signup'))
     return redirectTo(signedInLanding(pathname, searchParams));
-  return response;
+  return marked(response);
 }
 
 export const config = {
   runtime: 'nodejs',
   // (the config is read at build time: literal values only)
   matcher: [
+    // every path on the former address (legacy-host.ts); the current address never matches this one
+    { source: '/:path*', has: [{ type: 'host', value: 'invitations.badooks.com' }] },
     '/dev/:path*',
     '/app/:path*',
     '/login',

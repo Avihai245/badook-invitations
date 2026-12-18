@@ -6,9 +6,9 @@
 
 1. **מפתח סודי משותף, באורך 32 תווים לפחות.** יוצרים מחרוזת אקראית ארוכה, למשל `openssl rand -hex 32` (64 תווים). מפתח קצר מ־32 תווים לא מתקבל: ה־API נשאר כבוי (404), ובלוג של השרת נרשמת הסיבה.
 2. **במערכת ההזמנות (Amplify):** משתנה סביבה `INVITES_PARTNER_API_KEY` עם המפתח, ואחר כך Redeploy. בלי המשתנה ה־API כבוי ומחזיר 404.
-3. **`INVITES_PUBLIC_BASE_URL`** הוא הכתובת הציבורית של האתר (`https://invitations.badooks.com`), וקישורי הכניסה נבנים ממנה. בענף `main` הבנייה משתמשת בכתובת הזו לבד אם המשתנה חסר או שהוא עדיין הכתובת של Amplify (`*.amplifyapp.com`). בסביבה אחרת, כשהמשתנה חסר או שהוא הכתובת של Amplify, הקישורים נבנים מהכתובת ש־Badook Events פנתה אליה.
+3. **`INVITES_PUBLIC_BASE_URL`** הוא הכתובת הציבורית של האתר (`https://rsvp.badooks.com`), וקישורי הכניסה נבנים ממנה. בענף `main` הבנייה משתמשת בכתובת הזו לבד אם המשתנה חסר או שהוא עדיין הכתובת של Amplify (`*.amplifyapp.com`). בסביבה אחרת, כשהמשתנה חסר או שהוא הכתובת של Amplify, הקישורים נבנים מהכתובת ש־Badook Events פנתה אליה.
 4. **ב־Badook Events:** אותו מפתח נשמר בהגדרות הסודיות של **השרת** בלבד. אסור שיופיע בקוד של הדפדפן או של האפליקציה.
-5. **ב־Supabase:** ב־Authentication → URL Configuration: ה־Site URL הוא `https://invitations.badooks.com`, וב־Redirect URLs מופיע `https://invitations.badooks.com/**` (עם הכוכביות: הכתובות שחוזרים אליהן כוללות פרמטרים). קישורי הכניסה של Badook Events לא עוברים דרך ההפניות של Supabase, אבל המיילים של איפוס סיסמה והכניסה עם Google כן.
+5. **ב־Supabase:** ב־Authentication → URL Configuration: ה־Site URL הוא `https://rsvp.badooks.com`, וב־Redirect URLs מופיע `https://rsvp.badooks.com/**` (עם הכוכביות: הכתובות שחוזרים אליהן כוללות פרמטרים). קישורי הכניסה של Badook Events לא עוברים דרך ההפניות של Supabase, אבל המיילים של איפוס סיסמה והכניסה עם Google כן.
 6. **הקריאות יוצאות מהשרת של Badook Events**, ב־HTTPS, עם הכותרת:
    ```
    Authorization: Bearer <המפתח>
@@ -27,7 +27,7 @@
 
 ## הקריאות
 
-כתובת הבסיס: `https://invitations.badooks.com`
+כתובת הבסיס: `https://rsvp.badooks.com`
 
 ### פתיחת משתמש / עדכון: `POST /api/partner/v1/users`
 
@@ -68,7 +68,7 @@
     "userManaged": false,
     "discount": null
   },
-  "loginUrl": "https://invitations.badooks.com/auth/continue?token_hash=…&next=%2Fapp%2Finvitations%2Fnew",
+  "loginUrl": "https://rsvp.badooks.com/auth/continue?token_hash=…&next=%2Fapp%2Finvitations%2Fnew",
   "loginUrlExpiresIn": 3600
 }
 ```
@@ -185,13 +185,13 @@ Badook Events יכולה לתת הנחה באחוזים על החבילות (Pro
 ## בדיקה מהירה (curl)
 
 ```bash
-curl -sS https://invitations.badooks.com/api/partner/v1/users \
+curl -sS https://rsvp.badooks.com/api/partner/v1/users \
   -H "Authorization: Bearer $INVITES_PARTNER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","fullName":"בדיקה","externalId":"be-test-1","createdBy":{"id":"be-u-7","name":"רונית כהן","role":"manager"}}'
 
 # 15% הנחה על החבילות לאותו משתמש, עד סוף השנה
-curl -sS https://invitations.badooks.com/api/partner/v1/discounts \
+curl -sS https://rsvp.badooks.com/api/partner/v1/discounts \
   -H "Authorization: Bearer $INVITES_PARTNER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"externalId":"be-test-1","percent":15,"until":"2026-12-31"}'
@@ -287,19 +287,19 @@ curl -sS https://invitations.badooks.com/api/partner/v1/discounts \
 
 ```bash
 # אולם עם תוכנית מכתובת, רוחב של 36.5 מטר והבעלים שלו
-curl -sS -X PUT https://invitations.badooks.com/api/partner/v1/venues/hall-17 \
+curl -sS -X PUT https://rsvp.badooks.com/api/partner/v1/venues/hall-17 \
   -H "Authorization: Bearer $INVITES_PARTNER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"אולמי הגן","widthMeters":36.5,"floorPlan":{"url":"https://files.example.com/hall-17.png"},"owner":{"id":"be-u-1","name":"משה לוי","role":"owner"}}'
 
 # אותו אולם, תוכנית מקובץ מקומי
-curl -sS -X PUT https://invitations.badooks.com/api/partner/v1/venues/hall-17 \
+curl -sS -X PUT https://rsvp.badooks.com/api/partner/v1/venues/hall-17 \
   -H "Authorization: Bearer $INVITES_PARTNER_API_KEY" \
   -H "Content-Type: application/json" \
   -d "{\"floorPlan\":{\"base64\":\"$(base64 -w0 plan.png)\"}}"
 
 # שיוך לקוח לאולם
-curl -sS -X PATCH https://invitations.badooks.com/api/partner/v1/users \
+curl -sS -X PATCH https://rsvp.badooks.com/api/partner/v1/users \
   -H "Authorization: Bearer $INVITES_PARTNER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"externalId":"be-test-1","venueId":"hall-17"}'

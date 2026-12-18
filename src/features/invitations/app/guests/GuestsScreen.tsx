@@ -6,11 +6,11 @@ import {
   CheckCheck,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   FileSpreadsheet,
   Filter,
-  Info,
   Languages,
   Link2,
   MailCheck,
@@ -36,6 +36,7 @@ import {
   DataTable,
   Dialog,
   Hint,
+  InfoTip,
   IconButton,
   Input,
   Menu,
@@ -52,6 +53,7 @@ import { fmt as format } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import type { Locale } from '../../contracts/types';
 import { hostApi, loginUrl } from '../api';
+import { seatingInUse, useEventInfo } from '../workspace/context';
 import { GUEST_MESSAGE } from '../../lib/event-phrases';
 import { whatsappCapable } from '../../lib/guest-import';
 import { nativeName } from '../../lib/locales';
@@ -125,6 +127,8 @@ export function GuestsScreen({
   const fmt = format;
   const router = useRouter();
   const { toast } = useToast();
+  // the same list is seated in the seating (when the event has it): a way there from here
+  const toSeating = seatingInUse(useEventInfo()?.caps);
   const [guests, setGuests] = useState(data.guests);
   useEffect(() => setGuests(data.guests), [data.guests]);
   const [query, setQuery] = useState('');
@@ -144,7 +148,9 @@ export function GuestsScreen({
 
   const refresh = () => startRefresh(() => router.refresh());
   useEffect(() => {
-    const tick = () => document.visibilityState === 'visible' && refresh();
+    // not offline: a refresh that can't reach the server falls back to a full page load, which would
+    // replace the screen (and an open dialog) with the browser's "no internet" page
+    const tick = () => document.visibilityState === 'visible' && navigator.onLine && refresh();
     const timer = window.setInterval(tick, REFRESH_MS);
     window.addEventListener('focus', tick);
     return () => {
@@ -564,6 +570,27 @@ export function GuestsScreen({
           </p>
         ) : null}
 
+        {toSeating && (people.coming > 0 || guests.length > 0) ? (
+          <Link
+            href={`/app/invitations/${data.id}/seating`}
+            data-testid="guests-to-seating"
+            className={cn(
+              'mt-4 flex w-fit max-w-full items-center gap-2 rounded-card px-3 py-2 text-[13.5px] transition-colors',
+              people.coming
+                ? 'border border-brand-line bg-brand-soft/60 font-semibold text-brand-deep hover:bg-brand-soft'
+                : 'text-muted hover:bg-subtle hover:text-ink',
+            )}
+          >
+            <Armchair aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0">
+              {people.coming
+                ? plural(g.toSeating.confirmed, people.coming, { n: number(people.coming) })
+                : g.toSeating.early}
+            </span>
+            <ChevronRight aria-hidden className="icon-dir size-4 shrink-0" />
+          </Link>
+        ) : null}
+
         {guests.length ? (
           <>
             {/* who is coming, in people — and the two things to do: add guests, send */}
@@ -574,15 +601,12 @@ export function GuestsScreen({
                   <span className="text-[15px] font-semibold text-muted">
                     {fmt(g.summary.invited, { n: number(people.invited) })}
                   </span>
-                  <Hint text={g.summary.hint}>
-                    <button
-                      type="button"
-                      aria-label={g.summary.hint}
-                      className="self-center text-faint hover:text-ink"
-                    >
-                      <Info aria-hidden className="size-4" />
-                    </button>
-                  </Hint>
+                  <InfoTip
+                    text={g.summary.hint}
+                    label={t.common.explain}
+                    className="self-center"
+                    testId="guests-count-info"
+                  />
                 </p>
                 <p className="mt-1 text-[13.5px] text-muted">
                   {[

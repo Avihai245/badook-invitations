@@ -56,6 +56,9 @@ export default async function SeatingPage({ params }: { params: Params }) {
       planBase={planBaseUrl()}
       day={day}
       wordsAi={autoWhy === null && seatingDeps.ai !== null}
+      arrangeAi={
+        seatingDeps.ai === null ? 'off' : autoWhy === null ? 'on' : autoWhy === 'plan' ? 'plan' : 'off'
+      }
     />
   );
 }
