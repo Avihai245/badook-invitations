@@ -174,6 +174,20 @@ test.describe('guest list', () => {
     const errors = collectErrors(page);
     await signUp(page);
     const { id } = await createInvitation(page);
+    // a card per guest in the reply (a new invitation starts without: the host turns it on), so the
+    // second adult's name below is the guest's to give
+    await page.evaluate(async (invitationId) => {
+      const url = `/api/invitations/${invitationId}`;
+      const { draft, updatedAt } = await (await fetch(url)).json();
+      for (const section of draft.sections)
+        if (section.type === 'rsvp') section.data.perAttendeeDetails = true;
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ draft, updatedAt }),
+      });
+      if (!res.ok) throw new Error(`per-guest details not saved: ${res.status}`);
+    }, id);
 
     // the personal greeting: switched on in the opening section, the preview shows a sample name
     await open(page, `/app/invitations/${id}/edit`);
@@ -479,7 +493,8 @@ test.describe('guest list', () => {
     await expect(plan).toContainText('מוזמן אחד בלי טלפון');
     // the message as the guest will see it, from the approved template
     await expect(dialog.getByText(/שלום דנה לוי 👋/)).toBeVisible();
-    await expect(dialog.getByText(/הנכם מוזמנים לחתונה של נועה & איתי 🤍/)).toBeVisible();
+    // (the end-to-end checks send the first invitation template, badook_invitation: its own words)
+    await expect(dialog.getByText(/נועה & איתי מזמינים אותך לחתונה ב/)).toBeVisible();
     await expect(dialog.getByText('להזמנה ולאישור הגעה', { exact: true })).toBeVisible();
     // the price: Meta's marketing rate for Israel ($0.0353 × 3.7, up to the agora), per message
     await expect(dialog.getByText(/^4 הודעות × .*0\.16.* = .*0\.64/)).toBeVisible();

@@ -131,6 +131,20 @@ test.describe('responses dashboard', () => {
     const desktop = testInfo.project.name === 'desktop';
     await signUp(page);
     const { id } = await createInvitation(page);
+    // a card per guest in the reply (a new invitation starts without: the host turns it on), so each
+    // guest's name is kept and shown
+    await page.evaluate(async (invitationId) => {
+      const url = `/api/invitations/${invitationId}`;
+      const { draft, updatedAt } = await (await fetch(url)).json();
+      for (const section of draft.sections)
+        if (section.type === 'rsvp') section.data.perAttendeeDetails = true;
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ draft, updatedAt }),
+      });
+      if (!res.ok) throw new Error(`per-guest details not saved: ${res.status}`);
+    }, id);
     const slug = await publishWithVenue(page, id);
 
     // no replies yet: nothing to export, and the button says why
