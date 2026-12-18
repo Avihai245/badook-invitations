@@ -34,6 +34,7 @@ import { todayIn, type FieldKey, type Issue } from '../../contracts/validate';
 import { TEXT_TOKENS, cappedLength } from '../../lib/l10n';
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
 import { getAt } from '../paths';
+import { caretInField } from '../preview/protocol';
 import { useEditor } from '../state/EditorProvider';
 import { useMachineText } from '../translations';
 
@@ -802,6 +803,19 @@ export function useFocusRequest(container: RefObject<HTMLElement | null>) {
             el.querySelector<HTMLElement>('input:not([type="hidden"]):not([hidden]), textarea, select') ??
             el.querySelector<HTMLElement>('button[role="switch"], button');
           control?.focus({ preventScroll: true });
+          // the caret where the host clicked the text in the preview, as in any text box — else at the
+          // end of the text (a scripted focus leaves a box of several lines with it at the start)
+          if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
+            const { caret } = focusRequest;
+            const value = control.value;
+            const at =
+              caret && n === parts.length ? caretInField(value, caret.text, caret.offset) : value.length;
+            try {
+              control.setSelectionRange(at, at);
+            } catch {
+              // a box without a caret (a number, a date)
+            }
+          }
           return;
         }
       });

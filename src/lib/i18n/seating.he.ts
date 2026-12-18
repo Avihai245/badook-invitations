@@ -585,7 +585,8 @@ export const seatingHe = {
     removed: { one: 'שולחן {number} נמחק', other: '{n} פריטים נמחקו' },
     removedLandmark: 'הסימון „{name}” נמחק',
     undo: 'ביטול',
-    declinedFreed: { one: 'פונה מקום אחד', other: 'פונו {n} מקומות' },
+    // families that said they won't come took no seats: what changes is who sits at a table
+    declinedFreed: { one: 'משפחה אחת הוסרה מהשולחן', other: '{n} משפחות הוסרו מהשולחנות' },
     uploaded: 'תמונת האולם עודכנה',
   },
 };

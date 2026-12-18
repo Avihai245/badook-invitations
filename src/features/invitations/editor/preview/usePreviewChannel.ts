@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { LabeledPin } from '@/features/review/model';
 import type { InvitationDocument, Locale } from '../../contracts/types';
-import { isEnvelope, PREVIEW_CHANNEL, type FrameToParent, type ParentToFrame } from './protocol';
+import {
+  isEnvelope,
+  PREVIEW_CHANNEL,
+  type FrameToParent,
+  type ParentToFrame,
+  type PreviewCaret,
+} from './protocol';
 
 /**
  * Editor side of the preview iframe: posts the document (debounced, §9B.3-D: 150ms) once the frame is
@@ -26,8 +32,11 @@ export function usePreviewChannel(
     locale: Locale;
     /** the event has the `cinematic` feature: the preview shows what its guests will see */
     cinematic?: boolean;
-    /** `trying`: the click was on a control of the page itself (protocol TRYING) */
-    onSelect?: (path: string, trying: boolean) => void;
+    /**
+     * `trying`: the click was on a control of the page itself (protocol TRYING); `caret`: where in the
+     * element's text the click was
+     */
+    onSelect?: (path: string, trying: boolean, caret?: PreviewCaret) => void;
     /** the review's comment pins to draw (null: none) and the layer's name */
     pins?: { pins: LabeledPin[]; label: string } | null;
     onPin?: (id: string) => void;
@@ -79,7 +88,9 @@ export function usePreviewChannel(
         sendDoc();
         sendPins();
       } else if (e.data.type === 'select') {
-        onSelectRef.current?.(e.data.path, e.data.trying === true);
+        const c = e.data.caret;
+        const caret = c && typeof c.offset === 'number' && typeof c.text === 'string' ? c : undefined;
+        onSelectRef.current?.(e.data.path, e.data.trying === true, caret);
       } else if (e.data.type === 'pin') {
         onPinRef.current?.(e.data.id);
       }

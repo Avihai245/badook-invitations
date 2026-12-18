@@ -603,7 +603,7 @@ export const seatingEn: SeatingDict = {
     removed: { one: 'Table {number} deleted', other: '{n} items deleted' },
     removedLandmark: 'The “{name}” marker was deleted',
     undo: 'Undo',
-    declinedFreed: { one: '1 seat freed', other: '{n} seats freed' },
+    declinedFreed: { one: '1 family taken off its table', other: '{n} families taken off their tables' },
     uploaded: 'The hall picture was updated',
   },
 };

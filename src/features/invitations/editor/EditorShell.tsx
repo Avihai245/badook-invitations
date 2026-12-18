@@ -125,14 +125,14 @@ export function EditorShell({
       review?.openDrawer(id);
     },
     paused: !desktop && mobileView !== 'preview',
-    onSelect: (path, trying) => {
+    onSelect: (path, trying, caret) => {
       const m = /^sections\.(\d+)/.exec(path);
       const section = m ? doc.sections[Number(m[1])] : undefined;
       if (section) {
         fromFrame.current = true;
         // trying the page (a reply-form choice, a field): its section is the one in hand, and no
         // field of the editor's form takes the keyboard from the one being typed in
-        select({ kind: 'section', id: section.id }, trying ? undefined : path);
+        select({ kind: 'section', id: section.id }, trying ? undefined : path, caret);
       }
       // a phone shows one of the two: it stays on the page while the host is trying it
       if (!trying) setMobileView('edit');

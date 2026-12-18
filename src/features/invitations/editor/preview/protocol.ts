@@ -32,11 +32,66 @@ export type FrameToParent =
   | { type: 'ready' }
   /**
    * the host clicked an element with data-edit-path. `trying`: on a control the page itself answers
-   * (TRYING) — the section is the one being looked at, but the host isn't asking to edit it
+   * (TRYING) — the section is the one being looked at, but the host isn't asking to edit it. `caret`:
+   * the click was on its text — the form's box puts its caret at the same place
    */
-  | { type: 'select'; path: string; trying?: boolean }
+  | { type: 'select'; path: string; trying?: boolean; caret?: PreviewCaret }
   /** the host clicked a comment's pin */
   | { type: 'pin'; id: string };
+
+/** Where a click on an element's text was: `offset` characters into `text`, the element's text. */
+export interface PreviewCaret {
+  offset: number;
+  text: string;
+}
+
+/**
+ * Where a click at (x, y) falls in the text of `node` (the element with data-edit-path that was
+ * clicked) — null off its text, or where the browser can't tell.
+ */
+export function caretAt(node: Element, x: number, y: number): PreviewCaret | null {
+  const doc = node.ownerDocument;
+  let at: { node: Node; offset: number } | null = null;
+  if (typeof doc.caretPositionFromPoint === 'function') {
+    const p = doc.caretPositionFromPoint(x, y);
+    if (p) at = { node: p.offsetNode, offset: p.offset };
+  } else if (typeof doc.caretRangeFromPoint === 'function') {
+    const r = doc.caretRangeFromPoint(x, y);
+    if (r) at = { node: r.startContainer, offset: r.startOffset };
+  }
+  if (!at || !node.contains(at.node)) return null;
+  const all = doc.createRange();
+  all.selectNodeContents(node);
+  const before = all.cloneRange();
+  try {
+    before.setEnd(at.node, at.offset);
+  } catch {
+    return null;
+  }
+  return { offset: before.toString().length, text: all.toString() };
+}
+
+const SPACE = /\s/;
+const squeeze = (s: string) => s.replace(/\s+/g, '');
+
+/**
+ * Where the caret goes in a field's value after a click `offset` characters into `shown`, the text as
+ * the preview shows it: at the same character. Spaces and line breaks aside the two must read the same
+ * (the page lays its lines out its own way); a text that reads otherwise (a {date} filled in, another
+ * language's text standing in, a change not in the preview yet) puts the caret at the end.
+ */
+export function caretInField(value: string, shown: string, offset: number): number {
+  if (!Number.isFinite(offset) || squeeze(value) !== squeeze(shown)) return value.length;
+  const at = Math.min(Math.max(0, Math.round(offset)), shown.length);
+  // as many letters (not spaces) before it as before the click
+  let left = squeeze(shown.slice(0, at)).length;
+  let i = 0;
+  for (; i < value.length && left > 0; i++) if (!SPACE.test(value[i]!)) left--;
+  // right before the letter the click was before: past a space or a line break the value has there
+  const next = shown.charAt(at);
+  if (next && !SPACE.test(next)) while (i < value.length && SPACE.test(value[i]!)) i++;
+  return i;
+}
 
 export type Envelope<T> = T & { channel: typeof PREVIEW_CHANNEL };
 

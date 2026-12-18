@@ -42,11 +42,27 @@ function upgrade(input: unknown): RawDocument {
 }
 
 /**
+ * The guests' gallery card is once-only (the editor's catalog offers no second one), but a stale tab,
+ * an older version or a direct API call could save more than one, and guests then saw a card for each.
+ * The first one guests see stays (else the first) and the others are dropped — on every save and every
+ * read, so a stored document with two still opens and publishes, with one card; its row stays as it is
+ * until the host's next save. (Two RSVP forms are refused at publishing instead — validateDocument's
+ * rsvp_multiple: the host picks which questions stay.)
+ */
+export function oneGalleryCard(doc: InvitationDocument): InvitationDocument {
+  const galleries = doc.sections.filter((s) => s.type === 'live_gallery');
+  if (galleries.length < 2) return doc;
+  const keep = galleries.find((s) => s.enabled) ?? galleries[0];
+  return { ...doc, sections: doc.sections.filter((s) => s.type !== 'live_gallery' || s === keep) };
+}
+
+/**
  * Brings any stored document (draft, published or a version — v1 or v2) up to the latest schema and
- * validates it. Idempotent: a latest document comes back equal to itself.
+ * validates it, with one gallery card at most (oneGalleryCard). Idempotent: what it returns comes back
+ * equal to itself.
  */
 export function migrateDocument(input: unknown): InvitationDocument {
-  return InvitationDocumentSchema.parse(upgrade(input)) as InvitationDocument;
+  return oneGalleryCard(InvitationDocumentSchema.parse(upgrade(input)) as InvitationDocument);
 }
 
 export type SafeMigrateResult =
@@ -66,7 +82,7 @@ export function safeMigrateDocument(input: unknown): SafeMigrateResult {
     return { success: false, issues: [{ path: err instanceof RangeError ? 'schemaVersion' : '', message }] };
   }
   const parsed = InvitationDocumentSchema.safeParse(raw);
-  if (parsed.success) return { success: true, data: parsed.data as InvitationDocument };
+  if (parsed.success) return { success: true, data: oneGalleryCard(parsed.data as InvitationDocument) };
   return {
     success: false,
     issues: parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),

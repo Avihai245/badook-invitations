@@ -16,6 +16,7 @@ import { buildRenderContext } from '../../renderer/context';
 import { InvitationBody } from '../../renderer/InvitationBody';
 import { motionOff, resolveFontPair, themedDoc, themeMode, themeVars } from '../../renderer/theme';
 import {
+  caretAt,
   closestRenderedPath,
   isEnvelope,
   PREVIEW_CHANNEL,
@@ -246,7 +247,10 @@ export function PreviewFrame({
       // a control the page itself answers — a reply-form choice, a field, a question that opens — is
       // being tried, not picked for editing: a phone stays on the page instead of flipping to the form
       const trying = !!target?.closest(TRYING);
-      if (path) post({ type: 'select', path, ...(trying ? { trying: true } : {}) });
+      // on its text: the form's box puts the caret where the click was, as in any text box
+      const caret = node && !trying ? caretAt(node, e.clientX, e.clientY) : null;
+      if (path)
+        post({ type: 'select', path, ...(trying ? { trying: true } : {}), ...(caret ? { caret } : {}) });
     };
     const onSubmit = (e: Event) => e.preventDefault();
     document.addEventListener('click', onClick, true);
