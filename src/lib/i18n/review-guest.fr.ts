@@ -41,7 +41,7 @@ export const reviewGuestFr: ReviewGuestDict = {
   pinLabel: 'Commentaire {n} de {name}',
   pinsLabel: 'Commentaires sur l’invitation',
   handled: 'Traité',
-  open: 'Ouvert',
+  open: { one: '{n} ouvert', many: '{n} ouverts', other: '{n} ouverts' },
   earlier: 'Écrit sur une version précédente',
   hosts: 'Les hôtes',
   reply: 'Réponse',

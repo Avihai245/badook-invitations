@@ -50,7 +50,7 @@ export const aiPhotosEn: AiPhotosDict = {
     openHint: 'Upload the people of honor’s photos, the settings, and every photo your guests made.',
   },
   plan: {
-    title: 'AI photos come with {plan}',
+    title: 'AI photos come with the {plan} plan',
     body: 'Guests create photos with the people of honor in the gallery, with OpenAI’s image model.',
     cta: 'Upgrade to {plan}',
   },

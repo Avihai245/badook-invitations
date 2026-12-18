@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Lock, Sparkles } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Badge,
@@ -311,6 +312,25 @@ export function Onboarding() {
                     </button>
                   ))}
                 </div>
+                {/* a locked way to start can't hold a link (it is a radio): the way to the plan is here */}
+                {options.some((o) => o.locked) ? (
+                  <Card
+                    tone="info"
+                    padding="sm"
+                    className="flex flex-wrap items-center gap-3"
+                    data-testid="plan-describe-locked"
+                  >
+                    <Lock aria-hidden className="size-4 shrink-0 text-info" strokeWidth={1.75} />
+                    <p className="min-w-0 flex-1 basis-[200px] text-[13px] text-ink/80">
+                      {fmt(O.event.lockedUpgrade, { plan: 'Pro' })}
+                    </p>
+                    <Button asChild variant="secondary" size="sm" className="min-h-11">
+                      <Link href="/app/billing?plan=pro">
+                        {fmt(t.planning.common.upgrade, { plan: 'Pro' })}
+                      </Link>
+                    </Button>
+                  </Card>
+                ) : null}
                 {choice === 'draft' && view.features.ai ? (
                   <div className="flex flex-col gap-3">
                     <Field label={O.event.describeLabel}>
@@ -353,6 +373,7 @@ export function Onboarding() {
                               <span className="min-w-0 truncate">{task.title}</span>
                               <button
                                 type="button"
+                                aria-label={fmt(O.event.draftDelete, { name: task.title })}
                                 className="shrink-0 text-[12.5px] font-semibold text-brand-deep underline"
                                 onClick={() =>
                                   setDraft({ ...draft, tasks: draft.tasks.filter((_, j) => j !== i) })

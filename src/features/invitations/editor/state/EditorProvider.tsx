@@ -106,6 +106,12 @@ export interface EditorFeatures {
   artDirection?: StudioAccess;
   /** the invitation read aloud to guests (feature `voice`) */
   voice?: StudioAccess;
+  /**
+   * the machine translation (feature `translate_ai`): 'plan' when the owner's plan doesn't include it
+   * (the languages panel offers the plan that does); whether it can run now is the translations' own
+   * answer (useTranslations().available)
+   */
+  translate?: StudioAccess;
   /** the event has the `live_gallery` feature: the gallery section can be added */
   liveGallery?: boolean;
   /** the event's live gallery is on (the gallery section's form says when it isn't) */

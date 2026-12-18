@@ -100,7 +100,7 @@ export function eventDigest(s: EventSnapshot, recent: readonly string[]): string
     e.blockers.length
       ? `Publishing is blocked by: ${e.blockers.slice(0, 8).join('; ')}.`
       : 'Nothing blocks publishing.',
-    `Plan: ${s.plan.name}; up to ${s.plan.guestLimit} guests; premium designs ${s.plan.publishesPremium ? 'can' : 'cannot'} be published on it; seating screen ${s.plan.seating ? 'on' : s.plan.seatingSwitchedOff ? 'SWITCHED OFF for this event (it is turned on in the event settings, screen "settings"; no plan change is needed)' : 'off (not part of this plan)'}; seating in words and automatic seating ${s.plan.seatingAuto ? 'included' : 'NOT included (Premium package)'}.`,
+    `Plan: ${s.plan.name}; up to ${s.plan.guestLimit} guests; premium designs ${s.plan.publishesPremium ? 'can' : 'cannot'} be published on it; seating screen ${s.plan.seating ? 'on' : s.plan.seatingSwitchedOff ? 'SWITCHED OFF for this event (it is turned on in the event settings, screen "settings"; no plan change is needed)' : 'off (not part of this plan)'}; seating in words and automatic seating ${s.plan.seatingAuto ? 'included' : 'NOT included (in the Pro plan and up)'}.`,
   ];
   if (!s.guests) lines.push('Guests: the list could not be read right now (do not propose guest changes).');
   else {

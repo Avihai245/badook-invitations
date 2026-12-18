@@ -36,7 +36,7 @@ import { useLiveRefresh } from '@/lib/live/client';
 import { REVIEW } from '../config';
 import { reviewText } from '../text';
 import { pinsOf, type ReviewComment, type ReviewState } from '../model';
-import { PIN_CSS, PinLayer, spotAt } from './PinLayer';
+import { PIN_CSS, PIN_ROOM, PinLayer, freeSpot, spotAt } from './PinLayer';
 import { ReviewGone, type ReviewGoneState } from './ReviewGone';
 
 type Text = LocaleText<ReviewGuestDict>;
@@ -320,6 +320,29 @@ export function ReviewScreen({
     return doc.sections.findIndex((s) => s.enabled);
   };
 
+  /**
+   * A spot of its own in a part, for a comment whose place wasn't tapped (its part picked from the
+   * form's list): clear of the part's other pins and of the "draft" mark over the page's top, so
+   * each pin can be seen and tapped (PinLayer freeSpot).
+   */
+  const spotIn = (index: number): { x: number; y: number } => {
+    const id = doc.sections[index]?.id;
+    const taken = state.comments.filter((c) => c.sectionId === id);
+    const el = document.querySelector<HTMLElement>(`[data-edit-path="sections.${index}"]`);
+    const r = el?.getBoundingClientRect();
+    let fixed = 0;
+    for (const over of document.querySelectorAll('.rv-banner, .fab-lang')) {
+      const b = over.getBoundingClientRect();
+      if (b.height && b.top < window.innerHeight / 3) fixed = Math.max(fixed, b.bottom);
+    }
+    const box =
+      r && r.width && r.height
+        ? { width: r.width, height: r.height, top: r.top + window.scrollY }
+        : { width: window.innerWidth || 390, height: window.innerHeight || 700, top: 0 };
+    // a pin stands above its spot: its whole height under what is fixed there, and a gap
+    return freeSpot(taken, box, fixed ? fixed + PIN_ROOM.height + 8 : 0);
+  };
+
   const flash = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast((m) => (m === message ? null : m)), 3500);
@@ -393,12 +416,7 @@ export function ReviewScreen({
           >
             <MessagesSquare aria-hidden />
             {state.comments.length ? t.plural(x.list, state.comments.length) : x.listEmpty}
-            {open ? (
-              <span className="rv-sr">
-                {' '}
-                ({open} {x.open})
-              </span>
-            ) : null}
+            {open ? <span className="rv-sr"> ({t.plural(x.open, open)})</span> : null}
           </button>
           {/* "pause the animations" (WCAG 2.2.2) — the guest's page has it as a floating button */}
           <MotionPause
@@ -414,7 +432,8 @@ export function ReviewScreen({
               className="rv-link"
               onClick={() => {
                 setPicking(false);
-                setCompose({ index: partInView(), x: 0.5, y: 0.08 });
+                const index = partInView();
+                setCompose({ index, ...spotIn(index) });
               }}
             >
               {x.pickingKeyboard}
@@ -439,6 +458,7 @@ export function ReviewScreen({
           doc={doc}
           locale={locale}
           t={t}
+          spotIn={spotIn}
           onClose={() => setCompose(null)}
           onSend={async (fields) => {
             const id = crypto.randomUUID();
@@ -570,11 +590,13 @@ export function ReviewScreen({
                             {c.number}
                           </span>
                           <span className="rv-sr">{fill(x.pin, { n: c.number })}</span>
-                          <span className="rv-name">{c.name}</span>
+                          <bdi className="rv-name">{c.name}</bdi>
                           {section ? <span>· {partName(section, locale, x)}</span> : null}
                           {c.status === 'handled' ? <span className="rv-tag">{x.handled}</span> : null}
                         </span>
-                        <span className="rv-body">{c.body}</span>
+                        <span className="rv-body">
+                          <bdi>{c.body}</bdi>
+                        </span>
                       </button>
                     </li>
                   );
@@ -594,6 +616,7 @@ function Composer({
   doc,
   locale,
   t,
+  spotIn,
   onClose,
   onSend,
 }: {
@@ -601,6 +624,8 @@ function Composer({
   doc: InvitationDocument;
   locale: Locale;
   t: Text;
+  /** a free spot in a part (one picked from the list, not tapped) */
+  spotIn: (index: number) => { x: number; y: number };
   onClose: () => void;
   /** null: sent; else the error to show */
   onSend: (fields: {
@@ -621,13 +646,13 @@ function Composer({
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setName((n) => n || (store.get(NAME_KEY) ?? '')), []);
   const parts = doc.sections.map((s, i) => ({ s, i })).filter(({ s }) => s.enabled);
-  // a spot tapped keeps its place; a part picked from the list gets its top
-  const place = spot && index === spot.index ? { x: spot.x, y: spot.y } : { x: 0.5, y: 0.08 };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (!name.trim() || !body.trim()) return;
+    // a spot tapped keeps its place; another part picked from the list gets a free spot near its top
+    const place = spot && index === spot.index ? { x: spot.x, y: spot.y } : spotIn(index);
     setBusy(true);
     setError(await onSend({ index, ...place, name: name.trim(), body: body.trim() }));
     setBusy(false);
@@ -730,20 +755,25 @@ function Thread({
         <span className="rv-num" aria-hidden>
           {comment.number}
         </span>
-        <span className="rv-name">{comment.name}</span>
+        <bdi className="rv-name">{comment.name}</bdi>
         <span>· {when(comment.createdAt)}</span>
         {comment.status === 'handled' ? <span className="rv-tag">{x.handled}</span> : null}
       </div>
-      <p className="rv-body">{comment.body}</p>
+      {/* what the family typed, in its own direction (an English comment on a Hebrew page) */}
+      <p className="rv-body">
+        <bdi>{comment.body}</bdi>
+      </p>
       {earlier ? <p className="rv-help">{x.earlier}</p> : null}
       {comment.replies.length ? (
         <ul className="rv-replies">
           {comment.replies.map((r) => (
             <li key={r.id}>
               <span className="rv-by">
-                <strong>{r.by === 'host' ? x.hosts : r.name}</strong> · {when(r.at)}
+                <strong>{r.by === 'host' ? x.hosts : <bdi>{r.name}</bdi>}</strong> · {when(r.at)}
               </span>
-              <p className="rv-body">{r.body}</p>
+              <p className="rv-body">
+                <bdi>{r.body}</bdi>
+              </p>
             </li>
           ))}
         </ul>

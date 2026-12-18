@@ -186,5 +186,8 @@ export const billingHe = {
     guestsBody: 'בחבילה שלכם אפשר עד {max} מוזמנים בהזמנה. שדרגו כדי להוסיף עוד.',
     cta: 'לחבילות',
     later: 'לא עכשיו',
+    /** a capability's lock: the plans by the names the billing page shows, and the way to one */
+    planNames: { free: 'חינם', pro: 'Pro', business: 'Business' },
+    to: 'שדרוג ל־{plan}',
   },
 };

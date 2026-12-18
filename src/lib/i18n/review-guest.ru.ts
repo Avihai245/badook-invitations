@@ -46,7 +46,7 @@ export const reviewGuestRu: ReviewGuestDict = {
   pinLabel: 'Комментарий {n} от {name}',
   pinsLabel: 'Комментарии к приглашению',
   handled: 'Учтён',
-  open: 'Открыт',
+  open: { one: '{n} открытый', few: '{n} открытых', many: '{n} открытых', other: '{n} открытого' },
   earlier: 'Написан к предыдущей версии',
   hosts: 'Организаторы',
   reply: 'Ответ',

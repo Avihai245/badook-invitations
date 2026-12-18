@@ -344,11 +344,12 @@ test.describe('seating', () => {
       { name: 'שכנים', party: 2, coming: 2 },
     ]);
 
-    // the free package: an upgrade prompt that names the package
+    // the free plan: an upgrade prompt that names the plan, as the billing page does
     await open(page, `/app/invitations/${id}/seating`);
     await page.getByTestId('auto-seat').click();
     const upgrade = page.getByRole('dialog', { name: 'סידור אוטומטי' });
-    await expect(upgrade).toContainText('חבילת Premium (תוכנית Pro)');
+    await expect(upgrade).toContainText('הסידור האוטומטי כלול בחבילת Pro ומעלה');
+    await expect(upgrade).not.toContainText('Premium');
     await expect(upgrade.getByRole('link', { name: 'לחבילות' })).toHaveAttribute('href', '/app/billing');
     await upgrade.getByRole('button', { name: 'לא עכשיו' }).click();
 
@@ -491,7 +492,7 @@ test.describe('seating', () => {
     await open(page, `/app/invitations/${id}/seating`);
     await page.getByTestId('arrange-open').first().click();
     const upgrade = page.getByRole('dialog', { name: 'כתבו מה לשנות' });
-    await expect(upgrade).toContainText('חבילת Premium (תוכנית Pro)');
+    await expect(upgrade).toContainText('כלולה בחבילת Pro ומעלה');
     await expect(upgrade).toContainText('יחד עם הסידור האוטומטי');
     await upgrade.getByRole('button', { name: 'לא עכשיו' }).click();
 

@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { effectiveFeatures, type FeatureInput } from '@/features/flags/features';
+import { packageFor, whyOff, type FeatureInput } from '@/features/flags/features';
 import type { RealtimeInfo } from '@/lib/live/types';
 import { REVIEW } from '../config';
 import type { HostReview, LinkState, ReviewLinkView } from '../model';
@@ -44,13 +44,22 @@ export interface ReviewHostDeps {
   now(): number;
 }
 
-/** The event is the host's and has the feature (else the answer to send). */
+/**
+ * The event is the host's and has the feature (else the answer to send). Off, the answer says why —
+ * not offered here now, switched off for the event, or not in the plan (and the package that has it) —
+ * so the editor's card can tell the host the way back that exists.
+ */
 async function refused(userId: string, id: string, deps: ReviewHostDeps): Promise<ApiResult | null> {
   if (!isUuid(id)) return notFound;
   const input = await deps.featureInput(id);
   if (!input || input.ownerId !== userId) return notFound;
-  if (!effectiveFeatures(input).has('draft_review'))
-    return fail(403, 'feature_off', { feature: 'draft_review' });
+  const why = whyOff('draft_review', input);
+  if (why)
+    return fail(403, 'feature_off', {
+      feature: 'draft_review',
+      reason: why,
+      package: packageFor('draft_review'),
+    });
   return null;
 }
 

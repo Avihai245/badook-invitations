@@ -405,7 +405,7 @@ export interface EventContext {
   seating: boolean;
   /** the plan has the seating screen, and it is this event's own switch that is off */
   seatingSwitchedOff?: boolean;
-  /** changing the tables in words and the automatic seating (the Premium package) */
+  /** changing the tables in words and the automatic seating (the Pro plan and up) */
   seatingAuto: boolean;
   /** everything the host typed in this conversation (a link or a long number must come from them) */
   hostText: string;

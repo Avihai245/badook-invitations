@@ -13,6 +13,7 @@ export const galleryGuestEn: GalleryGuestDict = {
   off: {
     title: 'The gallery is closed',
     body: 'The hosts have closed the event’s gallery.',
+    inactive: 'The event’s gallery isn’t active right now.',
   },
   scheduled: 'The gallery opens for uploads on {date}. Meanwhile you can look around.',
   paused: 'The hosts have paused uploads for a moment. What you pick is saved and goes up when they resume.',

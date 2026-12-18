@@ -104,6 +104,7 @@ export default async function EditInvitationPage({ params }: { params: Params })
           artDirection: studio('art_direction'),
           // the voice card carries the event's own switch: shown also while the host has it off
           voice: input && whyOff('voice', input) === 'switched_off' ? 'on' : studio('voice'),
+          translate: studio('translate_ai'),
         }}
       />
     </>

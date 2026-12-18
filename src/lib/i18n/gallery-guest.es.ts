@@ -13,6 +13,7 @@ export const galleryGuestEs: GalleryGuestDict = {
   off: {
     title: 'La galería está cerrada',
     body: 'Los anfitriones han cerrado la galería de la celebración.',
+    inactive: 'La galería de la celebración no está activa en este momento.',
   },
   scheduled: 'La galería se abre para subir fotos el {date}. Mientras tanto, puedes echar un vistazo.',
   paused:

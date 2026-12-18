@@ -78,10 +78,10 @@ export const studioEn: StudioDict = {
     back: 'Back to the photos',
     close: 'Close',
     premium: 'Premium',
-    offTitle: 'Design it for me — in the {package} package',
+    offTitle: 'Design it for me — in the {plan} plan',
     offBody:
       'Three complete designs from your photos: a template, colors, fonts, an opening and a photo for every place.',
-    offCta: 'See the packages',
+    offCta: 'See the plans',
     galleryTitle: 'Design it from my photos',
     galleryBody: 'Upload a few photos and get three complete designs. Pick one and keep editing.',
     galleryCta: 'Let’s start',
@@ -250,8 +250,13 @@ export const studioEn: StudioDict = {
     pinsHint: 'Numbers on the invitation in the preview, where each comment was written',
     railBadge: { one: '1 open comment', other: '{n} open comments' },
     offTitle: 'Family review is off for this invitation',
-    offBody: 'Turn it on in the invitation’s settings, or choose a package that includes it.',
-    offCta: 'See the packages',
+    offBody:
+      'Turn it on to send your family a link to the draft and see their comments. Comments already written are kept.',
+    turnOn: 'Turn on family review',
+    offPlanTitle: 'Family review is in the {plan} plan',
+    offPlanBody: 'Upgrade to send your family a link to the draft and get their comments.',
+    unavailableTitle: 'Family review isn’t available right now',
+    unavailableBody: 'You can’t make a link or see the comments right now. Please try again later.',
     failed: 'We couldn’t load the comments.',
     email: {
       subject: 'New comments on the draft · {title}',
@@ -281,7 +286,7 @@ export const studioEn: StudioDict = {
       unpublished: 'Ready after you publish',
       changes: 'Updated at your next publish',
     },
-    offPlan: 'Read aloud — in the {package} package',
+    offPlan: 'Reading the invitation aloud comes with the {plan} plan.',
     failed: 'We couldn’t load the read-aloud state.',
   },
   // ─── video captions (lib/captions) ─────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { Button, Dialog, Field, Input, Segmented, Switch, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { INTEGRATION_MODES, type IntegrationMode, type Integrations } from '../model/plan';
@@ -11,15 +11,21 @@ import { usePlan } from './PlanProvider';
 type Toggle = Exclude<keyof Integrations, 'mode'>;
 const TOGGLES: Toggle[] = ['vendors', 'tasks', 'guests', 'seating', 'eventDay', 'overview'];
 
-/** The plan's settings: how far it follows the invitation system, and the weekly email. */
+/**
+ * The plan's settings: how far it follows the invitation system, the weekly email and the host's own
+ * templates. Opened from a button of the screen (no trigger of its own): `returnFocus` is that button,
+ * where the focus goes back when it closes.
+ */
 export function PlanSettings({
   open,
   onOpenChange,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const { t, plural, number, locale } = useUi();
+  const { t, fmt, plural, number, locale } = useUi();
   const P = t.planning;
   const S = P.settings;
   const { toast } = useToast();
@@ -98,6 +104,7 @@ export function PlanSettings({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      returnFocus={returnFocus}
       title={S.title}
       description={S.integrations.body}
       closeLabel={P.common.close}
@@ -191,6 +198,7 @@ export function PlanSettings({
                         size="sm"
                         variant="ghost"
                         className="text-danger"
+                        aria-label={fmt(TT.delete, { name: x.name })}
                         onClick={() => void deleteTemplate(x.id)}
                       >
                         {P.common.delete}

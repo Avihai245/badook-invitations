@@ -118,7 +118,7 @@ describe('eventDigest', () => {
     expect(text).toContain(
       'Plan: free; up to 50 guests; premium designs cannot be published on it; seating screen on;',
     );
-    expect(text).toContain('automatic seating NOT included (Premium package)');
+    expect(text).toContain('automatic seating NOT included (in the Pro plan and up)');
   });
 
   it('what is not there is said plainly', () => {

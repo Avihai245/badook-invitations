@@ -1,9 +1,10 @@
 'use client';
 
-import { Crown, Headphones } from 'lucide-react';
+import { Headphones } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Hint, Switch, cn, useToast } from '@/components/app';
-import { packageFor } from '@/features/flags/features';
+import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { hostApi } from '@/features/invitations/app/api';
 import { PanelCard } from '@/features/invitations/editor/fields/fields';
 import { useEditor } from '@/features/invitations/editor/state/EditorProvider';
@@ -19,7 +20,7 @@ interface VoiceState {
 /**
  * The invitation read aloud, in the editor's sharing settings (feature `voice`): offered to guests or
  * not (the event's switch), and how each language is read — its audio ready or being prepared, or the
- * guest's own device reading it. The plan without it: which package has it.
+ * guest's own device reading it. The plan without it: which plan has it, and the way there.
  */
 export function VoiceCard() {
   const { meta, doc, features } = useEditor();
@@ -51,15 +52,19 @@ export function VoiceCard() {
   }, [preparing, load, state]);
 
   if (!features.voice) return null;
-  if (features.voice === 'plan')
+  if (features.voice === 'plan') {
+    const plan = planForPackage(packageFor('voice'));
     return (
       <PanelCard title={v.title}>
-        <p className="flex items-center gap-2 text-[13px] text-muted" data-testid="voice-upsell">
-          <Crown aria-hidden className="size-4 shrink-0 text-[#b08d2e]" />
-          {fmt(v.offPlan, { package: t.seating.packages[packageFor('voice')] })}
-        </p>
+        <PlanUpsell
+          text={fmt(v.offPlan, { plan: t.billing.upgrade.planNames[plan] })}
+          plan={plan}
+          newTab
+          testId="voice-upsell"
+        />
       </PanelCard>
     );
+  }
 
   const toggle = async (on: boolean) => {
     setBusy(true);

@@ -100,7 +100,7 @@ export function SeatingScreen({
   id,
   initial,
   auto,
-  autoPackage,
+  autoPlan,
   planBase,
   day = null,
   wordsAi = false,
@@ -113,8 +113,8 @@ export function SeatingScreen({
   wordsAi?: boolean;
   /** "change it in words" (arrange.ts): there, in a bigger package, or not offered */
   arrangeAi?: AutoAccess;
-  /** the package (and its plan) that has the automatic seating, for the upgrade prompt */
-  autoPackage: { name: string; plan: string };
+  /** the plan that has the automatic seating (by the billing page's name), for the upgrade prompt */
+  autoPlan: string;
   planBase: string;
   /** the event day's side of the seating: what families were told, telling them, the history */
   day?: SeatingDayInfo | null;
@@ -636,11 +636,7 @@ export function SeatingScreen({
 
   const autoButton =
     auto === 'off' ? null : (
-      <Hint
-        text={
-          auto === 'plan' ? fmt(s.actions.autoLockedHint, { package: autoPackage.name }) : s.actions.autoHint
-        }
-      >
+      <Hint text={auto === 'plan' ? fmt(s.actions.autoLockedHint, { plan: autoPlan }) : s.actions.autoHint}>
         <Button icon={<Sparkles />} onClick={openAuto} data-testid="auto-seat">
           {s.actions.auto}
         </Button>
@@ -651,9 +647,7 @@ export function SeatingScreen({
     arrangeAi === 'off' ? null : (
       <Hint
         text={
-          arrangeAi === 'plan'
-            ? fmt(s.actions.autoLockedHint, { package: autoPackage.name })
-            : s.actions.arrangeHint
+          arrangeAi === 'plan' ? fmt(s.actions.autoLockedHint, { plan: autoPlan }) : s.actions.arrangeHint
         }
       >
         <Button
@@ -1227,8 +1221,7 @@ export function SeatingScreen({
       ) : null}
       {dialog?.kind === 'upgrade' ? (
         <AutoUpgrade
-          packageName={autoPackage.name}
-          planName={autoPackage.plan}
+          planName={autoPlan}
           {...(dialog.tool === 'arrange' ? { title: s.actions.arrange, body: s.arrange.upgradeBody } : {})}
           onClose={() => setDialog(null)}
         />

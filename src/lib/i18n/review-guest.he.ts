@@ -46,7 +46,8 @@ export const reviewGuestHe = {
   pinLabel: 'הערה {n} מאת {name}',
   pinsLabel: 'ההערות על ההזמנה',
   handled: 'טופלה',
-  open: 'פתוחה',
+  // how many of them are open (the list button's words for screen readers: "3 הערות (2 פתוחות)")
+  open: { one: 'אחת פתוחה', other: '{n} פתוחות' } as PluralEntry,
   earlier: 'נכתבה על גרסה קודמת',
   hosts: 'המארחים',
   reply: 'תשובה',

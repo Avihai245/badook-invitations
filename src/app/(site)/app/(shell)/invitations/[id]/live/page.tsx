@@ -52,16 +52,11 @@ export default async function LivePage({ params }: { params: Params }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}/live`);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
-  const [input, { t }] = await Promise.all([featureInput(id), getUi()]);
+  const input = await featureInput(id);
   if (!input || input.ownerId !== user.id) notFound();
   const why = whyOff('checkin', input);
   if (why === 'unavailable') notFound();
-  if (why) {
-    const pkg = packageFor('checkin');
-    return (
-      <EventDayOff id={id} reason={why} packageName={t.seating.packages[pkg]} plan={planForPackage(pkg)} />
-    );
-  }
+  if (why) return <EventDayOff id={id} reason={why} plan={planForPackage(packageFor('checkin'))} />;
   const view = await dayView(user.id, id, await requestBaseUrl(), dayHostDeps());
   if (!('hall' in view)) notFound();
   const payments = await eventDayPayments(user.id, id);

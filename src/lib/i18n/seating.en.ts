@@ -49,7 +49,7 @@ export const seatingEn: SeatingDict = {
   actions: {
     auto: 'Auto-seat',
     autoHint: 'Seats everyone who is coming by your rules and wishes. Undo takes it back.',
-    autoLockedHint: 'Included in the {package} package. Click to see the packages.',
+    autoLockedHint: 'Included in the {plan} plan. Click to see the plans.',
     arrange: 'Write what to change',
     arrangeHint:
       'Write what to change: add tables, name them, seat a family or clear a table. You see what will change before anything happens.',
@@ -89,7 +89,7 @@ export const seatingEn: SeatingDict = {
     apply: { one: 'Approve', other: 'Approve {n} changes' },
     done: { one: 'The change was made', other: '{n} changes were made' },
     upgradeBody:
-      'Writing what to change is included in the {package} package ({plan} plan) and up, together with auto-seating. Every package can arrange by dragging and clicking, print and export.',
+      'Writing what to change is included in the {plan} plan and up, together with auto-seating. Every plan can arrange by dragging and clicking, print and export.',
     errors: {
       not_understood:
         'We could not understand what to change. Try other words, with table numbers and names as they are in the list.',
@@ -545,19 +545,18 @@ export const seatingEn: SeatingDict = {
     },
     upgradeTitle: 'Auto-seat',
     upgradeBody:
-      'Auto-seating is included from the {package} package ({plan} plan). Every package can seat guests by dragging and tapping, print and export.',
-    upgradeCta: 'See the packages',
+      'Auto-seating is included from the {plan} plan. Every plan can seat guests by dragging and tapping, print and export.',
+    upgradeCta: 'See the plans',
     later: 'Not now',
   },
-  packages: { basic: 'Basic', premium: 'Premium', vip: 'VIP' },
   plans: { free: 'Free', pro: 'Pro', business: 'Business' },
   off: {
     title: 'Seating is switched off for this invitation',
     body: 'Switch it on to seat your guests at tables, print a map and export to Excel.',
     turnOn: 'Switch seating on',
     planTitle: 'Seating',
-    planBody: 'Seating is included from the {package} package ({plan} plan).',
-    planCta: 'See the packages',
+    planBody: 'Seating is included from the {plan} plan.',
+    planCta: 'See the plans',
   },
   print: {
     title: 'Seating',

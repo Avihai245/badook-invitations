@@ -817,6 +817,7 @@ export const editorEn: EditorDict = {
       complete: 'All translated',
       translate: 'Translate into {language}',
       translating: 'Translating into {language}…',
+      translateLocked: 'Automatic translation into the other languages comes with the {plan} plan.',
       translated: {
         one: '1 text translated into {language} — review it before publishing',
         other: '{n} texts translated into {language} — review them before publishing',

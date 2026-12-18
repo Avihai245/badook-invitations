@@ -14,9 +14,9 @@ export const eventDayEn: EventDayDict = {
   live: 'Live',
   polling: 'Updating every few seconds',
   off: {
-    title: 'The event day comes with the {package} package',
+    title: 'The event day comes with the {plan} plan',
     body: 'Check-in at the door from a QR code or a search, a hall map that fills up live, an alert about tables left empty, and re-seating with a history.',
-    cta: 'See the packages',
+    cta: 'See the plans',
     switchedOff: 'The event day is turned off for this invitation.',
     turnOn: 'Turn the event day on',
     turnOnHint: 'Brings back check-in at the door and the live hall map for this invitation.',
@@ -233,7 +233,7 @@ export const eventDayEn: EventDayDict = {
   notices: {
     button: 'Send guests their table',
     buttonHint: 'For each family: its table number and a link to the map with the way from the entrance.',
-    lockedHint: 'Comes with the {package} package. Click to see the packages.',
+    lockedHint: 'Comes with the {plan} plan. Click to see the plans.',
     badge: { one: '1 family needs an update', other: '{n} families need an update' },
     title: 'Send guests their table number',
     intro:

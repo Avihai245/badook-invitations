@@ -41,7 +41,7 @@ export const reviewGuestAm: ReviewGuestDict = {
   pinLabel: 'አስተያየት {n} ከ{name}',
   pinsLabel: 'በግብዣው ላይ ያሉ አስተያየቶች',
   handled: 'ተስተናግዷል',
-  open: 'ክፍት',
+  open: { one: '{n} ክፍት', other: '{n} ክፍት' },
   earlier: 'በቀድሞው ስሪት ላይ የተጻፈ',
   hosts: 'አስተናጋጆቹ',
   reply: 'መልስ',

@@ -150,7 +150,7 @@ export function useSeatingDay({
           </Button>
         </Hint>
       ) : guide?.why === 'plan' ? (
-        <Hint text={fmt(E.notices.lockedHint, { package: t.seating.packages[guide.package] })}>
+        <Hint text={fmt(E.notices.lockedHint, { plan: t.billing.upgrade.planNames[guide.plan] })}>
           <Button variant="secondary" icon={<Lock />} asChild>
             <Link href={`/app/billing?plan=${guide.plan}`} data-testid="seating-notices-locked">
               {E.notices.button}

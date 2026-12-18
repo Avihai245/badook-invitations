@@ -42,6 +42,7 @@ export const galleryNotifyEn: GalleryNotifyDict = {
   notReady:
     'Sending from the official number will be available once the gallery’s message template is approved. Until then: from your own WhatsApp, or copy the message with the link.',
   noGallery: 'Turn the gallery on first — then you can send guests the link.',
+  plan: 'The live gallery comes with the {plan} plan. After you upgrade, you can send guests the link.',
   cost: '{n} messages · you have {credits} credits',
   byLanguage: { one: '{language}: 1 message', other: '{language}: {n} messages' },
   fallback: 'There’s no approved gallery message in {language} yet: those guests get it in {fallback}.',

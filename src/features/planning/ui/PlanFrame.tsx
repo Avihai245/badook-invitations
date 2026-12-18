@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, CircleAlert, Loader2, Settings } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { AreaHelp, Button, PageHeader, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { daysBetween } from '../model/schedule';
@@ -178,6 +178,8 @@ export function PlanFrame({
   const { t } = useUi();
   const plan = usePlan();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // the settings' button: the focus goes back to it when the dialog closes (not to the page's top)
+  const settingsButton = useRef<HTMLButtonElement | null>(null);
   const planned = !!plan.view.settings;
   return (
     <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-28 sm:px-6 sm:pb-16">
@@ -191,6 +193,7 @@ export function PlanFrame({
             {actions}
             {planned ? (
               <Button
+                ref={settingsButton}
                 variant="secondary"
                 icon={<Settings />}
                 onClick={() => setSettingsOpen(true)}
@@ -207,7 +210,9 @@ export function PlanFrame({
         {planned && !hideBanners ? <Banners /> : null}
         {planned ? children : <Onboarding />}
       </div>
-      {planned ? <PlanSettings open={settingsOpen} onOpenChange={setSettingsOpen} /> : null}
+      {planned ? (
+        <PlanSettings open={settingsOpen} onOpenChange={setSettingsOpen} returnFocus={settingsButton} />
+      ) : null}
       {planned ? <QuickAdd /> : null}
     </div>
   );

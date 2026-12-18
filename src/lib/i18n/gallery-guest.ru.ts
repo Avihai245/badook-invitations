@@ -13,6 +13,7 @@ export const galleryGuestRu: GalleryGuestDict = {
   off: {
     title: 'Галерея закрыта',
     body: 'Хозяева закрыли галерею праздника.',
+    inactive: 'Галерея праздника сейчас не активна.',
   },
   scheduled: 'Загрузка в галерею откроется {date}. А пока можно всё посмотреть.',
   paused:

@@ -106,6 +106,21 @@ export function packageFor(feature: Feature): Package {
 export const planForPackage = (p: Package): PlanId => PLAN_IDS.find((plan) => PACKAGE_OF_PLAN[plan] === p)!;
 
 /**
+ * An API's "your plan doesn't include this": 402 {code:'plan'} (a gallery turned on again after the
+ * plan ended) or 403 {code:'feature_off', reason:'plan'} — as the plan to offer (from the answer's
+ * `package`, else `fallback`). null for any other answer: the screen says what it says for those.
+ */
+export function planRefusal(status: number, body: unknown, fallback: PlanId): PlanId | null {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as { code?: unknown; reason?: unknown; package?: unknown };
+  const refused =
+    (status === 402 && b.code === 'plan') ||
+    (status === 403 && b.code === 'feature_off' && b.reason === 'plan');
+  if (!refused) return null;
+  return PACKAGES.includes(b.package as Package) ? planForPackage(b.package as Package) : fallback;
+}
+
+/**
  * Features the host must turn on themselves for their event, even when the plan has them: face search
  * processes the faces of everyone in the gallery's photos (biometric data), so it is never on by
  * default — the host decides, event by event.

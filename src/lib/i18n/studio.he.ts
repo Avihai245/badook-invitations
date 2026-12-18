@@ -76,7 +76,7 @@ export const studioHe = {
     back: 'חזרה לתמונות',
     close: 'סגירה',
     premium: 'פרימיום',
-    offTitle: 'עצבו לי — בחבילת {package}',
+    offTitle: 'עצבו לי — בחבילת {plan}',
     offBody: 'שלושה עיצובים שלמים מהתמונות שלכם: תבנית, צבעים, גופנים, פתיחה ותמונה לכל מקום.',
     offCta: 'לחבילות',
     // the gallery (a new invitation)
@@ -251,9 +251,15 @@ export const studioHe = {
     pins: 'הצגת ההערות בתצוגה',
     pinsHint: 'מספרים על ההזמנה בתצוגה המקדימה, איפה שכל הערה נכתבה',
     railBadge: { one: 'הערה פתוחה אחת', other: '{n} הערות פתוחות' },
+    // the review is off — the card says why, and the way back that exists
     offTitle: 'עיון המשפחה כבוי להזמנה הזאת',
-    offBody: 'אפשר להפעיל אותו בהגדרות ההזמנה, או לבחור חבילה שכוללת אותו.',
-    offCta: 'לחבילות',
+    offBody:
+      'הפעילו אותו כדי לשלוח לבני המשפחה קישור לטיוטה ולראות את ההערות שלהם. ההערות שכבר נכתבו נשמרות.',
+    turnOn: 'הפעלת עיון המשפחה',
+    offPlanTitle: 'עיון המשפחה כלול בתוכנית {plan}',
+    offPlanBody: 'שדרגו כדי לשלוח לבני המשפחה קישור לטיוטה ולקבל מהם הערות.',
+    unavailableTitle: 'עיון המשפחה לא זמין כרגע',
+    unavailableBody: 'אי אפשר ליצור קישור או לראות את ההערות כרגע. נסו שוב מאוחר יותר.',
     failed: 'לא הצלחנו לטעון את ההערות.',
     email: {
       subject: 'הערות חדשות על הטיוטה · {title}',
@@ -279,7 +285,7 @@ export const studioHe = {
       unpublished: 'תוכן אחרי הפרסום',
       changes: 'תתעדכן בפרסום הבא',
     },
-    offPlan: 'הקראת ההזמנה — בחבילת {package}',
+    offPlan: 'הקראת ההזמנה כלולה בחבילת {plan}.',
     failed: 'לא הצלחנו לטעון את מצב ההקראה.',
   },
   // ─── video captions (lib/captions) ─────────────────────────────────────────────────────────────

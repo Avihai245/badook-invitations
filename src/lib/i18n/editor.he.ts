@@ -811,6 +811,8 @@ export const editorHe = {
       complete: 'הכל מתורגם',
       translate: 'תרגום ל{language}',
       translating: 'מתרגמים ל{language}…',
+      /** the plan doesn't include the automatic translation */
+      translateLocked: 'תרגום אוטומטי לשפות האחרות כלול בחבילת {plan}.',
       translated: {
         one: 'טקסט אחד תורגם ל{language} — בדקו אותו לפני הפרסום',
         other: '{n} טקסטים תורגמו ל{language} — בדקו אותם לפני הפרסום',

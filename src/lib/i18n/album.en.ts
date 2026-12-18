@@ -37,7 +37,7 @@ export const albumEn: AlbumDict = {
     opened: 'The album is open to guests',
   },
   plan: {
-    title: 'The album comes with {plan}',
+    title: 'The album comes with the {plan} plan',
     body: 'The day after — a designed album of all your guests’ photos, a link to share and a WhatsApp thank-you to every guest.',
     cta: 'Upgrade to {plan}',
   },
@@ -129,6 +129,7 @@ export const albumEn: AlbumDict = {
     notReady:
       'Sending from the official number opens once the album’s thank-you template is approved. Until then: from your own WhatsApp, or copy the message.',
     noGallery: 'The album is off — turn it on in the album’s settings, then you can send it.',
+    plan: 'The album comes with the {plan} plan. After you upgrade, you can send guests the thank-you.',
     cost: '{n} messages · you have {credits} credits',
     byLanguage: { one: '{language}: one message', other: '{language}: {n} messages' },
     fallback: 'No approved thank-you template in {language} yet: these guests get it in {fallback}.',

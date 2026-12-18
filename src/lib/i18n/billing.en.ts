@@ -187,5 +187,7 @@ export const billingEn: typeof billingHe = {
     guestsBody: 'Your plan allows up to {max} guests per invitation. Upgrade to add more.',
     cta: 'See plans',
     later: 'Not now',
+    planNames: { free: 'Free', pro: 'Pro', business: 'Business' },
+    to: 'Upgrade to {plan}',
   },
 };

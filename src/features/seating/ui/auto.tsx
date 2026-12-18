@@ -384,18 +384,15 @@ export function AutoResult({
 }
 
 /**
- * The automatic seating isn't in this plan's package: what it is and where to get it. Another tool of
- * the same package ("write what to change") opens it under its own name: `title`, and `body` with
- * {package} and {plan}.
+ * The automatic seating isn't in this plan: what it is and which plan has it. Another tool of the same
+ * plan ("write what to change") opens it under its own name: `title`, and `body` with {plan}.
  */
 export function AutoUpgrade({
-  packageName,
   planName,
   title,
   body,
   onClose,
 }: {
-  packageName: string;
   planName: string;
   title?: string;
   body?: string;
@@ -408,7 +405,7 @@ export function AutoUpgrade({
       open
       onOpenChange={(o) => !o && onClose()}
       title={title ?? a.upgradeTitle}
-      description={fmt(body ?? a.upgradeBody, { package: packageName, plan: planName })}
+      description={fmt(body ?? a.upgradeBody, { plan: planName })}
       closeLabel={t.common.close}
       footer={
         <>

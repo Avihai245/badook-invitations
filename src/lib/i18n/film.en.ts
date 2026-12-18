@@ -14,7 +14,7 @@ export const filmEn: FilmDict = {
     hint: 'Opens the film studio: the choice, the preview and the film itself — all in the browser, without sending photos to a server.',
   },
   plan: {
-    title: 'The highlights film is part of the {plan} package',
+    title: 'The highlights film comes with the {plan} plan',
     body: 'A short film of the gallery, cut to the invitation’s song — to download and share, and if you like, in the gallery and on the venue screen too.',
     cta: 'Upgrade to {plan}',
   },

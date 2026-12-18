@@ -727,7 +727,12 @@ function GalleryBody({
         {phase === 'invalid' ? (
           <Notice icon={<CircleAlert />} title={t.invalid.title} body={t.invalid.body} />
         ) : phase === 'off' ? (
-          <Notice icon={<Lock />} title={t.off.title} body={t.off.body} />
+          <Notice
+            icon={<Lock />}
+            title={t.off.title}
+            // the hosts are named only when they closed it: off for its plan, it is just not active now
+            body={data.offByHosts ? t.off.body : t.off.inactive}
+          />
         ) : phase === 'code' ? (
           <CodeGate
             token={token}

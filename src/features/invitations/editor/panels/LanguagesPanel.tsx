@@ -13,6 +13,8 @@ import {
   Textarea,
   useToast,
 } from '@/components/app';
+import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { AiNote } from '@/features/legal/notices/AiNote.client';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
@@ -31,7 +33,8 @@ import { useTranslations } from '../translations';
  * menu lists them — move, remove, the one it opens in — and the ones to add (beyond Hebrew and
  * English only with the `languages` feature: the others aren't offered when it's off). Each other
  * language shows what is missing or waits for review, with the machine translation (translate_ai)
- * and the side-by-side review; and the glossary the machine never translates.
+ * and the side-by-side review; and the glossary the machine never translates. A plan without the
+ * machine translation says so once, with the way to the plan that has it.
  */
 export function LanguagesPanel() {
   const { doc, template, defaults, apply, update, setLocale, features } = useEditor();
@@ -42,6 +45,7 @@ export function LanguagesPanel() {
   const l = e.f.languages;
   const [removing, setRemoving] = useState<Locale | null>(null);
   const moreLanguages = features.languages ?? true;
+  const translatePlan = planForPackage(packageFor('translate_ai'));
   const addable = template.supportsLocales.filter(
     (locale) => !doc.locales.includes(locale) && (moreLanguages || isFreeLocale(locale)),
   );
@@ -137,6 +141,13 @@ export function LanguagesPanel() {
         </ul>
         {tr?.available ? (
           <AiNote kind="text" provider="Anthropic" className="text-[12px] text-muted" />
+        ) : features.translate === 'plan' && doc.locales.length > 1 ? (
+          <PlanUpsell
+            text={fmt(l.translateLocked, { plan: t.billing.upgrade.planNames[translatePlan] })}
+            plan={translatePlan}
+            newTab
+            testId="translate-upsell"
+          />
         ) : null}
         {doc.locales.length > 1 ? (
           <>

@@ -403,7 +403,7 @@ export const agentEn: AgentDict = {
   upgrade: {
     title: 'Included in a higher plan',
     seating_auto:
-      'Auto-seating and writing what to change in the seating are included in the Premium package. Adding tables and seating by hand on the hall map are available in every package that has seating.',
+      'Auto-seating and writing what to change in the seating are included in the Pro plan and up. Adding tables and seating by hand on the hall map are available in every plan that has seating.',
     seating_off: 'Seating isn’t included in this event’s plan.',
     offTitle: 'Seating is switched off',
     seating_switched_off:

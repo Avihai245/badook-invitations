@@ -17,6 +17,8 @@ export const galleryGuestHe = {
   off: {
     title: 'הגלריה סגורה',
     body: 'המארחים סגרו את הגלריה של האירוע.',
+    /** off, but not by the hosts (e.g. the event's plan): nothing about why */
+    inactive: 'הגלריה של האירוע לא פעילה כרגע.',
   },
   scheduled: 'הגלריה נפתחת להעלאה ב־{date}. בינתיים אפשר להסתכל.',
   paused: 'המארחים השהו את ההעלאה לכמה רגעים. מה שתבחרו נשמר ויעלה כשהיא תחזור.',
