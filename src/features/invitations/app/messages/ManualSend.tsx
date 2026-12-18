@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarClock, Search, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Card, Checkbox, cn, Input, Segmented } from '@/components/app';
 import { addDaysISO, zonedTimeToUtc } from '@/features/invitations/lib/dates';
-import { onShabbat, QUIET_END, QUIET_START, zonedParts } from '@/features/whatsapp/schedule';
+import { onShabbat, QUIET_END, QUIET_START, SHABBAT_ZONES, zonedParts } from '@/features/whatsapp/schedule';
 import type { ScheduledSend } from '@/features/whatsapp/scheduled-db';
 import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
@@ -103,7 +103,7 @@ export function ManualSend({
   const atMs = later ? zonedTimeToUtc(day, hour, hub.timeZone).getTime() : 0;
   const atPast = later && atMs < Date.now() + 2 * 60_000;
   const atNight = later && (hour < QUIET_END || hour >= QUIET_START);
-  const atShabbat = later && hub.timeZone === 'Asia/Jerusalem' && onShabbat(day, hour);
+  const atShabbat = later && SHABBAT_ZONES.includes(hub.timeZone) && onShabbat(day, hour);
 
   const counts = useMemo(
     () =>

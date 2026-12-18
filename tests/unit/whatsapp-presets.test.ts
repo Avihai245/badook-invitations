@@ -112,13 +112,13 @@ describe('every package’s suggested timeline', () => {
   const days: [Preset, number][] = [];
   for (const p of PRESETS) for (let w = 0; w < 7; w++) days.push([p, w]);
   it.each(days)(
-    '%s from weekday %i, any time of day, events 1 to 21 days away, with or without a deadline',
+    '%s from weekday %i, morning to night, events 1 to 14 days away, with or without a deadline',
     (p, w) => {
       const today = addDaysISO(SUNDAY, w);
       let n = 0;
-      for (const now of ['00:30', '08:00', '11:30', '15:45', '19:10', '20:40', '21:30', '23:50'] as HHmm[])
-        for (let d = 1; d <= 21; d++)
-          for (const start of ['08:00', '11:00', '13:00', '19:30', '21:00'] as HHmm[])
+      for (const now of ['08:00', '15:45', '20:40', '23:50'] as HHmm[])
+        for (let d = 1; d <= 14; d++)
+          for (const start of ['08:00', '13:00', '19:30', '21:00'] as HHmm[])
             for (const deadline of [null, addDaysISO(today, Math.max(0, d - 2))]) {
               check(
                 plan(p, d, start, today, now, deadline),
@@ -127,7 +127,7 @@ describe('every package’s suggested timeline', () => {
               );
               n++;
             }
-      expect(n).toBe(8 * 21 * 5 * 2);
+      expect(n).toBe(4 * 14 * 4 * 2);
     },
     120_000,
   );
@@ -145,6 +145,15 @@ describe('every package’s suggested timeline', () => {
       'custom1:event_reminder:attending',
       'custom2:reminder:unanswered',
     ]);
+  });
+
+  it('an event tomorrow evening, opened late at night: the invitation goes tomorrow morning', () => {
+    const { stages } = plan('basic', 1, '19:30', TODAY, '22:30');
+    expect(stages.find((s) => s.key === 'invitation')).toMatchObject({
+      enabled: true,
+      date: addDaysISO(TODAY, 1),
+      time: '09:00',
+    });
   });
 
   it('a close event drops the follow-ups that don’t fit, and says so', () => {

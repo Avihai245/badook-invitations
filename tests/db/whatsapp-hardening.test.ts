@@ -392,6 +392,82 @@ describe('the event moved earlier', () => {
     expect(rows.thanks!.at).toBe(Date.parse(at(5.5)));
   });
 
+  it('with the night and Shabbat: spaced and checked by the time each actually goes', async () => {
+    const { zonedTimeToUtc, addDaysISO } = await import('@/features/invitations/lib/dates');
+    const { zonedParts } = await import('@/features/whatsapp/schedule');
+    const TZ = 'Asia/Jerusalem';
+    // a Thursday at least a week ahead
+    let thu = addDaysISO(zonedParts(Date.now(), TZ).date, 7);
+    while (zonedParts(zonedTimeToUtc(thu, '12:00', TZ).getTime(), TZ).weekday !== 4) thu = addDaysISO(thu, 1);
+    const at = (days: number, time: string) =>
+      zonedTimeToUtc(addDaysISO(thu, days), time as never, TZ).toISOString();
+    await call('whatsapp_schedule_save', [
+      inv,
+      OWNER,
+      'smart',
+      'active',
+      JSON.stringify([
+        // Thursday 21:00, Sunday 11:00, Wednesday 10:00; the event on Wednesday 19:30
+        {
+          key: 'invitation',
+          kind: 'invitation',
+          message: 'invitation',
+          audience: 'not_received',
+          sendAt: at(0, '21:00'),
+          enabled: true,
+        },
+        {
+          key: 'followup1',
+          kind: 'followup',
+          message: 'reminder',
+          audience: 'unanswered',
+          sendAt: at(3, '11:00'),
+          enabled: true,
+        },
+        {
+          key: 'event_reminder',
+          kind: 'event_reminder',
+          message: 'event_reminder',
+          audience: 'attending',
+          sendAt: at(6, '10:00'),
+          enabled: true,
+        },
+      ]),
+      true,
+    ]);
+    await call('whatsapp_schedule_checked', [inv, at(6, '19:30')]);
+    await c.query(`set badook.quiet_hours = 'on'`);
+    try {
+      // a day later: the invitation lands on Friday 21:00 (goes Saturday 20:30), the follow-up on Monday
+      await call('whatsapp_schedule_shift', [inv, at(7, '19:30')]);
+      const rows = Object.fromEntries(
+        (
+          await c.query(`select key, status, send_at from whatsapp_stages where invitation_id = $1`, [inv])
+        ).rows.map((r) => [r.key, { status: r.status as string, at: new Date(r.send_at).toISOString() }]),
+      );
+      expect(rows.invitation!.at).toBe(at(2, '20:30'));
+      expect(Date.parse(rows.followup1!.at) - Date.parse(rows.invitation!.at)).toBeGreaterThanOrEqual(
+        60 * 3_600_000,
+      );
+      expect(rows.followup1!.status).toBe('scheduled');
+      // the event now on the next morning, 08:00 (12.5 hours later): its reminder (22:30 the night before) would go at
+      // 08:30, after the start — it can't go
+      await call('whatsapp_schedule_shift', [
+        inv,
+        zonedTimeToUtc(addDaysISO(thu, 8), '08:00', TZ).toISOString(),
+      ]);
+      const r = (
+        await c.query(
+          `select status, outcome from whatsapp_stages where invitation_id = $1 and key = 'event_reminder'`,
+          [inv],
+        )
+      ).rows[0];
+      expect(r).toMatchObject({ status: 'failed', outcome: { code: 'event_moved' } });
+    } finally {
+      await c.query(`set badook.quiet_hours = 'off'`);
+    }
+  });
+
   it('a thank-you that can’t run yet waits', async () => {
     const s = await call<{ stages: { id: string }[] }>('whatsapp_schedule_save', [
       inv,

@@ -368,19 +368,22 @@ export function defaultStages(
         }
     }
   });
-  // a moment already behind (the event is close, it's late in the day): soon today, before the event —
-  // or off
+  // a moment already behind (the event is close, it's late in the day): soon today, else tomorrow
+  // morning (Saturday: its evening) — before the event when it's for before it; else off
   const soon = soonTime(ctx.now);
+  const candidates = [
+    ...(soon ? [{ date: ctx.today, time: soon }] : []),
+    offShabbat(tomorrow, '09:00'),
+  ].filter((c) => !(ctx.shabbat && onShabbat(c.date, c.time)));
   for (const s of stages) {
     if (!s.enabled || ahead(s.date, s.time)) continue;
     const before = s.kind !== 'thanks';
-    if (
-      soon &&
-      !(ctx.shabbat && onShabbat(ctx.today, soon)) &&
-      (!before || ctx.today < ctx.eventDate || soon < ctx.startTime)
-    ) {
-      s.date = ctx.today;
-      s.time = soon;
+    const fit = candidates.find(
+      (c) => !before || c.date < ctx.eventDate || (c.date === ctx.eventDate && c.time < ctx.startTime),
+    );
+    if (fit) {
+      s.date = fit.date;
+      s.time = fit.time;
     } else s.enabled = false;
   }
   // two marketing messages too close once moved: the later one is off
@@ -488,8 +491,7 @@ export function validateSchedule(
   // after a downgrade the stages the plan still has keep going: only the others stop the sequence
   if (!presetAllowed(preset, ctx.plan, ctx.admin)) {
     const off = live.filter((s) => !stageAllowed(preset, s.key, ctx.plan, ctx.admin));
-    if (off.length || !stages.some((s) => s.status && s.status !== 'scheduled'))
-      issues.push({ level: 'error', code: 'plan' });
+    if (off.length) issues.push({ level: 'error', code: 'plan' });
   }
   if (!live.length) issues.push({ level: 'error', code: 'none' });
   const invitation = live.find((s) => s.kind === 'invitation');
@@ -526,7 +528,7 @@ export function validateSchedule(
       // the morning / Saturday night (SQL whatsapp_quiet_until) — said here so it's no surprise
       const { date, time } = zonedParts(at, ctx.timeZone);
       if (time < QUIET_END || time >= QUIET_START) add('warning', 'night');
-      else if (ctx.timeZone === 'Asia/Jerusalem' && onShabbat(date, time)) add('warning', 'shabbat');
+      else if (SHABBAT_ZONES.includes(ctx.timeZone) && onShabbat(date, time)) add('warning', 'shabbat');
     }
   }
   // two marketing messages to the same guests (the invitation and those who haven't answered: one guest

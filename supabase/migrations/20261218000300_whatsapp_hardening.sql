@@ -669,8 +669,12 @@ begin
     where invitation_id = p_id and status = 'scheduled';
     get diagnostics n = row_count;
     update public.whatsapp_stages
-    set send_at = public.whatsapp_quiet_until(now() + interval '10 minutes', v_tz)
+    set send_at = now() + interval '10 minutes'
     where invitation_id = p_id and status = 'scheduled' and send_at < now() + interval '10 minutes';
+    -- each at the time it will actually go (the night and Shabbat wait): what the checks below see
+    update public.whatsapp_stages set send_at = public.whatsapp_quiet_until(send_at, v_tz)
+    where invitation_id = p_id and status = 'scheduled'
+      and public.whatsapp_quiet_until(send_at, v_tz) <> send_at;
     select max(coalesce(ran_at, send_at)) into v_last from public.whatsapp_stages
     where invitation_id = p_id and status = 'done' and message in ('invitation', 'reminder');
     for r in

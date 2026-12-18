@@ -44,6 +44,7 @@ import {
   PRESET_MIN_PLAN,
   PRESET_STAGES,
   PRESETS,
+  SHABBAT_ZONES,
   presetAllowed,
   RECOMMENDED_PRESET,
   stageAudiences,
@@ -120,7 +121,7 @@ export function SmartSchedule({
       startTime: hub.startTime,
       rsvpDeadline: hub.rsvpDeadline,
       album: hub.album && hub.approved.includes('album'),
-      shabbat: tz === 'Asia/Jerusalem',
+      shabbat: SHABBAT_ZONES.includes(tz),
     };
   };
   /** A preset's stages: those that already ran stay, the rest suggested anew. */
