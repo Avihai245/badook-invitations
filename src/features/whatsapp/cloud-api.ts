@@ -27,6 +27,10 @@ export interface TemplateMessage {
   quickReplies?: string[];
   /** the header's picture (a public https URL), when the template has one */
   headerImage?: string;
+  /** another template than the invitation's (the one without the answer buttons) */
+  template?: string;
+  /** the link is in the text ({{5}}) and the template has no button (the one without the answers) */
+  linkInText?: boolean;
   /** our message id, echoed back in the status webhooks */
   ref: string;
 }
@@ -40,6 +44,11 @@ export type SendResult = { ok: true; id: string } | { ok: false; error: string; 
 /** Meta's answer when the template isn't approved in the language asked for. */
 export const MISSING_TEMPLATE = 132001;
 export const missingTemplate = (r: SendResult) => !r.ok && r.error.startsWith(`${MISSING_TEMPLATE}`);
+/**
+ * Any of Meta's template errors (132xxx: missing, still in review, paused, disabled, parameters that
+ * don't match): a template that may be new or not approved yet can't be used, the one before it can.
+ */
+export const unusableTemplate = (r: SendResult) => !r.ok && /^132\d{3}\b/.test(r.error);
 
 /** Meta's "slow down" answers and its own hiccups (API, WABA and pair rate limits, maintenance). */
 const RETRY_LATER = new Set([4, 80007, 130429, 131016, 131048, 131056, 131057]);
@@ -71,18 +80,19 @@ const param = (text: string) => ({
 
 export async function sendTemplate(m: TemplateMessage, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
   const env = serverEnv();
+  // with the answer buttons the link is in the text ({{5}}): three buttons show as they are, a fourth
+  // would fold them under "See all options"; the same text without them keeps it there
+  const inText = !!m.quickReplies || !!m.linkInText;
   return postTemplate(
     {
       to: m.to,
-      template: env.INVITES_WHATSAPP_TEMPLATE,
+      template: m.template || env.INVITES_WHATSAPP_TEMPLATE,
       // the guest's language when the template is approved in it, else the invitation's (sender.ts)
       lang: m.language,
-      // with the answer buttons the link is in the text ({{5}}): three buttons show as they are, a
-      // fourth would fold them under "See all options"
-      body: m.quickReplies
+      body: inText
         ? [m.guestName, m.hosts, m.event, m.date, m.linkSuffix]
         : [m.guestName, m.hosts, m.event, m.date],
-      button: m.quickReplies ? null : m.linkSuffix,
+      button: inText ? null : m.linkSuffix,
       ...(m.quickReplies ? { quickReplies: m.quickReplies } : {}),
       ...(m.headerImage ? { headerImage: m.headerImage } : {}),
       ref: m.ref,

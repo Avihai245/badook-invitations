@@ -5,6 +5,7 @@ import {
   DELIVERY_REPORT_TEMPLATE_TEXT,
   HOST_ALERT_TEMPLATE_TEXT,
   EVENT_TEMPLATE_TEXT,
+  LINK_TEXT,
   GALLERY_TEMPLATE_TEXT,
   REMINDER_TEMPLATE_TEXT,
   TEMPLATE_TEXT,
@@ -21,6 +22,8 @@ import {
  *     persuasive): when Meta agrees, no per-person cap. When it doesn't, Meta files it as Marketing by
  *     itself (it doesn't reject it) and nothing else changes;
  *   · badook_rsvp_reminder_v2 — the follow-up, with the same buttons, submitted the same way;
+ *   · badook_invitation_link, badook_rsvp_reminder_link: the same two without the buttons, for a
+ *     guest invited with more than one person (the count is given on their link);
  *   · badook_delivery_report — the host's delivery report (§20): Utility (their own send);
  *   · badook_event_reminder_v2 — a reminder of what the guest confirmed: Utility (no per-person cap);
  *   · the other guest messages again with "reply WRONG" in their footer (copied from the approved
@@ -102,6 +105,23 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
       language: lang,
       category: 'UTILITY',
       components: [body(reminder, invite), footer(reminder), answers(reminder)],
+    });
+    // the same invitation and follow-up without the answer buttons, for a guest invited with more than
+    // one person (rsvp-buttons.ts withAnswerButtons): the words and the guest's link, the count theirs
+    // to give there
+    const inviteLink = LINK_TEXT.invitation[lang]!;
+    out.push({
+      name: 'badook_invitation_link',
+      language: lang,
+      category: 'UTILITY',
+      components: [body(inviteLink, invite), footer(inviteLink)],
+    });
+    const reminderLink = LINK_TEXT.reminder[lang]!;
+    out.push({
+      name: 'badook_rsvp_reminder_link',
+      language: lang,
+      category: 'UTILITY',
+      components: [body(reminderLink, invite), footer(reminderLink)],
     });
     const event = EVENT_TEMPLATE_TEXT[lang];
     out.push({

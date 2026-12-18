@@ -9,7 +9,7 @@ import { serviceDb } from '@/lib/supabase/server';
 import { postSession, type InboundMessage, type SendResult } from './cloud-api';
 import { guestLocale } from './languages';
 import { isStopRequest } from './opt-out';
-import { parseReplyPayload, type RsvpAnswer } from './rsvp-buttons';
+import { parseReplyPayload, withAnswerButtons, type RsvpAnswer } from './rsvp-buttons';
 
 /**
  * What guests send to the system's number (docs/whatsapp-setup.md §19), each message handled once
@@ -42,6 +42,8 @@ interface RsvpGuest {
   published: boolean;
   document: unknown;
   attending: boolean | null;
+  /** how many their latest answer counts (adults and children), when it says they're coming */
+  adults?: number | null;
 }
 
 interface Recorded {
@@ -61,6 +63,8 @@ export const REPLY_TEXT: Record<
   'he' | 'en',
   {
     yes: (name: string, event: string, count: number) => string;
+    /** "yes" from a guest invited with more than one person: the count is theirs to give, at the link */
+    howMany: (name: string) => string;
     no: (name: string) => string;
     maybe: (name: string) => string;
     kept: (name: string, attending: boolean) => string;
@@ -78,6 +82,8 @@ export const REPLY_TEXT: Record<
   he: {
     yes: (name, event, count) =>
       `תודה ${name}, רשמנו שתגיעו ${event} 🎉\nמספר המגיעים שרשמנו: ${count}. לעדכון המספר או העדפות תזונה לחצו על הכפתור.`,
+    howMany: (name) =>
+      `תודה ${name}! כדי שנדע כמה מגיעים, אשרו את ההגעה ובחרו את מספר המגיעים בהזמנה האישית שלכם, בכפתור למטה.`,
     no: (name) => `תודה שעדכנת, ${name}. רשמנו שלא תוכלו להגיע.\nאם משהו ישתנה, אפשר לעדכן בכפתור.`,
     maybe: (name) => `אין בעיה, ${name}. נזכיר שוב בעוד כמה ימים, ואפשר לענות כבר עכשיו בכפתור.`,
     kept: (name, attending) =>
@@ -95,6 +101,8 @@ export const REPLY_TEXT: Record<
   en: {
     yes: (name, event, count) =>
       `Thank you ${name}, we noted you're coming ${event} 🎉\nPeople we noted: ${count}. To change that or add food preferences, tap the button.`,
+    howMany: (name) =>
+      `Thank you ${name}! So we know how many are coming, please confirm and choose the number of guests in your personal invitation, at the button below.`,
     no: (name) =>
       `Thanks for letting us know, ${name}. We noted you can't make it.\nIf anything changes, tap the button.`,
     maybe: (name) =>
@@ -174,6 +182,18 @@ async function answerTap(m: InboundMessage, answer: RsvpAnswer, token: string, d
   const window = answerWindow(doc, deps.now());
   if (window !== 'open') {
     await deps.send(m.from, { text: window === 'over' ? t.over : t.closed });
+    return;
+  }
+  // "yes" that can't say how many (a guest invited with more than one person, or more allowed:
+  // withAnswerButtons), without a count of their own yet: nothing is recorded (the party they were
+  // invited with isn't how many come); the count, adults and children, is theirs to give on their link. With an earlier "yes" and its count (theirs or the hosts'), that answer stands.
+  if (
+    answer === 'yes' &&
+    !withAnswerButtons(g.partySize, doc) &&
+    !(g.attending === true && (g.adults ?? 0) > 0)
+  ) {
+    const first = g.name.split(/\s+/)[0] ?? g.name;
+    await deps.send(m.from, { text: t.howMany(first), link: { label: t.answer, url: link } });
     return;
   }
   const r = await deps.rpc<{

@@ -6,6 +6,7 @@ import {
   REMINDER_TEMPLATE_TEXT,
   TEMPLATE_TEXT,
   LEGACY_TEXT,
+  LINK_TEXT,
   THANKS_TEMPLATE_TEXT,
   UPDATE_TEMPLATE_TEXT,
   type TemplateText,
@@ -122,13 +123,20 @@ export function renderMessage(
    * guests never got.
    */
   buttons: boolean,
+  /**
+   * the guest is invited with more than one person (rsvp-buttons.ts withAnswerButtons): the same
+   * message without the answer buttons, the count theirs to give at the link
+   */
+  linkOnly = false,
 ): RenderedMessage {
   // the invitation and the RSVP reminder before their templates with answer buttons are the ones
   // in use: the first templates' words, with the link button
   const t =
     !buttons && (kind === 'invitation' || kind === 'reminder')
       ? (LEGACY_TEXT[kind][locale] ?? MESSAGE_TEXT[kind][locale])
-      : MESSAGE_TEXT[kind][locale];
+      : linkOnly && (kind === 'invitation' || kind === 'reminder')
+        ? (LINK_TEXT[kind][locale] ?? MESSAGE_TEXT[kind][locale])
+        : MESSAGE_TEXT[kind][locale];
   return {
     body: fillTemplate(t.body, messageParams(kind, guest, v)),
     footer: t.footer,

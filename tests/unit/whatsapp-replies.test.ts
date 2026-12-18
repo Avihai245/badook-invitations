@@ -109,7 +109,16 @@ describe('what guests send', () => {
 });
 
 describe('handling a guest’s message', () => {
-  const setup = async (over: Partial<{ eventIn: number; recorded: unknown; button: unknown }> = {}) => {
+  const setup = async (
+    over: Partial<{
+      eventIn: number;
+      recorded: unknown;
+      button: unknown;
+      partySize: number | null;
+      attending: boolean | null;
+      adults: number | null;
+    }> = {},
+  ) => {
     const { FIXTURES } = await import('@/features/invitations/templates/demo');
     const base = FIXTURES['wedding-he-en'];
     const start = new Date(Date.now() + (over.eventIn ?? 30) * 86_400_000);
@@ -132,6 +141,9 @@ describe('handling a guest’s message', () => {
       language: null,
       document: doc,
       published: true,
+      partySize: 'partySize' in over ? over.partySize : 1,
+      attending: over.attending ?? null,
+      adults: over.adults ?? null,
     };
     const calls: { fn: string; args: unknown }[] = [];
     const sent: { to: string; text: string; link?: { url: string } }[] = [];
@@ -178,6 +190,30 @@ describe('handling a guest’s message', () => {
     expect(s.deps.notify).toHaveBeenCalledWith(
       expect.objectContaining({ reply: expect.objectContaining({ attending: true, adults: 2 }) }),
     );
+  });
+
+  it('a "yes" from a guest invited with more people, or with no count set, records nothing and asks for the count at the link', async () => {
+    for (const partySize of [5, null]) {
+      const s = await setup({ partySize });
+      await s.run([msg({ kind: 'button', text: 'כן, אגיע', payload: `rsvp:yes:${TOKEN}` })]);
+      expect(s.calls.some((c) => c.fn === 'whatsapp_rsvp_button')).toBe(false);
+      expect(s.sent).toHaveLength(1);
+      expect(s.sent[0]!.text).toContain('מספר המגיעים');
+      expect(s.sent[0]!.link?.url).toContain(`g=${TOKEN}`);
+      expect(s.deps.notify).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a "yes" from a guest of more who already gave a count is recorded as before; "no" always is', async () => {
+    const given = await setup({ partySize: 5, attending: true, adults: 3 });
+    await given.run([msg({ kind: 'button', payload: `rsvp:yes:${TOKEN}` })]);
+    expect(given.calls.some((c) => c.fn === 'whatsapp_rsvp_button')).toBe(true);
+    const no = await setup({
+      partySize: 5,
+      button: { ok: true, answer: 'no', attending: false, count: 0, replaced: false },
+    });
+    await no.run([msg({ kind: 'button', payload: `rsvp:no:${TOKEN}` })]);
+    expect(no.calls.find((c) => c.fn === 'whatsapp_rsvp_button')?.args).toMatchObject({ p_answer: 'no' });
   });
 
   it('"not sure yet" is noted without telling the host', async () => {

@@ -67,7 +67,9 @@ const ID = /^\d{5,25}$/;
 const SYSTEM = new Set(
   [
     'invitation',
+    'invitation_link',
     'rsvp_reminder',
+    'rsvp_reminder_link',
     'event_reminder',
     'event_update',
     'thanks',
