@@ -62,7 +62,7 @@ export async function agentRateOk(userId: string): Promise<boolean> {
     return data === true;
   };
   return (
-    (await hit(key(userId), env.INVITES_AGENT_HOURLY_LIMIT, 3600)) &&
-    (await hit(key('global'), env.INVITES_AGENT_DAILY_LIMIT, 24 * 3600))
+    (await hit(key(userId), env.INVITES_AGENT_EXEC_HOURLY_LIMIT, 3600)) &&
+    (await hit(key('global'), env.INVITES_AGENT_EXEC_DAILY_LIMIT, 24 * 3600))
   );
 }

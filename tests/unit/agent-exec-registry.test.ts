@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-const { allTools } = await import('@/features/agent/tools');
-const { inputSchemaOf } = await import('@/features/agent/server/registry');
-const { modelTools } = await import('@/features/agent/server/prompt');
-const { applyOps } = await import('@/features/agent/tools/invitation');
+const { allTools } = await import('@/features/agent-exec/tools');
+const { inputSchemaOf } = await import('@/features/agent-exec/server/registry');
+const { modelTools } = await import('@/features/agent-exec/server/prompt');
+const { applyOps } = await import('@/features/agent-exec/tools/invitation');
 const { TEMPLATES } = await import('@/features/invitations/templates/registry');
 const { seedDocument } = await import('@/features/invitations/templates/seed-document');
 

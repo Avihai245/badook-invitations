@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The agent's messages tools (features/agent/tools/messages.ts): thin wrappers over the WhatsApp
+// The agent's messages tools (features/agent-exec/tools/messages.ts): thin wrappers over the WhatsApp
 // hub, the invitation's send, and the scheduled sends. Each has its fixed risk; R2/R3 previews read
 // only (nothing is sent, saved or scheduled); run passes the session's userId and exactly the body
 // the screens send; the host API's codes come back as tool errors.
@@ -34,9 +34,9 @@ vi.mock('@/features/scheduler/server/deps', () => ({
 vi.mock('@/features/admin/server/nudge', () => nudge);
 vi.mock('@/lib/env', () => ({ serverEnv: () => ({ INVITES_USD_TO_ILS: 3.7 }) }));
 
-import { messageTools } from '@/features/agent/tools/messages';
-import { inputSchemaOf, type ToolContext, type ToolDef } from '@/features/agent/server/registry';
-import type { Card } from '@/features/agent/types';
+import { messageTools } from '@/features/agent-exec/tools/messages';
+import { inputSchemaOf, type ToolContext, type ToolDef } from '@/features/agent-exec/server/registry';
+import type { Card } from '@/features/agent-exec/types';
 import type { HostDeps } from '@/features/invitations/server/host-api';
 import type { GuestRecord, GuestsPageData } from '@/features/invitations/server/guests';
 import type { HubData, StoredStage } from '@/features/whatsapp/hub';

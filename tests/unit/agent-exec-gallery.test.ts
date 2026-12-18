@@ -35,9 +35,9 @@ vi.mock('@/features/flags/api', () => ({
 }));
 vi.mock('@/features/flags/server', () => ({ flagDeps: m.FLAG_DEPS }));
 
-const { galleryTools } = await import('@/features/agent/tools/gallery');
-const { inputSchemaOf } = await import('@/features/agent/server/registry');
-import type { ToolContext, ToolDef } from '@/features/agent/server/registry';
+const { galleryTools } = await import('@/features/agent-exec/tools/gallery');
+const { inputSchemaOf } = await import('@/features/agent-exec/server/registry');
+import type { ToolContext, ToolDef } from '@/features/agent-exec/server/registry';
 
 const USER = '22222222-2222-4222-8222-222222222222';
 const EVENT = '11111111-1111-4111-8111-111111111111';

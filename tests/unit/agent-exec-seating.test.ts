@@ -39,8 +39,9 @@ vi.mock('@/features/seating/server', () => ({
   },
 }));
 
-const { seatingTools, applyOps, resolveGuests, autoSeat } = await import('@/features/agent/tools/seating');
-const { inputSchemaOf } = await import('@/features/agent/server/registry');
+const { seatingTools, applyOps, resolveGuests, autoSeat } =
+  await import('@/features/agent-exec/tools/seating');
+const { inputSchemaOf } = await import('@/features/agent-exec/server/registry');
 
 // ─── a small real event ──────────────────────────────────────────────────────────────────────────
 

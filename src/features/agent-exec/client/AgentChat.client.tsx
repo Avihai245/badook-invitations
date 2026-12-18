@@ -36,7 +36,7 @@ interface Saved {
   items: Item[];
 }
 
-const STORE = 'badook:agent';
+const STORE = 'badook:agent-exec';
 const MAX_ITEMS = 120;
 
 const TEXTS = {
@@ -237,7 +237,7 @@ export function AgentChat() {
       abort.current = ctrl;
       let again = false;
       try {
-        const res = await fetch('/api/agent/turn', {
+        const res = await fetch('/api/agent-exec/turn', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
@@ -309,7 +309,7 @@ export function AgentChat() {
 
   const act = useCallback(
     async (actionId: string, op: 'confirm' | 'cancel' | 'undo') => {
-      const res = await fetch(`/api/agent/actions/${actionId}`, {
+      const res = await fetch(`/api/agent-exec/actions/${actionId}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ op }),
@@ -388,7 +388,7 @@ export function AgentChat() {
       try {
         const table = await readTable(f);
         if (!table.rows.length) return push({ kind: 'error', text: s.empty });
-        const res = await fetch('/api/agent/uploads', {
+        const res = await fetch('/api/agent-exec/uploads', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ threadId: saved.threadId, name: f.name, ...table }),

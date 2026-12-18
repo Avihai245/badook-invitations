@@ -4,12 +4,12 @@ import { serverEnv } from '@/lib/env';
 import { invitationsEnabled } from '@/lib/feature';
 
 /**
- * Who may use the agent chat (INVITES_AGENT): '' / 'off' — nobody (the migration isn't applied yet);
+ * Who may use the agent chat (INVITES_AGENT_EXEC): '' / 'off' — nobody (the migration isn't applied yet);
  * 'admins' — the platform's admins (INVITES_ADMIN_EMAILS); 'all' — every host. It also needs the
  * Anthropic key. A staff member acting as a host counts as themself for this check.
  */
 export function agentMode(): 'off' | 'admins' | 'all' {
-  const mode = serverEnv().INVITES_AGENT;
+  const mode = serverEnv().INVITES_AGENT_EXEC;
   return mode === 'admins' || mode === 'all' ? mode : 'off';
 }
 

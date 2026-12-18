@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { cancelAction, confirmAction, undoAction, type ActionDeps } from '@/features/agent/server/actions';
-import type { ModelCall, ModelResponse } from '@/features/agent/server/model';
-import { defineTool, type ToolContext, type ToolDef } from '@/features/agent/server/registry';
-import { memoryStore } from '@/features/agent/server/store';
-import { inputHash, runTurn, tainted, type TurnDeps } from '@/features/agent/server/turn';
-import type { AgentEvent } from '@/features/agent/types';
+import {
+  cancelAction,
+  confirmAction,
+  undoAction,
+  type ActionDeps,
+} from '@/features/agent-exec/server/actions';
+import type { ModelCall, ModelResponse } from '@/features/agent-exec/server/model';
+import { defineTool, type ToolContext, type ToolDef } from '@/features/agent-exec/server/registry';
+import { memoryStore } from '@/features/agent-exec/server/store';
+import { inputHash, runTurn, tainted, type TurnDeps } from '@/features/agent-exec/server/turn';
+import type { AgentEvent } from '@/features/agent-exec/types';
 import type { HostDeps } from '@/features/invitations/server/host-api';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';

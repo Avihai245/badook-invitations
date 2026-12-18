@@ -8,8 +8,8 @@ import { UiProvider } from '@/lib/i18n/provider-lazy';
 import { getUiLocale } from '@/lib/i18n/server';
 import { getActingAs, requireUser } from '@/lib/supabase/session';
 import { SupportChat } from '@/features/support/SupportChat.client';
-import { AgentChat } from '@/features/agent/client/AgentChat.client';
-import { agentAllowed } from '@/features/agent/server/access';
+import { AgentChat } from '@/features/agent-exec/client/AgentChat.client';
+import { agentAllowed } from '@/features/agent-exec/server/access';
 import { NavEffects } from '@/components/app/NavEffects.client';
 import { AppToasts } from '../AppProviders';
 
@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   assertInvitationsEnabled();
   const [user, locale] = await Promise.all([requireUser('/app/invitations'), getUiLocale()]);
   const acting = await getActingAs();
-  // the agent chat in place of the support assistant, where it's on (features/agent; INVITES_AGENT)
+  // the agent chat in place of the support assistant, where it's on (features/agent; INVITES_AGENT_EXEC)
   const agent = agentAllowed((acting?.staff ?? user).email);
   after(() => tick());
   return (

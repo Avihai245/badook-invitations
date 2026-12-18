@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AgentChat } from '@/features/agent/client/AgentChat.client';
-import { tableOf } from '@/features/agent/client/table';
-import type { AgentEvent } from '@/features/agent/types';
+import { AgentChat } from '@/features/agent-exec/client/AgentChat.client';
+import { tableOf } from '@/features/agent-exec/client/table';
+import type { AgentEvent } from '@/features/agent-exec/types';
 import { UiProvider } from '@/lib/i18n/provider';
 
-// The agent chat panel: the host's message goes to /api/agent/turn, the NDJSON events become text,
-// cards and proposals; confirming a proposal posts to /api/agent/actions/:id and the assistant goes on.
+// The agent chat panel: the host's message goes to /api/agent-exec/turn, the NDJSON events become text,
+// cards and proposals; confirming a proposal posts to /api/agent-exec/actions/:id and the assistant goes on.
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -81,7 +81,7 @@ describe('AgentChat', () => {
 
     await screen.findByText('שליחת ההזמנה ב־WhatsApp');
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('/api/agent/turn');
+    expect(url).toBe('/api/agent-exec/turn');
     const body = JSON.parse(init.body as string);
     expect(body).toMatchObject({
       text: 'תשלח הזמנה לכל מי שלא קיבל',
@@ -110,7 +110,7 @@ describe('AgentChat', () => {
       fireEvent.click(screen.getByTestId('agent-confirm'));
     });
     await screen.findByText('שלחתי.');
-    expect(fetchMock.mock.calls[1]![0]).toBe(`/api/agent/actions/${ACTION}`);
+    expect(fetchMock.mock.calls[1]![0]).toBe(`/api/agent-exec/actions/${ACTION}`);
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ op: 'confirm' });
     expect(JSON.parse(fetchMock.mock.calls[2]![1].body as string)).toEqual({
       threadId: THREAD,

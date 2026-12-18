@@ -57,13 +57,13 @@ const ServerEnvSchema = z.object({
   // the agent chat (features/agent): the assistant that acts in the host's account. Off until its
   // migration (supabase/migrations/*_agent.sql) is applied; "admins": the platform's admins only;
   // "all": every signed-in host. Needs ANTHROPIC_API_KEY.
-  INVITES_AGENT: z.enum(['', 'off', 'admins', 'all']).default(''),
-  // its model (Anthropic's id; empty: features/agent/server/model.ts's default) and effort
-  INVITES_AGENT_MODEL: z.string().trim().default(''),
-  INVITES_AGENT_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  INVITES_AGENT_EXEC: z.enum(['', 'off', 'admins', 'all']).default(''),
+  // its model (Anthropic's id; empty: features/agent-exec/server/model.ts's default) and effort
+  INVITES_AGENT_EXEC_MODEL: z.string().trim().default(''),
+  INVITES_AGENT_EXEC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
   // turns a host may run in an hour, and the site's turns a day (a cost ceiling)
-  INVITES_AGENT_HOURLY_LIMIT: z.coerce.number().int().nonnegative().default(60),
-  INVITES_AGENT_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(3000),
+  INVITES_AGENT_EXEC_HOURLY_LIMIT: z.coerce.number().int().nonnegative().default(60),
+  INVITES_AGENT_EXEC_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(3000),
   // comma-separated emails with the top plan and the admin tools (the platform's owners)
   INVITES_ADMIN_EMAILS: z
     .string()

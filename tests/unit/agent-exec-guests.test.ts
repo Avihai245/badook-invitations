@@ -14,8 +14,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('@/features/invitations/server/guests', () => api);
 
-import { guestTools, planUploadImport, suggestMapping } from '@/features/agent/tools/guests';
-import type { ToolContext, ToolDef, UploadedTable } from '@/features/agent/server/registry';
+import { guestTools, planUploadImport, suggestMapping } from '@/features/agent-exec/tools/guests';
+import type { ToolContext, ToolDef, UploadedTable } from '@/features/agent-exec/server/registry';
 import type { HostDeps } from '@/features/invitations/server/host-api';
 import type { GuestRecord } from '@/features/invitations/server/guests';
 
@@ -140,7 +140,7 @@ describe('guest tools: catalogue', () => {
   });
 
   it('every input schema converts to an object JSON Schema', async () => {
-    const { inputSchemaOf } = await import('@/features/agent/server/registry');
+    const { inputSchemaOf } = await import('@/features/agent-exec/server/registry');
     for (const t of guestTools) expect(inputSchemaOf(t).type).toBe('object');
   });
 

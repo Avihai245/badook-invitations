@@ -27,7 +27,7 @@ export interface ModelRequest {
 
 export type ModelCall = (req: ModelRequest) => Promise<ModelResponse>;
 
-/** The model id: INVITES_AGENT_MODEL, else the current Opus. */
+/** The model id: INVITES_AGENT_EXEC_MODEL, else the current Opus. */
 export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5';
 
 let client: Anthropic | null = null;
@@ -46,11 +46,11 @@ export const anthropicModel: ModelCall = async ({ system, tools, messages, timeo
   const last = tools.length - 1;
   const response = await client.beta.messages.create(
     {
-      model: env.INVITES_AGENT_MODEL || DEFAULT_AGENT_MODEL,
+      model: env.INVITES_AGENT_EXEC_MODEL || DEFAULT_AGENT_MODEL,
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: env.INVITES_AGENT_EFFORT },
+      output_config: { effort: env.INVITES_AGENT_EXEC_EFFORT },
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       tools: tools.map((t, i) => (i === last ? { ...t, cache_control: { type: 'ephemeral' as const } } : t)),
       messages,

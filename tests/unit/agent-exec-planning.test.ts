@@ -27,9 +27,9 @@ vi.mock('@/features/planning/server/vendors', () => ({ vendorOperation: api.vend
 vi.mock('@/features/planning/server/ideas', () => ({ ideaOperation: api.ideaOperation }));
 vi.mock('@/features/planning/server/types', () => ({ rawState: api.rawState }));
 
-const { planningTools } = await import('@/features/agent/tools/planning');
-const { inputSchemaOf } = await import('@/features/agent/server/registry');
-import type { ToolContext, ToolDef } from '@/features/agent/server/registry';
+const { planningTools } = await import('@/features/agent-exec/tools/planning');
+const { inputSchemaOf } = await import('@/features/agent-exec/server/registry');
+import type { ToolContext, ToolDef } from '@/features/agent-exec/server/registry';
 
 const USER = '22222222-2222-4222-8222-222222222222';
 const EVENT = '11111111-1111-4111-8111-111111111111';
@@ -278,7 +278,7 @@ describe('get_plan', () => {
     expect(api.loadPlan).toHaveBeenCalledWith(USER, EVENT, DEPS);
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    const data = out.data as ReturnType<typeof import('@/features/agent/tools/planning').compactPlan>;
+    const data = out.data as ReturnType<typeof import('@/features/agent-exec/tools/planning').compactPlan>;
     expect(data.tasks).toMatchObject({ total: 1, open: 1, overdue: 1 });
     expect(data.tasks.list[0]).toEqual({
       id: TASK,

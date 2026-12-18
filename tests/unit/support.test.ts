@@ -641,7 +641,6 @@ describe('the support assistant knows every feature', () => {
     // each area → a phrase the manual uses for it; internal areas (no host-facing use) are listed as null
     const AREAS: Record<string, string | null> = {
       admin: null, // the staff console
-      agent: null, // the agent chat: it replaces this assistant where it's on (INVITES_AGENT), so it isn't in its manual
       analytics: null, // the host's path through the app, measured first party (no host-facing use)
       flags: null, // covered feature by feature above
       jobs: null, // background work

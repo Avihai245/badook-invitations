@@ -4,7 +4,7 @@ import { processAiPhotos } from '@/features/ai-photos/server/worker';
 import { readyDeps } from '@/features/album/server/deps';
 import { processAlbumNoticeQueue } from '@/features/album/server/notify';
 import { sendAlbumReadyEmails } from '@/features/album/server/ready';
-import { agentMode } from '@/features/agent/server/access';
+import { agentMode } from '@/features/agent-exec/server/access';
 import { reportOverdue } from '@/features/billing/server/billing';
 import { consoleLogsHousekeeping } from '@/features/admin/messages/server';
 import { adminDb } from '@/features/admin/server/db';

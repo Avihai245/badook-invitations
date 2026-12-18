@@ -24,21 +24,21 @@
 | למדוד הזרמה בסביבת הייצור: זמן עד הבית הראשון ב־`/api/support/chat`, והאם Amplify חוצץ | החלטה: זרם אמיתי, או תשובה בחלקים עם משיכה |
 | למדוד את `solve()` על Lambda עם 400 מוזמנים ו־40 שולחנות | ערך `maxMs` לשרת, או מעבר לכלי לקוח |
 | לבדוק אם `getSessionUser` (עטוף ב־`cache()`) פונה ל־Auth בכל קריאה בתוך route handler | אם כן: קוראים פעם אחת ומעבירים הלאה |
-| אב טיפוס של לולאת כלים עם שני כלי קריאה, למדידת עלות וזמן לתור בעברית | בחירת מודל (`INVITES_AGENT_MODEL`), מכסות |
+| אב טיפוס של לולאת כלים עם שני כלי קריאה, למדידת עלות וזמן לתור בעברית | בחירת מודל (`INVITES_AGENT_EXEC_MODEL`), מכסות |
 | **החלטות בעל המוצר**: חבילה ומכסה לסוכן; עדכון מדיניות הפרטיות והסכם עיבוד מול ספק המודל | חוסם את שלב 1 |
 
 ## שלב 1: תשתית הסוכן (3 עד 4 שבועות)
 
-אין כאן שום דבר שהמשתמש רואה, אבל כל השאר נשען על זה. מקום הקוד: `src/features/agent/`.
+אין כאן שום דבר שהמשתמש רואה, אבל כל השאר נשען על זה. מקום הקוד: `src/features/agent-exec/`.
 
 | # | משימה | קבצים עיקריים | נענה ל |
 |---|---|---|---|
 | 1.1 | Migration: `agent_threads`, `agent_messages`, `agent_actions`, `agent_uploads`; RLS פעיל, `revoke all`, מחיקה עם המשתמש והאירוע, RPC עם `p_owner`, נעילת שיחה, הרחבת `purge_expired()` | `supabase/migrations/*_agent.sql`, `tests/db/agent.test.ts` | G3, G5, G15 |
-| 1.2 | לקוח Anthropic משותף: `tool_use`, כמה כלים בתור, cache על כלים והנחיות, `fetchImpl` מוזרק | `src/features/agent/server/model.ts` | G1, G13 |
+| 1.2 | לקוח Anthropic משותף: `tool_use`, כמה כלים בתור, cache על כלים והנחיות, `fetchImpl` מוזרק | `src/features/agent-exec/server/model.ts` | G1, G13 |
 | 1.3 | `hostDepsFor(user)` עם טיפוס שכל שדותיו חובה; `hostRoute` עובר להשתמש בו; בדיקה שנכשלת כשחסרה תלות | `src/features/invitations/server/host-route.ts`, `host-api.ts` | G11 |
 | 1.4 | מודולים בלי `deps` (WhatsApp, מוזמנים) מקבלים `deps` אופציונלי; בלי שינוי התנהגות | `whatsapp/api.ts`, `hub.ts`, `invitations/server/guests.ts` | בדיקות |
 | 1.5 | מאגר כלים: שם, סכמת קלט שטוחה כתובה ביד, אימות Zod, שער פיצ'ר, פונקציית רמה לפי מצב, מטפל; בדיקת בעלות מרכזית על האירוע ועל כל מזהה בתוכו | `agent/server/registry.ts`, `agent/tools/*` | S2 |
-| 1.6 | לולאת התור: נעילה, זהות, טעינת שיחה, תקציב לפי שעון, שמירת הודעת המודל לפני ביצוע, `tool_use_id` ייחודי, המשך אוטומטי, "נקטע, בדוק מצב" | `agent/server/turn.ts`, `src/app/api/agent/turn/route.ts` | G2, G3 |
+| 1.6 | לולאת התור: נעילה, זהות, טעינת שיחה, תקציב לפי שעון, שמירת הודעת המודל לפני ביצוע, `tool_use_id` ייחודי, המשך אוטומטי, "נקטע, בדוק מצב" | `agent/server/turn.ts`, `src/app/api/agent-exec/turn/route.ts` | G2, G3 |
 | 1.7 | הצעות ואישור: הצעה שמורה עם גיבוב, חד פעמי, תוקף, חישוב מחדש באישור, כרטיס מצויר מהשרת, שדות הסכמה מוזנים בשרת | `agent/server/proposals.ts`, `api/agent/actions/[id]/confirm` | G6, S5 |
 | 1.8 | יומן וביטול: פעולה הפוכה לכל כתיבה, ביטול לפי תור, בדיקת גרסה בביטול | `agent/server/undo.ts`, `api/agent/turns/[id]/undo` | G5 |
 | 1.9 | כלל ההכתמה: סימון תוצאות כלים כטקסט מבחוץ, העלאת רמה לכתיבות רגישות, איסור URL חופשי, הסתרת טלפונים וקישורים אישיים | `agent/server/taint.ts` | S3 |

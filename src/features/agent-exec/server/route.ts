@@ -8,7 +8,7 @@ import { agentModelTools, agentRateOk, agentRequest, agentSystem, type AgentRequ
 import { runTurn } from './turn';
 
 /**
- * The agent's HTTP endpoints (src/app/api/agent/*): JSON bodies only (with the SameSite=Lax session
+ * The agent's HTTP endpoints (src/app/api/agent-exec/*): JSON bodies only (with the SameSite=Lax session
  * cookie, a cross-site form can't post here), a size cap, the session's user, no caching, and no
  * internal errors leaking to the client.
  */
@@ -45,7 +45,7 @@ export const TurnSchema = z.strictObject({
   continue: z.boolean().optional(),
 });
 
-/** POST /api/agent/turn — one turn, as NDJSON events (features/agent/types.ts). */
+/** POST /api/agent-exec/turn — one turn, as NDJSON events (features/agent-exec/types.ts). */
 export async function turnRoute(request: Request): Promise<Response> {
   const read = await readJson(request, 16 * 1024);
   if (read instanceof Response) return read;
@@ -103,7 +103,7 @@ export async function turnRoute(request: Request): Promise<Response> {
 
 const ActionSchema = z.strictObject({ op: z.enum(['confirm', 'cancel', 'undo']) });
 
-/** POST /api/agent/actions/:id — the host's click on a card: confirm, cancel or undo. */
+/** POST /api/agent-exec/actions/:id — the host's click on a card: confirm, cancel or undo. */
 export async function actionRoute(request: Request, id: string): Promise<Response> {
   const read = await readJson(request, 1024);
   if (read instanceof Response) return read;
@@ -135,7 +135,7 @@ const UploadSchema = z.strictObject({
   rows: z.array(z.array(Cell).max(60)).min(1).max(MAX_UPLOAD_ROWS),
 });
 
-/** POST /api/agent/uploads — a table the host attached (parsed in the browser) → its id. */
+/** POST /api/agent-exec/uploads — a table the host attached (parsed in the browser) → its id. */
 export async function uploadRoute(request: Request): Promise<Response> {
   const read = await readJson(request, 3 * 1024 * 1024);
   if (read instanceof Response) return read;
