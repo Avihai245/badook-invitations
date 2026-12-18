@@ -98,6 +98,14 @@ export const guestsHe = {
     skip: 'דילוג',
     sent: 'סומן כנשלח',
     done: 'סיימתם — כל המוזמנים בתור קיבלו את ההזמנה.',
+    /** the end of a queue some guests were skipped in */
+    doneSent: { one: 'שלחתם למוזמן אחד.', other: 'שלחתם ל-{n} מוזמנים.' },
+    doneNone: 'לא שלחתם לאף מוזמן מהתור.',
+    doneSkipped: {
+      one: 'דילגתם על מוזמן אחד, והוא עוד לא קיבל את ההזמנה.',
+      other: 'דילגתם על {n} מוזמנים, והם עוד לא קיבלו את ההזמנה.',
+    },
+    backToSkipped: { one: 'חזרה למוזמן שדילגתם עליו', other: 'חזרה ל-{n} המוזמנים שדילגתם עליהם' },
     none: 'אין מוזמנים עם טלפון נייד שעוד לא קיבלו.',
   },
   /** the two main actions at the top of the list */

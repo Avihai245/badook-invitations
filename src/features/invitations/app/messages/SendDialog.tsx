@@ -238,7 +238,7 @@ export function SendDialog({
             onCheckedChange={setConsent}
             label={
               <span>
-                {w.consent} <span className="text-muted">{w.optOut}</span>
+                {m.manual.consent} <span className="text-muted">{w.optOut}</span>
               </span>
             }
           />

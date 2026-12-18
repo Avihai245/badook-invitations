@@ -101,6 +101,13 @@ export const guestsEn: typeof guestsHe = {
     skip: 'Skip',
     sent: 'Marked as sent',
     done: 'Done — every guest in the queue got the invitation.',
+    doneSent: { one: 'You sent it to one guest.', other: 'You sent it to {n} guests.' },
+    doneNone: 'You didn’t send it to any guest in the queue.',
+    doneSkipped: {
+      one: 'You skipped one guest — they haven’t got the invitation yet.',
+      other: 'You skipped {n} guests — they haven’t got the invitation yet.',
+    },
+    backToSkipped: { one: 'Back to the guest you skipped', other: 'Back to the {n} guests you skipped' },
     none: 'No guests with a mobile number left to send to.',
   },
   start: {

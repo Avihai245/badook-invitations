@@ -60,8 +60,67 @@ export function localExists(date: ISODate, time: HHmm, timeZone: string): boolea
   return back.date === date && back.time === time;
 }
 
-/** A time zone's city as people say it ("America/New_York" → "New York"). */
-export function zoneCity(timeZone: string): string {
+/**
+ * The cities of the time zones hosts use most, in Hebrew (Intl names countries and languages, never a
+ * zone's city): a Hebrew line says "לפי שעון ירושלים", not "Jerusalem". Any other zone keeps its name.
+ */
+const CITY_HE: Record<string, string> = {
+  'Asia/Jerusalem': 'ירושלים',
+  'Asia/Tel_Aviv': 'תל אביב',
+  'Europe/London': 'לונדון',
+  'Europe/Dublin': 'דבלין',
+  'Europe/Lisbon': 'ליסבון',
+  'Europe/Paris': 'פריז',
+  'Europe/Brussels': 'בריסל',
+  'Europe/Amsterdam': 'אמסטרדם',
+  'Europe/Berlin': 'ברלין',
+  'Europe/Zurich': 'ציריך',
+  'Europe/Vienna': 'וינה',
+  'Europe/Rome': 'רומא',
+  'Europe/Madrid': 'מדריד',
+  'Europe/Prague': 'פראג',
+  'Europe/Warsaw': 'ורשה',
+  'Europe/Budapest': 'בודפשט',
+  'Europe/Bucharest': 'בוקרשט',
+  'Europe/Athens': 'אתונה',
+  'Europe/Istanbul': 'איסטנבול',
+  'Europe/Kiev': 'קייב',
+  'Europe/Kyiv': 'קייב',
+  'Europe/Moscow': 'מוסקבה',
+  'Asia/Nicosia': 'ניקוסיה',
+  'Asia/Dubai': 'דובאי',
+  'Asia/Bangkok': 'בנגקוק',
+  'Asia/Singapore': 'סינגפור',
+  'Asia/Hong_Kong': 'הונג קונג',
+  'Asia/Shanghai': 'שנחאי',
+  'Asia/Tokyo': 'טוקיו',
+  'Asia/Kolkata': 'קולקטה',
+  'Africa/Cairo': 'קהיר',
+  'Africa/Addis_Ababa': 'אדיס אבבה',
+  'Africa/Johannesburg': 'יוהנסבורג',
+  'America/New_York': 'ניו יורק',
+  'America/Toronto': 'טורונטו',
+  'America/Montreal': 'מונטריאול',
+  'America/Chicago': 'שיקגו',
+  'America/Denver': 'דנוור',
+  'America/Phoenix': 'פיניקס',
+  'America/Los_Angeles': 'לוס אנג׳לס',
+  'America/Mexico_City': 'מקסיקו סיטי',
+  'America/Panama': 'פנמה',
+  'America/Sao_Paulo': 'סאו פאולו',
+  'America/Argentina/Buenos_Aires': 'בואנוס איירס',
+  'America/Buenos_Aires': 'בואנוס איירס',
+  'Australia/Sydney': 'סידני',
+  'Australia/Melbourne': 'מלבורן',
+  'Pacific/Auckland': 'אוקלנד',
+};
+
+/**
+ * A time zone's city as people say it ("America/New_York" → "New York"; in Hebrew "ניו יורק" for
+ * the zones hosts use most).
+ */
+export function zoneCity(timeZone: string, locale?: string): string {
+  if (locale === 'he' && CITY_HE[timeZone]) return CITY_HE[timeZone];
   return (timeZone.split('/').at(-1) ?? timeZone).replace(/_/g, ' ');
 }
 

@@ -241,6 +241,19 @@ export function GuestsScreen({
     });
     if (res.status === 401) return window.location.assign(loginUrl());
     if (!res.ok) return toast({ title: g.toast.error, variant: 'danger' });
+    // the rows change now, as mark_guests_sent changed them (the refresh below can come late)
+    const at = new Date().toISOString();
+    setGuests((list) =>
+      list.map((x) =>
+        !ids.includes(x.id)
+          ? x
+          : sent && (x.sendStatus === 'none' || x.sendStatus === 'failed')
+            ? { ...x, sendStatus: 'sent', sendChannel: 'manual', sentAt: x.sentAt ?? at, sendError: null }
+            : !sent && x.sendChannel === 'manual'
+              ? { ...x, sendStatus: 'none', sendChannel: null, sentAt: null }
+              : x,
+      ),
+    );
     if (!quiet) toast({ title: g.toast.marked, variant: 'success' });
     refresh();
   };

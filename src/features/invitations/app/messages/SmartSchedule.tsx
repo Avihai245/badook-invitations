@@ -18,7 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   Badge,
   Button,
@@ -34,6 +34,7 @@ import {
   type BadgeVariant,
 } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
+import { deviceTimeZone, zoneCity } from '@/features/scheduler/time';
 import type { MessageKind } from '@/features/whatsapp/catalog';
 import type { HubData, ScheduleStatus, StoredStage } from '@/features/whatsapp/hub';
 import {
@@ -61,7 +62,11 @@ import { formatIls } from '../../lib/guest-list';
 import type { GuestsPageData } from '../../server/guests';
 import { estimateGuest, MessagePreview, PreviewButton, previewLanguages } from './shared';
 
-/** A stored stage as the screen edits it: its moment in the event's time zone. */
+/**
+ * A stored stage as the screen edits it: its moment in the event's time zone. A canceled sequence's
+ * stages come back with it when it is turned on again (whatsapp_schedule_save), so they are edited,
+ * counted and checked as scheduled — their badge still says canceled until then.
+ */
 function toDraft(s: StoredStage, timeZone: string): StageDraft & { stored: StoredStage } {
   const { date, time } = zonedParts(Date.parse(s.sendAt), timeZone);
   return {
@@ -73,11 +78,14 @@ function toDraft(s: StoredStage, timeZone: string): StageDraft & { stored: Store
     date,
     time,
     enabled: s.enabled,
-    status: s.status,
+    status: s.status === 'canceled' ? 'scheduled' : s.status,
     stored: s,
   };
 }
 type Draft = StageDraft & { stored?: StoredStage; retry?: boolean };
+
+/** The device's time zone never changes while the page is open: nothing to subscribe to. */
+const noSubscribe = () => () => {};
 
 const STATUS_BADGE: Record<string, BadgeVariant> = {
   scheduled: 'info',
@@ -110,6 +118,8 @@ export function SmartSchedule({
   const { toast } = useToast();
   const tz = hub.timeZone;
   const status = hub.schedule?.status ?? null;
+  // the device's time zone: none on the server (the first render matches it), the browser's after
+  const mine = useSyncExternalStore(noSubscribe, deviceTimeZone, () => null);
 
   const context = () => {
     const now = zonedParts(Date.now(), tz);
@@ -151,26 +161,33 @@ export function SmartSchedule({
   const estimates = Object.fromEntries(
     stages.map((x) => [x.key, estimateStage(x, estimateGuests, invitationFirst)]),
   );
-  const issues = preset
-    ? validateSchedule(preset, stages, {
-        now: Date.now(),
-        timeZone: tz,
-        eventStart: hub.eventStart,
-        eventEnd: hub.eventEnd,
-        approved: hub.approved,
-        album: hub.album,
-        plan: hub.plan,
-        admin: hub.admin,
-        published: data.published,
-        configured: data.whatsapp.configured,
-        checkins: hub.checkins,
-      })
-    : [];
+  const validate = (list: readonly Draft[]) =>
+    preset
+      ? validateSchedule(preset, list, {
+          now: Date.now(),
+          timeZone: tz,
+          eventStart: hub.eventStart,
+          eventEnd: hub.eventEnd,
+          approved: hub.approved,
+          album: hub.album,
+          plan: hub.plan,
+          admin: hub.admin,
+          published: data.published,
+          configured: data.whatsapp.configured,
+          checkins: hub.checkins,
+        })
+      : [];
+  const issues = validate(stages);
   const stageIssues = (key: string) => issues.filter((i) => i.key === key);
+  /** A stage's problems as the editor has it now (its date, time, message…), not as it is in the list. */
+  const draftIssues = (d: Draft) =>
+    validate(stages.map((x) => (x.key === d.key ? d : x))).filter((i) => i.key === d.key);
   const errors = issues.filter((i) => i.level === 'error');
   const languages = previewLanguages(data);
   const nameOf = (x: Pick<Draft, 'key' | 'label'>) =>
     x.label || (s.stageNames as Record<string, string>)[x.key] || x.key;
+  // the times are on the event's clock: named when it isn't the device's own (a host abroad)
+  const clock = mine && mine !== tz ? ` (${fmt(s.clock, { city: zoneCity(tz, locale) })})` : '';
   const when = (x: Pick<Draft, 'date' | 'time'>) =>
     date(stageInstant(x, tz), {
       weekday: 'short',
@@ -179,7 +196,7 @@ export function SmartSchedule({
       hour: '2-digit',
       minute: '2-digit',
       timeZone: tz,
-    });
+    }) + clock;
   const issueText = (i: Issue) =>
     i.code === 'plan' && preset
       ? fmt(w.issues.plan, { plan: s.plans[PRESET_MIN_PLAN[preset]] })
@@ -339,7 +356,11 @@ export function SmartSchedule({
             const own = stageIssues(x.key);
             const e = estimates[x.key]!;
             const ran = !pendingStage(x) && x.enabled && x.status && x.status !== 'scheduled';
-            const badge = !x.enabled ? 'off' : (x.status ?? 'scheduled');
+            const badge = !x.enabled
+              ? 'off'
+              : x.stored?.status === 'canceled'
+                ? 'canceled'
+                : (x.status ?? 'scheduled');
             const outcome = x.stored?.outcome;
             const stats = x.stored?.stats ?? {};
             return (
@@ -542,7 +563,7 @@ export function SmartSchedule({
           name={nameOf(editingStage)}
           hub={hub}
           languages={languages}
-          issues={stageIssues(editingStage.key)}
+          issuesOf={draftIssues}
           issueText={issueText}
           onApply={(patch) => {
             update(editingStage.key, patch);
@@ -737,7 +758,7 @@ function StageEditor({
   name,
   hub,
   languages,
-  issues,
+  issuesOf,
   issueText,
   onApply,
   onClose,
@@ -746,16 +767,18 @@ function StageEditor({
   name: string;
   hub: HubData;
   languages: ReturnType<typeof previewLanguages>;
-  issues: Issue[];
+  /** the stage's problems as edited (its date and time as they are in the editor) */
+  issuesOf: (d: Draft) => Issue[];
   issueText: (i: Issue) => string;
   onApply: (patch: Partial<Draft>) => void;
   onClose: () => void;
 }) {
-  const { t, fmt, date } = useUi();
+  const { t, fmt, date, locale } = useUi();
   const w = t.waMessages;
   const e = w.editor;
   const [d, setD] = useState<Draft>(stage);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
+  const issues = issuesOf(d);
   const messages = STAGE_MESSAGES[d.kind];
   const audiences = STAGE_AUDIENCES[d.kind];
   const albumOk = hub.album && hub.approved.includes('album');
@@ -794,7 +817,9 @@ function StageEditor({
               />
             </Field>
           </div>
-          <p className="-mt-2 text-[12px] text-muted">{fmt(e.zone, { zone: hub.timeZone })}</p>
+          <p className="-mt-2 text-[12px] text-muted">
+            {fmt(e.zone, { zone: zoneCity(hub.timeZone, locale) })}
+          </p>
           {d.kind === 'custom' ? (
             <Field label={e.label}>
               <Input
@@ -1018,7 +1043,7 @@ function ReviewDialog({
             onCheckedChange={setConsent}
             label={
               <span>
-                {t.guests.whatsapp.consent} <span className="text-muted">{t.guests.whatsapp.optOut}</span>
+                {r.consent} <span className="text-muted">{t.guests.whatsapp.optOut}</span>
               </span>
             }
           />

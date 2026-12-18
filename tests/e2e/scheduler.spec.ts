@@ -54,14 +54,14 @@ test('the album’s thank-you scheduled for 15:00 New York time goes out then �
   // the moment on both clocks before it is saved: 15:00 in New York is 22:00 in Israel
   const preview = form.getByTestId('schedule-album_thanks-preview');
   await expect(preview).toContainText('15:00');
-  await expect(preview).toContainText('New York');
+  await expect(preview).toContainText('ניו יורק');
   await expect(preview).toContainText('22:00');
-  await expect(preview).toContainText('Jerusalem');
+  await expect(preview).toContainText('ירושלים');
   await preview.scrollIntoViewIfNeeded();
   await dialog.screenshot({ path: `${SHOTS}/he-desktop-1-schedule-form.png` });
   await form.getByTestId('schedule-album_thanks-save').click();
   await expect(schedule.getByTestId('schedule-album_thanks-waiting')).toContainText('15:00');
-  await expect(schedule.getByTestId('schedule-album_thanks-waiting')).toContainText('New York');
+  await expect(schedule.getByTestId('schedule-album_thanks-waiting')).toContainText('ניו יורק');
   await dialog.screenshot({ path: `${SHOTS}/he-desktop-2-scheduled.png` });
 
   // kept as picked, and the moment it means: 19:00 UTC (New York's summer time), not 12:00 (Israel's)
@@ -162,7 +162,7 @@ test('a scheduled send that can’t go out (no credits by then): kept as failed 
   expect(body.scheduled).toEqual({ ran: 1, done: 0, failed: 1 });
   expect(body.failureMails).toBe(1);
   expect(body.failureAlerts).toBe(1);
-  // the WhatsApp alert on the host's phone: what, when (on Los Angeles' clock, the zone named), why,
+  // the WhatsApp alert on the host's phone: what, when (on Los Angeles' clock, the city in Hebrew), why,
   // and a button back to the invitation's gallery tab
   const alerts = (
     (await (await fetch(`${MOCKS}/__sent`)).json()) as {
@@ -178,7 +178,7 @@ test('a scheduled send that can’t go out (no credits by then): kept as failed 
     language: 'he',
     params: [
       'הקישור לגלריה',
-      expect.stringMatching(/09:00.*לפי שעון Los Angeles/),
+      expect.stringMatching(/09:00.*לפי שעון לוס אנג׳לס/),
       expect.stringContaining('קרדיטים'),
     ],
     button: `${host.id}/gallery?view=share`,

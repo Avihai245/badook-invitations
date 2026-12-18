@@ -50,6 +50,9 @@ export const waMessagesHe = {
     fixed:
       'הנוסח קבוע ומאושר על ידי וואטסאפ (כך וואטסאפ מאפשרת לעסקים לפנות למוזמנים). השם, התאריך והקישור האישי מתמלאים לכל מוזמן.',
     unavailable: 'עוד לא אפשר לשלוח את ההודעה הזו מהמספר הרשמי.',
+    /** why the album's thank-you can't be sent: the plan hasn't the album, or the album is off */
+    albumPlanBlocked: 'התודה עם קישור לאלבום כלולה בחבילת {plan}, יחד עם האלבום.',
+    albumOffBlocked: 'האלבום כבוי. פתחו אותו בלשונית הגלריה כדי לשלוח את ההודעה הזו.',
   },
   preview: {
     title: 'כך זה ייראה אצל המוזמן',
@@ -112,6 +115,7 @@ export const waMessagesHe = {
       other: '{n} מוזמנים שבחרתם כבר ענו — תזכורת לאישור הגעה לא מתאימה להם.',
     },
     done: { one: 'ההודעה נשלחה למוזמן אחד.', other: 'ההודעה נשלחה ל-{n} מוזמנים.' },
+    consent: 'אני מאשר/ת שהמוזמנים מכירים אותי ושמחים לקבל ממני את ההודעה.',
   },
   history: {
     title: 'מה נשלח',
@@ -189,6 +193,8 @@ export const waMessagesHe = {
       off: 'כבוי',
     },
     to: 'אל {audience}',
+    /** after a time, when the device's clock is another one: the event's */
+    clock: 'לפי שעון {city}',
     estimate: { zero: 'אין כרגע למי', one: 'עד הודעה אחת', other: 'עד {n} הודעות' },
     edit: 'עריכה',
     preview: 'תצוגה',
@@ -232,9 +238,9 @@ export const waMessagesHe = {
       no_album: 'לא נשלח — האלבום לא היה זמין',
       not_published: 'לא נשלח — ההזמנה לא מפורסמת',
       plan: 'לא נשלח — הרצף לא כלול בחבילה הנוכחית',
-      late: 'לא נשלח — המועד עבר בזמן שהתזמון היה מושהה',
+      late: 'לא נשלח — המועד עבר לפני שההודעות יצאו',
       nobody: 'לא היה למי לשלוח',
-      queued: { one: 'יצאה הודעה אחת', other: 'יצאו {n} הודעות' },
+      queued: { one: 'הודעה אחת נכנסה לתור השליחה', other: '{n} הודעות נכנסו לתור השליחה' },
       fallback: 'האלבום לא היה מוכן — נשלחה תודה בלי קישור',
     },
     stats: {
@@ -281,6 +287,7 @@ export const waMessagesHe = {
     errors: 'צריך לתקן לפני ההפעלה',
     warnings: 'כדאי לבדוק',
     activate: 'הפעלת התזמון',
+    consent: 'אני מאשר/ת שהמוזמנים מכירים אותי ושמחים לקבל ממני את ההודעות.',
   },
   issues: {
     plan: 'הרצף הזה כלול בחבילת {plan} ומעלה.',

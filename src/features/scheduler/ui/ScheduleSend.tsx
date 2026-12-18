@@ -130,12 +130,12 @@ export function ScheduleSend({ invitationId, kind }: { invitationId: string; kin
             <p className="font-semibold" data-testid={`${tid}-waiting`}>
               {waiting.status === 'running'
                 ? S.running
-                : fmt(S.scheduled, { when: sendTime(waiting), city: zoneCity(waiting.timeZone) })}
+                : fmt(S.scheduled, { when: sendTime(waiting), city: zoneCity(waiting.timeZone, locale) })}
             </p>
             <p className="text-[12px] text-muted">
               {S.scheduledFor[waiting.audience]}
               {waiting.timeZone !== eventZone
-                ? ` · ${fmt(S.alsoEvent, { city: zoneCity(eventZone), when: when(new Date(waiting.runAt), eventZone) })}`
+                ? ` · ${fmt(S.alsoEvent, { city: zoneCity(eventZone, locale), when: when(new Date(waiting.runAt), eventZone) })}`
                 : ''}
             </p>
           </div>
@@ -164,15 +164,17 @@ export function ScheduleSend({ invitationId, kind }: { invitationId: string; kin
           className={`text-[12.5px] ${last.status === 'failed' ? 'text-warning' : 'text-muted'}`}
           data-testid={`${tid}-last`}
         >
-          {last.status === 'done'
-            ? plural(S.done, Number(last.result?.queued ?? 0), {
-                n: number(Number(last.result?.queued ?? 0)),
-                when: sendTime(last),
-              })
-            : fmt(S.failed, {
-                when: sendTime(last),
-                reason: S.reasons[(last.error ?? 'other') as keyof typeof S.reasons] ?? S.reasons.other,
-              })}
+          {last.status === 'done' && !Number(last.result?.queued ?? 0)
+            ? fmt(S.doneNobody, { when: sendTime(last) })
+            : last.status === 'done'
+              ? plural(S.done, Number(last.result?.queued ?? 0), {
+                  n: number(Number(last.result?.queued ?? 0)),
+                  when: sendTime(last),
+                })
+              : fmt(S.failed, {
+                  when: sendTime(last),
+                  reason: S.reasons[(last.error ?? 'other') as keyof typeof S.reasons] ?? S.reasons.other,
+                })}
         </p>
       ) : null}
 
@@ -225,7 +227,7 @@ export function ScheduleSend({ invitationId, kind }: { invitationId: string; kin
             <Select value={zone} onChange={(e) => setZone(e.target.value)} data-testid={`${tid}-zone`}>
               {zones.first.map((z) => (
                 <option key={z} value={z}>
-                  {fmt(z === eventZone ? S.zoneEvent : S.zoneMine, { city: zoneCity(z) })}
+                  {fmt(z === eventZone ? S.zoneEvent : S.zoneMine, { city: zoneCity(z, locale) })}
                 </option>
               ))}
               <optgroup label={S.zoneOther}>
@@ -254,13 +256,15 @@ export function ScheduleSend({ invitationId, kind }: { invitationId: string; kin
           {moment ? (
             <div className="rounded-input bg-subtle px-3 py-2 text-[12.5px]" data-testid={`${tid}-preview`}>
               <p className="font-semibold">
-                {fmt(S.willSend, { when: when(moment, zone), city: zoneCity(zone) })}
+                {fmt(S.willSend, { when: when(moment, zone), city: zoneCity(zone, locale) })}
               </p>
               {zone !== eventZone ? (
-                <p>{fmt(S.alsoEvent, { city: zoneCity(eventZone), when: when(moment, eventZone) })}</p>
+                <p>
+                  {fmt(S.alsoEvent, { city: zoneCity(eventZone, locale), when: when(moment, eventZone) })}
+                </p>
               ) : null}
               {mine && mine !== zone && mine !== eventZone ? (
-                <p>{fmt(S.alsoMine, { city: zoneCity(mine), when: when(moment, mine) })}</p>
+                <p>{fmt(S.alsoMine, { city: zoneCity(mine, locale), when: when(moment, mine) })}</p>
               ) : null}
             </div>
           ) : date && time && isTimeZone(zone) ? (
@@ -289,7 +293,7 @@ export function ScheduleSend({ invitationId, kind }: { invitationId: string; kin
           </div>
           {waiting ? (
             <Badge variant="info" className="self-start">
-              {fmt(S.scheduled, { when: sendTime(waiting), city: zoneCity(waiting.timeZone) })}
+              {fmt(S.scheduled, { when: sendTime(waiting), city: zoneCity(waiting.timeZone, locale) })}
             </Badge>
           ) : null}
         </div>

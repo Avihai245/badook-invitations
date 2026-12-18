@@ -30,6 +30,7 @@ export const scheduleEn: ScheduleDict = {
     one: 'The scheduled send went out on {when}: one message',
     other: 'The scheduled send went out on {when}: {n} messages',
   },
+  doneNobody: 'The send scheduled for {when} ran, but there was nobody to send to.',
   failed: 'The send scheduled for {when} didn’t go out: {reason}',
   reasons: {
     credits: 'not enough credits',

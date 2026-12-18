@@ -322,6 +322,13 @@ export function BillingScreen({
     setConfirmCancel(true);
   };
 
+  // a link to one of the page's parts (/app/billing#credits, from a send dialog): the page arrives
+  // after its loading skeleton, when the router has already looked for that part and not found it
+  useEffect(() => {
+    const part = window.location.hash.slice(1);
+    if (part) document.getElementById(part)?.scrollIntoView({ block: 'start' });
+  }, []);
+
   // once: the address drops ?plan= first, so coming back from the payment page doesn't start again
   const started = useRef(false);
   useEffect(() => {

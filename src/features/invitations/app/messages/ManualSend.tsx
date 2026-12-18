@@ -3,6 +3,8 @@
 import { Search, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Card, Checkbox, cn, Input } from '@/components/app';
+import { PlanUpsell } from '@/features/billing/PlanUpsell.client';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
 import type { HubData } from '@/features/whatsapp/hub';
@@ -94,15 +96,22 @@ export function ManualSend({
   const reachableShown = shown.filter((g) => whatsappReach(g) === 'ok');
   const allShown = reachableShown.length > 0 && reachableShown.every((g) => selected.has(g.id));
   const a = availability(kind, hub);
+  // the album's thank-you on a plan without the album: which plan has it, and the way there
+  const albumPlan = planForPackage(packageFor('album'));
   const blocked = !data.whatsapp.configured
     ? w.notConfigured
     : !data.published
       ? w.notPublished
-      : a !== 'approved'
-        ? w.template.unavailable
-        : !selected.size
-          ? w.manual.pick
-          : null;
+      : a === 'albumPlan'
+        ? fmt(w.template.albumPlanBlocked, { plan: t.billing.upgrade.planNames[albumPlan] })
+        : a === 'albumOff'
+          ? w.template.albumOffBlocked
+          : a !== 'approved'
+            ? w.template.unavailable
+            : !selected.size
+              ? w.manual.pick
+              : null;
+  const upsell = data.whatsapp.configured && data.published && a === 'albumPlan';
   const languages = previewLanguages(data);
   const sample = chosen[0]?.name ?? null;
 
@@ -216,9 +225,13 @@ export function ManualSend({
             </ul>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-4 py-3">
-            <p className="text-[13px] font-medium text-muted" data-testid="manual-blocked">
-              {blocked ?? plural(w.manual.selected, selected.size, { n: number(selected.size) })}
-            </p>
+            {upsell ? (
+              <PlanUpsell text={blocked} plan={albumPlan} testId="manual-blocked" />
+            ) : (
+              <p className="text-[13px] font-medium text-muted" data-testid="manual-blocked">
+                {blocked ?? plural(w.manual.selected, selected.size, { n: number(selected.size) })}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <PreviewButton
                 title={w.preview.title}
