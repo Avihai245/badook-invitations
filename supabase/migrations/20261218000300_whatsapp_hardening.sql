@@ -921,9 +921,18 @@ begin
   return new;
 end $$;
 drop trigger if exists rsvp_responses_answer_touch on public.rsvp_responses;
-create trigger rsvp_responses_answer_touch
-  after insert or update of attending, adults_count, children_count, guest_id on public.rsvp_responses
+drop trigger if exists rsvp_responses_answer_touch_ins on public.rsvp_responses;
+drop trigger if exists rsvp_responses_answer_touch_upd on public.rsvp_responses;
+create trigger rsvp_responses_answer_touch_ins after insert on public.rsvp_responses
   for each row execute function public.rsvp_answer_touch();
+-- only an answer that really changed (an update that rewrites the same values leaves it be)
+create trigger rsvp_responses_answer_touch_upd
+  after update of attending, adults_count, children_count, guest_id on public.rsvp_responses
+  for each row when (old.attending is distinct from new.attending
+    or old.adults_count is distinct from new.adults_count
+    or old.children_count is distinct from new.children_count
+    or old.guest_id is distinct from new.guest_id)
+  execute function public.rsvp_answer_touch();
 
 -- the button's answer, with how many of each the guest is counted as; a tap older than the guest's
 -- answer (Meta delivering again a tap that failed, after the guest answered otherwise) changes nothing
