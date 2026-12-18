@@ -78,6 +78,8 @@ test('RSVP form validates, then submits (simulated in the kitchen sink)', async 
   await form.locator('[id$="-a0.firstName"]').fill('Dana');
   await form.locator('[id$="-a0.lastName"]').fill('Levi');
   await form.locator('[id$="-a0.phone"]').fill('050-123-4567');
+  // how many come starts at 0: the first "+" on the adults is the guest's answer
+  await form.locator('.srow').nth(0).locator('.stepper button').last().click();
   await form.locator('button.btn-primary').click();
   await expect(page.locator('.success[role="status"]')).toBeVisible({ timeout: 5000 });
 });

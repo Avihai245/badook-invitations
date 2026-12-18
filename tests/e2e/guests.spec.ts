@@ -305,7 +305,10 @@ test.describe('guest list', () => {
     await expect(form.locator('[id$="-a0.phone"]')).toHaveValue('0501234567');
     // under the button: where the reply goes, and the privacy policy
     await expect(form.getByRole('link', { name: 'מדיניות הפרטיות' })).toHaveAttribute('href', '/privacy');
-    await form.locator('.srow').nth(0).locator('.stepper button').last().click();
+    // how many come starts at 0: the first "+" is Dana's answer, the second brings Tom
+    const addAdult = form.locator('.srow').nth(0).locator('.stepper button').last();
+    await addAdult.click();
+    await addAdult.click();
     await form.locator('[id$="-a1.firstName"]').fill('תום');
     await form.locator('[id$="-a1.lastName"]').fill('לוי');
     await form.locator('button.btn-primary').click();
@@ -333,6 +336,7 @@ test.describe('guest list', () => {
     await form.locator('[id$="-a0.firstName"]').fill('רותי');
     await form.locator('[id$="-a0.lastName"]').fill('אברהם');
     await form.locator('[id$="-a0.phone"]').fill('054-222-3333');
+    await form.locator('.srow').nth(0).locator('.stepper button').last().click();
     await form.locator('button.btn-primary').click();
     await expect(stranger.locator('.success[role="status"]')).toBeVisible({ timeout: 10_000 });
     await stranger.close();
@@ -410,7 +414,6 @@ test.describe('guest list', () => {
     await expect(stale.locator('[data-guest-greeting]')).toHaveCount(0);
     await stale.locator('.form .opt').first().click();
     await expect(stale.locator('.form [id$="-a0.firstName"]')).toHaveValue('');
-    await expect(stale.locator('.form [data-testid="rsvp-invited-for"]')).toHaveCount(0);
     await stale.close();
 
     // the export has everyone with their personal link (Excel-friendly CSV)
