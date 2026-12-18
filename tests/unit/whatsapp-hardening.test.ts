@@ -83,3 +83,16 @@ describe('the templates with the answer buttons', () => {
     );
   });
 });
+
+describe('a message for before the event that waited out the night or Shabbat', () => {
+  it('isn’t sent once the event started — a try a day later, or a sequence’s message', async () => {
+    const { tooLate } = await import('@/features/whatsapp/sender');
+    const { eventRange } = await import('@/features/invitations/lib/dates');
+    const d = await doc();
+    const after = eventRange(d).start.getTime() + 60_000;
+    const before = eventRange(d).start.getTime() - 60_000;
+    expect(tooLate(undefined, d, after)).toBe(false); // a send now by the host: theirs to decide
+    expect(tooLate(true, d, after)).toBe(true);
+    expect(tooLate(true, d, before)).toBe(false);
+  });
+});

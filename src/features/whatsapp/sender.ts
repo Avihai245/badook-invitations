@@ -38,6 +38,8 @@ interface Claimed {
   attempts?: number;
   /** Meta held it back once (its per-person cap) and this is the try a day later */
   retried?: boolean;
+  /** a sequence's message (may have waited out the night or Shabbat) */
+  staged?: boolean;
   guestName: string | null;
   guestToken: string | null;
   /** the language the host set for the guest (null: the invitation's default) */
@@ -145,7 +147,7 @@ export function buttonKinds(): ('invitation' | 'reminder')[] {
   ];
 }
 
-/** A try a day after Meta held the message back is pointless once the event has started. */
+/** A message for before the event (a try a day later, a sequence's held one) is pointless once it started. */
 export function tooLate(retried: boolean | undefined, doc: InvitationDocument, now = Date.now()): boolean {
   if (!retried) return false;
   try {
@@ -164,8 +166,9 @@ async function sendInLanguage(
   doc: InvitationDocument,
   send: (m: TemplateMessage) => Promise<SendResult>,
 ): Promise<SendResult> {
-  // a try a day later (Meta held it back) that would arrive after the event has started: not sent
-  if (tooLate(m.retried, doc)) return { ok: false, error: 'event_started', retryable: false };
+  // a try a day later (Meta held it back), or a sequence's invitation that waited out the night or
+  // Shabbat, that would arrive after the event has started: not sent
+  if (tooLate(m.retried || m.staged, doc)) return { ok: false, error: 'event_started', retryable: false };
   const chain = templateChain(m.guestLanguage, doc, configuredTemplateLanguages());
   let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
   for (const lang of chain) {

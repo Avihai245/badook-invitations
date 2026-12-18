@@ -85,6 +85,8 @@ export interface ClaimedNotice {
   attempts?: number;
   /** Meta held it back once (its per-person cap) and this is the try a day later */
   retried?: boolean;
+  /** a sequence's message (may have waited out the night or Shabbat) */
+  staged?: boolean;
   guestName: string | null;
   guestToken: string | null;
   guestLanguage?: string | null;
@@ -187,7 +189,13 @@ export async function processNotices(
           const doc = migrateDocument(m.document);
           let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
           if (!templateName(m.template)) outcome = { ok: false, error: 'template', retryable: false };
-          else if (tooLate(m.retried, doc)) outcome = { ok: false, error: 'event_started', retryable: false };
+          else if (
+            tooLate(
+              m.retried || (m.staged && (m.template === 'reminder' || m.template === 'event_reminder')),
+              doc,
+            )
+          )
+            outcome = { ok: false, error: 'event_started', retryable: false };
           else
             for (const lang of templateChain(m.guestLanguage, doc, languages())) {
               outcome = await send(noticeMessage(m, doc, lang));
