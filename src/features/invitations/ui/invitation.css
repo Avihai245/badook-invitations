@@ -3574,6 +3574,11 @@ html[data-framed] body::-webkit-scrollbar {
 .dd.open .dd-menu {
   display: block;
 }
+/* no room below it in its section's frame: above the button (CalendarMenu) */
+.dd.up .dd-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
 .dd-menu a {
   display: flex;
   align-items: center;

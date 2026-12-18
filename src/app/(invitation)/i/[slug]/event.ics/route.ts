@@ -48,7 +48,8 @@ export async function GET(request: Request, { params }: { params: Params }) {
   return new Response(buildIcs(event), {
     headers: {
       'content-type': 'text/calendar; charset=utf-8',
-      'content-disposition': `attachment; filename="${file}"`,
+      // inline: iOS opens it in Calendar ("Add to Calendar"); desktop browsers still save it as a file
+      'content-disposition': `inline; filename="${file}"`,
       'cache-control': 'public, max-age=300, s-maxage=300',
       'x-robots-tag': 'noindex, nofollow',
     },
