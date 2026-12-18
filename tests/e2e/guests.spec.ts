@@ -601,7 +601,10 @@ test.describe('guest list', () => {
           ],
         },
       ],
-      messages: [{ from: `9725077700${suffix}1`, id: 'wamid.in.1', type: 'text', text: { body: 'הסר' } }],
+      // a message id of its own per project: a WhatsApp id seen before is handled once (whatsapp_inbound_record)
+      messages: [
+        { from: `9725077700${suffix}1`, id: `wamid.in.${suffix}`, type: 'text', text: { body: 'הסר' } },
+      ],
     });
     expect(later.status()).toBe(200);
     await page.reload();
