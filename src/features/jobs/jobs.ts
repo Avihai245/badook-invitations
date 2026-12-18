@@ -33,6 +33,7 @@ import { runDueStages, syncScheduleEvents } from '@/features/whatsapp/hub';
 import { applyOrphanStatuses } from '@/features/whatsapp/statuses';
 import { runScheduledSends } from '@/features/whatsapp/scheduled-sends';
 import { processNotices } from '@/features/whatsapp/notices';
+import { runCountAsks } from '@/features/whatsapp/replies';
 import { processQueue } from '@/features/whatsapp/sender';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
@@ -168,6 +169,8 @@ export async function runWhatsAppQueue(budgetMs: number) {
   await applyOrphanStatuses();
   // the manual sends set for later whose time has come: queued like a send now (never throws)
   const later = await runScheduledSends();
+  // guests queued by hand to be asked how many are coming (temporary; never throws)
+  const asked = await runCountAsks();
   const stages = await runDueStages().catch(
     (err) => (console.error('[jobs] whatsapp stages failed', err), null),
   );
@@ -200,7 +203,8 @@ export async function runWhatsAppQueue(budgetMs: number) {
   const out = reports.reported ? { ...total, reports: reports.reported } : total;
   const withMoved = moved.shifted ? { ...out, shifted: moved.shifted } : out;
   const withLater = later.sent || later.failed ? { ...withMoved, scheduledSends: later } : withMoved;
-  return stages?.ran ? { ...withLater, stages } : withLater;
+  const withAsked = asked.sent || asked.skipped ? { ...withLater, countAsks: asked } : withLater;
+  return stages?.ran ? { ...withAsked, stages } : withAsked;
 }
 
 /**
