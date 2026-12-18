@@ -296,13 +296,53 @@ export const waMessagesEn: WaMessagesDict = {
     enable: 'Stage on: {name}',
     dynamic: 'Recipients are decided when it’s sent',
     notes: {
-      compressed: 'The event is close, so we brought the reminders closer to fit them all before it.',
+      compressed: 'The event is close, so the reminders are nearer each other, still at least 3 days apart.',
       tooClose: {
         one: 'The event is very close: one reminder is off, there’s no room for it before the event.',
         other: 'The event is very close: {n} reminders are off, there’s no room for them before the event.',
       },
+      inviteToday: 'The event is close, so the invitation goes out today. Guests get more time to answer.',
       eveReminder: 'The event starts in the morning, so the reminder goes the evening before.',
-      eventPast: 'The event is over — only the thank-you is left.',
+      eventPast: 'The event is over. Only the thank-you is left.',
+    },
+    near: {
+      eventToday: 'The event is today',
+      eventIn: {
+        one: 'The event is tomorrow',
+        two: 'The event is in 2 days',
+        other: 'The event is in {n} days',
+      },
+      eventPast: 'The event is over',
+      why: 'We don’t squeeze every message in before the event. Messages to the same guests stay at least 3 days apart, so guests aren’t flooded and WhatsApp doesn’t hold messages back. Each sequence is fitted to the time left, and shows what goes out and what doesn’t.',
+      whyPast: 'What is left to send is the thank-you, in the sequences that have it.',
+      sending: { one: 'One message of {total} goes out', other: '{n} of {total} messages go out' },
+      sendingAll: { one: 'The message goes out', other: 'All {n} messages go out' },
+      sendingNone: 'No message of this sequence can still go out',
+      wontGo: 'Won’t go',
+      fullFrom: {
+        one: 'The whole sequence fits an event from tomorrow on.',
+        two: 'The whole sequence fits an event 2 days away or more.',
+        other: 'The whole sequence fits an event {n} days away or more.',
+      },
+      sameAs: 'In the time left this sequence sends exactly the messages of “{name}”.',
+      sameAsLocked:
+        'In the time left this sequence sends exactly the messages of “{name}”, so there’s no reason to upgrade for it for this event.',
+      summary: {
+        one: '{event}. Of the sequence’s {total} messages, one goes out.',
+        other: '{event}. Of the sequence’s {total} messages, {n} go out.',
+      },
+      summaryWhy: {
+        one: 'One message has no room: messages to the same guests stay 3 days apart, and we don’t squeeze everything in before the event.',
+        other:
+          '{n} messages have no room: messages to the same guests stay 3 days apart, and we don’t squeeze everything in before the event.',
+      },
+      stageOff:
+        'There’s no room for it before the event without crowding the messages. You can turn it on and set its time, as long as 3 days are left from the previous message to the same guests.',
+      stageOffPast: 'The event is over, so this message won’t go.',
+      review: {
+        one: 'One message of the sequence won’t go: the event is close and messages aren’t crowded.',
+        other: '{n} messages of the sequence won’t go: the event is close and messages aren’t crowded.',
+      },
     },
     status: {
       draft: 'Not on yet — review it, and turn it on when ready',

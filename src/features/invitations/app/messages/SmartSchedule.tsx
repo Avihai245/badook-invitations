@@ -37,16 +37,17 @@ import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
 import type { HubData, ScheduleStatus, StoredStage } from '@/features/whatsapp/hub';
 import {
+  daysBetween,
   defaultStages,
   estimateStage,
   MESSAGE_AUDIENCE,
   pendingStage,
   PRESET_MIN_PLAN,
-  PRESET_STAGES,
+  presetFits,
   PRESETS,
+  recommendedPreset,
   SHABBAT_ZONES,
   presetAllowed,
-  RECOMMENDED_PRESET,
   stageAudiences,
   STAGE_MESSAGES,
   stageInstant,
@@ -54,6 +55,8 @@ import {
   zonedParts,
   type Issue,
   type Preset,
+  type PresetFit,
+  type ScheduleContext,
   type ScheduleNote,
   type StageDraft,
 } from '@/features/whatsapp/schedule';
@@ -79,6 +82,20 @@ function toDraft(s: StoredStage, timeZone: string): StageDraft & { stored: Store
   };
 }
 type Draft = StageDraft & { stored?: StoredStage; retry?: boolean };
+
+/** The event as the suggestions read it, now, in its own time zone. */
+function scheduleContext(hub: HubData): ScheduleContext {
+  const now = zonedParts(Date.now(), hub.timeZone);
+  return {
+    today: now.date,
+    now: now.time,
+    eventDate: hub.eventDate,
+    startTime: hub.startTime,
+    rsvpDeadline: hub.rsvpDeadline,
+    album: hub.album && hub.approved.includes('album'),
+    shabbat: SHABBAT_ZONES.includes(hub.timeZone),
+  };
+}
 
 const STATUS_BADGE: Record<string, BadgeVariant> = {
   scheduled: 'info',
@@ -112,21 +129,15 @@ export function SmartSchedule({
   const tz = hub.timeZone;
   const status = hub.schedule?.status ?? null;
 
-  const context = () => {
-    const now = zonedParts(Date.now(), tz);
-    return {
-      today: now.date,
-      now: now.time,
-      eventDate: hub.eventDate,
-      startTime: hub.startTime,
-      rsvpDeadline: hub.rsvpDeadline,
-      album: hub.album && hub.approved.includes('album'),
-      shabbat: SHABBAT_ZONES.includes(tz),
-    };
-  };
+  // every sequence as it comes out for this event today: how many of its messages still go (an event
+  // that is close doesn't get them all squeezed in), read by the choice of a sequence and by this screen
+  const { fits, daysTo } = useMemo(() => {
+    const ctx = scheduleContext(hub);
+    return { fits: presetFits(ctx), daysTo: daysBetween(ctx.today, ctx.eventDate) };
+  }, [hub]);
   /** A preset's stages: those that already ran stay, the rest suggested anew. */
   const fresh = (p: Preset): { stages: Draft[]; notes: ScheduleNote[] } => {
-    const { stages, notes } = defaultStages(p, context());
+    const { stages, notes } = defaultStages(p, scheduleContext(hub));
     const ran = hub.stages
       .filter((x) => x.status !== 'scheduled' && x.status !== 'canceled')
       .map((x) => toDraft(x, tz));
@@ -271,11 +282,20 @@ export function SmartSchedule({
 
   const shownPreview = ordered.find((x) => x.key === previewKey) ?? ordered.find(pendingStage) ?? ordered[0];
   const editingStage = stages.find((x) => x.key === editing) ?? null;
+  const eventLabel =
+    daysTo < 0
+      ? s.near.eventPast
+      : daysTo === 0
+        ? s.near.eventToday
+        : plural(s.near.eventIn, daysTo, { n: number(daysTo) });
 
   if (picking || !preset)
     return (
       <PresetPicker
         hub={hub}
+        fits={fits}
+        daysTo={daysTo}
+        eventLabel={eventLabel}
         current={preset}
         onChoose={(p) => {
           if (hub.stages.length && !window.confirm(s.changeConfirm)) return;
@@ -286,6 +306,14 @@ export function SmartSchedule({
     );
 
   const banner = status ?? 'draft';
+  // the stages left off because the event is close (the suggestion for today leaves them off too):
+  // said plainly, with how many of the sequence's messages go out
+  const fit = fits[preset];
+  const noRoom = (x: Draft) =>
+    !x.enabled && (!x.status || x.status === 'scheduled') && fit.dropped.includes(x.key);
+  const held = stages.filter(noRoom).length;
+  const going = stages.filter((x) => x.enabled).length;
+  const shownNotes = notes.filter((n) => !(n.code === 'tooClose' && held && daysTo >= 0));
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-4">
@@ -321,12 +349,31 @@ export function SmartSchedule({
             {w.notConfigured}
           </p>
         ) : null}
-        {notes.length ? (
+        {held && daysTo >= 0 ? (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-card border border-info-line bg-info-bg px-4 py-3 text-[13px] text-info"
+            data-testid="schedule-near"
+          >
+            <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-semibold">
+                {plural(s.near.summary, going, {
+                  n: number(going),
+                  total: number(stages.length),
+                  event: eventLabel,
+                })}
+              </p>
+              <p className="mt-0.5">{plural(s.near.summaryWhy, held, { n: number(held) })}</p>
+            </div>
+          </div>
+        ) : null}
+        {shownNotes.length ? (
           <ul
             className="flex flex-col gap-1 rounded-card border border-info-line bg-info-bg px-4 py-3 text-[13px] text-info"
             data-testid="schedule-notes"
           >
-            {notes.map((n) => (
+            {shownNotes.map((n) => (
               <li key={n.code} className="flex items-start gap-2">
                 <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0" />
                 {n.code === 'tooClose'
@@ -396,6 +443,11 @@ export function SmartSchedule({
                           </span>
                         ) : null}
                       </p>
+                      {noRoom(x) ? (
+                        <p className="mt-1 text-[12.5px] text-muted" data-testid="stage-no-room">
+                          {daysTo < 0 ? s.near.stageOffPast : s.near.stageOff}
+                        </p>
+                      ) : null}
                     </div>
                     {!ran ? (
                       <Switch
@@ -580,6 +632,7 @@ export function SmartSchedule({
           nameOf={nameOf}
           when={when}
           needsConsent={status !== 'paused' || !hub.schedule?.consentAt}
+          held={daysTo >= 0 ? held : 0}
           busy={busy}
           locale={locale}
           onActivate={async (consent) => {
@@ -593,14 +646,25 @@ export function SmartSchedule({
   );
 }
 
-/** The four sequences side by side; Smart stands out as recommended; a plan's lock says which plan. */
+/**
+ * The four sequences side by side, each as it comes out for this event: when the event is close, how
+ * many of its messages still go and which don't (the days between messages aren't given up to fit them
+ * all), from how many days ahead the whole of it fits, and whether it sends anything a smaller one
+ * doesn't. The recommended one stands out; a plan's lock says which plan.
+ */
 function PresetPicker({
   hub,
+  fits,
+  daysTo,
+  eventLabel,
   current,
   onChoose,
   onCancel,
 }: {
   hub: HubData;
+  fits: Record<Preset, PresetFit>;
+  daysTo: number;
+  eventLabel: string;
   current: Preset | null;
   onChoose: (p: Preset) => void;
   onCancel?: () => void;
@@ -608,6 +672,8 @@ function PresetPicker({
   const { t, fmt, plural, number } = useUi();
   const w = t.waMessages;
   const s = w.smart;
+  const near = PRESETS.some((p) => fits[p].dropped.length > 0);
+  const best = recommendedPreset(fits);
   return (
     <div className="flex flex-col gap-4" data-testid="preset-picker">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -621,11 +687,27 @@ function PresetPicker({
           </Button>
         ) : null}
       </div>
+      {near ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-card border border-info-line bg-info-bg px-4 py-3 text-[13px] text-info"
+          data-testid="preset-near"
+        >
+          <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="min-w-0">
+            <p className="font-bold">{eventLabel}</p>
+            <p className="mt-0.5">{daysTo < 0 ? s.near.whyPast : s.near.why}</p>
+          </div>
+        </div>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {PRESETS.map((p) => {
-          const recommended = p === RECOMMENDED_PRESET;
+          const fit = fits[p];
+          const recommended = p === best && fit.sending > 0;
           const allowed = presetAllowed(p, hub.plan, hub.admin);
-          const keys = PRESET_STAGES[p];
+          const partial = fit.dropped.length > 0;
+          // a sequence that sends nothing a smaller one doesn't (or nothing at all) isn't worth an upgrade
+          const pointless = fit.sending === 0 || !!fit.sameAs;
           return (
             <Card
               key={p}
@@ -636,6 +718,7 @@ function PresetPicker({
                 current === p && 'bg-brand-soft/40',
               )}
               data-preset={p}
+              data-sending={fit.sending}
             >
               {recommended ? (
                 <span className="absolute -top-3 start-4 inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-bold text-white">
@@ -647,26 +730,66 @@ function PresetPicker({
                 <p className="text-[17px] font-extrabold">{s.presets[p].name}</p>
                 <p className="text-[13px] text-muted">{s.presets[p].tagline}</p>
               </div>
-              <p className="text-[13px] font-semibold">
-                {plural(s.stagesCount, keys.length, { n: number(keys.length) })}
+              <p className="text-[13px] font-semibold" data-testid="preset-count">
+                {!partial
+                  ? near
+                    ? plural(s.near.sendingAll, fit.total, { n: number(fit.total) })
+                    : plural(s.stagesCount, fit.total, { n: number(fit.total) })
+                  : fit.sending
+                    ? plural(s.near.sending, fit.sending, {
+                        n: number(fit.sending),
+                        total: number(fit.total),
+                      })
+                    : s.near.sendingNone}
               </p>
               <ol className="flex flex-1 flex-col gap-1 text-[12.5px] text-muted">
-                {keys.map((k) => (
-                  <li key={k} className="flex items-start gap-1.5">
-                    <CalendarCheck aria-hidden className="mt-0.5 size-3.5 shrink-0 text-brand" />
-                    <span className="min-w-0">
-                      {(s.stageNames as Record<string, string>)[k]}
-                      <StageHelp
-                        inline
-                        name={(s.stageNames as Record<string, string>)[k] ?? k}
-                        text={(s.stageHelp as Record<string, string>)[k] ?? ''}
-                      />
-                    </span>
-                  </li>
-                ))}
+                {fit.stages.map(({ key: k }) => {
+                  const off = fit.dropped.includes(k);
+                  const name = (s.stageNames as Record<string, string>)[k] ?? k;
+                  return (
+                    <li key={k} className="flex items-start gap-1.5" data-off={off || undefined}>
+                      {off ? (
+                        <XCircle aria-hidden className="mt-0.5 size-3.5 shrink-0 opacity-60" />
+                      ) : (
+                        <CalendarCheck aria-hidden className="mt-0.5 size-3.5 shrink-0 text-brand" />
+                      )}
+                      <span className="min-w-0">
+                        {off ? (
+                          <span className="me-1.5 inline-block rounded-full bg-subtle px-1.5 text-[11.5px] font-semibold text-ink/70">
+                            {s.near.wontGo}
+                          </span>
+                        ) : null}
+                        <span className={cn(off && 'line-through opacity-70')}>{name}</span>
+                        {off ? null : (
+                          <StageHelp
+                            inline
+                            name={name}
+                            text={(s.stageHelp as Record<string, string>)[k] ?? ''}
+                          />
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
               </ol>
+              {partial && fit.fullFromDays !== null && fit.fullFromDays > 0 ? (
+                <p className="text-[12.5px] text-muted" data-testid="preset-full-from">
+                  {plural(s.near.fullFrom, fit.fullFromDays, { n: number(fit.fullFromDays) })}
+                </p>
+              ) : null}
+              {fit.sameAs && daysTo >= 0 ? (
+                <p className="rounded-card bg-canvas px-2.5 py-2 text-[12.5px]" data-testid="preset-same-as">
+                  {fmt(allowed ? s.near.sameAs : s.near.sameAsLocked, {
+                    name: s.presets[fit.sameAs].name,
+                  })}
+                </p>
+              ) : null}
               {allowed ? (
-                <Button variant={recommended ? 'primary' : 'secondary'} onClick={() => onChoose(p)}>
+                <Button
+                  variant={recommended ? 'primary' : 'secondary'}
+                  onClick={() => onChoose(p)}
+                  disabled={fit.sending === 0}
+                >
                   {s.select}
                 </Button>
               ) : (
@@ -675,9 +798,11 @@ function PresetPicker({
                     <Lock aria-hidden className="size-3.5" />
                     {fmt(s.locked, { plan: s.plans[PRESET_MIN_PLAN[p]] })}
                   </p>
-                  <Button asChild variant="secondary">
-                    <Link href="/app/billing">{s.upgrade}</Link>
-                  </Button>
+                  {pointless ? null : (
+                    <Button asChild variant="secondary">
+                      <Link href="/app/billing">{s.upgrade}</Link>
+                    </Button>
+                  )}
                 </div>
               )}
             </Card>
@@ -905,6 +1030,7 @@ function ReviewDialog({
   nameOf,
   when,
   needsConsent,
+  held,
   busy,
   locale,
   onActivate,
@@ -918,6 +1044,8 @@ function ReviewDialog({
   nameOf: (x: Pick<Draft, 'key' | 'label'>) => string;
   when: (x: Pick<Draft, 'date' | 'time'>) => string;
   needsConsent: boolean;
+  /** stages of the sequence left off because the event is close */
+  held: number;
   busy: boolean;
   locale: 'he' | 'en';
   onActivate: (consent: boolean) => void;
@@ -991,6 +1119,11 @@ function ReviewDialog({
 
         <div className="rounded-card border border-line bg-canvas px-3.5 py-3 text-[13px]">
           <p className="font-semibold">{plural(r.total, total, { n: number(total) })}</p>
+          {held ? (
+            <p className="mt-1" data-testid="review-held">
+              {plural(w.smart.near.review, held, { n: number(held) })}
+            </p>
+          ) : null}
           <p className="mt-1">{fmt(r.cost, { total: ils(cost), price: ils(data.whatsapp.priceIls) })}</p>
           <p className="mt-0.5 text-muted">
             {data.unlimited ? r.unlimited : fmt(r.balance, { n: number(data.credits) })}

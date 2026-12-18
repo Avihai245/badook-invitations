@@ -134,6 +134,7 @@ export interface StageDraft {
 export type ScheduleNote =
   | { code: 'compressed' }
   | { code: 'tooClose'; disabled: number }
+  | { code: 'inviteToday' }
   | { code: 'eveReminder' }
   | { code: 'eventPast' };
 
@@ -219,6 +220,8 @@ export const onShabbat = (date: ISODate, time: HHmm) => {
 };
 /** A Saturday's date and time moved off Shabbat (Saturday evening, after it ends). */
 const AFTER_SHABBAT: HHmm = '20:30';
+/** A Friday afternoon's suggestion, before Shabbat begins. */
+const BEFORE_SHABBAT: HHmm = '15:30';
 /** The zones that keep Shabbat (Israel's, by any of its names). */
 export const SHABBAT_ZONES: readonly string[] = ['Asia/Jerusalem', 'Israel', 'Asia/Tel_Aviv'];
 
@@ -248,10 +251,43 @@ export function quietUntil(ms: number, timeZone: string): number {
  */
 export const SERVER_SPACING_HOURS = 60;
 
-/** A sequence's stages with dates suggested from the event, and why they moved (notes). */
+/** How long before the event starts its reminder goes, when the event's morning is already behind. */
+const REMINDER_HOURS_BEFORE = 3;
+/** `hours` before a time of day, on the half hour (null: that is the day before). */
+function hoursBefore(time: HHmm, hours: number): HHmm | null {
+  const [h, m] = time.split(':').map(Number) as [number, number];
+  const t = Math.floor((h * 60 + m - hours * 60) / 30) * 30;
+  if (t < 0) return null;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
+/**
+ * A sequence's stages with dates suggested from the event, and why they moved (notes). The invitation
+ * goes tomorrow morning; when the event is close and sending it today, soon, lets more of the sequence
+ * go out with its days between messages kept, it goes today (the note 'inviteToday').
+ */
 export function defaultStages(
   preset: Preset,
   ctx: ScheduleContext,
+): { stages: StageDraft[]; notes: ScheduleNote[] } {
+  const usual = suggest(preset, ctx, false);
+  if (ctx.inviteDate || ctx.eventDate <= ctx.today) return usual;
+  if (usual.stages.find((s) => s.kind === 'invitation')?.date === ctx.today) return usual;
+  const soon = soonTime(ctx.now);
+  if (!soon || (ctx.shabbat && onShabbat(ctx.today, soon))) return usual;
+  const today = suggest(preset, ctx, true);
+  const on = (r: { stages: StageDraft[] }) => r.stages.filter((s) => s.enabled).length;
+  // days away from the event every day of notice counts; farther, today only for one more message
+  const veryClose = daysBetween(ctx.today, ctx.eventDate) <= MIN_MARKETING_GAP_DAYS;
+  if (on(today) < on(usual) || (on(today) === on(usual) && !veryClose)) return usual;
+  if (today.stages.find((s) => s.kind === 'invitation')?.date !== ctx.today) return usual;
+  return { stages: today.stages, notes: [{ code: 'inviteToday' }, ...today.notes] };
+}
+
+function suggest(
+  preset: Preset,
+  ctx: ScheduleContext,
+  inviteToday: boolean,
 ): { stages: StageDraft[]; notes: ScheduleNote[] } {
   const notes: ScheduleNote[] = [];
   const keys = PRESET_STAGES[preset];
@@ -259,9 +295,19 @@ export function defaultStages(
   if (eventPast) notes.push({ code: 'eventPast' });
   const tomorrow = addDaysISO(ctx.today, 1);
   // the invitation: the host's day, else tomorrow — today when tomorrow is the event's day
-  let invite = ctx.inviteDate && ctx.inviteDate >= ctx.today ? ctx.inviteDate : tomorrow;
+  let invite = inviteToday
+    ? ctx.today
+    : ctx.inviteDate && ctx.inviteDate >= ctx.today
+      ? ctx.inviteDate
+      : tomorrow;
   // tomorrow is Saturday: Sunday, when the event is later than that
-  if (ctx.shabbat && !ctx.inviteDate && weekdayOf(invite) === 6 && addDaysISO(invite, 1) < ctx.eventDate)
+  if (
+    ctx.shabbat &&
+    !ctx.inviteDate &&
+    !inviteToday &&
+    weekdayOf(invite) === 6 &&
+    addDaysISO(invite, 1) < ctx.eventDate
+  )
     invite = addDaysISO(invite, 1);
   if (invite >= ctx.eventDate) invite = ctx.today;
   const inviteTime = invite === ctx.today ? (soonTime(ctx.now) ?? DEFAULT_TIME) : DEFAULT_TIME;
@@ -290,7 +336,9 @@ export function defaultStages(
       else if (fits(friday)) f.dates[i] = friday;
     }
   const lastFollowup = f.enabled ? f.dates[f.enabled - 1]! : invite;
-  if (f.enabled < followupKeys.length)
+  // (an event already behind says so itself: nothing about follow-ups that didn't fit)
+  if (eventPast) void 0;
+  else if (f.enabled < followupKeys.length)
     notes.push({ code: 'tooClose', disabled: followupKeys.length - f.enabled });
   else if (f.compressed) notes.push({ code: 'compressed' });
   // the reminder: the event's morning — or the evening before, for an event that starts before noon
@@ -388,6 +436,15 @@ export function defaultStages(
     if (fit) {
       s.date = fit.date;
       s.time = fit.time;
+      // the event is today: its reminder a few hours before it starts, not minutes after the invitation
+      if (s.kind === 'event_reminder' && s.date === ctx.eventDate) {
+        const late = [
+          hoursBefore(ctx.startTime, REMINDER_HOURS_BEFORE),
+          // a Friday evening's event: before Shabbat begins
+          ctx.shabbat && weekdayOf(s.date) === 5 ? BEFORE_SHABBAT : null,
+        ].find((t) => t && t > s.time && t < QUIET_START && !(ctx.shabbat && onShabbat(s.date, t)));
+        if (late) s.time = late;
+      }
     } else s.enabled = false;
   }
   // two marketing messages too close once moved: the later one is off
@@ -403,6 +460,79 @@ export function defaultStages(
   // an event already behind: only what comes after it is left
   if (eventPast) for (const s of stages) if (s.kind !== 'thanks') s.enabled = false;
   return { stages, notes };
+}
+
+/**
+ * What a sequence comes to for this event, today: how many of its messages go out, and which have no
+ * room before the event (the days kept between messages aren't given up to fit them all in).
+ */
+export interface PresetFit {
+  preset: Preset;
+  /** the sequence's messages */
+  total: number;
+  /** those that go out for this event */
+  sending: number;
+  /** the stages left off, by key */
+  dropped: string[];
+  stages: StageDraft[];
+  notes: ScheduleNote[];
+  /**
+   * The fewest days ahead the event must be for the whole sequence to go out, as of today (null: it
+   * all goes; -1: no such distance within two months)
+   */
+  fullFromDays: number | null;
+  /** a smaller sequence that sends as many messages for this event (this one adds nothing now) */
+  sameAs: Preset | null;
+}
+
+/** Days ahead looked at for a sequence that fits whole. */
+const FULL_FIT_HORIZON = 60;
+
+/** The fewest days ahead an event must be, counted from today, for every stage of a sequence to go out. */
+export function fullSequenceDays(preset: Preset, ctx: ScheduleContext): number {
+  // the RSVP deadline keeps its distance from the event
+  const deadlineBefore = ctx.rsvpDeadline ? daysBetween(ctx.rsvpDeadline, ctx.eventDate) : null;
+  for (let d = Math.max(0, daysBetween(ctx.today, ctx.eventDate)); d <= FULL_FIT_HORIZON; d++) {
+    const eventDate = addDaysISO(ctx.today, d);
+    const { stages } = defaultStages(preset, {
+      ...ctx,
+      eventDate,
+      rsvpDeadline: deadlineBefore === null ? null : addDaysISO(eventDate, -deadlineBefore),
+    });
+    if (stages.every((s) => s.enabled)) return d;
+  }
+  return -1;
+}
+
+/** Every sequence as it comes out for this event (the screen's choice of a sequence reads this). */
+export function presetFits(ctx: ScheduleContext): Record<Preset, PresetFit> {
+  const out = {} as Record<Preset, PresetFit>;
+  for (const preset of PRESETS) {
+    const { stages, notes } = defaultStages(preset, ctx);
+    const dropped = stages.filter((s) => !s.enabled).map((s) => s.key);
+    const sending = stages.length - dropped.length;
+    const smaller = PRESETS.slice(0, PRESETS.indexOf(preset)).find((p) => out[p].sending >= sending);
+    out[preset] = {
+      preset,
+      total: stages.length,
+      sending,
+      dropped,
+      stages,
+      notes,
+      fullFromDays: dropped.length && ctx.eventDate >= ctx.today ? fullSequenceDays(preset, ctx) : null,
+      sameAs: sending > 0 && smaller ? smaller : null,
+    };
+  }
+  return out;
+}
+
+/**
+ * The sequence to recommend for this event: the usual one (Smart) — or, when the event is so close that
+ * a smaller sequence sends just as many messages, that smaller one.
+ */
+export function recommendedPreset(fits: Record<Preset, PresetFit>): Preset {
+  const usual = fits[RECOMMENDED_PRESET];
+  return usual.sameAs ?? RECOMMENDED_PRESET;
 }
 
 /** The UTC moment of a stage's date and time in the event's time zone. */
