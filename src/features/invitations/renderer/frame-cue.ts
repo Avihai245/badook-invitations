@@ -1,5 +1,5 @@
 /**
- * Where the frame's "scroll down" arrow (FrameScrollCue.client.tsx) may stand: never over something a
+ * Where the frame's "scroll down" arrow (FrameCueArrow.client.tsx) may stand: never over something a
  * guest presses or types in — the arrow would take the press, and scroll the page instead of answering,
  * opening the map or following the link. Plain functions of the DOM (no React), so they can be tested.
  */
