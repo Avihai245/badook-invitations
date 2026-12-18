@@ -306,6 +306,21 @@ describe('handling a guest’s message', () => {
     await question.run([msg({ text: 'אפשר להגיע עם 2 ילדים?' })]);
     expect(question.calls.some((c) => c.fn === 'whatsapp_rsvp_count')).toBe(false);
     expect(question.sent[0]!.text).toContain('הודעה אוטומטית');
+    const unclear = await setup({ partySize: 5, countAsked: true });
+    await unclear.run([msg({ text: 'בטח שנגיע, מחכים!' })]);
+    expect(unclear.calls.some((c) => c.fn === 'whatsapp_rsvp_count')).toBe(false);
+    expect(unclear.sent[0]!.text).toContain('כתבו לנו רק מספר');
+    expect(unclear.calls.slice(-2).map((c) => c.fn)).toEqual([
+      'whatsapp_inbound_replied',
+      'whatsapp_inbound_done',
+    ]);
+    const unclearAgain = await setup({
+      partySize: 5,
+      countAsked: true,
+      recorded: { new: true, guestId: 'g1', repliedToday: true },
+    });
+    await unclearAgain.run([msg({ text: 'מחכים!' })]);
+    expect(unclearAgain.sent).toHaveLength(0);
     const notAsked = await setup({ partySize: 5 });
     await notAsked.run([msg({ text: '3' })]);
     expect(notAsked.calls.some((c) => c.fn === 'whatsapp_rsvp_count')).toBe(false);

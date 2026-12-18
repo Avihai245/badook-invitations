@@ -85,6 +85,8 @@ export const REPLY_TEXT: Record<
     counted: (name: string, adults: number, children: number) => string;
     /** more than they were invited with: theirs to ask for in the invitation */
     countOver: (name: string) => string;
+    /** asked how many, and what they wrote isn't a number we can read: asked once more */
+    countAgain: (name: string) => string;
     no: (name: string) => string;
     maybe: (name: string) => string;
     kept: (name: string, attending: boolean) => string;
@@ -110,6 +112,8 @@ export const REPLY_TEXT: Record<
         : `תודה ${name}, רשמנו שמגיעים ${heCount(adults, children)} 🎉\nלשינוי או להעדפות תזונה לחצו על הכפתור.`,
     countOver: (name) =>
       `תודה ${name}! כדי להגיע עם יותר אנשים, בחרו את מספר המגיעים בהזמנה האישית שלכם, בכפתור למטה.`,
+    countAgain: (name) =>
+      `${name}, לא הצלחנו להבין כמה תגיעו 🙏\nכתבו לנו רק מספר, למשל 3, או 2 מבוגרים וילד 1. אפשר גם לבחור בהזמנה בכפתור למטה.`,
     no: (name) => `תודה שעדכנת, ${name}. רשמנו שלא תוכלו להגיע.\nאם משהו ישתנה, אפשר לעדכן בכפתור.`,
     maybe: (name) => `אין בעיה, ${name}. נזכיר שוב בעוד כמה ימים, ואפשר לענות כבר עכשיו בכפתור.`,
     kept: (name, attending) =>
@@ -135,6 +139,8 @@ export const REPLY_TEXT: Record<
         : `Thank you ${name}, we noted ${enCount(adults, children)} coming 🎉\nTo change that or add food preferences, tap the button.`,
     countOver: (name) =>
       `Thank you ${name}! To come with more people, choose the number of guests in your personal invitation, at the button below.`,
+    countAgain: (name) =>
+      `${name}, we couldn't tell how many of you are coming 🙏\nPlease write just a number, for example 3, or 2 adults and 1 child. You can also choose it in the invitation, at the button below.`,
     no: (name) =>
       `Thanks for letting us know, ${name}. We noted you can't make it.\nIf anything changes, tap the button.`,
     maybe: (name) =>
@@ -431,10 +437,13 @@ async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<'handled' 
       return 'handled';
     }
   }
-  // a guest wrote: one automatic answer a day, back to their invitation
+  // a guest wrote: one automatic answer a day, back to their invitation (asked how many and not a
+  // question: asked once more, for a number)
   if (rec.repliedToday) return 'handled';
+  const first = g.name.split(/\s+/)[0] ?? g.name;
+  const again = !!g.countAsked && !(m.text ?? '').includes('?');
   const sent = await deps.send(m.from, {
-    text: t.auto(g.name.split(/\s+/)[0] ?? g.name),
+    text: again ? t.countAgain(first) : t.auto(first),
     link: { label: t.answer, url: personalLink(g.slug, g.token, locale, doc) },
   });
   if (sent.ok) await deps.rpc('whatsapp_inbound_replied', { p_wa_id: m.id });
