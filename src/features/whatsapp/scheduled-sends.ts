@@ -32,6 +32,7 @@ const TEXT = {
       not_configured: 'וואטסאפ לא מחובר',
       feature_off: 'האלבום לא כלול או לא פעיל',
       nobody: 'אף אחד מהאורחים שנבחרו לא יכול לקבל אותה (אין מספר, הוסר, או כבר קיבל)',
+      received: 'כל האורחים שנבחרו כבר קיבלו את ההזמנה (בלי שליחה חוזרת)',
       late: 'מועד השליחה עבר',
       timeout: 'השליחה לא הסתיימה',
       other: 'תקלה בשליחה',
@@ -56,6 +57,7 @@ const TEXT = {
       not_configured: 'WhatsApp isn’t connected',
       feature_off: 'the album isn’t in the plan or isn’t on',
       nobody: 'none of the chosen guests can get it (no number, removed, or already has it)',
+      received: 'all the chosen guests already have the invitation (not sent again)',
       late: 'its time passed',
       timeout: 'the send didn’t finish',
       other: 'a sending problem',
@@ -148,6 +150,7 @@ export async function runScheduledSends(
           : {
               code: typeof b.code === 'string' ? b.code : 'other',
               ...(typeof b.needed === 'number' ? { needed: b.needed, balance: b.balance } : {}),
+              ...(b.skipped && typeof b.skipped === 'object' ? { skipped: b.skipped } : {}),
             };
     } catch (err) {
       console.error('[whatsapp] scheduled send failed', c.id, err);
@@ -157,7 +160,10 @@ export async function runScheduledSends(
       if (status === 'done') out.sent++;
       else {
         out.failed++;
-        if (t) await tell(t, String(outcome.code ?? 'other'), deps);
+        const skipped = outcome.skipped as { received?: number } | undefined;
+        const code =
+          outcome.code === 'nobody' && skipped?.received ? 'received' : String(outcome.code ?? 'other');
+        if (t) await tell(t, code, deps);
       }
     } catch (err) {
       console.error('[whatsapp] scheduled send: done failed', c.id, err);

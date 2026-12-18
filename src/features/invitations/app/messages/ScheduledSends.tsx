@@ -9,6 +9,7 @@ import type { HubData } from '@/features/whatsapp/hub';
 import type { ScheduledSend } from '@/features/whatsapp/scheduled-db';
 import { hostApi, loginUrl } from '../api';
 import { whatsappReach } from '../../lib/guest-list';
+import { wasSent } from '../../lib/guest-status';
 import type { GuestRecord, GuestsPageData } from '../../server/guests';
 
 /**
@@ -22,7 +23,6 @@ export function ScheduleSendDialog({
   chosen,
   at,
   timeZone,
-  resend = false,
   onClose,
   onDone,
 }: {
@@ -32,7 +32,6 @@ export function ScheduleSendDialog({
   /** the moment, as an ISO instant */
   at: string;
   timeZone: string;
-  resend?: boolean;
   onClose: () => void;
   onDone: (sends: ScheduledSend[]) => void;
 }) {
@@ -43,7 +42,13 @@ export function ScheduleSendDialog({
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const recipients = chosen.filter((g) => whatsappReach(g) === 'ok');
+  const [resend, setResend] = useState(false);
+  const reachable = chosen.filter((g) => whatsappReach(g) === 'ok');
+  // who it won't go to, said now (not discovered when it runs): guests who already have the
+  // invitation (unless sent again), and — for the RSVP reminder — guests who already answered
+  const received = kind === 'invitation' ? reachable.filter((g) => wasSent(g) || !!g.response) : [];
+  const answered = kind === 'reminder' ? reachable.filter((g) => !!g.response) : [];
+  const recipients = reachable.filter((g) => !answered.includes(g) && (resend || !received.includes(g)));
   const n = recipients.length;
   const when = date(new Date(at), {
     weekday: 'long',
@@ -128,10 +133,44 @@ export function ScheduleSendDialog({
         </p>
         <p className="text-muted">{m.scheduleCredits}</p>
         {kind === 'reminder' ? <p className="text-muted">{m.scheduleCheck}</p> : null}
+        {received.length ? (
+          <div
+            className="flex flex-col gap-2 rounded-card bg-warning-bg px-3.5 py-3"
+            data-testid="schedule-received"
+          >
+            <p className="font-semibold text-warning">
+              {plural(m.received, received.length, { n: number(received.length) })}
+            </p>
+            <Checkbox
+              checked={resend}
+              onCheckedChange={setResend}
+              label={plural(m.resend, received.length, { n: number(received.length) })}
+            />
+          </div>
+        ) : null}
+        {answered.length ? (
+          <p className="rounded-card bg-warning-bg px-3.5 py-3 font-semibold text-warning">
+            {plural(t.waMessages.manual.remindAnswered, answered.length, { n: number(answered.length) })}
+          </p>
+        ) : null}
+        {!n ? (
+          <p className="font-semibold text-danger" data-testid="schedule-nobody">
+            {m.nobodyLeft}
+          </p>
+        ) : null}
         <Checkbox checked={consent} onCheckedChange={setConsent} label={m.scheduleConfirm} />
       </div>
     </Dialog>
   );
+}
+
+/** Why a send didn't go out, as precisely as its outcome says. */
+function failReason(s: ScheduledSend, l: { why: Record<string, string> }): string {
+  const code = s.outcome?.code ?? 'other';
+  const skipped = s.outcome?.skipped;
+  if (code === 'nobody' && skipped?.received) return l.why.received!;
+  if (code === 'nobody' && skipped?.optedOut) return l.why.optedOut!;
+  return l.why[code] ?? l.why.other!;
 }
 
 const STATUS_BADGE = {
@@ -195,9 +234,7 @@ export function ScheduledSendsList({
                   hourCycle: 'h23',
                   timeZone: hub.timeZone,
                 })}
-                {s.status === 'failed'
-                  ? ` · ${l.why[(s.outcome?.code ?? 'other') as keyof typeof l.why] ?? l.why.other}`
-                  : ''}
+                {s.status === 'failed' ? ` · ${failReason(s, l)}` : ''}
               </p>
             </div>
             <Badge variant={STATUS_BADGE[s.status]}>{l.status[s.status]}</Badge>

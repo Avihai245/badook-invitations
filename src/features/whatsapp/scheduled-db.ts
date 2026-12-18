@@ -9,7 +9,14 @@ export interface ScheduledSend {
   guests: number;
   sendAt: string;
   status: 'scheduled' | 'running' | 'done' | 'failed' | 'cancelled';
-  outcome: { code?: string; queued?: number; needed?: number; balance?: number } | null;
+  outcome: {
+    code?: string;
+    queued?: number;
+    needed?: number;
+    balance?: number;
+    /** who it couldn't go to and why (the queue's answer) */
+    skipped?: { received?: number; optedOut?: number; landline?: number };
+  } | null;
 }
 
 export interface ClaimedSend {

@@ -420,6 +420,37 @@ describe('the answer buttons as Meta takes them', () => {
 });
 
 describe('manual sends set for later', () => {
+  it('a send to guests who already have the invitation says so', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const { runScheduledSends } = await import('@/features/whatsapp/scheduled-sends');
+    const send = vi.fn(async () => ({
+      status: 422,
+      body: { ok: false, code: 'nobody', skipped: { received: 1 } },
+    }));
+    const done = vi.fn(async () => ({
+      email: 'h@x.test',
+      invitationId: 'i1',
+      kind: 'invitation' as const,
+      guests: 1,
+      sendAt: '',
+      document: FIXTURES['wedding-he-en'],
+    }));
+    const email = vi.fn(async () => undefined);
+    const c = {
+      id: 'a',
+      invitationId: 'i1',
+      ownerId: 'u1',
+      ownerEmail: null,
+      kind: 'invitation',
+      guestIds: ['g1'],
+      resend: false,
+      sendAt: '',
+    };
+    await runScheduledSends({ claim: async () => [c] as never[], send, done, email, base: 'https://x.test' });
+    expect(done).toHaveBeenCalledWith('a', 'failed', { code: 'nobody', skipped: { received: 1 } });
+    expect((email.mock.calls[0] as unknown as [{ text: string }])[0].text).toContain('כבר קיבלו את ההזמנה');
+  });
+
   it('go like a send now at their time; one that can’t is marked with why and the host emailed', async () => {
     const { FIXTURES } = await import('@/features/invitations/templates/demo');
     const { runScheduledSends } = await import('@/features/whatsapp/scheduled-sends');

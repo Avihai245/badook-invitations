@@ -140,6 +140,15 @@ export const waMessagesEn: WaMessagesDict = {
       'When it goes, the system checks again who it suits: guests who already answered won’t get an RSVP reminder.',
     scheduleConfirm: 'I confirm sending this message to the guests I chose at this time',
     scheduled: { one: 'Scheduled for one guest.', other: 'Scheduled for {n} guests.' },
+    received: {
+      one: 'One guest you chose already has the invitation (or answered) — they won’t get it again.',
+      other: '{n} guests you chose already have the invitation (or answered) — they won’t get it again.',
+    },
+    resend: {
+      one: 'Send it to them again (one more credit)',
+      other: 'Send it to them again ({n} more credits)',
+    },
+    nobodyLeft: 'Nobody to send to: none of the guests you chose will get this message.',
     errors: {
       past: 'That time has passed — pick one at least a few minutes ahead.',
       far: 'That’s too far ahead.',
@@ -162,6 +171,8 @@ export const waMessagesEn: WaMessagesDict = {
         template: 'the message isn’t approved',
         not_published: 'the invitation isn’t published',
         nobody: 'nobody could get it',
+        received: 'the guests already have the invitation',
+        optedOut: 'the guests asked not to get messages',
         late: 'its time passed without a send',
         other: 'a sending problem',
       },
