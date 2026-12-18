@@ -363,6 +363,68 @@ async function countReply(
 }
 
 /**
+ * Asks guests who already tapped "yes" on the old invitation with buttons how many are coming
+ * (temporary, Avihai Dec 18 2026): only guests invited with more than one person, not on the
+ * do-not-send list, with a phone. A free-form message, so it goes only inside the 24 hours their tap
+ * opened. The number they write back is recorded (countReply). Each guest: sent, or why not.
+ */
+export async function askCount(
+  guestIds: string[],
+  deps: Pick<ReplyDeps, 'rpc' | 'send'> = { rpc, send: (to, m) => postSession(to, m) },
+): Promise<{ guestId: string; outcome: string }[]> {
+  const out: { guestId: string; outcome: string }[] = [];
+  for (const id of guestIds) {
+    const g = await deps.rpc<{
+      guestId: string;
+      name: string;
+      token: string;
+      slug: string;
+      language: string | null;
+      document: unknown;
+      published: boolean;
+      partySize?: number | null;
+      phone?: string | null;
+      optedOut?: boolean;
+    } | null>('whatsapp_rsvp_guest_by_id', { p_guest_id: id });
+    if (!g?.published || !g.document) {
+      out.push({ guestId: id, outcome: 'not_published' });
+      continue;
+    }
+    if (!(g.partySize != null && g.partySize > 1)) {
+      out.push({ guestId: id, outcome: 'not_more_than_one' });
+      continue;
+    }
+    if (!g.phone) {
+      out.push({ guestId: id, outcome: 'no_phone' });
+      continue;
+    }
+    if (g.optedOut) {
+      out.push({ guestId: id, outcome: 'opted_out' });
+      continue;
+    }
+    const doc = migrateDocument(g.document);
+    if (answerWindow(doc) !== 'open') {
+      out.push({ guestId: id, outcome: 'rsvp_closed' });
+      continue;
+    }
+    const locale = guestLocale(g.language, doc);
+    const t = textOf(locale);
+    const first = g.name.split(/\s+/)[0] ?? g.name;
+    const sent = await deps.send(g.phone, {
+      text: t.howMany(first),
+      link: { label: t.answer, url: personalLink(g.slug, g.token, locale, doc) },
+    });
+    if (!sent.ok) {
+      out.push({ guestId: id, outcome: `not_sent: ${sent.error}` });
+      continue;
+    }
+    await deps.rpc('whatsapp_count_asked', { p_guest_id: id });
+    out.push({ guestId: id, outcome: 'sent' });
+  }
+  return out;
+}
+
+/**
  * Everything guests sent in one webhook delivery. One message that can't be handled leaves the rest
  * be; at the end the delivery fails (throws) when any couldn't be handled, so Meta delivers it again —
  * a message is marked done only once handled (whatsapp_inbound_done), so a tap is never lost.

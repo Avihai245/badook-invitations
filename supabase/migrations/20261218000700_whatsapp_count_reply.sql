@@ -11,14 +11,15 @@ language sql security definer set search_path = '' as $$
   update public.invitation_guests set wa_count_asked_at = now() where id = p_guest_id;
 $$;
 
--- what the guest-by-id lookup gives, plus the party they were invited with and whether they were
--- asked how many (within the last three days)
+-- what the guest-by-id lookup gives, plus the party they were invited with, their phone (and whether
+-- it asked to stop), and whether they were asked how many (within the last three days)
 create or replace function public.whatsapp_rsvp_guest_by_id(p_guest_id uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'guestId', g.id, 'name', g.name, 'token', g.token, 'language', g.preferred_language,
     'slug', i.slug, 'published', i.status = 'published', 'document', i.published,
-    'invitationId', i.id, 'partySize', g.party_size,
+    'invitationId', i.id, 'partySize', g.party_size, 'phone', g.phone,
+    'optedOut', exists (select 1 from public.whatsapp_opt_outs o where o.phone = g.phone),
     'countAsked', g.wa_count_asked_at is not null and g.wa_count_asked_at > now() - interval '3 days'
   )
   from public.invitation_guests g

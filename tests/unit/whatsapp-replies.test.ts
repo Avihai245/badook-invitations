@@ -735,3 +735,59 @@ describe('statuses kept for later', () => {
     vi.doUnmock('@/lib/supabase/server');
   });
 });
+
+describe('asking guests who already tapped "yes" how many are coming', () => {
+  it('asks only guests invited with more than one person, with a phone, not stopped, and marks them asked', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const base = FIXTURES['wedding-he-en'];
+    const doc = {
+      ...base,
+      event: {
+        ...base.event,
+        date: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+        rsvpDeadline: null,
+      },
+    };
+    const guests: Record<string, object> = {
+      a: { partySize: 5, phone: '+972501111111' },
+      b: { partySize: 1, phone: '+972502222222' },
+      c: { partySize: null, phone: '+972503333333' },
+      d: { partySize: 2, phone: '+972504444444', optedOut: true },
+    };
+    const calls: { fn: string; args: { p_guest_id: string } }[] = [];
+    const sent: { to: string; text: string }[] = [];
+    const { askCount } = await import('@/features/whatsapp/replies');
+    const out = await askCount(['a', 'b', 'c', 'd'], {
+      rpc: (async (fn: string, args: { p_guest_id: string }) => {
+        calls.push({ fn, args });
+        if (fn === 'whatsapp_rsvp_guest_by_id')
+          return {
+            guestId: args.p_guest_id,
+            name: 'מורן לוי',
+            token: TOKEN,
+            slug: 'x',
+            language: null,
+            document: doc,
+            published: true,
+            ...guests[args.p_guest_id],
+          };
+        return null;
+      }) as never,
+      send: async (to, m) => {
+        sent.push({ to, text: m.text });
+        return { ok: true as const, id: 'wamid.X' };
+      },
+    });
+    expect(out.map((o) => o.outcome)).toEqual([
+      'sent',
+      'not_more_than_one',
+      'not_more_than_one',
+      'opted_out',
+    ]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('+972501111111');
+    expect(sent[0]!.text).toContain('כמה תגיעו');
+    expect(sent[0]!.text).not.toContain('5');
+    expect(calls.filter((c) => c.fn === 'whatsapp_count_asked').map((c) => c.args.p_guest_id)).toEqual(['a']);
+  });
+});
