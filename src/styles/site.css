@@ -263,6 +263,34 @@
   }
 }
 
+/* While someone types on a phone the keyboard leaves half a screen: the assistant's floating button
+   steps aside until the field loses focus, instead of sitting over the form. It stays in the page for
+   a screen reader (faded, not hidden), and the accessibility tab — a slim strip on the edge — stays put:
+   the people who need it must find it at any moment. */
+@media (hover: none) and (pointer: coarse) {
+  body:has(
+      :is(
+        input:not(
+          [type='checkbox'],
+          [type='radio'],
+          [type='range'],
+          [type='color'],
+          [type='file'],
+          [type='button'],
+          [type='submit'],
+          [type='reset'],
+          [type='image']
+        ),
+        textarea,
+        [contenteditable]:not([contenteditable='false'])
+      ):focus
+    )
+    .support-launcher:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 /* ── the accessibility menu's modes (AccessibilityMenu.client.tsx) ──────────────────────────── */
 html[data-a11y-text='1'] body {
   zoom: 1.15;

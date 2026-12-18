@@ -472,13 +472,13 @@ describe('sending guests the gallery link', () => {
       // a language the invitation lists and one that isn't a language at all
       languages: { [guests[0]!]: 'ru', [guests[1]!]: 'xx' },
     });
-    const res = await notices.galleryNoticesState(OWNER, INV, 'https://invitations.badooks.com', w.deps);
+    const res = await notices.galleryNoticesState(OWNER, INV, 'https://rsvp.badooks.com', w.deps);
     const token = tokens.linkToken('upload', INV, w.settings.uploadTokenNonce, w.settings.uploadTokenHash);
     expect(res).toMatchObject({
       status: 200,
       body: {
         ready: true,
-        link: `https://invitations.badooks.com/e/noa-itay/upload?t=${token}`,
+        link: `https://rsvp.badooks.com/e/noa-itay/upload?t=${token}`,
         // the messages in each of the invitation's languages, and the template's languages
         own: { locale: 'he', locales: ['he', 'en'], hosts: { he: 'נועה & איתי', en: 'Noa & Itay' } },
         langs: [

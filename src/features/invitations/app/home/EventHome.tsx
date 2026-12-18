@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
 import { Button, Card, CountUp, cn, useToast } from '@/components/app';
+import { AskAgent } from '@/features/agent/ui/AskAgent';
 import { track } from '@/features/analytics/track';
 import { taskTitle } from '@/features/planning/model/task-text';
 import { systemText } from '@/features/planning/model/system-text';
@@ -29,7 +30,7 @@ import type { EventHomeData } from '../../server/event-home';
 import { HelpFor } from '../HelpFor';
 import { TOOL_ICONS } from '../tools/ToolsPicker';
 import { journey, type Journey, type JourneyStep, type StepKey } from './journey';
-import { useOpenTools } from '../workspace/context';
+import { useEventInfo, useOpenTools } from '../workspace/context';
 import { Tour } from './Tour';
 
 /**
@@ -57,6 +58,7 @@ export function EventHome({
   const path = journey(id, data.facts, new Set(tools));
   const missing = offeredTools(data.caps).filter((k) => !tools.includes(k));
   const openTools = useOpenTools();
+  const agent = useEventInfo()?.agent ?? false;
   useEffect(() => {
     // the sidebar's "add tools" (?tools=1) opens the tools straight away
     const url = new URL(window.location.href);
@@ -86,6 +88,7 @@ export function EventHome({
     <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-4 pt-5 pb-16 sm:px-6 sm:pt-6">
       <Tour seenOnAccount={tourDone} />
       <Hero data={data} poster={poster} />
+      {agent ? <AskAgent eventId={id} /> : null}
       <JourneyCard id={id} path={path} data={data} />
       {widgets ? (
         <section aria-labelledby="home-progress">

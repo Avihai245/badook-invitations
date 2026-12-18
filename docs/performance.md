@@ -11,7 +11,7 @@ invitation is `noindex` by default).
 | What                                    | How                                                                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Home + a sample invitation per template | `npm run build && npm run perf:lhci` (Lighthouse CI, [`lighthouserc.cjs`](../lighthouserc.cjs)); on PRs: `lighthouse.yml` |
-| A live invitation                       | `npm run perf:lighthouse -- --url https://invitations.badooks.com/i/<slug>` (or `--slug <slug>`, `--runs 3`)              |
+| A live invitation                       | `npm run perf:lighthouse -- --url https://rsvp.badooks.com/i/<slug>` (or `--slug <slug>`, `--runs 3`)              |
 | Newly published invitations             | daily in `lighthouse.yml`: `--recent` reads `GET /api/cron/recent-invitations` (cron secret); misses → the alert webhook   |
 | Scroll smoothness, CLS over a visit     | `npm run perf:templates` (`perf-templates.yml`)                                                                           |
 

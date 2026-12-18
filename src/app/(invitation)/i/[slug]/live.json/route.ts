@@ -3,14 +3,9 @@ import { invitationsEnabled } from '@/lib/feature';
 
 type Params = Promise<{ slug: string }>;
 
-// Cached like the invitation's page (ISR, on the server and the CDN): refreshed at once when the
-// invitation changes (server/revalidate.ts), at most ten minutes after anything else.
-export const dynamic = 'force-static';
-export const revalidate = 600;
-export const dynamicParams = true;
-export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  return [];
-}
+// Read fresh on every request, like the invitation's page (see its note): a cached copy would switch a
+// guest to another language's text from before the last publish.
+export const dynamic = 'force-dynamic';
 
 /**
  * `GET /i/<slug>/live.json` — what the live language switch needs to render the invitation's other
@@ -23,5 +18,7 @@ export async function GET(_request: Request, { params }: { params: Params }) {
   const { slug } = await params;
   const body = await liveBodyFor(slug);
   if (!body) return new Response('Not found', { status: 404 });
-  return Response.json(body, { headers: { 'x-robots-tag': 'noindex, nofollow, noarchive' } });
+  return Response.json(body, {
+    headers: { 'x-robots-tag': 'noindex, nofollow, noarchive', 'cache-control': 'no-store' },
+  });
 }

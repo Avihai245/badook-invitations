@@ -37,12 +37,15 @@ import type { InvitationSummary } from '../../server/host-db';
 import { hostApi, loginUrl } from '../api';
 import { CountdownChip, daysUntilEvent, useToday } from '../countdown';
 import { HelpFor } from '../HelpFor';
+import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { track } from '@/features/analytics/track';
 import { TOOLS, type ToolKey } from '../../lib/tools';
 import { journey, type HomeFacts, type JourneyStep } from '../home/journey';
+import { summaryFacts } from '../home/now';
 import { TOOL_ICONS } from '../tools/ToolsPicker';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { FollowUpDialog, followUpTypes } from './FollowUpDialog';
+import { ArchiveConfirm } from '../ArchiveConfirm';
 
 const BADGE: Record<InvitationSummary['status'], BadgeVariant> = {
   draft: 'draft',
@@ -71,6 +74,7 @@ export function InvitationsList({
   planning = {},
   days = {},
   posters = {},
+  agent = false,
 }: {
   items: InvitationSummary[];
   name: string | null;
@@ -82,6 +86,8 @@ export function InvitationsList({
   days?: Record<string, number>;
   /** each invitation's poster, drawn on the server (app/ItemPoster) */
   posters?: Record<string, ReactNode>;
+  /** the smart agent is offered (feature agent): "a new event with the agent" */
+  agent?: boolean;
 }) {
   const { t, fmt, plural, number } = useUi();
   const router = useRouter();
@@ -89,6 +95,7 @@ export function InvitationsList({
   const [showArchived, setShowArchived] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<InvitationSummary | null>(null);
+  const [toArchive, setToArchive] = useState<InvitationSummary | null>(null);
   const [upgrade, setUpgrade] = useState<UpgradeReason | null>(null);
   const [, startTransition] = useTransition();
   const today = useToday();
@@ -173,19 +180,28 @@ export function InvitationsList({
               <p className="mt-2 text-[14px] text-muted">{t.list.summaryEmpty}</p>
             )}
           </div>
-          {showArchived ? (
-            <Hint text={t.list.hideArchivedHint}>
-              <Button variant="secondary" onClick={() => setShowArchived(false)}>
-                {t.list.hideArchived}
+          <div className="flex flex-wrap items-center gap-2">
+            {agent && !showArchived && active.length ? (
+              <Button variant="secondary" icon={<AgentMark size={20} />} asChild>
+                <Link href="/app/agent" data-testid="list-agent">
+                  {t.agent.entry.listButton}
+                </Link>
               </Button>
-            </Hint>
-          ) : archived.length ? (
-            <Hint text={t.list.archiveHint}>
-              <Button variant="ghost" icon={<Archive />} onClick={() => setShowArchived(true)}>
-                {plural(t.list.showArchived, archived.length, { n: archived.length })}
-              </Button>
-            </Hint>
-          ) : null}
+            ) : null}
+            {showArchived ? (
+              <Hint text={t.list.hideArchivedHint}>
+                <Button variant="secondary" onClick={() => setShowArchived(false)}>
+                  {t.list.hideArchived}
+                </Button>
+              </Hint>
+            ) : archived.length ? (
+              <Hint text={t.list.archiveHint}>
+                <Button variant="ghost" icon={<Archive />} onClick={() => setShowArchived(true)}>
+                  {plural(t.list.showArchived, archived.length, { n: archived.length })}
+                </Button>
+              </Hint>
+            ) : null}
+          </div>
         </div>
       </section>
 
@@ -206,7 +222,7 @@ export function InvitationsList({
                 planning={planning[item.id] ?? null}
                 daysLeft={today ? daysUntilEvent(item.date, today) : (days[item.id] ?? 30)}
                 onDuplicate={() => void duplicate(item.id)}
-                onArchive={(on) => void archive(item.id, on)}
+                onArchive={(on) => (on ? setToArchive(item) : void archive(item.id, false))}
                 onFollowUp={() => setFollowUp(item)}
               />
             </li>
@@ -220,9 +236,25 @@ export function InvitationsList({
       ) : showArchived ? (
         <p className="mt-10 text-center text-muted">{t.list.archivedEmpty}</p>
       ) : (
-        <EmptyList />
+        <EmptyList agent={agent} />
       )}
-      {followUp ? <FollowUpDialog item={followUp} onClose={() => setFollowUp(null)} /> : null}
+      {followUp ? (
+        <FollowUpDialog
+          item={followUp}
+          onClose={() => setFollowUp(null)}
+          onUpgrade={(reason) => {
+            setFollowUp(null);
+            setUpgrade(reason);
+          }}
+        />
+      ) : null}
+      {toArchive ? (
+        <ArchiveConfirm
+          item={toArchive}
+          onClose={() => setToArchive(null)}
+          onConfirm={() => void archive(toArchive.id, true)}
+        />
+      ) : null}
       {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}
     </div>
   );
@@ -232,7 +264,7 @@ export function InvitationsList({
  * No events yet: what Badook is (the demo video), one inviting first step, then the event's four stages —
  * planning, inviting, arranging, celebrating — so the whole product is in view before the first click.
  */
-function EmptyList() {
+function EmptyList({ agent }: { agent: boolean }) {
   const { t } = useUi();
   const T = t.eventHome.tools;
   return (
@@ -258,6 +290,16 @@ function EmptyList() {
               <Palette aria-hidden className="size-4" />
               {t.list.emptyCta}
             </Link>
+            {agent ? (
+              <Link
+                href="/app/agent"
+                data-testid="list-agent"
+                className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-brand-deep underline-offset-4 hover:underline"
+              >
+                <AgentMark size={18} />
+                {t.agent.entry.listButton}
+              </Link>
+            ) : null}
           </div>
         </div>
         <DemoVideo />
@@ -319,7 +361,7 @@ function InvitationCard({
   const base = `/app/invitations/${item.id}`;
   const archived = item.status === 'archived';
   const invite = tools.includes('invite');
-  const path = archived ? null : journey(item.id, cardFacts(item, daysLeft, planning), new Set(tools));
+  const path = archived ? null : journey(item.id, summaryFacts(item, daysLeft, planning), new Set(tools));
   const next = path?.current ?? null;
   const shortDate = date(item.date, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
   const enter = (via: 'card' | 'button') => track('event_enter', { invitationId: item.id, props: { via } });
@@ -530,25 +572,6 @@ function EnterLabel({ label, pending }: { label: string; pending: string }) {
       <ArrowRight aria-hidden className="icon-dir size-4" />
     </>
   );
-}
-
-/** What the list knows of an event, as the path's facts (the replies counted on the list; no seating). */
-function cardFacts(item: InvitationSummary, daysLeft: number, planning: CardPlanning): HomeFacts {
-  return {
-    daysLeft,
-    status: item.status,
-    unpublishedChanges: item.unpublishedChanges,
-    guests: item.guests,
-    sent: item.sent,
-    // guests without a reply of their own (a general-link reply not matched yet answers nobody)
-    notAnswered: Math.max(0, item.guests - (item.answered ?? item.responses)),
-    unmatched: 0,
-    responses: item.responses,
-    planning,
-    seating: null,
-    eventDay: false,
-    gallery: false,
-  };
 }
 
 /** The last card: a new event — an invitation, a plan or the seating, whatever the host needs. */

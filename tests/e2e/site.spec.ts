@@ -80,6 +80,10 @@ test('the accessibility menu: settings apply at once and stay after a reload', a
   await page.getByRole('dialog', { name: 'נגישות' }).getByRole('button', { name: 'איפוס' }).click();
   await expect(html).not.toHaveAttribute('data-a11y-contrast', '');
   await expect(html).not.toHaveAttribute('data-a11y-text', /.+/);
+  // nothing set any more → nothing to reset
+  await expect(
+    page.getByRole('dialog', { name: 'נגישות' }).getByRole('button', { name: 'איפוס' }),
+  ).toBeDisabled();
 });
 
 test('the policy pages: privacy, terms, cookies and the accessibility statement', async ({ page }) => {
@@ -93,7 +97,7 @@ test('the policy pages: privacy, terms, cookies and the accessibility statement'
     expect(res?.status(), path).toBe(200);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: section })).toBeAttached();
-    await expect(page.getByText(/עודכן לאחרונה: 27 בספטמבר 2026/)).toBeVisible();
+    await expect(page.getByText(/עודכן לאחרונה: 10 באוקטובר 2026/)).toBeVisible();
     // every policy is linked from every page's footer
     const footer = page.getByRole('contentinfo');
     for (const name of ['מדיניות פרטיות', 'תנאי שימוש', 'מדיניות עוגיות', 'הצהרת נגישות'])

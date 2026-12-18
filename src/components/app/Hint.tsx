@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, Info } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {
@@ -109,6 +109,55 @@ export function Hint({
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
+  );
+}
+
+/**
+ * An ⓘ that explains a number or a word on the screen. Opens with a tap, a click or the keyboard — a
+ * tooltip (<Hint>) opens on hover and focus only, so on a phone a tap on it showed nothing.
+ */
+export function InfoTip({
+  text,
+  label,
+  className,
+  testId,
+}: {
+  text: ReactNode;
+  /** the button's accessible name, short ("explanation"): the text itself is what opens */
+  label: string;
+  className?: string;
+  testId?: string;
+}) {
+  const dir = useDir();
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          data-testid={testId}
+          className={cn(
+            // 24px to the eye, 44px to the finger
+            "relative inline-grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 after:content-[''] text-faint transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=open]:text-brand-deep",
+            className,
+          )}
+        >
+          <Info aria-hidden className="size-4" />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          dir={dir}
+          side="top"
+          sideOffset={6}
+          collisionPadding={12}
+          className="z-[80] max-w-[min(300px,calc(100vw-24px))] rounded-[10px] bg-inverse px-3 py-2 text-[12.5px] leading-[1.45] text-white shadow-lg outline-none data-[state=open]:animate-app-fade-in motion-reduce:animate-none"
+        >
+          {text}
+          <Popover.Arrow className="fill-inverse" width={10} height={5} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

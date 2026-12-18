@@ -10,6 +10,7 @@ import { normalizeGuestPhone, whatsappCapable } from '../../lib/guest-import';
 import { guestPhone } from '../../lib/guest-list';
 import { nativeName } from '../../lib/locales';
 import type { GuestRecord } from '../../server/guests';
+import { GuestsNote } from './GuestsNote';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -102,6 +103,7 @@ export function GuestDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      keepOnOutside
       title={guest ? f.editTitle : f.addTitle}
       closeLabel={t.common.close}
       footer={
@@ -179,6 +181,7 @@ export function GuestDialog({
             </Select>
           </Field>
         ) : null}
+        <GuestsNote kind="add" className="sm:col-span-2" />
         <button type="submit" hidden />
       </form>
     </Dialog>

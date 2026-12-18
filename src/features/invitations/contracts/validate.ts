@@ -155,7 +155,8 @@ export interface ValidationResult {
 export const CAPS = {
   hostName: 20,
   eyebrow: 40,
-  locationLine: 40,
+  // two lines: the place, and its address under it
+  locationLine: 80,
   heroTitle: 40,
   title: 32,
   subtitle: 60,
@@ -173,7 +174,7 @@ export const MAX_VENUES = 4;
 const OPTIONAL_TEXTS = new Set<FieldKey>(['share.ogTitle', 'share.ogDescription', 'media.alt']);
 const MIN_TEXT_CONTRAST = 4.5;
 /** Text / background pairs whose contrast a palette override is checked for. */
-const CONTRAST_PAIRS: [keyof Palette, keyof Palette][] = [
+export const CONTRAST_PAIRS: [keyof Palette, keyof Palette][] = [
   ['ink', 'bg'],
   ['inkMuted', 'bg'],
   ['accentInk', 'accent'],
@@ -400,7 +401,7 @@ function* assetRefs(doc: InvitationDocument): Generator<{
 }
 
 /** Today's date (YYYY-MM-DD) in the document's time zone. */
-function todayIn(timezone: string, now: number): string {
+export function todayIn(timezone: string, now: number): string {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: timezone,
     year: 'numeric',

@@ -1,0 +1,301 @@
+import 'server-only';
+import { migrateDocument } from '@/features/invitations/contracts/migrate';
+import type { InvitationDocument, Locale } from '@/features/invitations/contracts/types';
+import { endOfDayUtc, eventRange } from '@/features/invitations/lib/dates';
+import { EVENT_PHRASE } from '@/features/invitations/lib/event-phrases';
+import { notifyReply } from '@/features/invitations/server/notify';
+import { serverEnv } from '@/lib/env';
+import { serviceDb } from '@/lib/supabase/server';
+import { postSession, type InboundMessage, type SendResult } from './cloud-api';
+import { guestLocale } from './languages';
+import { isStopRequest } from './opt-out';
+import { parseReplyPayload, type RsvpAnswer } from './rsvp-buttons';
+
+/**
+ * What guests send to the system's number (docs/whatsapp-setup.md §19), each message handled once
+ * however often Meta delivers it (whatsapp_inbound):
+ *   · a tap on the invitation's or the follow-up's buttons is the guest's answer — recorded, the host
+ *     told as by the form, and the guest gets a confirmation with a button to their own invitation
+ *     (to add who's coming, food preferences, or change their mind);
+ *   · a stop word ("הסר", "טעות", STOP…) puts the phone on the do-not-send list, confirmed once;
+ *   · anything else written by a guest of an invitation is kept for the host to see, with one
+ *     automatic answer a day pointing back to their invitation.
+ * The answers go out inside the 24 hours the guest's own message opens: free-form, no template.
+ */
+
+type Rpc = <T>(fn: string, args: Record<string, unknown>) => Promise<T>;
+const rpc: Rpc = async <T>(fn: string, args: Record<string, unknown>) => {
+  const { data, error } = await serviceDb().rpc(fn, args);
+  if (error) throw new Error(`${fn}: ${error.message}`);
+  return data as T;
+};
+
+interface RsvpGuest {
+  guestId: string;
+  name: string;
+  phone: string | null;
+  partySize: number | null;
+  language: string | null;
+  token: string;
+  invitationId: string;
+  slug: string;
+  published: boolean;
+  document: unknown;
+  attending: boolean | null;
+}
+
+interface Recorded {
+  /** not handled yet: first delivery, or a delivery whose handling failed before */
+  new: boolean;
+  /** Meta delivered it before */
+  retry?: boolean;
+  invitationId?: string | null;
+  guestId?: string | null;
+  repliedToday?: boolean;
+  /** a copy of one still being handled */
+  busy?: boolean;
+}
+
+/** What the guest is told back, in their language (the invitation's when it isn't one of these). */
+export const REPLY_TEXT: Record<
+  'he' | 'en',
+  {
+    yes: (name: string, event: string, count: number) => string;
+    no: (name: string) => string;
+    maybe: (name: string) => string;
+    kept: (name: string, attending: boolean) => string;
+    closed: string;
+    over: string;
+    /** the button's invitation isn't open anymore (unpublished, the guest removed, RSVP turned off) */
+    gone: string;
+    stopped: string;
+    auto: (name: string) => string;
+    details: string;
+    change: string;
+    answer: string;
+  }
+> = {
+  he: {
+    yes: (name, event, count) =>
+      `תודה ${name}, רשמנו שתגיעו ${event} 🎉\nמספר המגיעים שרשמנו: ${count}. לעדכון המספר או העדפות תזונה לחצו על הכפתור.`,
+    no: (name) => `תודה שעדכנת, ${name}. רשמנו שלא תוכלו להגיע.\nאם משהו ישתנה, אפשר לעדכן בכפתור.`,
+    maybe: (name) => `אין בעיה, ${name}. נזכיר שוב בעוד כמה ימים, ואפשר לענות כבר עכשיו בכפתור.`,
+    kept: (name, attending) =>
+      `${name}, התשובה הקודמת שלך נשארת: ${attending ? 'מגיעים' : 'לא מגיעים'}.\nלשינוי לחצו על הכפתור.`,
+    closed: 'אישורי ההגעה לאירוע הזה נסגרו. לשינויים פנו ישירות למארחים.',
+    over: 'האירוע כבר הסתיים. תודה!',
+    gone: 'לא הצלחנו לרשום את התשובה — ההזמנה כבר לא פתוחה לאישורי הגעה. אפשר לפנות ישירות למארחים.',
+    stopped: 'הסרנו את המספר שלך, ולא יישלחו אליו יותר הודעות מ-Badook.',
+    auto: (name) =>
+      `שלום ${name}, זו הודעה אוטומטית. ההודעה שלך הועברה למארחים.\nלאישור הגעה או לשינוי התשובה לחצו על הכפתור.`,
+    details: 'עדכון הפרטים',
+    change: 'שינוי התשובה',
+    answer: 'לאישור הגעה',
+  },
+  en: {
+    yes: (name, event, count) =>
+      `Thank you ${name}, we noted you're coming ${event} 🎉\nPeople we noted: ${count}. To change that or add food preferences, tap the button.`,
+    no: (name) =>
+      `Thanks for letting us know, ${name}. We noted you can't make it.\nIf anything changes, tap the button.`,
+    maybe: (name) =>
+      `No problem, ${name}. We'll remind you in a few days, and you can answer now with the button.`,
+    kept: (name, attending) =>
+      `${name}, your earlier answer stays: ${attending ? 'coming' : 'not coming'}.\nTo change it, tap the button.`,
+    closed: 'RSVPs for this event are closed. For changes, please contact the hosts.',
+    over: 'The event is over. Thank you!',
+    gone: "We couldn't record your answer — this invitation no longer takes RSVPs. Please contact the hosts directly.",
+    stopped: "We removed your number: you won't get any more messages from Badook.",
+    auto: (name) =>
+      `Hi ${name}, this is an automatic message. Yours was passed on to the hosts.\nTo RSVP or change your answer, tap the button.`,
+    details: 'Update details',
+    change: 'Change answer',
+    answer: 'RSVP',
+  },
+};
+
+const textOf = (locale: Locale) => REPLY_TEXT[locale === 'he' ? 'he' : 'en'];
+
+/** The guest's own invitation (their personal link, in their language). */
+function personalLink(slug: string, token: string, page: Locale, doc: InvitationDocument): string {
+  const base = serverEnv().INVITES_PUBLIC_BASE_URL;
+  const lang = page !== doc.defaultLocale ? `&lang=${page}` : '';
+  return `${base}/i/${slug}?g=${encodeURIComponent(token)}${lang}`;
+}
+
+/** Whether a tap can still change the answer: the RSVP is open and the event hasn't ended. */
+export function answerWindow(doc: InvitationDocument, now = Date.now()): 'open' | 'closed' | 'over' {
+  try {
+    if (eventRange(doc).end.getTime() <= now) return 'over';
+  } catch {
+    // an event without a date: nothing closes it
+  }
+  const deadline = doc.event.rsvpDeadline;
+  if (deadline && now > endOfDayUtc(deadline, doc.timezone).getTime()) return 'closed';
+  return 'open';
+}
+
+export interface ReplyDeps {
+  rpc: Rpc;
+  send: (to: string, m: { text: string; link?: { label: string; url: string } }) => Promise<SendResult>;
+  optOut: (phone: string) => Promise<void>;
+  notify: (saved: Parameters<typeof notifyReply>[0]) => Promise<void>;
+  now: () => number;
+}
+
+const defaultDeps = (optOut: (phone: string) => Promise<void>): ReplyDeps => ({
+  rpc,
+  send: (to, m) => postSession(to, m),
+  optOut,
+  notify: (saved) =>
+    Promise.race([
+      notifyReply(saved).catch((err: unknown) => console.error('[whatsapp] RSVP notification failed', err)),
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]).then(() => undefined),
+  now: () => Date.now(),
+});
+
+/** A tap on an answer button: recorded (when the RSVP is open), and the guest told what was noted. */
+async function answerTap(m: InboundMessage, answer: RsvpAnswer, token: string, deps: ReplyDeps) {
+  const g = await deps.rpc<RsvpGuest | null>('whatsapp_rsvp_guest', { p_token: token });
+  // the invitation unpublished or the guest removed: told so (not silence)
+  if (!g || !g.published || !g.document) {
+    await deps.send(m.from, { text: `${REPLY_TEXT.he.gone}\n${REPLY_TEXT.en.gone}` });
+    return;
+  }
+  const doc = migrateDocument(g.document);
+  // the RSVP turned off in the invitation: the form takes no answers, nor do the buttons
+  if (!doc.sections.some((s) => s.type === 'rsvp' && s.enabled)) {
+    await deps.send(m.from, { text: textOf(guestLocale(g.language, doc)).gone });
+    return;
+  }
+  const locale = guestLocale(g.language, doc);
+  const t = textOf(locale);
+  const link = personalLink(g.slug, g.token, locale, doc);
+  const window = answerWindow(doc, deps.now());
+  if (window !== 'open') {
+    await deps.send(m.from, { text: window === 'over' ? t.over : t.closed });
+    return;
+  }
+  const r = await deps.rpc<{
+    ok: boolean;
+    answer: RsvpAnswer;
+    attending: boolean | null;
+    count: number | null;
+    adults?: number | null;
+    children?: number | null;
+    replaced: boolean;
+    stale?: boolean;
+  }>('whatsapp_rsvp_button', {
+    p_guest_id: g.guestId,
+    p_answer: answer,
+    p_locale: locale,
+    p_at: m.at ?? null,
+  });
+  if (!r?.ok) {
+    await deps.send(m.from, { text: t.gone });
+    return;
+  }
+  // an old tap delivered again after the guest answered otherwise: their later answer stands
+  if (r.stale) return;
+  const first = g.name.split(/\s+/)[0] ?? g.name;
+  if (answer === 'yes') {
+    const event = EVENT_PHRASE[locale][doc.eventType];
+    await deps.send(m.from, {
+      text: t.yes(first, event, r.count ?? 1),
+      link: { label: t.details, url: link },
+    });
+  } else if (answer === 'no') {
+    await deps.send(m.from, { text: t.no(first), link: { label: t.change, url: link } });
+  } else if (r.attending === null) {
+    await deps.send(m.from, { text: t.maybe(first), link: { label: t.answer, url: link } });
+  } else {
+    await deps.send(m.from, { text: t.kept(first, r.attending), link: { label: t.change, url: link } });
+  }
+  // the host hears of it as of an answer through the form
+  if (answer !== 'maybe')
+    await deps.notify({
+      invitationId: g.invitationId,
+      doc,
+      reply: {
+        name: g.name,
+        attending: answer === 'yes',
+        adults: answer === 'yes' ? (r.adults ?? r.count ?? 1) : 0,
+        children: answer === 'yes' ? (r.children ?? 0) : 0,
+        message: null,
+        replaced: r.replaced,
+      },
+    });
+}
+
+/**
+ * Everything guests sent in one webhook delivery. One message that can't be handled leaves the rest
+ * be; at the end the delivery fails (throws) when any couldn't be handled, so Meta delivers it again —
+ * a message is marked done only once handled (whatsapp_inbound_done), so a tap is never lost.
+ */
+export async function handleInbound(
+  messages: InboundMessage[],
+  optOut: (phone: string) => Promise<void>,
+  deps: ReplyDeps = defaultDeps(optOut),
+): Promise<void> {
+  const failed: string[] = [];
+  for (const m of messages) {
+    try {
+      const r = await handleOne(m, deps);
+      if (r === 'handled') await deps.rpc('whatsapp_inbound_done', { p_wa_id: m.id });
+      // a copy of one still being handled: neither done nor let go — the delivery fails and Meta comes
+      // back (by then the first is done, or failed and let go)
+      else if (r === 'busy') failed.push(m.id);
+      continue;
+    } catch (err) {
+      failed.push(m.id);
+      console.error('[whatsapp] a guest’s message failed to be handled', m.id, err);
+      // the next delivery of it is handled at once (not after the two minutes kept for a copy)
+      await deps.rpc('whatsapp_inbound_release', { p_wa_id: m.id }).catch(() => undefined);
+    }
+  }
+  if (failed.length) throw new Error(`guests' messages not handled: ${failed.join(', ')}`);
+}
+
+async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<'handled' | 'seen' | 'busy'> {
+  const tap = parseReplyPayload(m.payload);
+  const rec = await deps.rpc<Recorded>('whatsapp_inbound_record', {
+    p_wa_id: m.id,
+    p_phone: m.from,
+    p_kind: m.kind,
+    p_body: m.text || null,
+    p_payload: m.payload,
+    p_context: m.context,
+  });
+  // Meta delivered this one before: handled then, or being handled right now
+  if (!rec?.new) return rec?.busy ? 'busy' : 'seen';
+  if (tap) {
+    await answerTap(m, tap.answer, tap.token, deps);
+    return 'handled';
+  }
+  if (isStopRequest(m.text)) {
+    await deps.optOut(m.from);
+    await deps.send(m.from, { text: REPLY_TEXT.he.stopped + '\n' + REPLY_TEXT.en.stopped });
+    return 'handled';
+  }
+  // a guest wrote: one automatic answer a day, back to their invitation
+  if (m.kind !== 'text' || !rec.guestId || rec.repliedToday) return 'handled';
+  const g = await deps.rpc<{
+    name: string;
+    token: string;
+    slug: string;
+    language: string | null;
+    document: unknown;
+    published: boolean;
+  } | null>('whatsapp_rsvp_guest_by_id', { p_guest_id: rec.guestId });
+  if (!g?.published || !g.document) return 'handled';
+  const doc = migrateDocument(g.document);
+  const locale = guestLocale(g.language, doc);
+  const t = textOf(locale);
+  const sent = await deps.send(m.from, {
+    text: t.auto(g.name.split(/\s+/)[0] ?? g.name),
+    link: { label: t.answer, url: personalLink(g.slug, g.token, locale, doc) },
+  });
+  if (sent.ok) await deps.rpc('whatsapp_inbound_replied', { p_wa_id: m.id });
+  else console.error('[whatsapp] automatic answer not sent', m.id, sent.error);
+  return 'handled';
+}

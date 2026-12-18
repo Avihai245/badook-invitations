@@ -27,6 +27,10 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'retain-on-failure',
+    // a machine whose Chromium isn't the build this Playwright version downloads (a preinstalled one)
+    ...(process.env.PW_CHROMIUM_PATH
+      ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } }
+      : {}),
     // an Israeli phone: the invitations' language detection (live/detect.ts) keeps a Hebrew-first
     // invitation in Hebrew — a test that wants another language asks for it (test.use({ locale }))
     locale: 'he-IL',
@@ -142,6 +146,18 @@ export default defineConfig({
             INVITES_TTS_AZURE_KEY: 'e2e-tts-key',
             INVITES_TTS_AZURE_REGION: 'e2e',
             INVITES_TTS_AZURE_ENDPOINT: `http://127.0.0.1:${ttsPort}`,
+            // PW_LEGAL_V2=1: version 2 of the legal documents in force, with a made-up operator
+            // (tests/e2e/legal-v2.spec.ts, docs/legal/README.md); every other run keeps it off
+            ...(process.env.PW_LEGAL_V2
+              ? {
+                  INVITES_LEGAL_V2: 'true',
+                  INVITES_LEGAL_V2_EFFECTIVE: '2026-01-01',
+                  INVITES_LEGAL_NAME: 'Test Operator Ltd',
+                  INVITES_LEGAL_ID: '510000000',
+                  INVITES_LEGAL_ADDRESS: '1 Test Street, Tel Aviv',
+                  INVITES_SUPPORT_EMAIL: 'support@example.test',
+                }
+              : {}),
           },
           timeout: 120_000,
         },

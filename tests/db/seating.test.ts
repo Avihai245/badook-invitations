@@ -402,6 +402,57 @@ describe('saving the plan', () => {
   });
 });
 
+describe('another event’s ids in a plan', () => {
+  it('a rule with another event’s rule id is refused, and that rule is untouched; no seat is at another event’s table', async () => {
+    await guest('שכנים של אחרים א', 2, null, other);
+    await guest('שכנים של אחרים ב', 2, null, other);
+    let theirs = await state(other, OTHER);
+    const [ta, tb] = theirs.units;
+    const rule = 'dddddddd-0000-4000-8000-000000000001';
+    expect(
+      await save(
+        theirs.layout.version,
+        plan({
+          tables: theirs.tables.map((t) => ({ ...table(String(t.id), Number(t.number)) })),
+          constraints: [{ id: rule, kind: 'together', a: ta!.id, b: tb!.id, hard: true }],
+        }),
+        other,
+        OTHER,
+      ),
+    ).toMatchObject({ ok: true });
+
+    const s = await state();
+    const cohen = unitOf(s, 'משפחת כהן');
+    const yael = unitOf(s, 'יעל מזרחי');
+    expect(
+      await save(
+        s.layout.version,
+        plan({
+          tables: s.tables.map((t) => ({ ...table(String(t.id), Number(t.number)) })),
+          constraints: [{ id: rule, kind: 'apart', a: cohen.id, b: yael.id, hard: false }],
+        }),
+      ),
+    ).toMatchObject({ ok: false, code: 'invalid', reason: 'foreign_id' });
+    expect(
+      await one(`select invitation_id, kind, unit_a, unit_b, hard from seating_constraints where id = $1`, [
+        rule,
+      ]),
+    ).toEqual({ invitation_id: other, kind: 'together', unit_a: ta!.id, unit_b: tb!.id, hard: true });
+
+    theirs = await state(other, OTHER);
+    expect(theirs.constraints).toEqual([{ id: rule, kind: 'together', a: ta!.id, b: tb!.id, hard: true }]);
+    // and no seat of this event is at a table of the other one
+    expect(
+      (
+        await c.query(
+          `select 1 from seat_assignments sa join seating_tables t on t.id = sa.table_id
+           where t.invitation_id <> sa.invitation_id`,
+        )
+      ).rowCount,
+    ).toBe(0);
+  });
+});
+
 describe('the partner’s venues', () => {
   const planJson = (path: string) => ({
     path,

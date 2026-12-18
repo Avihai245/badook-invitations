@@ -22,7 +22,7 @@
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `להזמנה ולאישור הגעה`, URL: `https://invitations.badooks.com/i/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `להזמנה ולאישור הגעה`, URL: `https://rsvp.badooks.com/i/{{1}}` |
 
 **Body** (בדיוק כך, כולל שורות ואימוג'י):
 
@@ -55,7 +55,7 @@
 
 קוד השפה במשתנה הוא הקוד של Meta: `he`, `en` (או `en_US` / `en_GB`, לפי מה שהגשתם), `ru`, `ar`, `fr`, `es` (או `es_ES` / `es_MX`). למשל `INVITES_WHATSAPP_TEMPLATE_LANGS=he,en_US,ru,ar,fr,es`.
 
-בכל השפות: Category **Marketing**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://invitations.badooks.com/i/{{1}}`, ואותם ארבעה משתנים בגוף ההודעה (1 המוזמן, 2 המארחים, 3 האירוע עם מילת היחס, 4 התאריך). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
+בכל השפות: Category **Marketing**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://rsvp.badooks.com/i/{{1}}`, ואותם ארבעה משתנים בגוף ההודעה (1 המוזמן, 2 המארחים, 3 האירוע עם מילת היחס, 4 התאריך). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
 
 **English (`en`)**
 
@@ -135,7 +135,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 
 ב-App Dashboard → WhatsApp → Configuration:
 
-- **Callback URL:** `https://invitations.badooks.com/api/whatsapp/webhook`
+- **Callback URL:** `https://rsvp.badooks.com/api/whatsapp/webhook`
 - **Verify token:** הערך של `INVITES_WHATSAPP_VERIFY_TOKEN`
 - **Webhook fields:** להירשם ל-`messages`
 
@@ -152,7 +152,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 
 אפשר להוסיף גם תזמון חיצוני שרץ כל 10 דקות גם כשאין פעילות: ה-workflow `.github/workflows/whatsapp-queue.yml`. הוא צריך שני Secrets ב-GitHub (Settings → Secrets and variables → Actions), אותם Secrets שמשמשים לריצה היומית:
 
-- `INVITES_CRON_URL`: הכתובת הציבורית, למשל `https://invitations.badooks.com`
+- `INVITES_CRON_URL`: הכתובת הציבורית, למשל `https://rsvp.badooks.com`
 - `INVITES_CRON_SECRET`: אותו ערך כמו `INVITES_CRON_SECRET` ב-Amplify
 
 ## 6. עלויות, קרדיטים ומדיניות
@@ -186,7 +186,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `למפה ולשולחן`, URL: `https://invitations.badooks.com/e/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `למפה ולשולחן`, URL: `https://rsvp.badooks.com/e/{{1}}` |
 
 **Body** (בדיוק כך):
 
@@ -207,7 +207,7 @@ Footer: `Enviado con Badook` · Button: `Invitación y respuesta` · דוגמא�
 
 אותה רשימת שפות משמשת את כל הטמפלטים (ההזמנה, השולחן והגלריה — סעיף 9), ולכן מגישים את `badook_table` בכל שפה שכבר ב-`INVITES_WHATSAPP_TEMPLATE_LANGS`. אם שפה אושרה להזמנה ועדיין לא לשולחן, Meta עונה 132001 וההודעה נשלחת מיד שוב בשפה הבאה ולא נכשלת.
 
-בכל השפות: אותו שם (`badook_table`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://invitations.badooks.com/e/{{1}}`, ואותם שלושה משתנים (1 המשפחה או המוזמן, 2 המארחים, 3 מספר השולחן). "שליחה מהוואטסאפ שלי" שולחת את אותו תוכן בשפה של המוזמן, עם הקישור בגוף ההודעה (`src/features/event-day/messages.ts`).
+בכל השפות: אותו שם (`badook_table`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://rsvp.badooks.com/e/{{1}}`, ואותם שלושה משתנים (1 המשפחה או המוזמן, 2 המארחים, 3 מספר השולחן). "שליחה מהוואטסאפ שלי" שולחת את אותו תוכן בשפה של המוזמן, עם הקישור בגוף ההודעה (`src/features/event-day/messages.ts`).
 
 **English (`en`)**
 
@@ -284,7 +284,7 @@ Footer: `Enviado con Badook` · Button: `Plano y mesa` · דוגמאות: `Famil
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `לגלריה`, URL: `https://invitations.badooks.com/e/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לגלריה`, URL: `https://rsvp.badooks.com/e/{{1}}` |
 
 **Body** (בדיוק כך):
 
@@ -304,7 +304,7 @@ Footer: `Enviado con Badook` · Button: `Plano y mesa` · דוגמאות: `Famil
 
 אותה רשימת שפות משמשת את שלושת הטמפלטים, ולכן מגישים את `badook_gallery` בכל שפה שכבר ב-`INVITES_WHATSAPP_TEMPLATE_LANGS`. אם שפה אושרה להזמנה ועדיין לא לגלריה, Meta עונה 132001 וההודעה נשלחת מיד שוב בשפה הבאה ולא נכשלת.
 
-בכל השפות: אותו שם (`badook_gallery`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://invitations.badooks.com/e/{{1}}`, ואותם שני משתנים (1 האורח, 2 המארחים). "שליחה מהוואטסאפ שלי" ו"העתקת ההודעה עם הקישור" נותנות את אותו תוכן בשפה של האורח, עם הקישור בגוף ההודעה (`src/features/live-gallery/messages.ts`). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
+בכל השפות: אותו שם (`badook_gallery`), Category **Utility**, Header ללא, כפתור Call to action → Visit website → **Dynamic** עם `https://rsvp.badooks.com/e/{{1}}`, ואותם שני משתנים (1 האורח, 2 המארחים). "שליחה מהוואטסאפ שלי" ו"העתקת ההודעה עם הקישור" נותנות את אותו תוכן בשפה של האורח, עם הקישור בגוף ההודעה (`src/features/live-gallery/messages.ts`). הטקסטים (אותם טקסטים שחלון השליחה מציג, `src/features/whatsapp/template-text.ts`):
 
 **English (`en`)**
 
@@ -379,7 +379,7 @@ Footer: `Enviado con Badook` · Button: `Ir a la galería` · דוגמאות: `D
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `נשלח באמצעות Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `לאלבום`, URL: `https://invitations.badooks.com/e/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לאלבום`, URL: `https://rsvp.badooks.com/e/{{1}}` |
 
 **Body** (בדיוק כך):
 
@@ -468,9 +468,9 @@ Footer: `Enviado con Badook` · Button: `Ver el álbum` · דוגמאות: `Dana
 
 | הודעה | שם מומלץ | משתנה סביבה | Category | משתנים | כפתור |
 |---|---|---|---|---|---|
-| תזכורת לאישור הגעה | `badook_rsvp_reminder` | `INVITES_WHATSAPP_REMINDER_TEMPLATE` | Marketing | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 התאריך (כמו ההזמנה) | Dynamic `https://invitations.badooks.com/i/{{1}}` — `לאישור הגעה` |
-| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Utility | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://invitations.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
-| תודה בלי אלבום | `badook_thanks` | `INVITES_WHATSAPP_THANKS_TEMPLATE` | Utility | 1 מוזמן · 2 איפה חגגו (`בחתונה שלנו`) · 3 בעלי השמחה | ללא |
+| תזכורת לאישור הגעה | `badook_rsvp_reminder` | `INVITES_WHATSAPP_REMINDER_TEMPLATE` | Marketing | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 התאריך (כמו ההזמנה) | Dynamic `https://rsvp.badooks.com/i/{{1}}` — `לאישור הגעה` |
+| תזכורת לפני האירוע | `badook_event_reminder` | `INVITES_WHATSAPP_EVENT_TEMPLATE` | Marketing (Meta סיווגה כך) | 1 מוזמן · 2 מארחים · 3 האירוע עם מילת היחס · 4 מתי ואיפה (`יום רביעי, 18 בנובמבר · 19:30 · גן האירועים`) | Dynamic `https://rsvp.badooks.com/e/{{1}}` — `ניווט לאירוע` (פותח את דף הדרך לאירוע: Waze, Google Maps, הוספה ליומן) |
+| תודה בלי אלבום | `badook_thanks` | `INVITES_WHATSAPP_THANKS_TEMPLATE` | Marketing (Meta סיווגה כך) | 1 מוזמן · 2 איפה חגגו (`בחתונה שלנו`) · 3 בעלי השמחה | ללא |
 
 הטקסטים בכל השפות: `REMINDER_TEMPLATE_TEXT`, `EVENT_TEMPLATE_TEXT`, `THANKS_TEMPLATE_TEXT` ב-`src/features/whatsapp/template-text.ts` (אותם טקסטים שהתצוגה המקדימה מציגה). מגישים כל אחד בכל שפה שב-`INVITES_WHATSAPP_TEMPLATE_LANGS`, Header ללא, Footer `נשלח באמצעות Badook`. התודה עם האלבום משתמשת בטמפלט מסעיף 10; אם האלבום לא זמין כשמגיע הזמן, נשלחת התודה בלי אלבום (אם אושרה), אחרת השלב לא נשלח.
 
@@ -493,7 +493,7 @@ Footer: `Enviado con Badook` · Button: `Ver el álbum` · דוגמאות: `Dana
 | Header | ללא |
 | Body | ראו למטה |
 | Footer | `הודעת מערכת מ־Badook` |
-| Button | Call to action → Visit website → **Dynamic**, טקסט: `לשליחה מחדש`, URL: `https://invitations.badooks.com/app/invitations/{{1}}` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לשליחה מחדש`, URL: `https://rsvp.badooks.com/app/invitations/{{1}}` |
 
 **Body** (בדיוק כך):
 
@@ -523,3 +523,154 @@ Footer: `A system message from Badook` · Button: `Send it again` · דוגמא�
 
 השפה: של המארח (עברית, אחרת אנגלית — כמו המייל); אם Meta עוד לא אישרה בה, השפה האחרת. הטקסטים בקוד:
 `src/features/whatsapp/template-text.ts` — `HOST_ALERT_TEMPLATE_TEXT`.
+
+## 15. הטמפלט של עדכון בפרטי האירוע
+
+"עדכון בפרטי האירוע" (אזור "הודעות וואטסאפ" ← "שליחה ידנית") שולח לכל מי שקיבל את ההזמנה (ברירת המחדל: כל המוזמנים; אפשר לסנן למי שאישר או שעוד לא ענה) את התאריך, השעה והמקום כפי שהם עכשיו, וכפתור לקישור האישי של המוזמן — שם הפרטים המעודכנים, ושם אפשר גם לשנות את התשובה. קודם מעדכנים את ההזמנה ומפרסמים, ואז שולחים. זו לא הודעה מתוזמנת (שינוי לא מתוזמן מראש), ולא נכנסת לרצפים. **עד שהטמפלט מאושר ומוגדר ב-`INVITES_WHATSAPP_UPDATE_TEMPLATE`** ההודעה מוצגת "ממתינה לאישור של וואטסאפ".
+
+| שדה | ערך |
+|---|---|
+| Category | **Utility** (עדכון על אירוע שהמוזמן כבר הוזמן אליו) |
+| Name | `badook_event_update` |
+| Language | כל שפה שב-`INVITES_WHATSAPP_TEMPLATE_LANGS` |
+| Header | ללא |
+| Footer | `נשלח באמצעות Badook` |
+| Button | Call to action → Visit website → **Dynamic**, טקסט: `לפרטים המעודכנים`, URL: `https://rsvp.badooks.com/i/{{1}}` |
+
+**Body**:
+
+```
+שלום {{1}} 📣
+{{2}} מעדכנים: חל שינוי בפרטי ההזמנה {{3}}.
+📅 {{4}}
+לכל הפרטים המעודכנים לחצו על הכפתור 👇
+```
+
+| משתנה | משמעות | דוגמה |
+|---|---|---|
+| `{{1}}` | שם המוזמן | `דנה לוי` |
+| `{{2}}` | המארחים | `נועה & איתי` |
+| `{{3}}` | האירוע, עם מילת היחס | `לחתונה` |
+| `{{4}}` | מתי ואיפה, אחרי השינוי | `יום רביעי, 18 בנובמבר · 19:30 · גן האירועים` |
+| כפתור `{{1}}` | סוף הכתובת: ההזמנה והקישור האישי | `noa-and-itay?g=AbCdEfGhIjKlMnOp` |
+
+הטקסטים בשאר השפות: `UPDATE_TEMPLATE_TEXT` ב-`src/features/whatsapp/template-text.ts`. כמו כל ההודעות: קרדיט אחד להודעה, החזר על מה שלא נמסר, לא נשלחת למי שביקש הסרה או למספר קווי.
+
+> **הדומיין:** כל כתובות הכפתורים בטמפלטים צריכות להיות הדומיין הציבורי של הפרודקשן — `https://rsvp.badooks.com` (אותו ערך כמו `INVITES_PUBLIC_BASE_URL`), לא `invitations.badooks.com` שמופיע בדוגמאות הישנות למעלה.
+
+## 16. מה הוגש ל-Meta (דצמבר 2026)
+
+החשבון: WhatsApp Business Account **Badook** (ID `2204233870105188`) בתיק העסקי **Sabatier Group** (מאומת), המספר **‎+972 3-382-3315** (Phone number ID `992369903963198`), האפליקציה **Badook** (App ID `1613900656940058`). כל הכפתורים מובילים ל-`https://rsvp.badooks.com` ומעקב הקליקים של Meta כבוי (הקישור האישי לא עובר דרך Meta).
+
+| טמפלט | קטגוריה ב-Meta | שפות |
+|---|---|---|
+| `badook_invitation` | Marketing | he, en |
+| `badook_rsvp_reminder` | Marketing | he, en |
+| `badook_event_reminder` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_event_update` | Utility | he, en |
+| `badook_thanks` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_album` | Marketing | he, en |
+| `badook_table` | Utility | he, en |
+| `badook_gallery` | Marketing (Meta דחתה Utility) | he, en |
+| `badook_host_alert` | Utility | he, en |
+
+Meta לא מקבלת גוף הודעה שמתחיל או מסתיים במשתנה — לכן התודה מסתיימת ב-`{{3}} 💛`, ובדיקת יחידה שומרת על זה בכל הטמפלטים.
+
+
+## 17. חשבון הודעות משלנו על המספר (Messaging account)
+
+המספר 03-382-3315 נושא שני חשבונות הודעות: `Badook` (2204233870105188), שנפתח דרך LeadConnector ומשולם מקו האשראי שלהם, ו-**`Badook RSVP` (2953494611715853)**, שבבעלות Sabatier Group ומשולם בכרטיס שלה. המערכת שולחת רק דרך השני: `INVITES_WHATSAPP_MESSAGING_ACCOUNT_ID=2953494611715853` (נשלח כ-`messaging_account_id` בכל הודעה). בלי זה Meta מסרבת: שגיאה 10, תת-קוד 2593181.
+
+- **טמפלטים** שייכים לחשבון הודעות: כל טמפלט חדש או שינוי מגישים ב-`Badook RSVP`. שגיאה 132001 בכל השפות = הטמפלט חסר בחשבון הזה.
+- **Webhook**: האפליקציה רשומה לחשבון (`POST <account>/subscribed_apps`).
+- **טוקן**: של משתמש המערכת "בדוק קלוד", עם גישה מלאה ל-`Badook RSVP`. טוקן שפג (שגיאה 190) עוצר את כל השליחה, ונרשם בלוג כ-`ACCESS TOKEN INVALID OR EXPIRED`. יוצרים טוקן עם תוקף **Never**.
+- **בדיקה**: `GET /api/admin/system/whatsapp?waba=2953494611715853` (בעלי המערכת בלבד) מחזיר את מצב הטוקן (כולל `expires_at`), המספר והחשבון.
+
+## 18. השעון
+
+`INVITES_JOBS_FALLBACK=off` בפרודקשן: רק pg_cron מריץ את התורים (כל דקה). השעון שרץ על התנועה של האתר קפא באמצע שליחה ב-Lambda והשאיר הודעות "בשליחה" שנכשלו. התור לוקח 10 הודעות בכל פעם, כך שבקשה שנקטעת לא משאירה הודעות שנלקחו ולא נשלחו.
+
+## 19. הדור השני: כפתורי תשובה, Utility, מרווחים ודוח מסירה
+
+**המטרה: כל הודעה מגיעה לאורח.** Meta מגבילה הודעות **שיווקיות** לכל אדם (שגיאה 131049). הודעות **Utility** לא מוגבלות כך. לכן:
+
+| הודעה | קטגוריה | למי | מתי |
+|---|---|---|---|
+| הזמנה `badook_invitation_v2` | **מוגשת כ-Utility** (Meta מחליטה) | כולם | בהפעלה (שבת עוברת ליום ראשון) |
+| תזכורת לאישור `badook_rsvp_reminder_v2` | **מוגשת כ-Utility** (Meta מחליטה) | לא ענו, וגם מי שלא קיבל את ההזמנה מקבל אותה | לפחות 3 ימים בין הודעות שיווקיות; שבת עוברת לראשון או שישי |
+| קריאה אחרונה | Marketing | לא ענו | `max(יומיים לפני, 3 ימים אחרי התזכורת האחרונה)`, ורק אם זה לפני האירוע |
+| תזכורת לפני האירוע `badook_event_reminder_v2` | **Utility** | **רק מי שאישר הגעה** (קבוע) | יום לפני; לאירוע בשבת: שישי 12:00 |
+| תודה ושאר ההודעות `_v2` | כמו המקור | | |
+
+- **כפתורים:** "כן, אגיע" / "לא אוכל להגיע" / "עוד לא יודע/ת", ואחריהם הקישור. כל כפתור נושא `rsvp:<yes|no|maybe>:<token>`. לחיצה נרשמת כתשובה של האורח (`whatsapp_rsvp_button`), האורח מקבל אישור עם הקישור האישי, והמארח מקבל התראה כמו על תשובה בטופס. "עוד לא יודע/ת" מסמן את האורח, והוא נשאר בקבוצת "לא ענו".
+- **הודעות מאורחים** נשמרות ב-`whatsapp_inbound` (פעם אחת לכל הודעה) ומקושרות להזמנה. אורח שכותב מקבל תשובה אוטומטית אחת ביום עם הקישור האישי, בחלון 24 השעות, בלי טמפלט. "טעות" או "הסר" בכל שפה מסירים את המספר.
+- **131049:** ההודעה נשלחת שוב פעם אחת, 24 שעות אחר כך, בלי חיוב נוסף. אם גם הניסיון השני נחסם, היא נכשלת והקרדיט מוחזר. ניסיון שהגיע אחרי תחילת האירוע לא נשלח (`event_started`).
+- **דוח מסירה** (מסך ההודעות): למי ההודעה לא הגיעה ולמה, עם כפתור "שליחה מהוואטסאפ שלי" (wa.me עם ההודעה והקישור). מוצגים גם מי סימן "עוד לא יודע/ת" ומה אורחים כתבו.
+- **התראה למארח** כששלב מתוזמן נכשל או פוספס: מייל, וגם `INVITES_WHATSAPP_HOST_ALERT_TEMPLATE` לטלפון של החשבון (`stage-alerts.ts`).
+
+**הגשה:** `POST /api/admin/system/whatsapp` עם `{ "action": "submit_templates", "from": "<slug לתמונת הדוגמה>" }`, לבעלים בלבד ורק לחשבון של המערכת. הפעולה מעלה את תמונת ההזמנה כדוגמה (Resumable Upload), בונה את החדשות מ-`meta-templates.ts` ומעתיקה את המאושרות עם הפוטר החדש. מה שכבר קיים בחשבון לא נוגע.
+
+**הפעלה, אחרי שכולן אושרו:** מחליפים ב-Amplify את `INVITES_WHATSAPP_TEMPLATE`, `…_REMINDER_TEMPLATE`, `…_EVENT_TEMPLATE`, `…_THANKS_TEMPLATE`, `…_UPDATE_TEMPLATE`, `…_ALBUM_TEMPLATE`, `…_TABLE_TEMPLATE` ו-`…_GALLERY_TEMPLATE` לשמות `_v2`, **ובאותו deploy** מגדירים `INVITES_WHATSAPP_RSVP_BUTTONS=on`. הסיבה: טמפלט עם כפתורים או עם תמונה דוחה שליחה בלי הפרמטרים שלהם, וטמפלט בלי כפתורים דוחה שליחה איתם.
+
+**חזרה אחורה:** מחזירים את השמות הישנים ומגדירים `INVITES_WHATSAPP_RSVP_BUTTONS=off`. הטבלאות והעמודות החדשות לא מפריעות לקוד הישן.
+
+**ההזמנה והתזכורת מוגשות כ-Utility**, בניסוח חם ומכבד: "הנכם מוזמנים {לאירוע} של {המארחים}", עם התאריך, השעה והמקום. הניסוח לא מטה פועל לפי המארחים, כך שהוא נכון לזוג, לבר מצווה ולמארח יחיד, ופונה לאורחים ברבים. אם Meta מאשרת אותן כ-Utility, הן לא כפופות למגבלה לכל אדם. אם Meta מחליטה שהן Marketing, היא מתייקת אותן כך בעצמה ולא דוחה אותן, ושום דבר אחר לא משתנה. הקטגוריה שנקבעה מופיעה ב-`GET /api/admin/system/whatsapp?waba=` (השדה `category`).
+
+## 20. דוח מסירה למארח
+
+שעתיים אחרי שסבב הודעות יצא (הזמנה, תזכורת, תזכורת לפני האירוע וכו'), ורק כשאף הודעה בסבב כבר לא בדרך, המארח מקבל דוח:
+
+- כמה מתוך כמה אורחים קיבלו את ההודעה.
+- לכל השאר, הסיבה במילים פשוטות:
+  - נשלחו ועוד לא הגיעו (ייתכן שהטלפון כבוי)
+  - עוכבו על ידי וואטסאפ, וננסה שוב מחר בלי חיוב נוסף
+  - המספר לא רשום בוואטסאפ
+  - האורח ביקש לא לקבל הודעות
+  - תקלה
+- קישור לרשימה (`/app/invitations/<id>/guests/whatsapp#delivery-report`), שבה ליד כל אורח יש כפתור לשליחה מהוואטסאפ של המארח.
+
+כ-26 שעות אחרי עיכוב, כשהניסיון החוזר הסתיים, נשלח דוח שני: כמה הגיעו בניסיון השני וכמה לא.
+
+- **ערוצים:** מייל תמיד, ובוואטסאפ דרך `INVITES_WHATSAPP_DELIVERY_TEMPLATE` (`badook_delivery_report`, Utility) לטלפון שבחשבון.
+- **סבב קטן:** סבב של פחות מ-5 הודעות שכולן הגיעו לא מדווח (למשל בדיקה או אורח בודד שנוסף). אם משהו לא הגיע, הוא מדווח תמיד.
+- **מימוש:**
+  - `whatsapp_delivery_report_due` מוצאת הזמנות שיש עליהן מה לדווח.
+  - `whatsapp_delivery_report_take` לוקחת את הדוח פעם אחת, תחת נעילה, ושומרת ב-`whatsapp_delivery_reports` עד איפה הוא כיסה.
+  - הקריאה לשתיהן נעשית מ-`runWhatsAppQueue` בכל דקה.
+  - הודעות שנשלחו לפני שהטבלה נוצרה מסומנות כמדווחות, כדי שלא יישלחו דוחות על סבבים ישנים.
+
+## 21. שליחה ידנית מתוזמנת
+
+בלשונית השליחה הידנית יש בחירה **"מתי לשלוח?"**: עכשיו, או בתאריך ושעה לפי שעון האירוע.
+
+- **אזהרות:** המסך מזהיר על שעה מוקדמת או מאוחרת (לפני 09:00 או מ-21:00), ועל שעה בשבת. לא אפשר לקבוע מועד שעבר.
+- **אישור:** חלון אישור מראה מה יישלח, לכמה מוזמנים ומתי. הקרדיטים יורדים רק בזמן השליחה, ועד אז אפשר לבטל.
+- **ניהול:** "שליחות מתוזמנות" מציגה את הממתינות, עם ביטול, ואת אלה מהשבוע האחרון שנשלחו או לא יצאו, עם הסיבה.
+
+**מימוש:**
+- **מסד הנתונים:** כל שליחה נשמרת ב-`whatsapp_scheduled_sends`. הפונקציות הן `_add`, `_cancel`, `_list`, `_claim` ו-`_done`. מותרות עד 20 שליחות ממתינות להזמנה, ורק מוזמנים של אותה הזמנה.
+- **הרצה:** `runScheduledSends` רצה מ-`runWhatsAppQueue` בכל דקה, לפני השלבים והתורים. היא מעבירה כל שליחה שהגיע זמנה ל-`sendMessages`, כאילו המארח לחץ "שליחה" באותו רגע: אותם כללים, ותזכורת לא נשלחת למי שכבר ענה.
+- **כישלון:** שליחה שלא יצאה מסומנת עם הסיבה, והמארח מקבל מייל. גם שליחה שאיחרה ביותר מ-12 שעות מסומנת שלא יצאה, עם הסיבה `late`.
+- **מנהל:** לחשבון מנהל נוספים קרדיטים בזמן השליחה, כמו בשליחה מיידית.
+
+## 22. הקשחה לפרודקשן (`20261218000400_whatsapp_hardening.sql`)
+
+כל כלל כאן נאכף בשרת — לא רק אזהרה במסך.
+
+- **שעות שקט.** `whatsapp_quiet_until(ts, tz)`: לילה 22:00–08:00 נדחה ל־08:30; בישראל שבת (שישי 16:00 – מוצ"ש 20:00) נדחית למוצ"ש 20:30. חל על שלבי הרצף, ניסיון חוזר אחרי 131049 ושליחות ידניות מתוזמנות. הבדיקות מכבות את הכלל ב־`badook.quiet_hours = 'off'` למסד הבדיקה בלבד.
+- **ניסיון חוזר אחרי יום** נבדק מחדש בזמן השליחה: אורח שענה / פתח את ההזמנה / ביקש לא לקבל / האירוע התחיל — לא נשלח, הקרדיט מוחזר (`not_needed`). ספירת הניסיונות מתאפסת.
+- **הודעה וקהל הם זוג:** `whatsapp_message_audience_ok` (וגם `stageAudiences` בצד הלקוח). שלב עם זוג לא חוקי לא רץ (`audience`); אילוץ `whatsapp_stages_message_audience` חוסם זוג כזה בשמירה.
+- **חיוב רק למי שההודעה מתאימה לו:** `whatsapp_notice_queue` מסנן לפי קהל לפני החיוב (`skipped.audience`) ומחזיר `ids`; `whatsapp_send_counts` אומר בדיוק כמה נשלחו / נכשלו / דולגו / ממתינים — המסך מציג את זה ולא "נשלח" כוזב.
+- **מרווח:** שלבי שיווק מתוכננים לפחות 60 שעות זה מזה (המסך והזזת אירוע). השרת מדלג על אורח רק כשקיבל הודעה שיווקית לפני פחות מ־56 שעות (`spacing`, מוחזר קרדיט). ארבע השעות שביניהם מכסות הודעות של שלב שיוצאות בהדרגה.
+- **הרצף עוקב אחרי האירוע:** שינוי תאריך/שעה מזיז את כל השלבים שעוד לא רצו באותו הפרש (`whatsapp_schedule_shift`) ושולח מייל למארח. שלב לפני האירוע לא רץ אחרי שהתחיל (`event_started`), תודה לא רצה לפני שהסתיים (`before_event_end`).
+- **ההזמנה "על גב" תזכורת** רק כשברצף יש שלב הזמנה פעיל; כשנגמרו קרדיטים להזמנות — התזכורת עצמה עדיין יצאה והמארח מקבל התראה.
+- **שינוי חבילה כלפי מטה:** שלבים שהתוכנית עדיין כוללת ממשיכים לרוץ (`stageAllowed`).
+- **שליחה מתוזמנת שפג תוקפה** (מעל 12 שעות איחור) מסומנת כנכשלה ונשלח מייל למארח (`whatsapp_scheduled_expire`).
+- **לחיצה על כפתור לא הולכת לאיבוד:** הודעה נכנסת מסומנת כטופלה רק בסוף (`processed_at`); כשל מחזיר 500 ו־Meta שולחת שוב.
+- **סטטוס שהגיע לפני הרשומה שלנו** נשמר (`whatsapp_status_orphans`) ומוחל בדקה הבאה.
+- **תשובות:** "כן" בכפתור שומר את הרכב המשפחה הקיים; לחיצה כשהאישורים סגורים או שהאורח נמחק מקבלת תשובה מנומסת; "אולי" מתנקה בכל תשובה; `submit_rsvp` נועל את האורח (אין תשובה כפולה); הקישור האישי מציג את התשובה הקיימת.
+- **מילות הסרה:** "בטל" הוסרה; "טעות" רק כהודעה שלמה.
+- **בדיקות:** `tests/db/whatsapp-hardening.test.ts`, `tests/db/whatsapp-presets.test.ts` (ארבע החבילות — בסיסי 2, מתקדם 4, חכם 6, פרימיום 8 — רצות מקצה לקצה מול אורקל), `tests/unit/whatsapp-presets.test.ts` (לוח הזמנים המוצע לכל חבילה, 2–60 יום, בוקר וערב), `tests/unit/whatsapp-hardening.test.ts`.
+- **סבב ועדה 2:** לחיצה כפולה בזמן טיפול לא נענית פעמיים (`processing_at`, שחרור בכשל, ויתור אחרי 5 ניסיונות); לחיצה ישנה שהגיעה שוב אחרי תשובה חדשה לא דורסת אותה (`p_at` = זמן ההודעה של Meta); הקישור האישי ממלא גם את מספר המבוגרים והילדים; `submit_rsvp` נועל גם אורח שנמצא לפי טלפון. בדיקת התזמון במסך מחשבת זמנים אחרי דחיית לילה/שבת וכוללת שלבים שכבר רצו — פחות מ־60 שעות הוא שגיאה (`tooClose`); ההצעה לאירוע קרוב לא מציעה זמן שעבר, ושבת זזה ל־20:30. הזזת אירוע: שלב שעבר זמנו יוצא בקרוב, המרווחים נשמרים, ושלב שכבר לא מגיע לפני האירוע מסומן `event_moved`. תודה לפני סוף האירוע מחכה. שליחה ידנית שנדחתה בגלל שבת עד אחרי תחילת האירוע לא יוצאת. שליחה "תקועה" לא מדווחת למארח כ"לא נשלחה". נשמרים רק סטטוסי כשל, וכל אחד נוסה לכל היותר פעם בדקה. המרווח נמדד מזמן השליחה בפועל, והחיוב נעשה על אותה רשימה שנכנסה לתור.
+- **סדר העלייה:** להחיל את המיגרציה ומיד לדחוף את הקוד (דקות ספורות). בחלון הזה קוד ישן מול סכמה חדשה עובד; לחיצה שמגיעה שוב ממטא בחלון הזה עלולה לקבל אישור כפול לכל היותר.
+- **חזרה לאחור:** revert של הקומיט, `alter table whatsapp_stages drop constraint whatsapp_stages_message_audience`, ולהריץ מחדש את ההגדרות הקודמות של `whatsapp_scheduled_claim` (מ־`20261218000100_whatsapp_scheduled_sends.sql`) ושל `whatsapp_inbound_record` (מ־`20261217000300_whatsapp_delivery.sql`), כי הקוד הישן לא קורא ל־`whatsapp_scheduled_expire` ול־`whatsapp_inbound_done`. שאר הפונקציות תואמות לאחור (פרמטרים חדשים עם ברירת מחדל).

@@ -1,11 +1,12 @@
 'use client';
 
-import { CheckCircle2, Clock, Coins, MessageCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Coins, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, Checkbox, Dialog, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
+import type { SendCounts } from '@/features/whatsapp/hub';
 import { hostApi, loginUrl } from '../api';
 import { formatIls, whatsappReach } from '../../lib/guest-list';
 import type { GuestRecord, GuestsPageData } from '../../server/guests';
@@ -39,7 +40,8 @@ export function SendDialog({
   const { toast } = useToast();
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<'review' | 'sending' | 'done'>('review');
-  const [progress, setProgress] = useState({ done: 0, total: 0, failed: 0, waiting: 0 });
+  // sent: arrived at WhatsApp; skipped: left out when they went (answered meanwhile…, never charged)
+  const [progress, setProgress] = useState({ done: 0, total: 0, sent: 0, failed: 0, skipped: 0, waiting: 0 });
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(0);
 
@@ -71,13 +73,15 @@ export function SendDialog({
   const send = async () => {
     setError(null);
     setPhase('sending');
-    setProgress({ done: 0, total: n, failed: 0, waiting: 0 });
+    setProgress({ done: 0, total: n, sent: 0, failed: 0, skipped: 0, waiting: 0 });
     const res = await hostApi<{
       queued: number;
       sent: number;
       failed: number;
       pending: number;
       waiting: number;
+      ids?: string[];
+      counts?: SendCounts;
       code?: string;
       needed?: number;
       balance?: number;
@@ -107,28 +111,61 @@ export function SendDialog({
                   : m.errors.generic,
       );
     }
+    // this send's own messages, followed to the end (the server counts them: sent, failed, left out)
     const queued = res.body.queued;
-    let done = res.body.sent + res.body.failed;
-    let failed = res.body.failed;
-    let pending = res.body.pending;
-    let waiting = res.body.waiting;
-    setProgress({ done, total: queued, failed, waiting });
-    for (let round = 0; pending > 0 && round < MAX_ROUNDS; round++) {
-      const next = await hostApi<{ sent: number; failed: number; pending: number; waiting: number }>(
-        `/api/invitations/${data.id}/whatsapp/messages/process`,
-        { method: 'POST' },
-      );
+    const ids = res.body.ids ?? [];
+    let counts: SendCounts = res.body.counts ?? {
+      sent: res.body.sent,
+      failed: res.body.failed,
+      skipped: 0,
+      pending: res.body.pending,
+      waiting: res.body.waiting,
+    };
+    const show = (c: SendCounts) =>
+      setProgress({
+        done: c.sent + c.failed + c.skipped,
+        total: queued,
+        sent: c.sent,
+        failed: c.failed,
+        skipped: c.skipped,
+        waiting: c.waiting,
+      });
+    show(counts);
+    for (let round = 0; counts.pending > 0 && round < MAX_ROUNDS; round++) {
+      const next = await hostApi<{
+        sent: number;
+        failed: number;
+        pending: number;
+        waiting: number;
+        counts?: SendCounts;
+      }>(`/api/invitations/${data.id}/whatsapp/messages/process`, {
+        method: 'POST',
+        body: ids.length ? { ids } : {},
+      });
       if (!next.ok || !next.body) break;
-      done += next.body.sent + next.body.failed;
-      failed += next.body.failed;
-      pending = next.body.pending;
-      waiting = next.body.waiting;
-      setProgress({ done: Math.min(done, queued), total: queued, failed, waiting });
+      // the album's queue has no ids: its batches added up
+      counts = next.body.counts ?? {
+        sent: counts.sent + next.body.sent,
+        failed: counts.failed + next.body.failed,
+        skipped: 0,
+        pending: next.body.pending,
+        waiting: next.body.waiting,
+      };
+      show(counts);
       if (next.body.sent + next.body.failed === 0) await new Promise((r) => setTimeout(r, 1500));
     }
     setPhase('done');
-    const ok = Math.max(0, Math.min(done, queued) - failed);
-    toast({ title: plural(m.manual.done, ok, { n: number(ok) }), variant: 'success' });
+    toast(
+      counts.sent
+        ? { title: plural(m.manual.done, counts.sent, { n: number(counts.sent) }), variant: 'success' }
+        : counts.waiting || counts.pending
+          ? {
+              title: plural(w.waiting, counts.waiting + counts.pending, {
+                n: number(counts.waiting + counts.pending),
+              }),
+            }
+          : { title: m.manual.notSent, variant: 'danger' },
+    );
     onDone();
   };
 
@@ -177,12 +214,22 @@ export function SendDialog({
     >
       {phase === 'done' ? (
         <div className="flex flex-col items-center gap-3 py-4 text-center" data-testid="send-done">
-          <CheckCircle2 aria-hidden className="size-12 text-success" />
-          <p className="text-[15px] font-semibold">
-            {plural(m.manual.done, progress.done - progress.failed, {
-              n: number(progress.done - progress.failed),
-            })}
+          {progress.sent > 0 ? (
+            <CheckCircle2 aria-hidden className="size-12 text-success" />
+          ) : (
+            <AlertTriangle aria-hidden className="size-12 text-warning" />
+          )}
+          <p className="text-[15px] font-semibold" data-testid="send-result">
+            {progress.sent > 0
+              ? plural(m.manual.done, progress.sent, { n: number(progress.sent) })
+              : m.manual.notSent}
           </p>
+          {/* taken out when they went: no longer suited (they answered in the meantime…) — not charged */}
+          {progress.skipped > 0 ? (
+            <p className="text-[13px] text-muted" data-testid="send-skipped">
+              {plural(m.manual.skippedLater, progress.skipped, { n: number(progress.skipped) })}
+            </p>
+          ) : null}
           {progress.failed ? (
             <p className="text-[13px] text-danger">
               {plural(w.failed, progress.failed, { n: number(progress.failed) })}

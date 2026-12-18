@@ -223,6 +223,9 @@ test.describe('the support assistant', () => {
     const input = chat.getByRole('textbox', { name: 'כתבו שאלה…' });
     await input.fill('איזה עיצוב מתאים לחתונה?');
     await input.press('Enter');
+    // the answer streams in from the model: given time on a busy run, and on a miss the message shows
+    // what was answered instead
+    await expect(chat.getByRole('log')).toContainText('סהר בורדו', { timeout: 15_000 });
     const link = chat.getByRole('link', { name: 'סהר בורדו' });
     await expect(link).toHaveAttribute('href', '/app/invitations/new?template=sahar-bordeaux');
     await link.click();

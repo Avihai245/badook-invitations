@@ -24,4 +24,4 @@ jobs:
             echo "INVITES_CRON_URL / INVITES_CRON_SECRET are not set — nothing to do."
             exit 0
           fi
-          curl -fsS --max-time 120 -X POST -H "authorization: Bearer $SECRET" "${URL%/}/api/cron/whatsapp"
+          curl -fsS --location --max-time 120 -X POST -H "authorization: Bearer $SECRET" "${URL%/}/api/cron/whatsapp"

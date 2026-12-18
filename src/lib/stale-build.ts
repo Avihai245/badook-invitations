@@ -26,6 +26,9 @@ export const STALE_RELOAD_GAP_MS = 60_000;
 
 /** Reloads the page for a stale build, unless it just did. Returns whether it reloaded. */
 export function reloadForNewBuild(now = Date.now()): boolean {
+  // Offline, a chunk fails to load for the plain reason that nothing loads: a reload would swap a
+  // working page (and what was typed into it) for the browser's "no internet" screen.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
     const last = Number(window.sessionStorage.getItem(KEY) ?? 0);
     if (now - last < STALE_RELOAD_GAP_MS) return false;

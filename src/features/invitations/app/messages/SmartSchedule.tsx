@@ -44,9 +44,10 @@ import {
   PRESET_MIN_PLAN,
   PRESET_STAGES,
   PRESETS,
+  SHABBAT_ZONES,
   presetAllowed,
   RECOMMENDED_PRESET,
-  STAGE_AUDIENCES,
+  stageAudiences,
   STAGE_MESSAGES,
   stageInstant,
   validateSchedule,
@@ -120,6 +121,7 @@ export function SmartSchedule({
       startTime: hub.startTime,
       rsvpDeadline: hub.rsvpDeadline,
       album: hub.album && hub.approved.includes('album'),
+      shabbat: SHABBAT_ZONES.includes(tz),
     };
   };
   /** A preset's stages: those that already ran stay, the rest suggested anew. */
@@ -147,7 +149,8 @@ export function SmartSchedule({
     [stages, tz],
   );
   const estimateGuests = useMemo(() => data.guests.map(estimateGuest), [data.guests]);
-  const invitationFirst = stages.some((x) => x.kind === 'invitation' && pendingStage(x));
+  // a follow-up brings the invitation to who hasn't got it when the sequence has its invitation on
+  const invitationFirst = stages.some((x) => x.kind === 'invitation' && x.enabled);
   const estimates = Object.fromEntries(
     stages.map((x) => [x.key, estimateStage(x, estimateGuests, invitationFirst)]),
   );
@@ -347,11 +350,18 @@ export function SmartSchedule({
                 <Card
                   padding="md"
                   className={cn(
-                    'flex flex-col gap-2',
-                    previewKey === x.key && 'ring-2 ring-brand',
+                    'flex flex-col gap-2 transition-shadow lg:cursor-pointer lg:hover:shadow-md',
+                    shownPreview?.key === x.key && 'lg:ring-2 lg:ring-brand',
                     !x.enabled && 'opacity-70',
                   )}
                   data-stage={x.key}
+                  aria-current={shownPreview?.key === x.key ? 'true' : undefined}
+                  // a click anywhere on the message (not on its buttons or switch) shows it in the preview beside
+                  onClick={(ev) => {
+                    if ((ev.target as HTMLElement).closest('button, a, input, label, [role="switch"]'))
+                      return;
+                    setPreviewKey(x.key);
+                  }}
                 >
                   <div className="flex items-start gap-3">
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-[13px] font-bold text-brand-deep">
@@ -417,6 +427,9 @@ export function SmartSchedule({
                         </p>
                       ) : null}
                       {outcome?.fallback ? <p className="text-muted">{s.outcome.fallback}</p> : null}
+                      {outcome?.invitations?.ok === false && outcome.invitations.code === 'credits' ? (
+                        <p className="text-danger">{s.outcome.invitations}</p>
+                      ) : null}
                       {Object.keys(stats).length ? (
                         <p className="mt-0.5 text-muted">
                           {Object.entries(stats)
@@ -495,6 +508,8 @@ export function SmartSchedule({
                       kind={x.message}
                       values={hub.values}
                       languages={languages}
+                      buttons={hub.rsvpButtons}
+                      picture={hub.picture}
                       time={x.time}
                       day={date(stageInstant(x, tz), { day: 'numeric', month: 'long', timeZone: tz })}
                     />
@@ -529,6 +544,8 @@ export function SmartSchedule({
               kind={shownPreview.message}
               values={hub.values}
               languages={languages}
+              buttons={hub.rsvpButtons}
+              picture={hub.picture}
               time={shownPreview.time}
               day={date(stageInstant(shownPreview, tz), { day: 'numeric', month: 'long', timeZone: tz })}
             />
@@ -757,7 +774,7 @@ function StageEditor({
   const [d, setD] = useState<Draft>(stage);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const messages = STAGE_MESSAGES[d.kind];
-  const audiences = STAGE_AUDIENCES[d.kind];
+  const audiences = stageAudiences(d.kind, d.message);
   const albumOk = hub.album && hub.approved.includes('album');
   return (
     <Dialog
@@ -867,6 +884,8 @@ function StageEditor({
           kind={d.message}
           values={hub.values}
           languages={languages}
+          buttons={hub.rsvpButtons}
+          picture={hub.picture}
           time={d.time}
           day={date(stageInstant(d, hub.timeZone), { day: 'numeric', month: 'long', timeZone: hub.timeZone })}
           frame={false}

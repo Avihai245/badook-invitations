@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ResponsesDashboard } from '@/features/invitations/app/responses/ResponsesDashboard';
+import { ownerInvitation } from '@/features/invitations/app/workspace/data';
 import { hostsLine } from '@/features/invitations/lib/text';
 import { hostDb } from '@/features/invitations/server/host-db';
 import { loadDashboard } from '@/features/invitations/server/responses';
@@ -25,7 +26,11 @@ export default async function ResponsesPage({ params }: { params: Params }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}/responses`);
   const { locale } = await getUi();
-  const data = await loadDashboard(id, user.id, locale);
+  // the list's counts are the workspace layout's (read once per request): who wasn't sent the invitation
+  const [data, item] = await Promise.all([
+    loadDashboard(id, user.id, locale),
+    ownerInvitation(user.id, id).catch(() => null),
+  ]);
   if (!data) notFound();
-  return <ResponsesDashboard data={data} />;
+  return <ResponsesDashboard data={data} unsent={item ? Math.max(0, item.guests - item.sent) : 0} />;
 }

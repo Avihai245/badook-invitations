@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useDeferredValue,
+  useEffect,
   useMemo,
   useReducer,
   useRef,
@@ -24,8 +25,19 @@ import { getTemplate } from '../../templates/registry';
 import { commit, createHistory, redo, replacePresent, undo, type History } from '../history';
 import { setAt } from '../paths';
 
-export type PanelId =
-  'template' | 'studio' | 'cover' | 'palette' | 'fonts' | 'style' | 'music' | 'event' | 'languages' | 'share';
+const PANEL_IDS = [
+  'template',
+  'studio',
+  'cover',
+  'palette',
+  'fonts',
+  'style',
+  'music',
+  'event',
+  'languages',
+  'share',
+] as const;
+export type PanelId = (typeof PANEL_IDS)[number];
 export type Selection = { kind: 'section'; id: string } | { kind: 'panel'; panel: PanelId };
 export type RailTab = 'sections' | 'design' | 'settings';
 
@@ -98,6 +110,8 @@ export interface EditorFeatures {
   liveGallery?: boolean;
   /** the event's live gallery is on (the gallery section's form says when it isn't) */
   galleryOn?: boolean;
+  /** "change it in words" (features/invitations/assist): this deployment has the model */
+  assist?: boolean;
 }
 
 /**
@@ -199,6 +213,42 @@ export function EditorProvider({
   const [focusRequest, setFocusRequest] = useState<EditorContextValue['focusRequest']>(null);
   const [showIssues, setShowIssues] = useState(false);
   const nonce = useRef(0);
+
+  // Where the host was: a phone that reloads the page (the browser dropped the tab in the background,
+  // a pull-to-refresh, a return from WhatsApp) opens the same section again, not the cover. Per tab.
+  const positionKey = `badook:editor-position:${initialMeta.id}`;
+  useEffect(() => {
+    let stored: Selection | null = null;
+    // a link to one of the panels (`?panel=share`: "the picture comes from here", messages screen)
+    const asked = new URLSearchParams(window.location.search).get('panel');
+    if (asked && (PANEL_IDS as readonly string[]).includes(asked)) {
+      const linked: Selection = { kind: 'panel', panel: asked as PanelId };
+      setSelection(linked);
+      setRailTab((tab) => railTabFor(linked, tab));
+      return;
+    }
+    try {
+      stored = JSON.parse(sessionStorage.getItem(positionKey) ?? 'null') as Selection | null;
+    } catch {
+      return;
+    }
+    const valid =
+      stored?.kind === 'section'
+        ? initialDoc.sections.some((s) => s.id === stored.id)
+        : stored?.kind === 'panel' && (PANEL_IDS as readonly string[]).includes(stored.panel);
+    if (!stored || !valid) return;
+    const restored = stored;
+    setSelection(restored);
+    setRailTab((tab) => railTabFor(restored, tab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the page's first render
+  }, []);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(positionKey, JSON.stringify(selection));
+    } catch {
+      /* private mode / storage full: the editor just opens at the cover next time */
+    }
+  }, [positionKey, selection]);
 
   // The editing language must stay one of the invitation's languages.
   const activeLocale = doc.locales.includes(locale) ? locale : doc.defaultLocale;

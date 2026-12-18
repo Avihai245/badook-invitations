@@ -18,6 +18,7 @@ import { aiPhotosEn } from './ai-photos.en';
 import { scheduleEn } from './schedule.en';
 import { planningEn } from './planning.en';
 import { waMessagesEn } from './wa-messages.en';
+import { agentEn } from './agent.en';
 import { enCore } from './app-core.en';
 import { enMore } from './app-more.en';
 
@@ -31,6 +32,7 @@ export const en: AppDict = {
   billing: billingEn,
   editor: editorEn,
   seating: seatingEn,
+  agent: agentEn,
   liveGallery: liveGalleryEn,
   eventDay: eventDayEn,
   studio: studioEn,

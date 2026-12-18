@@ -9,7 +9,8 @@ import type { BurstKind } from '../../renderer/fx/theme';
 import { formatEntry } from '../../i18n/format';
 import { CoreIcon } from '../../ui/core-icons';
 import { CalendarMenu, type CalendarLinks } from '../venues/CalendarMenu.client';
-import type { RsvpNotes } from './notes';
+import { PRIVACY_REQUEST_PATH } from '@/features/legal/versions';
+import { showsAnswersNote, type RsvpNotes } from './notes';
 import type { RsvpKey, RsvpStrings } from './strings';
 
 /** Everything the form needs, already localized on the server. */
@@ -22,6 +23,8 @@ export interface RsvpFormConfig {
   strings: RsvpStrings;
   /** where the reply goes (+ the privacy policy), and the sample invitations' note */
   notes: RsvpNotes;
+  /** version 2 of the legal documents is in force: the line on who sees the answers (notes.answers) */
+  legalNotice?: boolean;
   askChildren: boolean;
   maxAdults: number;
   maxChildren: number;
@@ -214,6 +217,23 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     });
     setDecline((d) => ({ ...d, fullName: d.fullName || guest.name, phone: d.phone || phone }));
   }, [guest, config.nameFormat]);
+
+  // the answer the guest gave another way (a WhatsApp button, the hosts) starts the form, as theirs
+  const known = guest?.answer ?? null;
+  // with as many adults and children as they're counted (submitting the form keeps them counted so)
+  const presetFromKnown = useRef(false);
+  useEffect(() => {
+    if (!known || presetFromKnown.current || kept) return;
+    presetFromKnown.current = true;
+    setAttending((a) => (a === null ? known.attending : a));
+    if (!known.attending) return;
+    const pad = <T,>(list: T[], n: number): T[] =>
+      list.length >= n ? list : [...list, ...Array.from({ length: n - list.length }, () => ({}) as T)];
+    // a form that doesn't ask about children counts everyone as adults (the total is kept)
+    const adults = config.askChildren ? known.adults : known.adults + known.children;
+    setAdults((list) => pad(list, Math.max(1, adults)));
+    if (config.askChildren) setChildren((list) => pad(list, Math.max(0, known.children)));
+  }, [known, kept, config.askChildren]);
 
   // a personal link counts as many as the guest was invited with — whatever the section's maximum —
   // and no more: anyone beyond it is a request the hosts approve (submit_rsvp keeps it apart)
@@ -653,10 +673,11 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   return (
     // data-insight-area: the invitation's insights count the form's first touch (features/insights)
     <div ref={formRef} data-insight-area="rsvp">
-      {reply && status !== 'sending' ? (
+      {/* a personal link whose guest answered another way (a WhatsApp button, the hosts): said too */}
+      {(reply || guest?.answer) && status !== 'sending' ? (
         <p className="replied" role="status">
           <CoreIcon name="check" size={16} strokeWidth={2} />
-          {reply.draft ? (
+          {reply?.draft ? (
             <button type="button" className="linkbtn" onClick={editStoredReply}>
               {t(L, 'rsvp.alreadyReplied')}
             </button>
@@ -749,14 +770,19 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
           </div>
 
           <div className="grp">
-            <p className="q">{t(L, 'rsvp.adultDetails')}</p>
+            {/* Without details per guest, only the person answering is asked: their name and phone as
+                plain fields, the same as when declining — no "the adults' details" heading and no
+                "guest 1" card (which read as if the hosts' setting were ignored). */}
+            {config.perAttendeeDetails ? <p className="q">{t(L, 'rsvp.adultDetails')}</p> : null}
             {adults.map((p, i) =>
               i > 0 && !config.perAttendeeDetails ? null : (
-                <div className="person" key={i}>
-                  <h4>
-                    {t(L, 'rsvp.person', { n: i + 1 })}
-                    {i === 0 ? <span className="tag">{t(L, 'rsvp.primaryContact')}</span> : null}
-                  </h4>
+                <div className={config.perAttendeeDetails ? 'person' : undefined} key={i}>
+                  {config.perAttendeeDetails ? (
+                    <h4>
+                      {t(L, 'rsvp.person', { n: i + 1 })}
+                      {i === 0 ? <span className="tag">{t(L, 'rsvp.primaryContact')}</span> : null}
+                    </h4>
+                  ) : null}
                   {config.nameFormat === 'full' ? (
                     input(
                       `a${i}.fullName`,
@@ -1048,6 +1074,23 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
                 {config.notes.privacyLink}
               </a>
             </p>
+            {showsAnswersNote(config) ? (
+              <p
+                className="privacy-note"
+                data-testid="rsvp-answers-note"
+                style={{ ...NOTE_STYLE, marginTop: 8 }}
+              >
+                {config.notes.answers}{' '}
+                <a
+                  href={PRIVACY_REQUEST_PATH}
+                  target="_blank"
+                  rel="noopener"
+                  style={{ color: 'inherit', textDecoration: 'underline' }}
+                >
+                  {config.notes.answersLink}
+                </a>
+              </p>
+            ) : null}
           </div>
           {/* honeypot: visually hidden, not display:none (§6.4) */}
           <input

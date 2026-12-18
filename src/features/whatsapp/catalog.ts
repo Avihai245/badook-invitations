@@ -5,7 +5,9 @@ import {
   fillTemplate,
   REMINDER_TEMPLATE_TEXT,
   TEMPLATE_TEXT,
+  LEGACY_TEXT,
   THANKS_TEMPLATE_TEXT,
+  UPDATE_TEMPLATE_TEXT,
   type TemplateText,
 } from './template-text';
 
@@ -16,16 +18,24 @@ import {
  * screen, the scheduled stages and their previews all read this table. Isomorphic.
  */
 
-export const MESSAGE_KINDS = ['invitation', 'reminder', 'event_reminder', 'thanks', 'album'] as const;
+export const MESSAGE_KINDS = [
+  'invitation',
+  'reminder',
+  'event_reminder',
+  'event_update',
+  'thanks',
+  'album',
+] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 export const isMessageKind = (v: unknown): v is MessageKind => MESSAGE_KINDS.includes(v as MessageKind);
 
 /** What a message is for: how the template picker groups them. */
-export type MessageCategory = 'invitations' | 'followups' | 'reminders' | 'thanks' | 'album';
+export type MessageCategory = 'invitations' | 'followups' | 'reminders' | 'updates' | 'thanks' | 'album';
 export const MESSAGE_CATEGORY: Record<MessageKind, MessageCategory> = {
   invitation: 'invitations',
   reminder: 'followups',
   event_reminder: 'reminders',
+  event_update: 'updates',
   thanks: 'thanks',
   album: 'album',
 };
@@ -35,6 +45,7 @@ export const MESSAGE_TEXT: Record<MessageKind, Record<Locale, TemplateText>> = {
   invitation: TEMPLATE_TEXT,
   reminder: REMINDER_TEMPLATE_TEXT,
   event_reminder: EVENT_TEMPLATE_TEXT,
+  event_update: UPDATE_TEMPLATE_TEXT,
   thanks: THANKS_TEMPLATE_TEXT,
   album: ALBUM_TEMPLATE_TEXT,
 };
@@ -48,6 +59,8 @@ export const MESSAGE_LINK: Record<MessageKind, MessageLink | null> = {
   invitation: 'invitation',
   reminder: 'invitation',
   event_reminder: 'way',
+  // the changed details are on the guest's own invitation, where they can also change their answer
+  event_update: 'invitation',
   thanks: null,
   album: 'album',
 };
@@ -63,6 +76,8 @@ export interface EventValues {
   date: string;
   when: string;
   phrase: string;
+  /** the guest's link after "/i/" (the preview shows the invitation's own) */
+  link?: string;
 }
 
 /** A template's positional values ({{1}}, {{2}}…) for one guest. */
@@ -70,8 +85,13 @@ export function messageParams(kind: MessageKind, guest: string, v: EventValues):
   switch (kind) {
     case 'invitation':
     case 'reminder':
-      return [guest, v.hosts, v.event, v.date];
+      // {{5}}: the guest's own link, in the text of the templates with answer buttons (§19) — only
+      // those: the first templates have four values and a link button
+      return v.link === undefined
+        ? [guest, v.hosts, v.event, v.date]
+        : [guest, v.hosts, v.event, v.date, v.link];
     case 'event_reminder':
+    case 'event_update':
       return [guest, v.hosts, v.event, v.when];
     case 'thanks':
     case 'album':
@@ -84,6 +104,10 @@ export interface RenderedMessage {
   body: string;
   footer: string;
   button: string | null;
+  /** the picture at the top (the invitation with the answer buttons: its share picture) */
+  image?: string | null;
+  /** the quick-reply buttons above the link (the invitation and the RSVP follow-up) */
+  replies?: readonly [string, string, string];
   link: MessageLink | null;
 }
 
@@ -92,12 +116,20 @@ export function renderMessage(
   locale: Locale,
   guest: string,
   v: EventValues,
+  /** the message goes with the answer buttons (its template is the one that has them) */
+  buttons = true,
 ): RenderedMessage {
-  const t = MESSAGE_TEXT[kind][locale];
+  // the invitation and the RSVP reminder before their templates with answer buttons are the ones
+  // in use: the first templates' words, with the link button
+  const t =
+    !buttons && (kind === 'invitation' || kind === 'reminder')
+      ? (LEGACY_TEXT[kind][locale] ?? MESSAGE_TEXT[kind][locale])
+      : MESSAGE_TEXT[kind][locale];
   return {
     body: fillTemplate(t.body, messageParams(kind, guest, v)),
     footer: t.footer,
     button: t.button,
+    ...(t.replies ? { replies: t.replies } : {}),
     link: MESSAGE_LINK[kind],
   };
 }

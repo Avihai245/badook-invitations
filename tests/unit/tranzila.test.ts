@@ -28,6 +28,8 @@ const state = {
   account: null as Account | null,
   claims: new Set<string>(),
   due: [] as DueRenewal[],
+  /** billing_tranzila_stuck: purchases charged but still pending */
+  stuck: [] as Record<string, unknown>[],
   /** Supabase → Vault → Secrets */
   vault: {} as Record<string, string>,
   calls: [] as [string, Record<string, unknown>][],
@@ -73,6 +75,8 @@ const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
         k.status = args.p_status as Checkout['status'];
         return { settled: true, userId: k.userId, product: k.product };
       }
+      case 'billing_tranzila_stuck':
+        return state.stuck;
       case 'billing_overdue':
       case 'billing_pending_checkouts':
         return [];
@@ -88,8 +92,8 @@ vi.mock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc }) }));
 const tranzila = {
   /** what the next charges answer, in turn (then approved) */
   answers: [] as (() => Response | Promise<Response>)[],
-  /** the handshake's answer (tranzila71dt.cgi) */
-  handshake: 'thtk=hs-token-1' as string,
+  /** the handshake's answer (/v2/handshake/create) */
+  handshake: (): Response => answer({ error_code: 0, message: 'Success', thtk: 'hs-token-1' }),
   /** the card form's status (iframenew.php): 404 when the terminal has no hosted page */
   form: 200,
 };
@@ -108,7 +112,7 @@ const declined = () =>
     transaction_result: { processor_response_code: '004', transaction_id: 9002 },
   });
 const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-  if (url.endsWith('/cgi-bin/tranzila71dt.cgi')) return new Response(tranzila.handshake);
+  if (url.endsWith('/v2/handshake/create')) return tranzila.handshake();
   if (url.includes('/iframenew.php?')) return new Response('<html>form</html>', { status: tranzila.form });
   if (!url.endsWith('/v1/transaction/credit_card/create')) return answer({ error_code: 404 }, 404);
   const next = tranzila.answers.shift();
@@ -213,10 +217,11 @@ beforeEach(() => {
   state.account = account();
   state.claims = new Set();
   state.due = [];
+  state.stuck = [];
   state.vault = {};
   state.calls = [];
   tranzila.answers = [];
-  tranzila.handshake = 'thtk=hs-token-1';
+  tranzila.handshake = () => answer({ error_code: 0, message: 'Success', thtk: 'hs-token-1' });
   tranzila.form = 200;
   fetchMock.mockClear();
   sendEmail.mockClear();
@@ -277,7 +282,7 @@ describe('Tranzila: the API and the iframe', () => {
     expect(p.thtk).toBeUndefined();
   });
 
-  it('the wallets: Apple Pay and Google Pay in the form only once they are turned on', async () => {
+  describe('the wallets: Apple Pay and Google Pay in the form', () => {
     const request = {
       ref: CHECKOUT,
       amount: 16,
@@ -286,66 +291,138 @@ describe('Tranzila: the API and the iframe', () => {
       locale: 'he' as const,
       urls: { success: 'https://x.test/ok', failure: 'https://x.test/no', notify: 'https://x.test/n' },
     };
-    const off = new URL((await client()).iframeUrl(request)).searchParams;
-    expect(off.get('apple_pay')).toBeNull();
-    expect(off.get('google_pay')).toBeNull();
-    vi.stubEnv('INVITES_TRANZILA_APPLE_PAY', '1');
-    vi.stubEnv('INVITES_TRANZILA_GOOGLE_PAY', 'true');
-    vi.resetModules();
-    try {
-      const on = new URL((await client()).iframeUrl(request)).searchParams;
-      expect(on.get('apple_pay')).toBe('1');
-      expect(on.get('google_pay')).toBe('1');
-      // the same purchase: the sum held and a token for the monthly charges
-      expect(on.get('tranmode')).toBe('VK');
-      expect(on.get('sum')).toBe('16.00');
-    } finally {
-      vi.stubEnv('INVITES_TRANZILA_APPLE_PAY', '');
-      vi.stubEnv('INVITES_TRANZILA_GOOGLE_PAY', '');
+    const params = async (env: Record<string, string> = {}) => {
+      for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
       vi.resetModules();
+      try {
+        return new URL((await client()).iframeUrl(request)).searchParams;
+      } finally {
+        for (const k of Object.keys(env)) vi.stubEnv(k, '');
+        vi.resetModules();
+      }
+    };
+
+    it('are on by default: the same purchase, the sum held and a token for the monthly charges', async () => {
+      const p = await params();
+      expect(p.get('apple_pay')).toBe('1');
+      expect(p.get('google_pay')).toBe('1');
+      expect(p.get('tranmode')).toBe('VK');
+      expect(p.get('sum')).toBe('16.00');
+    });
+
+    it('walletsEnabled (what the system page shows) says what the form is asked for', async () => {
+      const wallets = async (env: Record<string, string> = {}) => {
+        for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+        vi.resetModules();
+        try {
+          return (await client()).walletsEnabled();
+        } finally {
+          for (const k of Object.keys(env)) vi.stubEnv(k, '');
+          vi.resetModules();
+        }
+      };
+      expect(await wallets()).toEqual({ applePay: true, googlePay: true });
+      expect(await wallets({ INVITES_TRANZILA_APPLE_PAY: '0' })).toEqual({
+        applePay: false,
+        googlePay: true,
+      });
+      expect(await wallets({ INVITES_TRANZILA_GOOGLE_PAY: '0' })).toEqual({
+        applePay: true,
+        googlePay: false,
+      });
+      expect(await wallets({ INVITES_TRANZILA_TRANMODE: 'NK' })).toEqual({
+        applePay: false,
+        googlePay: true,
+      });
+    });
+
+    it('each can be taken off with 0', async () => {
+      const noApple = await params({ INVITES_TRANZILA_APPLE_PAY: '0' });
+      expect(noApple.get('apple_pay')).toBeNull();
+      expect(noApple.get('google_pay')).toBe('1');
+      const noGoogle = await params({ INVITES_TRANZILA_GOOGLE_PAY: 'false' });
+      expect(noGoogle.get('apple_pay')).toBe('1');
+      expect(noGoogle.get('google_pay')).toBeNull();
+    });
+
+    it('Apple Pay is asked for only when the form holds the sum (VK), not when it only checks (NK) or makes a token (K)', async () => {
+      for (const mode of ['NK', 'K']) {
+        const p = await params({ INVITES_TRANZILA_TRANMODE: mode });
+        expect(p.get('tranmode')).toBe(mode);
+        expect(p.get('apple_pay')).toBeNull();
+        expect(p.get('google_pay')).toBe('1');
+      }
+    });
+  });
+
+  it('the handshake (V2) locks the sum with the API keys, and the form’s address carries its thtk', async () => {
+    const { handshake, iframeUrl } = await client();
+    expect(await handshake(49, CHECKOUT)).toBe('hs-token-1');
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://tranzila.test/v2/handshake/create');
+    expect(init?.method).toBe('POST');
+    // signed like every other call
+    const headers = init?.headers as Record<string, string>;
+    expect(headers['X-tranzila-api-app-key']).toBe(APP_KEY);
+    expect(headers['X-tranzila-api-access-token']).toBe(
+      createHmac('sha256', SECRET + headers['X-tranzila-api-request-time'] + headers['X-tranzila-api-nonce'])
+        .update(APP_KEY)
+        .digest('hex'),
+    );
+    // the terminal, and exactly the sum the form's address will carry
+    expect(JSON.parse(String(init?.body))).toEqual({
+      terminal_name: 'badookinvit',
+      sum: 49,
+      request_params: { order_id: BENID },
+    });
+    const withToken = new URL(
+      iframeUrl(
+        {
+          ref: CHECKOUT,
+          amount: 49,
+          itemName: 'x',
+          customer: { name: '', email: '' },
+          locale: 'en',
+          urls: { success: 'https://x.test/ok', failure: 'https://x.test/no', notify: 'https://x.test/n' },
+        },
+        'hs-token-1',
+      ),
+    ).searchParams;
+    expect(withToken.get('thtk')).toBe('hs-token-1');
+    expect(withToken.get('sum')).toBe('49.00');
+    expect(withToken.get('lang')).toBe('us');
+  });
+
+  it('a handshake Tranzila refuses or doesn’t answer gives no thtk: the form still opens', async () => {
+    const { handshake } = await client();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      tranzila.handshake = () => answer({ error_code: 401, message: 'Unauthorized' }, 401);
+      expect(await handshake(49, CHECKOUT)).toBeNull();
+      tranzila.handshake = () => answer({ error_code: 20004, message: 'Schema mismatch' });
+      expect(await handshake(49, CHECKOUT)).toBeNull();
+      tranzila.handshake = () => new Response('<html><body>Bad gateway</body></html>', { status: 502 });
+      expect(await handshake(49, CHECKOUT)).toBeNull();
+      tranzila.handshake = () => {
+        throw new Error('timeout');
+      };
+      expect(await handshake(49, CHECKOUT)).toBeNull();
+    } finally {
+      errors.mockRestore();
     }
   });
 
-  it('the handshake locks the sum, with the terminal’s password (and is skipped without it)', async () => {
-    const { handshake } = await client();
-    expect(await handshake(49, CHECKOUT)).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-    vi.stubEnv('INVITES_TRANZILA_PW', 'tz-terminal-pw');
+  it('no keys, no handshake', async () => {
+    vi.stubEnv('INVITES_TRANZILA_APP_KEY', '');
+    vi.stubEnv('INVITES_TRANZILA_SECRET', '');
     vi.resetModules();
     try {
       const fresh = await client();
-      expect(await fresh.handshake(49, CHECKOUT)).toBe('hs-token-1');
-      const [url, init] = fetchMock.mock.calls[0]!;
-      expect(url).toBe('https://secure5.tranzila.com/cgi-bin/tranzila71dt.cgi');
-      expect(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual({
-        supplier: 'badookinvit',
-        TranzilaPW: 'tz-terminal-pw',
-        sum: '49.00',
-        currency: '1',
-        op: '1',
-        order: BENID,
-      });
-      // Tranzila refusing it (an HTML page) or not answering: no thtk, the form still opens
-      tranzila.handshake = '<html><body>Transactions are not allowed from this location</body></html>';
       expect(await fresh.handshake(49, CHECKOUT)).toBeNull();
-      const { iframeUrl } = fresh;
-      const withToken = new URL(
-        iframeUrl(
-          {
-            ref: CHECKOUT,
-            amount: 49,
-            itemName: 'x',
-            customer: { name: '', email: '' },
-            locale: 'en',
-            urls: { success: 'https://x.test/ok', failure: 'https://x.test/no', notify: 'https://x.test/n' },
-          },
-          'hs-token-1',
-        ),
-      ).searchParams;
-      expect(withToken.get('thtk')).toBe('hs-token-1');
-      expect(withToken.get('lang')).toBe('us');
+      expect(fetchMock).not.toHaveBeenCalled();
     } finally {
-      vi.stubEnv('INVITES_TRANZILA_PW', '');
+      vi.stubEnv('INVITES_TRANZILA_APP_KEY', APP_KEY);
+      vi.stubEnv('INVITES_TRANZILA_SECRET', SECRET);
       vi.resetModules();
     }
   });
@@ -679,6 +756,35 @@ describe('Tranzila: the monthly charge', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('no clear answer: the later attempts of that month are not made either', async () => {
+    state.due = [due()];
+    tranzila.answers = [() => answer({}, 504)];
+    const { chargeRenewals } = await billing();
+    const day = 86_400_000;
+    expect(await chargeRenewals(NOW)).toEqual({ paid: 0, failed: 0 });
+    for (const days of [2, 5, 9, 13])
+      expect(await chargeRenewals(NOW + days * day)).toEqual({ paid: 0, failed: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(calls('billing_apply')).toEqual([]);
+  });
+
+  it('the daily run tells support about purchases charged but still pending', async () => {
+    state.stuck = [
+      {
+        id: CHECKOUT,
+        userId: USER,
+        product: 'pro',
+        amount: 39.2,
+        createdAt: '2026-10-01T09:00:00Z',
+        chargedAt: '2026-10-01T09:01:00Z',
+      },
+    ];
+    const { reportOverdue } = await billing();
+    await reportOverdue();
+    expect(calls('billing_tranzila_stuck')).toEqual([{ p_min_minutes: 15, p_max_days: 7 }]);
+    expect(alerts()).toEqual([expect.stringContaining('1 Tranzila purchases charged but still pending')]);
+  });
+
   it('the daily run makes the monthly charges', async () => {
     state.due = [due()];
     const { reportOverdue } = await billing();
@@ -727,6 +833,17 @@ describe('Tranzila: the iframe’s return page', () => {
     ).toBe(`/app/billing?status=failure&checkout=${CHECKOUT}`);
   });
 
+  it('a GET never charges, even with a card’s fields in its address (they would sit in logs)', async () => {
+    const { GET } = await route();
+    const query = new URLSearchParams({ result: 'success', checkout: CHECKOUT, ...form() }).toString();
+    const res = await GET(
+      new Request(`https://invitations.example.com/api/billing/tranzila/return?${query}`),
+    );
+    expect(await target(res)).toBe(`/app/billing?status=success&checkout=${CHECKOUT}`);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(state.checkouts.get(CHECKOUT)!.status).toBe('pending');
+  });
+
   it('without the card’s details (only the notify brings them): the screen waits for the payment', async () => {
     const { GET } = await route();
     const res = await GET(
@@ -743,7 +860,6 @@ describe('Tranzila: the API keys from the Vault', () => {
   const VAULT = {
     TRANZILA_API_APP_KEY: 'vault-app-key',
     TRANZILA_API_SECRET: 'vault-secret',
-    TRANZILA_TERMINAL_PW: 'vault-terminal-pw',
   };
   const withoutEnvKeys = () => {
     vi.stubEnv('INVITES_TRANZILA_APP_KEY', '');
@@ -759,7 +875,6 @@ describe('Tranzila: the API keys from the Vault', () => {
     expect(await (await client()).tranzilaKeys()).toEqual({
       appKey: APP_KEY,
       secret: SECRET,
-      terminalPw: null,
       source: 'env',
     });
     expect(calls('billing_secrets')).toEqual([]);
@@ -771,7 +886,6 @@ describe('Tranzila: the API keys from the Vault', () => {
       expect(await tranzilaKeys()).toEqual({
         appKey: 'vault-app-key',
         secret: 'vault-secret',
-        terminalPw: 'vault-terminal-pw',
         source: 'vault',
       });
       await tranzilaKeys();

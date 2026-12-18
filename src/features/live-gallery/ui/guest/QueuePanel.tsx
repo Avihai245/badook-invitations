@@ -95,6 +95,11 @@ export function QueuePanel({
         ? 'text-success'
         : 'text-muted';
   const width = allDone ? 100 : percent;
+  // a batch still being prepared says so, never "0 of 0"
+  const headline =
+    p.total === 0 && snapshot.preparing > 0
+      ? plural(t.progress.preparing, snapshot.preparing)
+      : fmt(t.progress.uploaded, { done: number(p.done), total: number(p.total) });
 
   return (
     <>
@@ -120,7 +125,7 @@ export function QueuePanel({
               className="block text-[14px] leading-tight font-semibold"
               aria-live="polite"
             >
-              {fmt(t.progress.uploaded, { done: number(p.done), total: number(p.total) })}
+              {headline}
             </span>
             {line ? (
               <span
@@ -178,9 +183,7 @@ export function QueuePanel({
                 className="mx-auto mb-4 block h-1 w-9 rounded-full bg-line-strong sm:hidden"
               />
               <div className="flex items-center justify-between gap-3">
-                <RadixDialog.Title className="text-[18px] font-bold">
-                  {fmt(t.progress.uploaded, { done: number(p.done), total: number(p.total) })}
-                </RadixDialog.Title>
+                <RadixDialog.Title className="text-[18px] font-bold">{headline}</RadixDialog.Title>
                 <RadixDialog.Close
                   aria-label={t.viewer.close}
                   className="-me-2 grid size-10 place-items-center rounded-full text-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"

@@ -210,6 +210,7 @@ describe('guests', () => {
       partySize: 2,
       // no language of their own: the invitation's (languages.test.ts)
       language: null,
+      answer: null,
     });
     await commit('guest_open', [slug, token(1)]);
     expect(await call('guest_open', [slug, 'not-a-real-token-000000'])).toBeNull();
@@ -310,8 +311,9 @@ describe('WhatsApp', () => {
     await commit('whatsapp_result', [bad!.id, null, 'not a WhatsApp number']);
     const balance = (await call<{ credits: number }>('account_get', [OWNER_A])).credits;
     expect(await commit('whatsapp_status', ['wamid.OK1', 'read', null])).toBe(true);
-    expect(await commit('whatsapp_status', ['wamid.OK1', 'delivered', null])).toBe(false);
-    expect(await commit('whatsapp_status', ['wamid.OK1', 'failed', 'late'])).toBe(false);
+    // ours, though too late to change anything (not kept as a status waiting for its message)
+    expect(await commit('whatsapp_status', ['wamid.OK1', 'delivered', null])).toBe(true);
+    expect(await commit('whatsapp_status', ['wamid.OK1', 'failed', 'late'])).toBe(true);
     const guests = await call<Guest[]>('owner_guests', [inv, OWNER_A]);
     const byName = Object.fromEntries(guests.map((g) => [g.name, g.sendStatus]));
     expect(byName[ok!.guestName]).toBe('read');
