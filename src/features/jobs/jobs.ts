@@ -28,7 +28,8 @@ import { mailFailedSends } from '@/features/scheduler/server/email';
 import { processScheduledSends } from '@/features/scheduler/server/run';
 import { cloudApiConfigured } from '@/features/whatsapp/cloud-api';
 import { runDeliveryReports } from '@/features/whatsapp/delivery-reports';
-import { runDueStages } from '@/features/whatsapp/hub';
+import { runDueStages, syncScheduleEvents } from '@/features/whatsapp/hub';
+import { applyOrphanStatuses } from '@/features/whatsapp/statuses';
 import { runScheduledSends } from '@/features/whatsapp/scheduled-sends';
 import { processNotices } from '@/features/whatsapp/notices';
 import { processQueue } from '@/features/whatsapp/sender';
@@ -152,6 +153,9 @@ const CLAIM = 10;
 export async function runWhatsAppQueue(budgetMs: number) {
   const total = { sent: 0, failed: 0, retried: 0 };
   const until = Date.now() + budgetMs;
+  // a moved event moves its schedule; statuses Meta sent before our record of them (never throw)
+  const moved = await syncScheduleEvents();
+  await applyOrphanStatuses();
   // the manual sends set for later whose time has come: queued like a send now (never throws)
   const later = await runScheduledSends();
   const stages = await runDueStages().catch(
@@ -184,7 +188,8 @@ export async function runWhatsAppQueue(budgetMs: number) {
   if (total.sent + total.failed > 0) await adminNudge('message');
   // the stages that ran this turn, when any did (the cron's answer says so)
   const out = reports.reported ? { ...total, reports: reports.reported } : total;
-  const withLater = later.sent || later.failed ? { ...out, scheduledSends: later } : out;
+  const withMoved = moved.shifted ? { ...out, shifted: moved.shifted } : out;
+  const withLater = later.sent || later.failed ? { ...withMoved, scheduledSends: later } : withMoved;
   return stages?.ran ? { ...withLater, stages } : withLater;
 }
 

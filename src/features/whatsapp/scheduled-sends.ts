@@ -70,6 +70,8 @@ const TEXT = {
 
 export interface ScheduledDeps {
   claim(limit: number): Promise<ClaimedSend[]>;
+  /** the sends that won't go anymore (late, stuck): marked failed, to tell the host */
+  expire?: () => Promise<(NonNullable<Awaited<ReturnType<typeof scheduledDb.done>>> & { code: string })[]>;
   send(c: ClaimedSend): Promise<{ status: number; body: Record<string, unknown> }>;
   done: typeof scheduledDb.done;
   email(m: { to: string; subject: string; html: string; text: string }): Promise<unknown>;
@@ -78,6 +80,7 @@ export interface ScheduledDeps {
 
 const defaultDeps = (): ScheduledDeps => ({
   claim: (limit) => scheduledDb.claim(limit),
+  expire: () => scheduledDb.expire(),
   send: async (c) => {
     // an admin's sends are never short of credits (as when they send now; the cron has no session)
     if (isAdminEmail(c.ownerEmail)) {
@@ -130,6 +133,17 @@ export async function runScheduledSends(
   deps: ScheduledDeps = defaultDeps(),
 ): Promise<{ sent: number; failed: number }> {
   const out = { sent: 0, failed: 0 };
+  // more than 12 hours late (the scheduler was down) or stuck: the host hears it didn't go
+  try {
+    for (const t of (await deps.expire?.()) ?? []) {
+      out.failed++;
+      await tell(t, t.code, deps).catch((err: unknown) =>
+        console.error('[whatsapp] scheduled send: telling the host failed', err),
+      );
+    }
+  } catch (err) {
+    console.error('[whatsapp] scheduled sends: expiry failed', err);
+  }
   let claimed: ClaimedSend[] = [];
   try {
     claimed = await deps.claim(10);

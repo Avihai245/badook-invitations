@@ -11,18 +11,15 @@ const STOP_WORDS = new Set([
   'הסירו',
   'להסיר',
   'עצור',
-  'בטל',
   'הפסק',
   'הפסיקו',
-  // "it reached me by mistake" — the footer of every message offers it
-  'טעות',
-  'wrong',
-  'ошибка',
-  'خطأ',
-  'erreur',
-  'error',
-  'ስህተት',
 ]);
+/**
+ * "It reached me by mistake" — the footer of every message offers it: a stop only as the whole message
+ * ("טעות"), never as part of one ("טעות, התכוונתי שכן"). "בטל" isn't a stop at all: a guest writing
+ * "בטל הגעה" is talking about their answer.
+ */
+const WRONG_WORDS = new Set(['טעות', 'wrong', 'ошибка', 'خطأ', 'erreur', 'error', 'ስህተት']);
 
 export function isStopRequest(text: string): boolean {
   const words = text
@@ -30,5 +27,6 @@ export function isStopRequest(text: string): boolean {
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter(Boolean);
+  if (words.length === 1 && WRONG_WORDS.has(words[0]!)) return true;
   return words.length > 0 && words.length <= 2 && STOP_WORDS.has(words[0]!);
 }

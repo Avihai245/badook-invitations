@@ -48,6 +48,19 @@ export const scheduledDb = {
     (await rpc<ScheduledSend[] | null>('whatsapp_scheduled_list', { p_id: id, p_owner: ownerId })) ?? [],
   claim: async (limit: number) =>
     (await rpc<ClaimedSend[] | null>('whatsapp_scheduled_claim', { p_limit: limit })) ?? [],
+  expire: async () =>
+    (await rpc<
+      | {
+          code: string;
+          email: string | null;
+          invitationId: string;
+          kind: MessageKind;
+          guests: number;
+          sendAt: string;
+          document: unknown;
+        }[]
+      | null
+    >('whatsapp_scheduled_expire', {})) ?? [],
   done: (sendId: string, status: 'done' | 'failed', outcome: Record<string, unknown>) =>
     rpc<{
       email: string | null;

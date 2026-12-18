@@ -218,6 +218,13 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     setDecline((d) => ({ ...d, fullName: d.fullName || guest.name, phone: d.phone || phone }));
   }, [guest, config.nameFormat]);
 
+  // the answer the guest gave another way (a WhatsApp button, the hosts) starts the form, as theirs
+  const known = guest?.answer ?? null;
+  useEffect(() => {
+    if (!known) return;
+    setAttending((a) => (a === null ? known.attending : a));
+  }, [known]);
+
   // a personal link counts as many as the guest was invited with — whatever the section's maximum —
   // and no more: anyone beyond it is a request the hosts approve (submit_rsvp keeps it apart)
   const party = guest?.partySize ?? null;
@@ -656,10 +663,11 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   return (
     // data-insight-area: the invitation's insights count the form's first touch (features/insights)
     <div ref={formRef} data-insight-area="rsvp">
-      {reply && status !== 'sending' ? (
+      {/* a personal link whose guest answered another way (a WhatsApp button, the hosts): said too */}
+      {(reply || guest?.answer) && status !== 'sending' ? (
         <p className="replied" role="status">
           <CoreIcon name="check" size={16} strokeWidth={2} />
-          {reply.draft ? (
+          {reply?.draft ? (
             <button type="button" className="linkbtn" onClick={editStoredReply}>
               {t(L, 'rsvp.alreadyReplied')}
             </button>

@@ -1,13 +1,10 @@
 import { after } from 'next/server';
 import { nudgeAfter } from '@/features/admin/server/nudge';
-import { albumNoticesDb } from '@/features/album/server/notices-db';
-import { eventDayDb } from '@/features/event-day/server/db';
 import { tick } from '@/features/jobs/jobs';
-import { galleryNoticesDb } from '@/features/live-gallery/server/notices-db';
 import { inboundOf, statusesOf, validSignature } from '@/features/whatsapp/cloud-api';
-import { noticesDb } from '@/features/whatsapp/notices';
 import { handleInbound } from '@/features/whatsapp/replies';
 import { whatsappDb } from '@/features/whatsapp/sender';
+import { applyStatus, keepOrphan } from '@/features/whatsapp/statuses';
 import { serverEnv } from '@/lib/env';
 import { sameSecret } from '@/lib/secrets';
 import { readCappedText } from '@/lib/read-body';
@@ -52,15 +49,10 @@ export async function POST(request: Request) {
   }
   try {
     for (const s of statusesOf(payload))
-      if (!(await whatsappDb.status(s.id, s.status, s.error)))
-        // not an invitation's message: a table number's (features/event-day), a gallery link's, an
-        // album's thank-you (features/album), or a scheduled follow-up / reminder / thank-you
-        // (features/whatsapp/notices)
-        if (!(await eventDayDb.noticeStatus(s.id, s.status, s.error)))
-          if (!(await galleryNoticesDb.status(s.id, s.status, s.error)))
-            if (!(await albumNoticesDb.status(s.id, s.status, s.error)))
-              await noticesDb.status(s.id, s.status, s.error);
-    // guests' answers from the buttons, stop words, and what they write (features/whatsapp/replies)
+      // none of ours (yet): kept, and applied once our record of the message is written
+      if (!(await applyStatus(s.id, s.status, s.error))) await keepOrphan(s.id, s.status, s.error);
+    // guests' answers from the buttons, stop words, and what they write (features/whatsapp/replies) —
+    // throws when one couldn't be handled: Meta delivers it again
     await handleInbound(inboundOf(payload), async (phone) => {
       await whatsappDb.optOut(phone, 'reply');
     });

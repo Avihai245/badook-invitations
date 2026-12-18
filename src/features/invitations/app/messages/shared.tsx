@@ -82,15 +82,17 @@ export function MessagePreview({
   const lang = chosen && languages.includes(chosen) ? chosen : (languages[0] ?? 'he');
   const v = values[lang] ?? Object.values(values)[0];
   const name = sampleName?.trim() || w.preview.sampleName;
+  // with the answer buttons the link is in the text: the three answers are the only buttons; before
+  // their templates are in use, the first templates' words and link button
+  const on = Array.isArray(buttons) ? buttons.includes(kind) : !!buttons;
   const rendered = renderMessage(
     kind,
     lang,
     name,
     v ?? { hosts: '', event: '', date: '', when: '', phrase: '' },
+    on,
   );
   const { replies, ...plain } = rendered;
-  // with the answer buttons the link is in the text: the three answers are the only buttons
-  const on = Array.isArray(buttons) ? buttons.includes(kind) : !!buttons;
   const withButtons = on && !!replies;
   const shown = withButtons && kind === 'invitation' && picture ? picture : null;
   const message = withButtons ? { ...rendered, button: null, link: null, image: shown?.src ?? null } : plain;

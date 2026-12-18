@@ -28,6 +28,17 @@ export const PRESET_MIN_PLAN: Record<Preset, PlanId> = {
 export const presetAllowed = (preset: Preset, plan: PlanId, admin = false) =>
   admin || planRank(plan) >= planRank(PRESET_MIN_PLAN[preset]);
 
+/**
+ * Whether a stage of a sequence may still run on the host's plan: the whole sequence when the plan has
+ * it; after a downgrade, the stages of the largest sequence the plan has (basic's invitation and
+ * reminder before the event keep going; the extra follow-ups and messages stop).
+ */
+export function stageAllowed(preset: Preset, key: string, plan: PlanId, admin = false): boolean {
+  if (presetAllowed(preset, plan, admin)) return true;
+  const best = [...PRESETS].reverse().find((p) => presetAllowed(p, plan, admin));
+  return !!best && PRESET_STAGES[best].includes(key);
+}
+
 export const STAGE_KINDS = ['invitation', 'followup', 'event_reminder', 'thanks', 'custom'] as const;
 export type StageKind = (typeof STAGE_KINDS)[number];
 
@@ -36,6 +47,7 @@ export type StageKind = (typeof STAGE_KINDS)[number];
  * got it and hasn't answered; who said they're coming; who said they aren't; who arrived (checked in).
  */
 export const AUDIENCES = ['not_received', 'unanswered', 'attending', 'declined', 'all', 'arrived'] as const;
+/** 'no_answer' — whoever hasn't answered, also a guest the invitation never reached (a reminder sent by hand) */
 export type Audience = (typeof AUDIENCES)[number];
 
 /** The messages and audiences each kind of stage may use (the extra stages of Premium: any). */
@@ -54,6 +66,22 @@ export const STAGE_AUDIENCES: Record<StageKind, readonly Audience[]> = {
   thanks: ['attending', 'all', 'arrived'],
   custom: AUDIENCES,
 };
+/**
+ * The audiences each message may go to — the same pairs the server checks (SQL
+ * whatsapp_message_audience_ok): an RSVP reminder never to who already answered, the reminder before
+ * the event only to who's coming, a thank-you never to who declined.
+ */
+export const MESSAGE_AUDIENCES: Record<MessageKind, readonly Audience[]> = {
+  invitation: ['not_received'],
+  reminder: ['unanswered'],
+  event_reminder: ['attending'],
+  event_update: ['all', 'attending', 'unanswered'],
+  thanks: ['attending', 'all', 'arrived'],
+  album: ['attending', 'all', 'arrived'],
+};
+/** The audiences a stage may choose: its kind's that suit its message. */
+export const stageAudiences = (kind: StageKind, message: MessageKind): readonly Audience[] =>
+  STAGE_AUDIENCES[kind].filter((a) => MESSAGE_AUDIENCES[message].includes(a));
 /** The audience a message suits best (a custom stage changing its message moves to it). */
 export const MESSAGE_AUDIENCE: Record<MessageKind, Audience> = {
   invitation: 'not_received',
@@ -179,6 +207,10 @@ export function followupDates(
 /** 0 = Sunday … 6 = Saturday. */
 export const weekdayOf = (d: ISODate) =>
   new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay();
+/** Night: nothing automatic goes out from QUIET_START to QUIET_END (the event's local time). */
+export const QUIET_START: HHmm = '22:00';
+export const QUIET_END: HHmm = '08:00';
+
 /** Friday from 16:00 to Saturday 20:00: many guests in Israel keep Shabbat. */
 export const onShabbat = (date: ISODate, time: HHmm) => {
   const w = weekdayOf(date);
@@ -403,9 +435,8 @@ export function validateSchedule(
     const at = stageInstant(s, ctx.timeZone);
     const add = (level: Issue['level'], code: IssueCode) => issues.push({ level, code, key: s.key });
     if (!STAGE_MESSAGES[s.kind].includes(s.message)) add('error', 'message');
-    if (!STAGE_AUDIENCES[s.kind].includes(s.audience)) add('error', 'audience');
-    // the reminder before the event tells the guest they confirmed: never to anyone else
-    else if (s.message === 'event_reminder' && s.audience !== 'attending') add('error', 'audience');
+    // the message to the guests it suits (the server refuses any other pair too)
+    if (!stageAudiences(s.kind, s.message).includes(s.audience)) add('error', 'audience');
     if (!Number.isFinite(at) || at < ctx.now + 60_000) add('error', 'past');
     if (s.message === 'album' && !ctx.album)
       add(
@@ -420,11 +451,11 @@ export function validateSchedule(
     if (s.kind === 'followup' && inviteAt !== null && at <= inviteAt) add('error', 'beforeInvitation');
     if (s.audience === 'arrived' && !ctx.checkins) add('warning', 'noCheckins');
     if (Number.isFinite(at)) {
-      const { time, weekday } = zonedParts(at, ctx.timeZone);
-      if (time < '09:00' || time >= '21:00') add('warning', 'night');
-      // Friday afternoon to Saturday night: many guests keep Shabbat
-      else if ((weekday === 5 && time >= '16:00') || (weekday === 6 && time < '20:00'))
-        add('warning', 'shabbat');
+      // the server never sends at night (22:00–08:00) or on Shabbat in Israel: such a stage waits for
+      // the morning / Saturday night (SQL whatsapp_quiet_until) — said here so it's no surprise
+      const { date, time } = zonedParts(at, ctx.timeZone);
+      if (time < QUIET_END || time >= QUIET_START) add('warning', 'night');
+      else if (ctx.timeZone === 'Asia/Jerusalem' && onShabbat(date, time)) add('warning', 'shabbat');
     }
   }
   // two marketing messages to the same guests less than MIN_MARKETING_GAP_DAYS apart (the invitation
@@ -472,6 +503,7 @@ export function estimateStage(
       return { now: n, upTo: n };
     }
     case 'unanswered':
+      // with the sequence's invitation on, a follow-up also brings it to who hasn't got it: those count
       return {
         now: count((g) => g.received && open(g)),
         upTo: count((g) => open(g) && (g.received || invitationFirst)),

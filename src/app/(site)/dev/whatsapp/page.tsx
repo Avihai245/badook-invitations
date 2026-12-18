@@ -85,6 +85,7 @@ export default async function DevWhatsAppPage({ searchParams }: Props) {
         { locale: 'en', code: 'en' },
       ],
       values: {},
+      buttons: true,
     },
   };
   const active = state === 'active';

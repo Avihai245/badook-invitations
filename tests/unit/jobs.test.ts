@@ -22,7 +22,9 @@ const processQueue = vi.fn(async () => ({ sent: 0, failed: 0, retried: 0 }));
 vi.mock('@/features/whatsapp/sender', () => ({ processQueue }));
 // the scheduled WhatsApp messages: the stages whose time came, and their own queue (features/whatsapp)
 const runDueStages = vi.fn(async () => ({ ran: 0, failed: 0 }));
-vi.mock('@/features/whatsapp/hub', () => ({ runDueStages }));
+const syncScheduleEvents = vi.fn(async () => ({ shifted: 0 }));
+vi.mock('@/features/whatsapp/hub', () => ({ runDueStages, syncScheduleEvents }));
+vi.mock('@/features/whatsapp/statuses', () => ({ applyOrphanStatuses: vi.fn(async () => ({ applied: 0 })) }));
 const processNotices = vi.fn(async () => ({ sent: 0, failed: 0, retried: 0 }));
 vi.mock('@/features/whatsapp/notices', () => ({ processNotices }));
 // the table numbers' messages and the arrivals' keeping time (features/event-day)

@@ -5,6 +5,7 @@ import {
   fillTemplate,
   REMINDER_TEMPLATE_TEXT,
   TEMPLATE_TEXT,
+  LEGACY_TEXT,
   THANKS_TEMPLATE_TEXT,
   UPDATE_TEMPLATE_TEXT,
   type TemplateText,
@@ -84,8 +85,11 @@ export function messageParams(kind: MessageKind, guest: string, v: EventValues):
   switch (kind) {
     case 'invitation':
     case 'reminder':
-      // {{5}}: the guest's own link, in the text of the templates with answer buttons (§19)
-      return [guest, v.hosts, v.event, v.date, v.link ?? ''];
+      // {{5}}: the guest's own link, in the text of the templates with answer buttons (§19) — only
+      // those: the first templates have four values and a link button
+      return v.link === undefined
+        ? [guest, v.hosts, v.event, v.date]
+        : [guest, v.hosts, v.event, v.date, v.link];
     case 'event_reminder':
     case 'event_update':
       return [guest, v.hosts, v.event, v.when];
@@ -112,8 +116,15 @@ export function renderMessage(
   locale: Locale,
   guest: string,
   v: EventValues,
+  /** the message goes with the answer buttons (its template is the one that has them) */
+  buttons = true,
 ): RenderedMessage {
-  const t = MESSAGE_TEXT[kind][locale];
+  // the invitation and the RSVP reminder before their templates with answer buttons are the ones
+  // in use: the first templates' words, with the link button
+  const t =
+    !buttons && (kind === 'invitation' || kind === 'reminder')
+      ? (LEGACY_TEXT[kind][locale] ?? MESSAGE_TEXT[kind][locale])
+      : MESSAGE_TEXT[kind][locale];
   return {
     body: fillTemplate(t.body, messageParams(kind, guest, v)),
     footer: t.footer,

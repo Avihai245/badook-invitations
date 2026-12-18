@@ -131,6 +131,7 @@ describe('a language per guest', () => {
       phone: '+972501230001',
       partySize: null,
       language: 'ru',
+      answer: null,
     });
     await commit('credits_add', [OWNER, 5, 'admin', 'test']);
     // she opened her link already: sent again only when the host asks for it

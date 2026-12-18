@@ -135,8 +135,8 @@ export const waMessagesEn: WaMessagesDict = {
     date: 'Date',
     time: 'Time',
     zone: 'In the event’s time zone ({zone})',
-    warnNight: 'That’s late or early — it may wake your guests.',
-    warnShabbat: 'That’s on Shabbat — many guests don’t read messages then.',
+    warnNight: 'Night — the system doesn’t send between 22:00 and 08:00; it will go at 08:30.',
+    warnShabbat: 'On Shabbat — the system doesn’t send on Shabbat; it will go on Saturday night at 20:30.',
     warnPast: 'Pick a time in the future.',
     whenSummary: 'It goes {day} at {time}',
     today: 'today',
@@ -335,6 +335,11 @@ export const waMessagesEn: WaMessagesDict = {
       plan: 'Not sent — the sequence isn’t in your current plan',
       late: 'Not sent — its time passed while scheduling was paused',
       nobody: 'Nobody to send to',
+      audience:
+        'Not sent — the message doesn’t suit the guests it was set for. Edit the stage and send it again',
+      event_started: 'Not sent — the event had already started',
+      before_event_end: 'Not sent — the event hadn’t ended yet',
+      invitations: 'The invitations to guests who hadn’t got it weren’t sent — not enough credits',
       queued: { one: 'One message went out', other: '{n} messages went out' },
       fallback: 'The album wasn’t ready — a thank-you without a link was sent',
     },
@@ -401,8 +406,8 @@ export const waMessagesEn: WaMessagesDict = {
     message: 'This message doesn’t fit this stage.',
     notPublished: 'Publish the invitation before turning scheduling on.',
     notConfigured: 'Sending from the official number isn’t connected yet.',
-    night: 'A very late or early hour — guests prefer not to get messages then.',
-    shabbat: 'It falls on Shabbat — some guests keep it.',
+    night: 'Night — the system doesn’t send between 22:00 and 08:00; it will go at 08:30.',
+    shabbat: 'On Shabbat — the system doesn’t send on Shabbat; it will go on Saturday night at 20:30.',
     spacing:
       'Less than 3 days after the previous message to the same guests — WhatsApp may hold back marketing messages sent this close.',
     noCheckins:

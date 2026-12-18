@@ -11,6 +11,7 @@ import { missingTemplate, sendTemplate, type SendResult, type TemplateMessage } 
 import { templateChain, templateLanguages, valuesLocale, type TemplateLanguage } from './languages';
 import { replyPayloads } from './rsvp-buttons';
 import { eventRange } from '@/features/invitations/lib/dates';
+import { ogVersion } from '@/features/invitations/server/og-image';
 
 /**
  * Sends the queued WhatsApp invitations (supabase/migrations/*_guests_accounts_messaging.sql and
@@ -104,37 +105,40 @@ export function templateMessage(
     guestName: m.guestName ?? '',
     ...templateValues(doc, lang.locale),
     linkSuffix: query ? `${m.slug}?${query}` : m.slug,
-    ...rsvpButtons('invitation', m.slug, m.guestToken),
+    ...rsvpButtons('invitation', m.slug, m.guestToken, true, ogVersion(doc)),
     ref: m.id,
   };
 }
 
 /**
- * With the templates that have them (INVITES_WHATSAPP_RSVP_BUTTONS): the guest's three answer buttons,
- * and the invitation's picture at the top — the same picture a shared link shows.
+ * With the templates that have them (buttonKinds): the guest's three answer buttons, and the
+ * invitation's picture at the top — the same picture a shared link shows (`v`: the published
+ * document's version, so a new design is a new address Meta fetches again).
  */
 export function rsvpButtons(
   kind: 'invitation' | 'reminder',
   slug: string,
   token: string | null,
   picture = true,
+  version?: string,
 ): { quickReplies?: string[]; headerImage?: string } {
   const env = serverEnv();
   if (!token || !buttonKinds().includes(kind)) return {};
+  const v = version ? `?v=${version}` : '';
   return {
     quickReplies: replyPayloads(token),
-    ...(picture ? { headerImage: `${env.INVITES_PUBLIC_BASE_URL}/i/${slug}/opengraph-image` } : {}),
+    ...(picture ? { headerImage: `${env.INVITES_PUBLIC_BASE_URL}/i/${slug}/opengraph-image${v}` } : {}),
   };
 }
 
 /**
- * The messages that go with the answer buttons: INVITES_WHATSAPP_RSVP_BUTTONS on, and that message's
- * template the one that has them (its name ends in _v2, docs/whatsapp-setup.md §19) — each switches
- * once its own template is approved and named in its setting, not waiting for the other.
+ * The messages that go with the answer buttons: those whose template is the one that has them (its
+ * name ends in _v2, docs/whatsapp-setup.md §19). The template's name alone decides the shape of what
+ * is sent — a v2 template always gets its buttons, a v1 template never — so a setting can't send one
+ * the other's parameters (Meta refuses those). Going back: the old names.
  */
 export function buttonKinds(): ('invitation' | 'reminder')[] {
   const env = serverEnv();
-  if (!env.INVITES_WHATSAPP_RSVP_BUTTONS) return [];
   return [
     ...(env.INVITES_WHATSAPP_TEMPLATE.endsWith('_v2') ? (['invitation'] as const) : []),
     ...(env.INVITES_WHATSAPP_REMINDER_TEMPLATE.endsWith('_v2') ? (['reminder'] as const) : []),
@@ -160,6 +164,8 @@ async function sendInLanguage(
   doc: InvitationDocument,
   send: (m: TemplateMessage) => Promise<SendResult>,
 ): Promise<SendResult> {
+  // a try a day later (Meta held it back) that would arrive after the event has started: not sent
+  if (tooLate(m.retried, doc)) return { ok: false, error: 'event_started', retryable: false };
   const chain = templateChain(m.guestLanguage, doc, configuredTemplateLanguages());
   let outcome: SendResult = { ok: false, error: 'no template language', retryable: false };
   for (const lang of chain) {

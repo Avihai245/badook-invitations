@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarClock, Search, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Card, Checkbox, cn, Input, Segmented } from '@/components/app';
 import { addDaysISO, zonedTimeToUtc } from '@/features/invitations/lib/dates';
-import { onShabbat, zonedParts } from '@/features/whatsapp/schedule';
+import { onShabbat, QUIET_END, QUIET_START, zonedParts } from '@/features/whatsapp/schedule';
 import type { ScheduledSend } from '@/features/whatsapp/scheduled-db';
 import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
@@ -16,6 +16,17 @@ import { WhatsAppDialog } from '../guests/WhatsAppDialog';
 import { ScheduledSendsList, ScheduleSendDialog } from './ScheduledSends';
 import { SendDialog } from './SendDialog';
 import { availability, MessagePreview, PreviewButton, previewLanguages, TemplatePicker } from './shared';
+
+/**
+ * "Later"'s first suggestion, in the event's zone: the next round half hour at least 30 minutes away,
+ * kept out of the night (09:00 when earlier; tomorrow 09:00 from 21:00).
+ */
+function suggestedLater(timeZone: string): { date: string; time: string } {
+  const soon = zonedParts(Math.ceil((Date.now() + 30 * 60_000) / 1_800_000) * 1_800_000, timeZone);
+  if (soon.time < '09:00') return { date: soon.date, time: '09:00' };
+  if (soon.time >= '21:00') return { date: addDaysISO(soon.date, 1), time: '09:00' };
+  return { date: soon.date, time: soon.time };
+}
 
 /** The RSVP filters of the recipients' list. */
 const FILTERS = ['all', 'not_received', 'unanswered', 'attending', 'declined'] as const;
@@ -73,15 +84,25 @@ export function ManualSend({
   // now, or a date and time in the event's zone (default: today, the next round half hour at least
   // 30 minutes away — the day follows when that is past midnight)
   const [when, setWhen] = useState<'now' | 'later'>('now');
-  const soon = zonedParts(Math.ceil((Date.now() + 30 * 60_000) / 1_800_000) * 1_800_000, hub.timeZone);
-  const [day, setDay] = useState(soon.date);
-  const [hour, setHour] = useState(soon.time);
+  const [day, setDay] = useState(() => suggestedLater(hub.timeZone).date);
+  const [hour, setHour] = useState(() => suggestedLater(hub.timeZone).time);
+  // choosing "later" again after a while: a fresh suggestion, not one that went by
+  const chooseWhen = (v: 'now' | 'later') => {
+    if (v === 'later') {
+      const s = suggestedLater(hub.timeZone);
+      if (zonedTimeToUtc(day, hour, hub.timeZone).getTime() < Date.now() + 2 * 60_000) {
+        setDay(s.date);
+        setHour(s.time);
+      }
+    }
+    setWhen(v);
+  };
   const today = zonedParts(Date.now(), hub.timeZone).date;
   const [sends, setSends] = useState<ScheduledSend[]>(hub.scheduledSends);
   const later = when === 'later';
   const atMs = later ? zonedTimeToUtc(day, hour, hub.timeZone).getTime() : 0;
   const atPast = later && atMs < Date.now() + 2 * 60_000;
-  const atNight = later && (hour < '09:00' || hour >= '21:00');
+  const atNight = later && (hour < QUIET_END || hour >= QUIET_START);
   const atShabbat = later && hub.timeZone === 'Asia/Jerusalem' && onShabbat(day, hour);
 
   const counts = useMemo(
@@ -242,7 +263,7 @@ export function ManualSend({
               <Segmented<'now' | 'later'>
                 label={w.manual.step3}
                 value={when}
-                onValueChange={setWhen}
+                onValueChange={chooseWhen}
                 options={[
                   { value: 'now', label: w.manual.when.now },
                   { value: 'later', label: w.manual.when.later },

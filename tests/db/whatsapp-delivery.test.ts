@@ -121,7 +121,7 @@ describe('Meta’s per-person cap (131049)', () => {
     // another failure, then a late "sent": the failure stays
     await sendInvitation('רותי', 'wamid.late1');
     expect(await call('whatsapp_status', ['wamid.late1', 'failed', '131026 · not on WhatsApp'])).toBe(true);
-    expect(await call('whatsapp_status', ['wamid.late1', 'sent', null])).toBe(false);
+    expect(await call('whatsapp_status', ['wamid.late1', 'sent', null])).toBe(true);
     const late = (await c.query(`select status from whatsapp_messages where wa_message_id = 'wamid.late1'`))
       .rows[0];
     expect(late.status).toBe('failed');
@@ -217,7 +217,11 @@ describe('the guests’ messages', () => {
     expect(first).toMatchObject({ new: true, invitationId: inv, guestId: guest['דנה'], repliedToday: false });
     expect(
       await call('whatsapp_inbound_record', ['wamid.in1', '+972504444441', 'text', 'תודה! נגיע', null, null]),
-    ).toEqual({ new: false });
+    ).toMatchObject({ new: true, retry: true, guestId: guest['דנה'] }); // not handled yet: again
+    await call('whatsapp_inbound_done', ['wamid.in1']);
+    expect(
+      await call('whatsapp_inbound_record', ['wamid.in1', '+972504444441', 'text', 'תודה! נגיע', null, null]),
+    ).toMatchObject({ new: false });
     await call('whatsapp_inbound_replied', ['wamid.in1']);
     const second = await call<Record<string, unknown>>('whatsapp_inbound_record', [
       'wamid.in2',
@@ -262,6 +266,14 @@ describe('an RSVP follow-up', () => {
       'active',
       JSON.stringify([
         {
+          key: 'invitation',
+          kind: 'invitation',
+          message: 'invitation',
+          audience: 'not_received',
+          sendAt: new Date(Date.now() + 86_400_000).toISOString(),
+          enabled: true,
+        },
+        {
           key: 'followup1',
           kind: 'followup',
           message: 'reminder',
@@ -272,7 +284,7 @@ describe('an RSVP follow-up', () => {
       ]),
       true,
     ]);
-    const id = s.stages[0]!.id;
+    const id = s.stages.find((x) => x.key === 'followup1')!.id;
     const r = await call<{ status: string; outcome: Record<string, unknown> }>('whatsapp_stage_run', [
       id,
       APPROVED,
@@ -301,10 +313,50 @@ describe('an RSVP follow-up', () => {
   it('charges nothing for either when the credits don’t cover both', async () => {
     await c.query(`update accounts set message_credits = 1 where user_id = $1`, [OWNER]);
     await c.query(`update invitation_guests set send_status = 'delivered' where id = $1`, [guest['דנה']]);
-    const s = await call<{ stages: { id: string }[] }>('whatsapp_schedule_save', [
+    const s = await call<{ stages: { id: string; key: string }[] }>('whatsapp_schedule_save', [
       inv,
       OWNER,
       'smart',
+      'active',
+      JSON.stringify([
+        {
+          key: 'invitation',
+          kind: 'invitation',
+          message: 'invitation',
+          audience: 'not_received',
+          sendAt: new Date(Date.now() + 86_400_000).toISOString(),
+          enabled: true,
+        },
+        {
+          key: 'followup1',
+          kind: 'followup',
+          message: 'reminder',
+          audience: 'unanswered',
+          sendAt: past(1),
+          enabled: true,
+        },
+      ]),
+      true,
+    ]);
+    const r = await call<{ status: string; outcome: Record<string, unknown> }>('whatsapp_stage_run', [
+      s.stages.find((x) => x.key === 'followup1')!.id,
+      APPROVED,
+      true,
+      PRICE,
+      false,
+      true,
+    ]);
+    // the reminder took the only credit and went; the invitations couldn't — the stage ran, and says so
+    expect(r.status).toBe('done');
+    expect(r.outcome).toMatchObject({ ok: true, queued: 1, invitations: { ok: false, code: 'credits' } });
+  });
+
+  it('brings no invitation when the sequence has none (the host invites another way)', async () => {
+    await c.query(`update invitation_guests set send_status = 'delivered' where id = $1`, [guest['דנה']]);
+    const s = await call<{ stages: { id: string }[] }>('whatsapp_schedule_save', [
+      inv,
+      OWNER,
+      'advanced',
       'active',
       JSON.stringify([
         {
@@ -326,9 +378,8 @@ describe('an RSVP follow-up', () => {
       false,
       true,
     ]);
-    // the reminder took the only credit; the invitations couldn't: the stage says so
-    expect(r.status).toBe('failed');
-    expect(r.outcome).toMatchObject({ code: 'credits' });
+    expect(r).toMatchObject({ status: 'done', outcome: { queued: 1 } });
+    expect(r.outcome.invitations).toBeUndefined();
   });
 });
 
@@ -337,6 +388,7 @@ describe('a stage that didn’t go out', () => {
     await c.query(`update accounts set message_credits = 0, phone = '+972507678172' where user_id = $1`, [
       OWNER,
     ]);
+    await c.query(`update invitation_guests set send_status = 'delivered' where id = $1`, [guest['דנה']]);
     const s = await call<{ stages: { id: string }[] }>('whatsapp_schedule_save', [
       inv,
       OWNER,
@@ -560,6 +612,11 @@ describe('a manual send set for later', () => {
       a.id,
     ]);
     expect(await call('whatsapp_scheduled_claim', [10])).toEqual([]);
+    // the host is told (what, how many, whom)
+    expect(await call('whatsapp_scheduled_expire', [])).toMatchObject([
+      { code: 'late', email: 'wa-delivery@example.com', kind: 'reminder', guests: 1 },
+    ]);
+    expect(await call('whatsapp_scheduled_expire', [])).toEqual([]);
     expect(await call('whatsapp_scheduled_list', [inv, OWNER])).toMatchObject([
       { status: 'failed', outcome: { code: 'late' } },
     ]);

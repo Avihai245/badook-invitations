@@ -171,9 +171,17 @@ describe('WhatsApp Cloud API client', () => {
       { from: '+972501234569', text: '', kind: 'other' },
     ]);
     expect(inboundOf(null)).toEqual([]);
-    for (const text of ['STOP', 'stop!', 'Unsubscribe', 'הסר', 'הסרה', 'הסירו אותי', 'עצור', 'בטל', 'הפסק.'])
+    for (const text of ['STOP', 'stop!', 'Unsubscribe', 'הסר', 'הסרה', 'הסירו אותי', 'עצור', 'הפסק.', 'טעות'])
       expect(isStopRequest(text), text).toBe(true);
-    for (const text of ['', 'תודה רבה!', 'we will stop by', 'אנחנו מגיעים, בטל את ההודעה הקודמת'])
+    for (const text of [
+      '',
+      'תודה רבה!',
+      'we will stop by',
+      'אנחנו מגיעים, בטל את ההודעה הקודמת',
+      'בטל',
+      'בטל הגעה',
+      'טעות סליחה',
+    ])
       expect(isStopRequest(text), text).toBe(false);
   });
 

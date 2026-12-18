@@ -187,7 +187,7 @@ describe('handling a guest’s message', () => {
   it('a message delivered twice is handled once', async () => {
     const s = await setup({ recorded: { new: false } });
     await s.run([msg({ kind: 'button', payload: `rsvp:yes:${TOKEN}` })]);
-    expect(s.calls.map((c) => c.fn)).toEqual(['whatsapp_inbound_record']);
+    expect(s.calls.map((c) => c.fn)).toEqual(['whatsapp_inbound_record', 'whatsapp_inbound_done']);
     expect(s.sent).toHaveLength(0);
   });
 
@@ -203,19 +203,37 @@ describe('handling a guest’s message', () => {
     await s.run([msg({ text: 'מה הכתובת?' })]);
     expect(s.sent).toHaveLength(1);
     expect(s.sent[0]!.link?.url).toContain(`g=${TOKEN}`);
-    expect(s.calls.at(-1)?.fn).toBe('whatsapp_inbound_replied');
+    expect(s.calls.slice(-2).map((c) => c.fn)).toEqual(['whatsapp_inbound_replied', 'whatsapp_inbound_done']);
     const again = await setup({ recorded: { new: true, guestId: 'g1', repliedToday: true } });
     await again.run([msg({ text: 'עוד שאלה' })]);
     expect(again.sent).toHaveLength(0);
   });
 
-  it('one message failing doesn’t stop the rest', async () => {
+  it('one message failing doesn’t stop the rest, isn’t marked done, and fails the delivery (Meta sends it again)', async () => {
     const s = await setup();
     s.deps.send.mockRejectedValueOnce(new Error('boom'));
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await s.run([msg({ id: 'a', text: 'שלום' }), msg({ id: 'b', text: 'טעות' })]);
+    await expect(s.run([msg({ id: 'a', text: 'שלום' }), msg({ id: 'b', text: 'טעות' })])).rejects.toThrow(
+      /a/,
+    );
     expect(s.deps.optOut).toHaveBeenCalled();
+    const done = s.calls
+      .filter((c) => c.fn === 'whatsapp_inbound_done')
+      .map((c) => (c.args as { p_wa_id: string }).p_wa_id);
+    expect(done).toEqual(['b']);
     spy.mockRestore();
+  });
+
+  it('a tap whose invitation no longer takes answers is told so, not left in silence', async () => {
+    const s = await setup();
+    const rpc = s.deps.rpc as unknown as ReturnType<typeof vi.fn<(fn: string, args: unknown) => unknown>>;
+    const base = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (fn: string, args: unknown) =>
+      fn === 'whatsapp_rsvp_guest' ? null : base(fn, args),
+    );
+    await s.run([msg({ kind: 'button', payload: `rsvp:yes:${TOKEN}` })]);
+    expect(s.sent).toHaveLength(1);
+    expect(s.sent[0]!.text).toContain('לא הצלחנו לרשום');
   });
 });
 

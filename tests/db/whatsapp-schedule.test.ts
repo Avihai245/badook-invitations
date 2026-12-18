@@ -252,7 +252,7 @@ describe('running a stage', () => {
     const ids = await activeWith(
       stage('invitation', 'invitation', 'invitation', 'not_received', past(13 * 60)),
       stage('followup1', 'followup', 'reminder', 'unanswered', past(2)),
-      stage('custom1', 'custom', 'event_reminder', 'all', past(2)),
+      stage('custom1', 'custom', 'event_reminder', 'attending', past(2)),
     );
     expect(await run(ids.invitation!)).toMatchObject({ status: 'missed', outcome: { code: 'late' } });
     expect(await run(ids.followup1!, ['invitation'])).toMatchObject({
@@ -264,6 +264,29 @@ describe('running a stage', () => {
       outcome: { code: 'plan' },
     });
     expect(await credits()).toBe(100);
+  });
+
+  it('refuses a message to an audience it doesn’t suit — stored before the rule, or crafted', async () => {
+    await expect(
+      activeWith(stage('custom1', 'custom', 'event_reminder', 'declined', past(2))),
+    ).rejects.toThrow(/whatsapp_stages_message_audience/);
+    // a stage stored before the rule: refused when it runs
+    const ids = await activeWith(stage('custom1', 'custom', 'event_reminder', 'attending', past(2)));
+    await c.query(`alter table whatsapp_stages drop constraint whatsapp_stages_message_audience`);
+    await c.query(`update whatsapp_stages set audience = 'declined' where id = $1`, [ids.custom1]);
+    expect(await run(ids.custom1!)).toMatchObject({ status: 'failed', outcome: { code: 'audience' } });
+    await c.query(`update whatsapp_stages set status = 'canceled' where id = $1`, [ids.custom1]);
+    await c.query(
+      `alter table whatsapp_stages add constraint whatsapp_stages_message_audience
+         check (status <> 'scheduled' or public.whatsapp_message_audience_ok(message, audience)) not valid`,
+    );
+  });
+
+  it('is refused when the server says so (the event started, the plan)', async () => {
+    const ids = await activeWith(stage('followup1', 'followup', 'reminder', 'unanswered', past(2)));
+    expect(
+      await call('whatsapp_stage_run', [ids.followup1, APPROVED, true, PRICE, false, true, 'event_started']),
+    ).toMatchObject({ status: 'failed', outcome: { code: 'event_started' } });
   });
 
   it('sends a follow-up only to who hasn’t answered — checked again right before it goes out', async () => {
@@ -329,7 +352,7 @@ describe('the notices’ queue', () => {
     const [m] = await call<{ id: string }[]>('whatsapp_notice_claim', [inv, 5]);
     await call('whatsapp_notice_result', [m!.id, 'wamid.notice1', null]);
     expect(await call('whatsapp_notice_status', ['wamid.notice1', 'delivered', null])).toBe(true);
-    expect(await call('whatsapp_notice_status', ['wamid.notice1', 'sent', null])).toBe(false);
+    expect(await call('whatsapp_notice_status', ['wamid.notice1', 'sent', null])).toBe(true); // ours (kept as delivered);
     // delivered, then failed: Meta charged it — no refund
     const before = await credits();
     expect(await call('whatsapp_notice_status', ['wamid.notice1', 'failed', '131000 · x'])).toBe(true);

@@ -359,6 +359,38 @@ export const DELIVERY_REPORT_TEMPLATE_TEXT: Record<'he' | 'en', TemplateText> = 
   },
 };
 
+/**
+ * The first templates of the invitation and the RSVP reminder (badook_invitation,
+ * badook_rsvp_reminder: a link button, no answer buttons), as the screens preview them while those are
+ * the ones in use (sender.ts buttonKinds). Languages without them preview the current words.
+ */
+export const LEGACY_TEXT: Record<'invitation' | 'reminder', Partial<Record<Locale, TemplateText>>> = {
+  invitation: {
+    he: {
+      body: 'שלום {{1}} 👋\n{{2}} מזמינים אותך {{3}} ב{{4}}.\nלכל הפרטים ולאישור הגעה לחצו על הכפתור 👇',
+      button: 'להזמנה ולאישור הגעה',
+      footer: 'נשלח באמצעות Badook',
+    },
+    en: {
+      body: 'Hi {{1}} 👋\n{{2}} invite you {{3}} on {{4}}.\nTap the button for all the details and to RSVP 👇',
+      button: 'Invitation & RSVP',
+      footer: 'Sent with Badook',
+    },
+  },
+  reminder: {
+    he: {
+      body: 'שלום {{1}} 👋\nרק מזכירים: {{2}} מזמינים אותך {{3}} ב{{4}}, ועוד לא קיבלנו ממך תשובה.\nנשמח לדעת אם תגיעו — זה לוקח רגע בכפתור 👇',
+      button: 'לאישור הגעה',
+      footer: 'נשלח באמצעות Badook',
+    },
+    en: {
+      body: 'Hi {{1}} 👋\nJust a reminder: {{2}} invite you {{3}} on {{4}}, and we haven’t heard from you yet.\nLet us know if you’re coming — it takes a moment with the button 👇',
+      button: 'RSVP',
+      footer: 'Sent with Badook',
+    },
+  },
+};
+
 export const HOST_ALERT_TEMPLATE_TEXT: Record<'he' | 'en', TemplateText> = {
   he: {
     body: '⚠️ שליחה מתוזמנת לא יצאה\nלא נשלחה לאורחים: {{1}}, שתוכננה ל־{{2}}.\nהסיבה: {{3}}.\nאף אורח לא קיבל אותה ולא ירדו קרדיטים. אפשר לשלוח שוב בכפתור למטה.',

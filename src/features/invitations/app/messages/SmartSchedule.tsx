@@ -46,7 +46,7 @@ import {
   PRESETS,
   presetAllowed,
   RECOMMENDED_PRESET,
-  STAGE_AUDIENCES,
+  stageAudiences,
   STAGE_MESSAGES,
   stageInstant,
   validateSchedule,
@@ -148,7 +148,8 @@ export function SmartSchedule({
     [stages, tz],
   );
   const estimateGuests = useMemo(() => data.guests.map(estimateGuest), [data.guests]);
-  const invitationFirst = stages.some((x) => x.kind === 'invitation' && pendingStage(x));
+  // a follow-up brings the invitation to who hasn't got it when the sequence has its invitation on
+  const invitationFirst = stages.some((x) => x.kind === 'invitation' && x.enabled);
   const estimates = Object.fromEntries(
     stages.map((x) => [x.key, estimateStage(x, estimateGuests, invitationFirst)]),
   );
@@ -425,6 +426,9 @@ export function SmartSchedule({
                         </p>
                       ) : null}
                       {outcome?.fallback ? <p className="text-muted">{s.outcome.fallback}</p> : null}
+                      {outcome?.invitations?.ok === false && outcome.invitations.code === 'credits' ? (
+                        <p className="text-danger">{s.outcome.invitations}</p>
+                      ) : null}
                       {Object.keys(stats).length ? (
                         <p className="mt-0.5 text-muted">
                           {Object.entries(stats)
@@ -769,7 +773,7 @@ function StageEditor({
   const [d, setD] = useState<Draft>(stage);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const messages = STAGE_MESSAGES[d.kind];
-  const audiences = STAGE_AUDIENCES[d.kind];
+  const audiences = stageAudiences(d.kind, d.message);
   const albumOk = hub.album && hub.approved.includes('album');
   return (
     <Dialog

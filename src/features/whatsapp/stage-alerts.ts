@@ -26,7 +26,13 @@ interface Target {
   label: string | null;
   sendAt: string;
   status: string;
-  outcome: { code?: string; needed?: number; balance?: number } | null;
+  outcome: {
+    code?: string;
+    needed?: number;
+    balance?: number;
+    /** a follow-up's extra invitations (to who hadn't got it) */
+    invitations?: { ok?: boolean; code?: string; needed?: number; balance?: number };
+  } | null;
   document: unknown;
 }
 
@@ -46,6 +52,9 @@ const TEXT = {
       plan: 'הרצף לא כלול בחבילה הנוכחית',
       no_album: 'האלבום לא היה זמין',
       late: 'המועד עבר בזמן שהתזמון היה מושהה',
+      audience: 'ההודעה לא מתאימה לנמענים שנבחרו',
+      event_started: 'האירוע כבר התחיל',
+      before_event_end: 'האירוע עוד לא הסתיים',
       other: 'תקלה בשליחה',
     } as Record<string, string>,
     subject: 'הודעה מתוזמנת לא יצאה · {title}',
@@ -66,6 +75,9 @@ const TEXT = {
       plan: 'the sequence isn’t in your current plan',
       no_album: 'the album wasn’t available',
       late: 'its time passed while the schedule was paused',
+      audience: 'the message doesn’t suit the guests it was set for',
+      event_started: 'the event had already started',
+      before_event_end: 'the event hadn’t ended yet',
       other: 'a sending problem',
     } as Record<string, string>,
     subject: 'A scheduled message didn’t go out · {title}',
@@ -129,7 +141,11 @@ const defaultDeps = (): StageAlertDeps => ({
 export async function alertStage(stageId: string, deps: StageAlertDeps = defaultDeps()): Promise<void> {
   try {
     const t = await deps.target(stageId);
-    if (!t || (t.status !== 'failed' && t.status !== 'missed')) return;
+    // a stage that didn't go, or a follow-up whose extra invitations couldn't
+    if (!t) return;
+    const extraFailed = t.status === 'done' && t.outcome?.invitations?.ok === false;
+    if (t.status !== 'failed' && t.status !== 'missed' && !extraFailed) return;
+    if (extraFailed) t.outcome = { ...t.outcome!.invitations, code: t.outcome!.invitations!.code ?? 'other' };
     const parsed = safeMigrateDocument(t.document);
     if (!parsed.success) return;
     const doc = parsed.data;
