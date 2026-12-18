@@ -38,6 +38,17 @@ export const SUPPORT_PAGES: SupportPage[] = [
     label: 'Edit the invitation design: design, text, RSVP questions',
   },
   {
+    path: '/app/invitations/:id/agent',
+    he: 'הסוכן החכם של האירוע',
+    label:
+      'The smart agent for this event: a chat that changes the invitation, adds guests and arranges tables, each change approved first',
+  },
+  {
+    path: '/app/agent',
+    he: 'הסוכן החכם',
+    label: 'The smart agent: start a new event by describing it in a chat',
+  },
+  {
     path: '/app/invitations/:id/plan',
     he: 'תכנון האירוע',
     label: 'Planning: its first-run setup (once planned, it opens the event home)',
@@ -56,7 +67,7 @@ export const SUPPORT_PAGES: SupportPage[] = [
   { path: '/app/invitations/:id/plan/ideas', he: 'פתקים ורעיונות', label: 'Plan: notes and ideas board' },
   {
     path: '/app/invitations/:id/guests',
-    he: 'מוזמנים',
+    he: 'מוזמנים ושליחה',
     label: 'Invite: guest list, WhatsApp sending, RSVP status',
   },
   {
@@ -68,8 +79,8 @@ export const SUPPORT_PAGES: SupportPage[] = [
   { path: '/app/invitations/:id/responses', he: 'אישורי הגעה', label: 'Invite: RSVP responses' },
   {
     path: '/app/invitations/:id/share',
-    he: 'שליחה ושיתוף',
-    label: 'Invite: send & share, links and QR code',
+    he: 'קישור כללי ו־QR',
+    label: 'Invite: the general link, a ready message and the QR code',
   },
   { path: '/app/invitations/:id/seating', he: 'סידור שולחנות', label: 'Arrange: seating plan' },
   {
@@ -127,6 +138,20 @@ export const SUPPORT_PAGES: SupportPage[] = [
   { path: '/privacy', he: 'מדיניות הפרטיות', label: 'Privacy policy' },
   { path: '/cookies', he: 'מדיניות עוגיות', label: 'Cookies' },
   { path: '/accessibility', he: 'הצהרת נגישות', label: 'Accessibility statement' },
+  // the next four exist once version 2 of the legal documents is in force (features/legal)
+  { path: '/refunds', he: 'מדיניות ביטולים והחזרים', label: 'Refund and cancellation policy' },
+  { path: '/gallery-rules', he: 'תקנון גלריית האירוע', label: 'Event gallery rules' },
+  {
+    path: '/report',
+    he: 'דיווח על תוכן',
+    label: 'Report content / ask to remove a photo (no account needed)',
+  },
+  {
+    path: '/privacy-request',
+    he: 'בקשת פרטיות',
+    label: 'Privacy request: see, correct, delete, child photo (no account needed)',
+  },
+  { path: '/legal/:id/:id', he: 'גרסה קודמת של מסמך משפטי', label: 'An earlier version of a legal document' },
   { path: '/login', he: 'התחברות', label: 'Log in' },
   { path: '/signup', he: 'הרשמה', label: 'Sign up' },
 ];

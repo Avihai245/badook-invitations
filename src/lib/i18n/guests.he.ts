@@ -20,6 +20,14 @@ export const guestsHe = {
     declined: { one: 'אחד לא מגיע', other: '{n} לא מגיעים' },
     hint: 'הספירה כאן היא של אנשים, לא של משפחות: "מוזמנים" זה כמה הזמנתם, "מגיעים" זה כמה אישרו. אלה המספרים שסידור השולחנות ויום האירוע עובדים לפיהם.',
   },
+  /** from the guest list to the seating (when the event has it): the same list is seated there */
+  toSeating: {
+    confirmed: {
+      one: 'אחד אישר הגעה. להושיב אותו בשולחנות',
+      other: '{n} אישרו הגעה. להושיב אותם בשולחנות',
+    },
+    early: 'אפשר כבר לסדר את האולם ואת השולחנות',
+  },
   /** the host's own answer for a guest, and their requests to bring more */
   answer: {
     column: 'הגעה',
@@ -398,6 +406,7 @@ export const guestsHe = {
       one: 'ההזמנה נשלחה למוזמן אחד. הסטטוס יתעדכן כשההודעה תימסר ותיקרא.',
       other: 'ההזמנה נשלחה ל-{n} מוזמנים. הסטטוסים יתעדכנו כשההודעות יימסרו ויקראו.',
     },
+    toResponses: 'לאישורי ההגעה',
     failed: { one: 'הודעה אחת לא נשלחה (הקרדיט הוחזר)', other: '{n} הודעות לא נשלחו (הקרדיט הוחזר)' },
     waiting: {
       one: 'הודעה אחת תישלח שוב בעוד כמה דקות — וואטסאפ ביקש להאט.',

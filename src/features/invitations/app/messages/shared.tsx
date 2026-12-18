@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Link2, Lock, ShieldCheck } from 'lucide-react';
+import { Eye, Image as ImageIcon, Link2, Lock, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, cn, Dialog, Segmented } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -57,10 +57,16 @@ export function MessagePreview({
   sampleName,
   time,
   day,
+  buttons = false,
+  picture = null,
   frame = true,
   className,
 }: {
   kind: MessageKind;
+  /** the invitation's share picture and where it is changed (the invitation with the answer buttons) */
+  picture?: { src: string; edit: string } | null;
+  /** the messages that go with the answer buttons (their templates are the ones in use) */
+  buttons?: boolean | readonly MessageKind[];
   values: Partial<Record<Locale, EventValues>>;
   languages: readonly Locale[];
   /** the guest the preview greets (a chosen guest, else a sample name) */
@@ -76,12 +82,20 @@ export function MessagePreview({
   const lang = chosen && languages.includes(chosen) ? chosen : (languages[0] ?? 'he');
   const v = values[lang] ?? Object.values(values)[0];
   const name = sampleName?.trim() || w.preview.sampleName;
-  const message = renderMessage(
+  // with the answer buttons the link is in the text: the three answers are the only buttons; before
+  // their templates are in use, the first templates' words and link button
+  const on = Array.isArray(buttons) ? buttons.includes(kind) : !!buttons;
+  const rendered = renderMessage(
     kind,
     lang,
     name,
     v ?? { hosts: '', event: '', date: '', when: '', phrase: '' },
+    on,
   );
+  const { replies, ...plain } = rendered;
+  const withButtons = on && !!replies;
+  const shown = withButtons && kind === 'invitation' && picture ? picture : null;
+  const message = withButtons ? { ...rendered, button: null, link: null, image: shown?.src ?? null } : plain;
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       {languages.length > 1 ? (
@@ -111,9 +125,24 @@ export function MessagePreview({
         frame={frame}
       />
       <ul className="flex flex-col gap-1 text-[12.5px] text-muted">
+        {shown ? (
+          <li className="flex items-start gap-1.5" data-testid="preview-picture">
+            <ImageIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              {w.preview.picture}{' '}
+              <a href={shown.edit} className="font-semibold text-brand underline-offset-2 hover:underline">
+                {w.preview.pictureEdit}
+              </a>
+            </span>
+          </li>
+        ) : null}
         <li className="flex items-start gap-1.5">
           <Link2 aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          {message.link ? w.preview.link[message.link] : w.preview.link.none}
+          {withButtons
+            ? w.preview.answers
+            : message.link
+              ? w.preview.link[message.link]
+              : w.preview.link.none}
         </li>
         <li className="flex items-start gap-1.5">
           <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />

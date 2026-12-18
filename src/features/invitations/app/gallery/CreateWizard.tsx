@@ -275,6 +275,7 @@ export function CreateWizard({
       <Dialog
         open
         onOpenChange={(open) => !open && !creating && onClose()}
+        keepOnOutside
         title={fmt(w.title, { template: templateName })}
         description={
           <span className="flex items-center gap-2.5">

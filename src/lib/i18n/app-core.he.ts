@@ -12,6 +12,7 @@ export const heCore = {
   accountPage: accountHe,
   common: {
     close: 'סגירה',
+    explain: 'הסבר',
     cancel: 'ביטול',
     save: 'שמירה',
     delete: 'מחיקה',

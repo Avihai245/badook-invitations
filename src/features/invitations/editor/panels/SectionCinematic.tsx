@@ -675,7 +675,7 @@ function ColorPick({
             if (HEX_COLOR_RE.test(v)) onChange(v.toUpperCase());
           }}
           onBlur={() => setDraft(value)}
-          className="h-8! w-[88px]! font-mono text-[12px]!"
+          className="h-8! w-[88px]! font-mono pointer-coarse:w-[104px]! pointer-fine:text-[12px]!"
         />
       </div>
     </div>

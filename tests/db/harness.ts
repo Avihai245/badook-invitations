@@ -21,6 +21,9 @@ export async function createTestDatabase(): Promise<{ url: string; drop: () => P
     await db.query(readFileSync(join('supabase/migrations', file), 'utf8'));
   }
   await db.query(seedSql());
+  // the tests run at any hour: the night / Shabbat rule (whatsapp_quiet_until) is off for their
+  // connections, and tested on its own
+  await db.query(`alter database ${name} set badook.quiet_hours = 'off'`);
   await db.end();
   return {
     url: url.toString(),

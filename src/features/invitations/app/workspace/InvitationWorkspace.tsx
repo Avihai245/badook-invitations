@@ -1,11 +1,11 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { lockedTools, offeredTools } from '../../lib/tools';
 import type { InvitationSummary } from '../../server/host-db';
 import { ToolsDialog } from '../tools/ToolsDialog';
-import { InWorkspace, OpenTools } from './context';
+import { EventInfo, InWorkspace, OpenTools } from './context';
 import { EventBar, EventBottomBar, EventSidebar } from './EventSpace';
 import type { WorkspaceCaps } from './stages';
 
@@ -21,16 +21,19 @@ export function InvitationWorkspace({
   caps,
   plan = null,
   seating = null,
+  agent = false,
   account,
   thumb,
   children,
 }: {
   item: InvitationSummary;
   caps: WorkspaceCaps;
-  /** the plan's open tasks and this week's (null: no plan yet, or no planning) */
-  plan?: { open: number; week: number } | null;
+  /** the plan's open tasks, this week's and its budget (null: no plan yet, or no planning) */
+  plan?: { open: number; week: number; totalBudget?: number | null } | null;
   /** the seating's tables and confirmed guests not seated yet (null: not known) */
   seating?: { tables: number; unseated: number } | null;
+  /** the smart agent is offered (feature agent): its link in the sidebar, the strip and the home */
+  agent?: boolean;
   /** the account menu at the sidebar's foot */
   account: ReactNode;
   /** the invitation's poster, drawn on the server (app/ItemPoster) */
@@ -40,31 +43,45 @@ export function InvitationWorkspace({
   const data = { item, caps, plan, seating, thumb };
   const [toolsOpen, setToolsOpen] = useState(false);
   const openTools = useCallback(() => setToolsOpen(true), []);
+  const info = useMemo(
+    () => ({
+      id: item.id,
+      caps,
+      // the agent works on the invitation, the guests and the tables: offered where one of them is in use
+      agent:
+        agent &&
+        item.status !== 'archived' &&
+        (caps.tools.includes('invite') || caps.tools.includes('seating')),
+    }),
+    [item.id, item.status, caps, agent],
+  );
   return (
     <InWorkspace.Provider value>
-      <OpenTools.Provider value={openTools}>
-        <div data-event-space="" className="lg:grid lg:min-h-dvh lg:grid-cols-[264px_minmax(0,1fr)]">
-          <EventSidebar data={data} account={account} />
-          <div className="min-w-0">
-            <EventBar item={item} thumb={thumb} tools={caps.tools} />
-            {children}
+      <EventInfo.Provider value={info}>
+        <OpenTools.Provider value={openTools}>
+          <div data-event-space="" className="lg:grid lg:min-h-dvh lg:grid-cols-[264px_minmax(0,1fr)]">
+            <EventSidebar data={data} account={account} />
+            <div className="min-w-0">
+              <EventBar data={data} />
+              {children}
+            </div>
           </div>
-        </div>
-        <EventBottomBar data={data} />
-        {/* the event's tools: one dialog for every screen of the event (a ?tools=1 link opens it too) */}
-        <ToolsDialog
-          id={item.id}
-          open={toolsOpen}
-          onOpenChange={setToolsOpen}
-          current={caps.tools}
-          offered={offeredTools(caps)}
-          locked={lockedTools(caps)}
-          source="workspace"
-        />
-        <Suspense>
-          <ToolsFromLink onOpen={openTools} />
-        </Suspense>
-      </OpenTools.Provider>
+          <EventBottomBar data={data} />
+          {/* the event's tools: one dialog for every screen of the event (a ?tools=1 link opens it too) */}
+          <ToolsDialog
+            id={item.id}
+            open={toolsOpen}
+            onOpenChange={setToolsOpen}
+            current={caps.tools}
+            offered={offeredTools(caps)}
+            locked={lockedTools(caps)}
+            source="workspace"
+          />
+          <Suspense>
+            <ToolsFromLink onOpen={openTools} />
+          </Suspense>
+        </OpenTools.Provider>
+      </EventInfo.Provider>
     </InWorkspace.Provider>
   );
 }

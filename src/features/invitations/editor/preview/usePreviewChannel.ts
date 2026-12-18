@@ -20,16 +20,24 @@ export function usePreviewChannel(
     pins = null,
     onPin,
     debounceMs = 150,
+    paused = false,
   }: {
     doc: InvitationDocument | null;
     locale: Locale;
     /** the event has the `cinematic` feature: the preview shows what its guests will see */
     cinematic?: boolean;
-    onSelect?: (path: string) => void;
+    /** `trying`: the click was on a control of the page itself (protocol TRYING) */
+    onSelect?: (path: string, trying: boolean) => void;
     /** the review's comment pins to draw (null: none) and the layer's name */
     pins?: { pins: LabeledPin[]; label: string } | null;
     onPin?: (id: string) => void;
     debounceMs?: number;
+    /**
+     * The frame is out of view (a phone on the form tab): hold the document back while the host types
+     * and send it once the frame shows again — a phone otherwise re-renders the whole invitation in a
+     * hidden frame on every keystroke.
+     */
+    paused?: boolean;
   },
 ) {
   const ready = useRef(false);
@@ -67,7 +75,7 @@ export function usePreviewChannel(
         sendDoc();
         sendPins();
       } else if (e.data.type === 'select') {
-        onSelectRef.current?.(e.data.path);
+        onSelectRef.current?.(e.data.path, e.data.trying === true);
       } else if (e.data.type === 'pin') {
         onPinRef.current?.(e.data.id);
       }
@@ -90,11 +98,12 @@ export function usePreviewChannel(
   }, [iframe, sendDoc, sendPins]);
 
   // (a reloaded iframe announces itself again with 'ready' and gets the current document)
+  // (paused: nothing until the frame shows again, then the document as it is by then)
   useEffect(() => {
-    if (!ready.current) return;
+    if (!ready.current || paused) return;
     const t = window.setTimeout(sendDoc, debounceMs);
     return () => window.clearTimeout(t);
-  }, [doc, locale, cinematic, debounceMs, sendDoc]);
+  }, [doc, locale, cinematic, debounceMs, sendDoc, paused]);
 
   // the pins after the document they sit on
   useEffect(() => {

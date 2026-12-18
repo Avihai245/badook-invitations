@@ -227,8 +227,11 @@ describe('messages in each language', () => {
       const { body, button, footer } = TEMPLATE_TEXT[l];
       for (const n of [1, 2, 3, 4]) expect(body, `${l} {{${n}}}`).toContain(`{{${n}}}`);
       expect(body, l).not.toMatch(/\}\}\s*\{\{/);
-      expect(button.length, l).toBeLessThanOrEqual(25);
+      expect(button?.length ?? 0, l).toBeLessThanOrEqual(25);
       expect(footer.length, l).toBeLessThanOrEqual(60);
+      // Meta's quick replies: three, 25 characters at most each
+      expect(TEMPLATE_TEXT[l].replies, l).toHaveLength(3);
+      for (const r of TEMPLATE_TEXT[l].replies ?? []) expect(r.length, l).toBeLessThanOrEqual(25);
       expect(fillTemplate(body, ['a', 'b', 'c', 'd'])).not.toMatch(/\{\{/);
     }
   });
@@ -244,12 +247,13 @@ describe('messages in each language', () => {
       { locale: 'ar', code: 'ar' },
     ]);
     const doc = { locales: ['he', 'ru', 'am'] as Locale[], defaultLocale: 'he' as Locale };
-    expect(templateChain('ru', doc, langs).map((x) => x.locale)).toEqual(['ru', 'he']);
-    expect(templateChain('am', doc, langs).map((x) => x.locale)).toEqual(['he', 'ru']);
+    // the guest's, the invitation's, then every other approved language (a template missing in one)
+    expect(templateChain('ru', doc, langs).map((x) => x.locale)).toEqual(['ru', 'he', 'en', 'ar']);
+    expect(templateChain('am', doc, langs).map((x) => x.locale)).toEqual(['he', 'ru', 'en', 'ar']);
     // a language the invitation doesn't have: its default
     expect(templateChain('ar', doc, langs)[0]!.locale).toBe('he');
     expect(templateChain(null, { locales: ['am'], defaultLocale: 'am' }, langs).map((x) => x.locale)).toEqual(
-      ['he'],
+      ['he', 'en', 'ru', 'ar'],
     );
   });
 });

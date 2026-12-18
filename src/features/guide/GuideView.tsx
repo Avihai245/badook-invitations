@@ -2,10 +2,12 @@
 
 import { ArrowRight, ChevronLeft, CircleHelp, ExternalLink, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
-import { cn } from '@/components/app';
+import { Button, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
-import type { NavKey } from '@/features/invitations/app/workspace/stages';
+import { NAV_PATHS, navKeyOf, type NavKey } from '@/features/invitations/app/workspace/stages';
+import { currentInvitationId, resolveSupportPath } from '@/features/support/pages';
 import { GUIDE_ARTICLES, GUIDE_FAQ } from './articles';
 import { articlesFor, searchFaq, searchGuide } from './search';
 import { GUIDE_SECTIONS, type GuideArticle } from './types';
@@ -192,20 +194,38 @@ function ArticleLink({ article, onOpen }: { article: GuideArticle; onOpen: (slug
  * One article: what it is, why it helps, the numbered steps, what's good to know, and where to go next.
  * `onBack` (the panel) or a link back (the page); `full`: a link to the article's own page.
  */
+/**
+ * The screen an article explains, in the event the host is in (its address) — null with no event open
+ * (the guide's own page, the list), for an article about no screen, and on that screen itself.
+ */
+function useScreenOf(article: GuideArticle): string | null {
+  const path = usePathname();
+  const id = currentInvitationId(path);
+  const screens = article.screens ?? [];
+  if (!id || !screens.length) return null;
+  const here = navKeyOf(path, id);
+  if (here && screens.includes(here)) return null;
+  return resolveSupportPath(`/app/invitations/:id${NAV_PATHS[screens[0]!]}`, id);
+}
+
 export function GuideArticleView({
   article,
   onOpen,
   onBack,
+  onNavigate,
   full = false,
 }: {
   article: GuideArticle;
   onOpen: (slug: string) => void;
   onBack?: () => void;
+  /** "take me there" was followed (the panel steps aside on a phone) */
+  onNavigate?: () => void;
   /** in the panel: a link to open it as a page */
   full?: boolean;
 }) {
   const { t, locale, number } = useUi();
   const H = t.helpCenter;
+  const there = useScreenOf(article);
   return (
     <article className="flex flex-col gap-4" data-testid="guide-article" data-slug={article.slug}>
       <div className="flex items-center justify-between gap-2">
@@ -234,6 +254,13 @@ export function GuideArticleView({
       <header>
         <p className="text-[12.5px] font-semibold text-brand-deep">{H.sections[article.section]}</p>
         <h2 className="mt-1 text-[22px] leading-tight font-extrabold">{article.title[locale]}</h2>
+        {there ? (
+          <Button asChild size="sm" className="mt-3" icon={<ArrowRight className="icon-dir" />}>
+            <Link href={there} onClick={onNavigate} data-testid="guide-go">
+              {H.takeMeThere}
+            </Link>
+          </Button>
+        ) : null}
       </header>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-[14px] bg-brand-soft/50 p-3.5">

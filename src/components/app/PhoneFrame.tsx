@@ -28,9 +28,19 @@ export type PhoneFrameProps = Common &
         loading?: 'lazy' | 'eager';
         /** Permissions for the page inside (e.g. autoplay for its own embedded players). */
         allow?: string;
+        /** -1: a picture to look at, not a page to work in (the keyboard's Tab passes it by) */
+        tabIndex?: number;
         children?: never;
       }
-    | { children: ReactNode; src?: never; title?: never; iframeRef?: never; loading?: never; allow?: never }
+    | {
+        children: ReactNode;
+        src?: never;
+        title?: never;
+        iframeRef?: never;
+        loading?: never;
+        allow?: never;
+        tabIndex?: never;
+      }
   );
 
 /** Phone mock-up (§9B.2): 390×844 screen, 11px #111 bezel, 52px outer / 42px inner radius, lg shadow. */
@@ -61,6 +71,7 @@ export function PhoneFrame({ scale = 1, className, ...rest }: PhoneFrameProps) {
             title={rest.title}
             loading={rest.loading}
             allow={rest.allow}
+            tabIndex={rest.tabIndex}
             className="block size-full rounded-[42px] border-0 bg-white [clip-path:inset(0_round_42px)]"
           />
         ) : (

@@ -2244,6 +2244,9 @@ html[data-framed] body::-webkit-scrollbar {
   font-size: 17px;
   margin-top: 6px;
   opacity: 0.9;
+  /* the hosts' own line breaks (the place, its address under it); a long line wraps evenly */
+  white-space: pre-line;
+  text-wrap: balance;
 }
 /* template touches on the hero text: neon tubes for the names (neon-night); a highlighter under the
    opening line and a pen loop around the date (scribble-love) */
@@ -3273,6 +3276,10 @@ html[data-framed] body::-webkit-scrollbar {
 
 /* countdown */
 .cd {
+  /* days · hours · minutes · seconds from the left in every language, the way a clock reads
+     (12:22:58:04): Hebrew and Arabic write the time left to right too, and with the cells laid out
+     from the right the running seconds sat on the left, reading as a clock written backwards */
+  direction: ltr;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
@@ -4836,6 +4843,8 @@ footer.sec {
   font-style: italic;
   margin-top: 18px;
   font-size: calc(19px * var(--ty-heading, 1));
+  /* the hosts' own line breaks: a closing line, and the place under it if they wish */
+  white-space: pre-line;
 }
 :root:is(:lang(he), :lang(ar), :lang(am)) .f-close {
   font-style: normal;

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { Button, Dialog, Hint, IconButton, Segmented, Switch, cn } from '@/components/app';
+import { Button, Dialog, Hint, IconButton, InfoTip, Segmented, Switch, cn } from '@/components/app';
 import { hostApi } from '@/features/invitations/app/api';
 import type { AppDict } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
@@ -321,15 +321,8 @@ export function AutoResult({
           <h3 className="text-[14px] font-bold">{a.resultTitle}</h3>
           <p className="text-[12.5px] text-muted">
             {plural(a.seated, result.seated)} ·{' '}
-            <Hint text={a.scoreHint}>
-              <span
-                className="underline decoration-dotted underline-offset-2"
-                data-testid="auto-score"
-                tabIndex={0}
-              >
-                {fmt(a.score, { score: result.score })}
-              </span>
-            </Hint>
+            <span data-testid="auto-score">{fmt(a.score, { score: result.score })}</span>
+            <InfoTip text={a.scoreHint} label={t.common.explain} className="-my-1 align-middle" />
           </p>
         </div>
         <IconButton label={a.close} size="sm" onClick={onClose}>
@@ -386,14 +379,22 @@ export function AutoResult({
   );
 }
 
-/** The automatic seating isn't in this plan's package: what it is and where to get it. */
+/**
+ * The automatic seating isn't in this plan's package: what it is and where to get it. Another tool of
+ * the same package ("write what to change") opens it under its own name: `title`, and `body` with
+ * {package} and {plan}.
+ */
 export function AutoUpgrade({
   packageName,
   planName,
+  title,
+  body,
   onClose,
 }: {
   packageName: string;
   planName: string;
+  title?: string;
+  body?: string;
   onClose(): void;
 }) {
   const { t, fmt } = useUi();
@@ -402,8 +403,8 @@ export function AutoUpgrade({
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={a.upgradeTitle}
-      description={fmt(a.upgradeBody, { package: packageName, plan: planName })}
+      title={title ?? a.upgradeTitle}
+      description={fmt(body ?? a.upgradeBody, { package: packageName, plan: planName })}
       closeLabel={t.common.close}
       footer={
         <>

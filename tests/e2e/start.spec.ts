@@ -194,7 +194,8 @@ test('a new host who wants a digital invitation goes on to the designs, with onl
   for (const field of await wizard.locator('input:not([type=date]):not([inputmode=numeric])').all())
     if (!(await field.inputValue())) await field.fill('דנה');
   await wizard.getByRole('button', { name: 'יוצאים לדרך' }).click();
-  await page.waitForURL(/\/app\/invitations\/new\?gallery=1&type=birthday/);
+  // the address is what's checked (not the gallery's full load, slow under a busy run)
+  await page.waitForURL(/\/app\/invitations\/new\?gallery=1&type=birthday/, { waitUntil: 'commit' });
   const answers = await page.evaluate(() => JSON.parse(sessionStorage.getItem('badook:start') ?? '{}'));
   expect(answers.tools).toEqual(['invite']);
 });

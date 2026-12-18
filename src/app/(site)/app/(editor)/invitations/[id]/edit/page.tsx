@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { loadAccount } from '@/features/billing/server/account';
 import { effectiveFeatures, whyOff, type Feature } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
+import { assistAvailable } from '@/features/invitations/assist/deps';
 import { Editor } from '@/features/invitations/editor/Editor';
 import type { StudioAccess } from '@/features/invitations/editor/state/EditorProvider';
 import { fontFaceCss, libraryDisplayFamilies, pageFontFaces } from '@/features/invitations/fonts';
@@ -98,6 +99,7 @@ export default async function EditInvitationPage({ params }: { params: Params })
           languages: features.has('languages'),
           liveGallery: features.has('live_gallery'),
           galleryOn: !!gallery?.enabled,
+          assist: assistAvailable(),
           draftReview: studio('draft_review'),
           artDirection: studio('art_direction'),
           // the voice card carries the event's own switch: shown also while the host has it off

@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Feature } from '@/features/flags/features';
+import { GALLERY_RULES_VERSION } from '@/features/legal/versions';
 import { GALLERY, ORIGINAL_TYPES, PREVIEW_TYPES, isOriginalType } from '../config';
 import { decide, type AiResult } from '../moderation';
 import { galleryState } from '../state';
@@ -56,6 +57,7 @@ export interface GuestDeps {
     | 'uploaderItems'
     | 'guestDelete'
     | 'rateHit'
+    | 'ratePeek'
     | 'guestByToken'
     | 'like'
     | 'likesOf'
@@ -66,7 +68,17 @@ export interface GuestDeps {
   broadcast(channel: string, kind: HintKind): Promise<unknown>;
   /** the automatic check (null when this deployment has no AI model) */
   checkImage: ((jpeg: Uint8Array) => Promise<AiResult>) | null;
+  /**
+   * The thumbnail made on the server from the display version and stored over the browser's (null: it
+   * couldn't be). The automatic check reads what it returns — so the check sees what the feed, the
+   * viewer and the screen show, not a harmless picture uploaded beside a different one.
+   */
+  rethumb?(displayPath: string, thumbPath: string): Promise<Uint8Array | null>;
   realtime(channel: string): RealtimeInfo | null;
+  /** version 2 of the legal documents is in force (absent: it is not) */
+  legalActive?(): boolean;
+  /** stores a device's acknowledgement of the gallery notice (gallery_acknowledge) */
+  acknowledge?(invitationId: string, uploaderHash: string, version: string): Promise<void>;
   /** files were deleted: remove them from storage now (bounded) */
   swept(): Promise<void>;
   now(): number;
@@ -99,7 +111,11 @@ export async function resolve(
   return { lookup, invitationId, features, state };
 }
 
-/** The access code, when the host set one: missing or wrong → 401 (wrong ones are rate-limited per address). */
+/**
+ * The access code, when the host set one: missing or wrong → 401. Wrong ones are counted per address,
+ * and an address over the limit is refused outright (429) — the right code included: otherwise the
+ * limit would only slow a brute force down, and the guess that finally fits would still get in.
+ */
 export async function checkCode(
   r: Resolved,
   code: unknown,
@@ -108,18 +124,13 @@ export async function checkCode(
 ): Promise<ApiResult | null> {
   const { accessCodeHash: hash, accessCodeSalt: salt } = r.lookup.gallery;
   if (!hash || !salt) return null;
-  if (typeof code === 'string' && code.length <= 64 && codeMatches(code, salt, hash)) return null;
-  if (typeof code === 'string' && code) {
-    const limit = GALLERY.rate.codePerAddress;
-    const within = await deps.db.rateHit(
-      rateKey('code', `${r.invitationId}:${ip ?? 'unknown'}`),
-      limit.count,
-      limit.windowSeconds,
-    );
-    if (!within) return fail(429, 'rate');
-    return fail(401, 'access_code', { wrong: true });
-  }
-  return fail(401, 'access_code', { wrong: false });
+  if (typeof code !== 'string' || !code) return fail(401, 'access_code', { wrong: false });
+  const limit = GALLERY.rate.codePerAddress;
+  const key = rateKey('code', `${r.invitationId}:${ip ?? 'unknown'}`);
+  if ((await deps.db.ratePeek(key, limit.windowSeconds)) >= limit.count) return fail(429, 'rate');
+  if (code.length <= 64 && codeMatches(code, salt, hash)) return null;
+  if (!(await deps.db.rateHit(key, limit.count, limit.windowSeconds))) return fail(429, 'rate');
+  return fail(401, 'access_code', { wrong: true });
 }
 
 async function rateOk(
@@ -601,14 +612,19 @@ export async function guestComplete(raw: unknown, ip: string | null, deps: Guest
   if ((thumb?.size ?? 0) > L.thumbBytes || (display?.size ?? 0) > L.displayBytes)
     return fail(413, 'too_large');
 
-  // the automatic check: on the thumbnail (the display version is its big brother)
+  // the automatic check: on the thumbnail — made here from the display version when there is one (the
+  // browser sends both: a harmless thumbnail beside a different display picture would pass the check
+  // and show the other on the screen)
   let ai: AiResult | null = null;
   if (r.features.has('gallery_ai') && deps.checkImage) {
     if (!row.thumbPath) ai = { status: 'skipped', why: 'no_preview' };
     else if (!(await rateOk(deps, 'ai', 'day', { count: GALLERY.ai.perDay, windowSeconds: 86_400 })))
       ai = { status: 'skipped', why: 'daily_limit' };
     else {
-      const bytes = await deps.storage.download(BUCKETS.media, row.thumbPath);
+      const bytes =
+        row.displayPath && deps.rethumb
+          ? await deps.rethumb(row.displayPath, row.thumbPath).catch(() => null)
+          : await deps.storage.download(BUCKETS.media, row.thumbPath);
       ai = bytes ? await deps.checkImage(bytes) : { status: 'error', error: 'thumbnail unreadable' };
     }
   }
@@ -698,6 +714,48 @@ export async function guestLike(raw: unknown, ip: string | null, deps: GuestDeps
   if (!res.ok) return notFound;
   await deps.broadcast(r.lookup.gallery.channel, 'likes').catch(() => undefined);
   return ok({ likes: { n: res.n, mine: res.mine } satisfies Likes });
+}
+
+// ─── the first-upload notice ────────────────────────────────────────────────────────────────────
+
+export const AcknowledgeSchema = z.strictObject({
+  t: z.string(),
+  code: z.string().max(64).optional(),
+  uploader: z.string().regex(UPLOADER_RE),
+  /** the gallery rules' version the device saw — only the one in force is recorded */
+  version: z.literal(GALLERY_RULES_VERSION),
+  /** face search was on when the notice was shown (the page shows a further line then); not stored — the record is per version */
+  faces: z.boolean().optional(),
+  /** a honeypot: the page never sends it */
+  website: z.string().max(200).optional(),
+});
+
+/**
+ * POST /api/gallery/acknowledge — this phone saw the gallery notice before its first upload (version 2
+ * of the legal documents). Evidence that the notice was shown and acknowledged, keyed by the same
+ * per-event hash of the device's id the items carry: no name, no address. Not the consent of anyone in
+ * a photo, and not a condition of the upload (the page goes on whatever this answers). 404 while
+ * version 2 is not in force.
+ */
+export async function guestAcknowledge(raw: unknown, ip: string | null, deps: GuestDeps): Promise<ApiResult> {
+  if (!deps.legalActive?.() || !deps.acknowledge) return notFound;
+  const parsed = AcknowledgeSchema.safeParse(raw);
+  if (!parsed.success) return fail(400, 'invalid');
+  const q = parsed.data;
+  if (q.website) return ok({});
+  const r = await resolve(q.t, 'upload', deps);
+  if (!r) return notFound;
+  if (r.state === 'off') return fail(403, 'off', { state: 'off' });
+  const denied = await checkCode(r, q.code, ip, deps);
+  if (denied) return denied;
+  const inv = r.invitationId;
+  const limits = await Promise.all([
+    rateOk(deps, 'ack-ip', `${inv}:${ip ?? 'unknown'}`, GALLERY.rate.reservePerAddress),
+    rateOk(deps, 'ack-device', `${inv}:${q.uploader}`, GALLERY.rate.reservePerDevice),
+  ]);
+  if (limits.includes(false)) return fail(429, 'rate');
+  await deps.acknowledge(inv, uploaderHash(inv, q.uploader), q.version);
+  return ok({});
 }
 
 export const ProjectorSchema = z.strictObject({

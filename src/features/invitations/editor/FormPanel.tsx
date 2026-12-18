@@ -2,11 +2,12 @@
 
 import { ArrowDown, ArrowUp, Copy, EyeOff, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { Button, Card, IconButton, Menu, Switch, useToast } from '@/components/app';
+import { Button, Card, IconButton, Menu, Switch, useMedia, useToast } from '@/components/app';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { borrowedCopy } from '../templates/seed-document';
 import { LOCKED_TYPES } from './catalog';
+import { AssistBar } from './AssistBar';
 import { sectionName, useFocusRequest } from './fields/fields';
 import { GlobalPanel } from './panels/GlobalPanels';
 import { ReviewTextsNote, SectionForm } from './panels/SectionForms';
@@ -20,6 +21,7 @@ import { SectionHelp, sectionHelpKey } from './SectionHelp';
 /** The form panel (§9B.3-D): title + helper line, then the cards of the selected section or panel. */
 export function FormPanel({ className }: { className?: string }) {
   const { doc, defaults, selection, select, apply, undo, features } = useEditor();
+  const desktop = useMedia('(min-width: 1024px)', true);
   const { t, locale } = useUi();
   const { toast } = useToast();
   const e = t.editor;
@@ -143,6 +145,12 @@ export function FormPanel({ className }: { className?: string }) {
 
   return (
     <div ref={ref} className={className} data-testid="form-panel">
+      {features.assist && desktop ? (
+        // "write what to change": stays in reach while the form scrolls (a phone has it under the top bar)
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-3 bg-canvas px-5 pb-2 pt-4">
+          <AssistBar />
+        </div>
+      ) : null}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1">

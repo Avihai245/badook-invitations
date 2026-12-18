@@ -7,7 +7,10 @@ import type { PlanId } from '@/features/billing/plans';
 import { effectiveFeatures, whyOff } from '@/features/flags/features';
 import { featureInput } from '@/features/flags/server';
 import type { InvitationDocument, Locale } from '@/features/invitations/contracts/types';
+import { safeMigrateDocument } from '@/features/invitations/contracts/migrate';
 import { eventRange, zonedTimeToUtc } from '@/features/invitations/lib/dates';
+import { hostLanguageOf } from '@/features/invitations/lib/locales';
+import { sendEmail } from '@/features/invitations/server/email';
 import type { ApiResult } from '@/features/invitations/server/host-api';
 import { hostDb, isUuid } from '@/features/invitations/server/host-db';
 import { serverEnv } from '@/lib/env';
@@ -22,7 +25,7 @@ import {
   isPreset,
   kindOfKey,
   PRESET_STAGES,
-  presetAllowed,
+  stageAllowed,
   STAGE_KINDS,
   validateSchedule,
   zonedParts,
@@ -32,7 +35,10 @@ import {
   type StageKind,
   type StageStatus,
 } from './schedule';
-import { configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import { buttonKinds, configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import { ogVersion } from '@/features/invitations/server/og-image';
+import { scheduledDb, type ScheduledSend } from './scheduled-db';
+import { alertStage } from './stage-alerts';
 
 /**
  * The guests' WhatsApp section on the server: its state (the sequence, its stages and what became of
@@ -74,6 +80,8 @@ export interface StoredStage {
     balance?: number;
     fallback?: string;
     skipped?: Record<string, number>;
+    /** a follow-up's extra invitations (to who hadn't got it) */
+    invitations?: { ok: boolean; code?: string; queued?: number };
   } | null;
   /** its messages by status (queued, sent, delivered, read, failed, skipped) */
   stats: Record<string, number>;
@@ -89,6 +97,22 @@ export interface HistoryRow {
   error: string | null;
   at: string;
   stageId: string | null;
+  /** Meta held it back (its per-person cap): it goes again at this time */
+  retryAt?: string | null;
+  /** the guest's phone and personal token (the host sends it from their own WhatsApp) */
+  phone?: string | null;
+  token?: string | null;
+}
+
+/** A guest's message to the system's number (a typed message, a tapped answer, a photo…). */
+export interface ReplyRow {
+  id: string;
+  guestId: string | null;
+  name: string | null;
+  phone: string;
+  kind: 'text' | 'button' | 'other';
+  body: string | null;
+  at: string;
 }
 
 export type ScheduleStatus = 'draft' | 'active' | 'paused' | 'canceled';
@@ -105,6 +129,9 @@ interface HubState {
   album: boolean;
   checkins: boolean;
   history: HistoryRow[];
+  replies?: ReplyRow[];
+  /** guests who tapped "not sure yet" and haven't answered */
+  maybe?: string[];
 }
 
 export const hubDb = {
@@ -134,7 +161,10 @@ export const hubDb = {
         ownerId: string;
         ownerEmail: string | null;
         preset: Preset;
-        audienceSize: number;
+        key: string;
+        kind: StageKind;
+        message: MessageKind;
+        document: unknown;
       }[]
     >('whatsapp_stages_due', { p_limit: limit }),
   run: (
@@ -144,6 +174,8 @@ export const hubDb = {
     priceUsd: number,
     unlimited: boolean,
     planOk: boolean,
+    /** the server's own reason not to run it (the event started, a thank-you before the end) */
+    block: string | null = null,
   ) =>
     rpc<{ id: string; invitationId: string; status: StageStatus; outcome: unknown } | null>(
       'whatsapp_stage_run',
@@ -154,12 +186,30 @@ export const hubDb = {
         p_price_usd: priceUsd,
         p_unlimited: unlimited,
         p_plan_ok: planOk,
+        p_block: block,
       },
     ),
+  counts: (ownerId: string, ids: string[]) =>
+    rpc<SendCounts>('whatsapp_send_counts', { p_owner: ownerId, p_ids: ids }),
+  toCheck: (limit: number) =>
+    rpc<
+      {
+        invitationId: string;
+        ownerId: string;
+        status: ScheduleStatus;
+        eventStart: string | null;
+        document: unknown;
+        email: string | null;
+      }[]
+    >('whatsapp_schedules_to_check', { p_limit: limit }),
+  checked: (id: string, start: string) =>
+    rpc<void>('whatsapp_schedule_checked', { p_id: id, p_start: start }),
+  shift: (id: string, start: string) => rpc<number>('whatsapp_schedule_shift', { p_id: id, p_start: start }),
+  defer: (id: string, at: string) => rpc<void>('whatsapp_stage_defer', { p_id: id, p_at: at }),
   noticeQueue: (id: string, ownerId: string, guestIds: string[], priceUsd: number, template: MessageKind) =>
     rpc<
       | ({ skipped?: Record<string, number> } & (
-          | { ok: true; queued: number; balance: number }
+          | { ok: true; queued: number; balance: number; ids: string[] }
           | { ok: false; code: 'credits'; needed: number; balance: number }
           | { ok: false; code: 'nobody' }
         ))
@@ -170,16 +220,44 @@ export const hubDb = {
       p_guest_ids: guestIds,
       p_price_usd: priceUsd,
       p_template: template,
-      p_audience: null,
+      // checked again right before it goes out, as a stage's: "you haven't answered" never reaches
+      // who answered meanwhile, "you confirmed" only who did
+      // by hand: a reminder to whoever hasn't answered (also a guest the invitation never reached),
+      // the reminder before the event to who's coming — both checked again when it goes
+      p_audience: template === 'reminder' ? 'no_answer' : template === 'event_reminder' ? 'attending' : null,
       p_stage_id: null,
     }),
 };
+
+/** What became of one send's messages (the send dialog's numbers). */
+export interface SendCounts {
+  sent: number;
+  failed: number;
+  /** left out when they went: no longer suited (answered meanwhile…) — never charged */
+  skipped: number;
+  /** still going */
+  pending: number;
+  /** waiting for a later try */
+  waiting: number;
+}
 
 /** What the section's screens need beyond the guest list (features/invitations/server/guests.ts). */
 export interface HubData {
   schedule: HubState['schedule'];
   stages: StoredStage[];
   history: HistoryRow[];
+  /** what guests wrote to the system's number about this event, newest first */
+  replies: ReplyRow[];
+  /** guests who tapped "not sure yet" and haven't answered */
+  maybe: string[];
+  /** the invitation and the follow-up carry answer buttons (and the invitation its picture) */
+  rsvpButtons: MessageKind[];
+  /** sends set for later on the "send" tab (and the last week's that ran) */
+  scheduledSends: ScheduledSend[];
+  /** the picture at the top of the invitation (its share picture) and where the host changes it */
+  picture: { src: string; edit: string } | null;
+  /** the invitation's address (the guests' personal links) */
+  slug: string;
   /** the messages the system's number can send here (approved templates) */
   approved: MessageKind[];
   /** the album can go with the thank-you: the plan has it and the album is on */
@@ -229,11 +307,26 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     schedule: state.schedule,
     stages: state.stages,
     history: state.history,
+    replies: state.replies ?? [],
+    maybe: state.maybe ?? [],
+    rsvpButtons: buttonKinds(),
+    scheduledSends: await scheduledDb.list(id, userId).catch((err: unknown) => {
+      console.error('[whatsapp] scheduled sends unavailable', err);
+      return [];
+    }),
+    // what Meta fetches for the header: the published invitation's (none before it is published)
+    picture: inv.published
+      ? {
+          src: `/i/${inv.slug}/opengraph-image?v=${ogVersion(inv.published)}`,
+          edit: `/app/invitations/${id}/edit?panel=share`,
+        }
+      : null,
+    slug: inv.slug,
     approved: approvedKinds(),
     album: ctx.albumFeature && state.album,
     albumFeature: ctx.albumFeature,
     checkins: state.checkins,
-    values: Object.fromEntries([...locales].map((l) => [l, eventValues(doc, l)])),
+    values: Object.fromEntries([...locales].map((l) => [l, { ...eventValues(doc, l), link: inv.slug }])),
     timeZone: doc.timezone,
     eventDate: doc.event.date,
     startTime: doc.event.startTime,
@@ -354,7 +447,23 @@ export async function saveSchedule(userId: string, id: string, raw: unknown): Pr
       configured: cloudApiConfigured(),
       checkins: state.checkins,
     });
-    if (issues.some((i) => i.level === 'error')) return fail(422, 'issues', { issues });
+    // a stage that was due while the sequence was paused (or that the cron hasn't reached yet), left as
+    // it was: not the host's to fix — it runs now, or is marked missed when more than 12 hours late
+    const untouched = new Set(
+      drafts
+        .filter((d) => {
+          const before = stored.get(d.key);
+          return (
+            before?.status === 'scheduled' &&
+            zonedTimeToUtc(d.date, d.time, doc.timezone).getTime() === Date.parse(before.sendAt)
+          );
+        })
+        .map((d) => d.key),
+    );
+    const blocking = issues.filter(
+      (i) => i.level === 'error' && !(i.code === 'past' && i.key && untouched.has(i.key)),
+    );
+    if (blocking.length) return fail(422, 'issues', { issues: blocking });
   }
   const stages = input
     ? input.map((s) => ({
@@ -370,6 +479,16 @@ export async function saveSchedule(userId: string, id: string, raw: unknown): Pr
     : null;
   const saved = await hubDb.save(id, userId, preset, status, stages, action === 'activate');
   if (!saved) return fail(404, 'not_found');
+  // the event's start the stages were planned for: when it moves, they move with it (syncScheduleEvents).
+  // Stages the host just set were set for the event as it is now; a save without them (pause, resume)
+  // first moves the stored ones with the event, if it moved since
+  try {
+    const start = eventRange(doc).start.toISOString();
+    if (stages) await hubDb.checked(id, start);
+    else await hubDb.shift(id, start);
+  } catch (err) {
+    console.error('[whatsapp schedule] event start not recorded', id, err);
+  }
   const hub = await loadHub(id, userId);
   return ok({ ok: true, hub });
 }
@@ -380,6 +499,8 @@ const SendSchema = z.strictObject({
   consent: z.literal(true),
   /** the invitation only: also guests who already have it (paid again) */
   resend: z.boolean().optional(),
+  /** later: the moment to send it (scheduled-sends.ts); none — now */
+  at: z.iso.datetime({ offset: true }).optional(),
 });
 
 /** Messages sent right away in the request; the page asks for the rest batch by batch. */
@@ -406,7 +527,8 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
   if (!isUuid(id)) return fail(404, 'not_found');
   const parsed = SendSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
-  const { kind, guestIds, resend } = parsed.data;
+  const { kind, guestIds, resend, at } = parsed.data;
+  if (at) return scheduleSend(userId, id, { kind, guestIds, resend: !!resend, at });
   if (kind === 'invitation') return sendInvitations(userId, id, { guestIds, consent: true, resend });
   if (!cloudApiConfigured()) return fail(503, 'not_configured');
   if (!approvedKinds().includes(kind)) return fail(503, 'template');
@@ -434,6 +556,8 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
       : fail(422, queued.code, skipped);
   const first =
     kind === 'album' ? await processAlbumNoticeQueue(id, FIRST_BATCH) : await processNotices(id, FIRST_BATCH);
+  // this send's own messages: the dialog follows them (and only them) to the end
+  const ids = 'ids' in queued && Array.isArray(queued.ids) ? queued.ids : null;
   return ok({
     ok: true,
     queued: queued.queued,
@@ -441,11 +565,51 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
     ...skipped,
     ...first,
     ...(await progress(id)),
+    ...(ids ? { ids, counts: await hubDb.counts(userId, ids) } : {}),
   });
 }
 
-/** POST /api/invitations/:id/whatsapp/messages/process — the next batch of every queue of the event. */
-export async function continueMessages(userId: string, id: string): Promise<ApiResult> {
+/**
+ * A send set for later (`at`): checked as far as it can be now — the system's number, the message
+ * approved, the invitation published — and kept; at its time it goes through sendMessages like a send
+ * now (scheduled-sends.ts runScheduledSends), credits taken then.
+ */
+async function scheduleSend(
+  userId: string,
+  id: string,
+  s: { kind: MessageKind; guestIds: string[]; resend: boolean; at: string },
+): Promise<ApiResult> {
+  if (!cloudApiConfigured()) return fail(503, 'not_configured');
+  if (!approvedKinds().includes(s.kind)) return fail(503, 'template');
+  const inv = await hostDb.get(id, userId);
+  if (!inv) return fail(404, 'not_found');
+  if (inv.status !== 'published') return fail(409, 'not_published');
+  const r = await scheduledDb.add(id, userId, s.kind, s.guestIds, s.resend, s.at);
+  if (!r) return fail(404, 'not_found');
+  if (!r.ok) return fail(422, r.code);
+  return ok({
+    ok: true,
+    scheduled: true,
+    id: r.id,
+    guests: r.guests,
+    scheduledSends: await scheduledDb.list(id, userId),
+  });
+}
+
+/** DELETE /api/invitations/:id/whatsapp/messages — { sendId }: a send set for later, cancelled. */
+export async function cancelScheduledSend(userId: string, id: string, raw: unknown): Promise<ApiResult> {
+  if (!isUuid(id)) return fail(404, 'not_found');
+  const sendId = (raw as { sendId?: unknown } | null)?.sendId;
+  if (typeof sendId !== 'string' || !isUuid(sendId)) return fail(400, 'invalid');
+  if (!(await scheduledDb.cancel(id, userId, sendId))) return fail(404, 'not_found');
+  return ok({ ok: true, scheduledSends: await scheduledDb.list(id, userId) });
+}
+
+/**
+ * POST /api/invitations/:id/whatsapp/messages/process — { ids? }: the next batch of every queue of the
+ * event; with a send's ids, what became of its messages (sent, failed, left out, still going).
+ */
+export async function continueMessages(userId: string, id: string, raw?: unknown): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
   const inv = await hostDb.get(id, userId);
   if (!inv) return fail(404, 'not_found');
@@ -462,7 +626,17 @@ export async function continueMessages(userId: string, id: string): Promise<ApiR
     failed: a.failed + b.failed + c.failed,
     retried: a.retried + b.retried + c.retried,
   };
-  return ok({ ok: true, ...sum, ...(await progress(id)) });
+  const asked = (raw as { ids?: unknown } | null | undefined)?.ids;
+  const ids =
+    Array.isArray(asked) && asked.length <= 5000 && asked.every((x) => typeof x === 'string' && isUuid(x))
+      ? (asked as string[])
+      : null;
+  return ok({
+    ok: true,
+    ...sum,
+    ...(await progress(id)),
+    ...(ids ? { counts: await hubDb.counts(userId, ids) } : {}),
+  });
 }
 
 /**
@@ -471,6 +645,97 @@ export async function continueMessages(userId: string, id: string): Promise<ApiR
  * album when their plan has it, the sequence their plan has (a plan that ended stops it), an admin's
  * credits. The queues then send them (jobs.ts runWhatsAppQueue).
  */
+/**
+ * Why a due stage must not run, whatever was saved (the event moved and the schedule didn't follow, a
+ * stage stored before the checks): an invitation, a follow-up or a reminder before the event once the
+ * event has started; a thank-you before it ended.
+ */
+export function stageBlock(
+  stage: { message: MessageKind; document: unknown },
+  now = Date.now(),
+): string | null {
+  const parsed = safeMigrateDocument(stage.document);
+  if (!parsed.success) return null;
+  let range: { start: Date; end: Date };
+  try {
+    range = eventRange(parsed.data);
+  } catch {
+    return null;
+  }
+  const before = ['invitation', 'reminder', 'event_reminder'].includes(stage.message);
+  if (before && now >= range.start.getTime()) return 'event_started';
+  if ((stage.message === 'thanks' || stage.message === 'album') && now < range.end.getTime())
+    return 'before_event_end';
+  return null;
+}
+
+/**
+ * The schedules whose invitation changed since they were last compared with their event (runs every
+ * minute, from the cron): the event moved — every stage still to come moves with it, and the host is
+ * told. Never throws.
+ */
+export async function syncScheduleEvents(limit = 20): Promise<{ shifted: number }> {
+  let shifted = 0;
+  let list: Awaited<ReturnType<typeof hubDb.toCheck>> = [];
+  try {
+    list = await hubDb.toCheck(limit);
+  } catch (err) {
+    console.error('[whatsapp schedule] event check failed', err);
+    return { shifted };
+  }
+  for (const s of list) {
+    try {
+      const parsed = safeMigrateDocument(s.document);
+      if (!parsed.success) continue;
+      const start = eventRange(parsed.data).start.toISOString();
+      if (!s.eventStart) {
+        await hubDb.checked(s.invitationId, start);
+        continue;
+      }
+      if (Date.parse(s.eventStart) === Date.parse(start)) {
+        await hubDb.checked(s.invitationId, start);
+        continue;
+      }
+      const n = await hubDb.shift(s.invitationId, start);
+      shifted += n;
+      if (n > 0) await tellScheduleMoved(s, parsed.data, Date.parse(start) - Date.parse(s.eventStart));
+    } catch (err) {
+      console.error('[whatsapp schedule] event check failed', s.invitationId, err);
+    }
+  }
+  return { shifted };
+}
+
+async function tellScheduleMoved(
+  s: { invitationId: string; email: string | null },
+  doc: InvitationDocument,
+  deltaMs: number,
+) {
+  if (!s.email) return;
+  const he = hostLanguageOf(doc) === 'he';
+  const hours = Math.round(Math.abs(deltaMs) / 3_600_000);
+  const days = Math.round(Math.abs(deltaMs) / 86_400_000);
+  const by = he
+    ? days >= 1
+      ? `${days} ימים`
+      : `${hours} שעות`
+    : days >= 1
+      ? `${days} days`
+      : `${hours} hours`;
+  const later = deltaMs > 0;
+  const url = `${serverEnv().INVITES_PUBLIC_BASE_URL}/app/invitations/${s.invitationId}/guests/whatsapp?tab=smart`;
+  const text = he
+    ? `מועד האירוע השתנה, ולכן ההודעות המתוזמנות שעוד לא נשלחו זזו איתו ${by} ${later ? 'קדימה' : 'אחורה'}. כדאי לעבור על התזמון:`
+    : `Your event's time changed, so the scheduled messages still to go moved with it, ${by} ${later ? 'later' : 'earlier'}. Worth a look:`;
+  await sendEmail({
+    to: s.email,
+    subject: he ? 'התזמון זז עם האירוע' : 'Your schedule moved with the event',
+    text: `${text}\n${url}`,
+    html: `<div dir="${he ? 'rtl' : 'ltr'}"><p>${text}</p><p><a href="${url}">${url}</a></p></div>`,
+    kind: 'scheduled_send',
+  }).catch((err: unknown) => console.error('[whatsapp schedule] moved email failed', err));
+}
+
 export async function runDueStages(limit = 20): Promise<{ ran: number; failed: number }> {
   const out = { ran: 0, failed: 0 };
   if (!cloudApiConfigured()) return out;
@@ -486,11 +751,26 @@ export async function runDueStages(limit = 20): Promise<{ ran: number; failed: n
       const input = inputs.get(stage.invitationId);
       const admin = isAdminEmail(stage.ownerEmail);
       const album = !!input && effectiveFeatures(input).has('album');
-      const planOk = !!input && presetAllowed(stage.preset, input.plan, admin || input.admin);
-      const r = await hubDb.run(stage.id, approved, album, price, admin, planOk);
+      // after a downgrade, the stages the plan still has keep going
+      const planOk = !!input && stageAllowed(stage.preset, stage.key, input.plan, admin || input.admin);
+      const block = stageBlock(stage);
+      // a thank-you whose event hasn't ended yet (its end moved later): it waits for the end
+      if (block === 'before_event_end') {
+        const parsed = safeMigrateDocument(stage.document);
+        if (parsed.success) {
+          await hubDb.defer(stage.id, eventRange(parsed.data).end.toISOString());
+          continue;
+        }
+      }
+      const r = await hubDb.run(stage.id, approved, album, price, admin, planOk, block);
       if (!r) continue;
       out.ran++;
-      if (r.status !== 'done') out.failed++;
+      const extra = (r.outcome as { invitations?: { ok?: boolean } } | null)?.invitations;
+      if (r.status !== 'done' || extra?.ok === false) {
+        if (r.status !== 'done') out.failed++;
+        // the host hears of it right away (email, and WhatsApp on their account's phone)
+        await alertStage(r.id);
+      }
     } catch (err) {
       console.error('[whatsapp schedule] stage failed to run', stage.id, err);
     }

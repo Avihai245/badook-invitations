@@ -433,6 +433,7 @@ export function AssistantWizard({
       <Dialog
         open
         onOpenChange={(open) => !open && !creating && onClose()}
+        keepOnOutside
         title={fmt(a.title, { template: templateName })}
         description={a.description}
         closeLabel={creating ? undefined : t.common.close}

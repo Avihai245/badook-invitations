@@ -143,8 +143,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'On a computer, in the event’s sidebar, click “Event home” or a screen inside one of the tools.',
       },
       {
-        he: '"תכנון האירוע": משימות, תקציב, ספקים, פתקים ורעיונות. "ההזמנה והמוזמנים": עיצוב ההזמנה, מוזמנים, שליחה ושיתוף, אישורי הגעה.',
-        en: '“Event planning”: Tasks, Budget, Vendors, Notes & ideas. “Invitation & guests”: Invitation design, Guests, Send & share, RSVPs.',
+        he: '"תכנון האירוע": משימות, תקציב, ספקים, פתקים ורעיונות. "ההזמנה והמוזמנים": עיצוב ההזמנה, מוזמנים ושליחה, קישור כללי ו־QR, אישורי הגעה.',
+        en: '“Event planning”: Tasks, Budget, Vendors, Notes & ideas. “Invitation & guests”: Invitation design, Guests & sending, General link & QR, RSVPs.',
       },
       {
         he: '"סידור שולחנות": השולחנות וההושבה. "ביום האירוע": יום האירוע, גלריה חיה ומסך באולם, סרט הרגעים.',
@@ -313,8 +313,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     section: 'invite',
     title: { he: 'מפרסמים ומשתפים', en: 'Publish and share' },
     what: {
-      he: 'פרסום מעלה את ההזמנה לאוויר בקישור קבוע. במסך "שליחה ושיתוף" יש את הקישור, הודעה מוכנה לוואטסאפ, תצוגה של הקישור וקוד QR.',
-      en: 'Publishing puts the invitation live on a fixed link. The “Send & share” screen has the link, a ready WhatsApp message, the link preview and a QR code.',
+      he: 'פרסום מעלה את ההזמנה לאוויר בקישור קבוע. במסך "קישור כללי ו־QR" יש את הקישור, הודעה מוכנה לוואטסאפ, תצוגה של הקישור וקוד QR.',
+      en: 'Publishing puts the invitation live on a fixed link. The “General link & QR” screen has the link, a ready WhatsApp message, the link preview and a QR code.',
     },
     why: {
       he: 'עד הפרסום אף אורח לא רואה כלום. אחרי הפרסום כל עדכון מתפרסם באותו קישור, בלי לשלוח מחדש.',
@@ -330,8 +330,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'Choose the invitation’s address (English letters, numbers and hyphens) and click “Publish”.',
       },
       {
-        he: 'פותחים "שליחה ושיתוף" ב"ההזמנה והמוזמנים", ולוחצים "העתקה" ליד הקישור.',
-        en: 'Open “Send & share” under “Invitation & guests”, and click “Copy” next to the link.',
+        he: 'פותחים "קישור כללי ו־QR" ב"ההזמנה והמוזמנים", ולוחצים "העתקה" ליד הקישור.',
+        en: 'Open “General link & QR” under “Invitation & guests”, and click “Copy” next to the link.',
       },
       {
         he: 'בוחרים את שפת ההודעה, עורכים אותה אם רוצים, ולוחצים "שליחה בוואטסאפ" או "העתקת ההודעה".',
@@ -381,8 +381,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     },
     steps: [
       {
-        he: 'פותחים "מוזמנים" ב"ההזמנה והמוזמנים", לוחצים "הוספת מוזמנים" ובוחרים "העלאת רשימה מאקסל".',
-        en: 'Open “Guests” under “Invitation & guests”, click “Add guests” and choose “Upload a list from Excel”.',
+        he: 'פותחים "מוזמנים ושליחה" ב"ההזמנה והמוזמנים", לוחצים "הוספת מוזמנים" ובוחרים "העלאת רשימה מאקסל".',
+        en: 'Open “Guests & sending” under “Invitation & guests”, click “Add guests” and choose “Upload a list from Excel”.',
       },
       {
         he: 'גוררים קובץ xlsx או CSV לחלון, או לוחצים לבחירה. אין קובץ? "קובץ לדוגמה" מוריד תבנית עם העמודות.',
@@ -495,8 +495,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     },
     steps: [
       {
-        he: 'מפרסמים את ההזמנה, מעלים רשימה עם טלפונים ניידים, ופותחים "מוזמנים".',
-        en: 'Publish the invitation, upload a list with mobile numbers, and open “Guests”.',
+        he: 'מפרסמים את ההזמנה, מעלים רשימה עם טלפונים ניידים, ופותחים "מוזמנים ושליחה".',
+        en: 'Publish the invitation, upload a list with mobile numbers, and open “Guests & sending”.',
       },
       {
         he: 'כשהשליחה הרשמית מחוברת: לוחצים "שליחה בוואטסאפ לכל המוזמנים" ובוחרים למי — מי שעוד לא קיבל, המסומנים או כולם.',
@@ -545,8 +545,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     section: 'invite',
     title: { he: 'אישורי הגעה ותשובות', en: 'RSVPs and replies' },
     what: {
-      he: 'האורחים עונים בטופס שבתוך ההזמנה. ב"אישורי הגעה" רואים מי מגיע ועם כמה, וב"מוזמנים" משייכים תשובות שהגיעו מהקישור הכללי.',
-      en: 'Guests reply in the form inside the invitation. “RSVPs” shows who’s coming and with how many, and “Guests” is where you match replies from the general link.',
+      he: 'האורחים עונים בטופס שבתוך ההזמנה. ב"אישורי הגעה" רואים מי מגיע ועם כמה, וב"מוזמנים ושליחה" משייכים תשובות שהגיעו מהקישור הכללי.',
+      en: 'Guests reply in the form inside the invitation. “RSVPs” shows who’s coming and with how many, and “Guests & sending” is where you match replies from the general link.',
     },
     why: {
       he: 'מספר אחד בכל מקום — מי מגיע, מי לא ומי עוד לא ענה — כדי לסגור כמויות עם המקום ולתזכר בזמן.',
@@ -566,12 +566,12 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'Under “Email notifications” choose “For every reply”, “Daily summary” or “Off”. “Export to Excel” downloads every reply.',
       },
       {
-        he: 'ב"מוזמנים", כשמופיע כרטיס על תשובות מהקישור הכללי, לוחצים "שיוך למוזמנים" ובוחרים לכל תשובה את המוזמן שלה.',
-        en: 'In “Guests”, when a card about replies from the general link appears, click “Match to guests” and pick each reply’s guest.',
+        he: 'ב"מוזמנים ושליחה", כשמופיע כרטיס על תשובות מהקישור הכללי, לוחצים "שיוך למוזמנים" ובוחרים לכל תשובה את המוזמן שלה.',
+        en: 'In “Guests & sending”, when a card about replies from the general link appears, click “Match to guests” and pick each reply’s guest.',
       },
       {
-        he: 'מישהו אישר בטלפון? ב"מוזמנים" לוחצים על התא בעמודת "הגעה" ובוחרים מגיעים (וכמה), לא מגיעים או עוד לא ענו.',
-        en: 'Someone confirmed by phone? In “Guests”, click their cell in the “Attending” column and choose coming (and how many), not coming, or no reply yet.',
+        he: 'מישהו אישר בטלפון? ב"מוזמנים ושליחה" לוחצים על התא בעמודת "הגעה" ובוחרים מגיעים (וכמה), לא מגיעים או עוד לא ענו.',
+        en: 'Someone confirmed by phone? In “Guests & sending”, click their cell in the “Attending” column and choose coming (and how many), not coming, or no reply yet.',
       },
       {
         he: 'כדי לתזכר, מסננים "בלי תשובה" ברשימת המוזמנים ושולחים מהתפריט ⋯ "שליחה מהוואטסאפ שלי".',
@@ -1362,8 +1362,8 @@ export const GUIDE_FAQ: GuideFaq[] = [
       en: 'Why don’t “Coming” and “Not answered” add up?',
     },
     a: {
-      he: 'תשובה שהגיעה מהקישור הכללי כבר נספרת במגיעים (מסומנת "מהקישור הכללי"), אבל היא לא מקושרת למוזמן ברשימה — ולכן אותו מוזמן עדיין ב"עוד לא ענו". ב"מוזמנים" לוחצים "שיוך למוזמנים" ומשייכים כל תשובה.',
-      en: 'A reply through the general link already counts as coming (marked “from the general link”), but it isn’t linked to a guest on the list — so that guest still shows as not answered. In “Guests”, click “Match to guests” and match each reply.',
+      he: 'תשובה שהגיעה מהקישור הכללי כבר נספרת במגיעים (מסומנת "מהקישור הכללי"), אבל היא לא מקושרת למוזמן ברשימה — ולכן אותו מוזמן עדיין ב"עוד לא ענו". ב"מוזמנים ושליחה" לוחצים "שיוך למוזמנים" ומשייכים כל תשובה.',
+      en: 'A reply through the general link already counts as coming (marked “from the general link”), but it isn’t linked to a guest on the list — so that guest still shows as not answered. In “Guests & sending”, click “Match to guests” and match each reply.',
     },
     more: 'rsvp-and-notifications',
   },

@@ -2,6 +2,7 @@
 
 import {
   Armchair,
+  ArrowRight,
   ChartColumn,
   Check,
   ChevronDown,
@@ -33,12 +34,15 @@ import { usePathname } from 'next/navigation';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Badge, BrandLogo, Button, cn, useDir } from '@/components/app';
+import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import { hostsLine } from '../../lib/text';
 import type { InvitationSummary } from '../../server/host-db';
 import { CountdownChip, daysUntilEvent, useToday } from '../countdown';
-import { useOpenTools } from './context';
+import { journey, type JourneyStep } from '../home/journey';
+import { barNow, summaryFacts } from '../home/now';
+import { useEventInfo, useOpenTools } from './context';
 import { publishHref } from './paths';
 import {
   NAV_PATHS,
@@ -82,11 +86,14 @@ export const STAGE_ICONS: Record<StageKey, LucideIcon> = {
   celebrate: PartyPopper,
 };
 
+/** The event's chat with the smart agent (feature agent; a full-screen page, like the editor). */
+export const agentHref = (id: string) => `/app/invitations/${id}/agent`;
+
 export interface EventSpaceData {
   item: InvitationSummary;
   caps: WorkspaceCaps;
-  /** the plan's open tasks and this week's (null: no plan yet, or no planning) and the seating's numbers */
-  plan: { open: number; week: number } | null;
+  /** the plan's open tasks, this week's and its budget (null: no plan yet, or no planning) and the seating's numbers */
+  plan: { open: number; week: number; totalBudget?: number | null } | null;
   seating: { tables: number; unseated: number } | null;
   /** the invitation's poster, drawn on the server (app/ItemPoster) */
   thumb?: ReactNode;
@@ -314,6 +321,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
   const loc = item.locales.includes(locale) ? locale : item.defaultLocale;
   const name = hostsLine(item.hosts, loc) || t.eventTypes[item.eventType];
   const stages = STAGES.filter((s) => stageItems(s, caps).length);
+  const agent = useEventInfo()?.agent ?? false;
 
   return (
     <aside
@@ -352,6 +360,20 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
         aria-label={N.label}
         className="mt-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-2 [scrollbar-width:thin]"
       >
+        {agent ? (
+          <Link
+            href={agentHref(item.id)}
+            data-nav="agent"
+            title={t.agent.entry.navHint}
+            className="mb-1.5 flex h-11 items-center gap-2.5 rounded-[12px] border border-brand-line bg-linear-to-br from-brand-soft/70 to-surface px-2.5 text-[13.5px] font-bold text-brand-deep transition-shadow hover:shadow-sm motion-reduce:transition-none"
+          >
+            <AgentMark size={24} />
+            <span className="min-w-0 truncate">{t.agent.entry.nav}</span>
+            <span className="ms-auto rounded-full bg-brand px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-white">
+              {t.agent.entry.badge}
+            </span>
+          </Link>
+        ) : null}
         <NavItem id={item.id} navKey="home" current={current === 'home'} />
         <h2 className="px-2 pt-3 pb-1.5 text-[11.5px] font-semibold text-muted">{N.stagesTitle}</h2>
         <ol className="flex flex-col">
@@ -506,31 +528,30 @@ function EventThumb({ thumb, className }: { thumb?: ReactNode; className?: strin
 }
 
 /**
- * The top of every screen in an event: a strip no taller than 72px — the poster, names, date and
- * countdown, whether it's live, and the main action (publish, or open the invitation).
+ * The top of every screen in an event, in sight while the page scrolls (phones too: the app's own top
+ * bar scrolls away inside an event — the shell's layout): a strip no taller than 72px — the poster,
+ * names, date and countdown, whether it's live, the one thing to do now ("now: …", home/now.ts; on
+ * phones it takes the date's place) and the main action (publish, or open the invitation).
  */
-export function EventBar({
-  item,
-  thumb,
-  tools,
-}: {
-  item: InvitationSummary;
-  thumb?: ReactNode;
-  /** the event's tools (lib/tools): no invitation, no publish button */
-  tools: WorkspaceCaps['tools'];
-}) {
-  const { t, locale, date } = useUi();
+export function EventBar({ data }: { data: EventSpaceData }) {
+  const { t, locale, date, plural, number } = useUi();
+  const { item, thumb } = data;
+  // the event's tools (lib/tools): no invitation, no publish button
+  const tools = data.caps.tools;
+  const pathname = usePathname();
   // the event's home shows all of this in its own hero (and publishing as a step of its path): no strip
-  const onHome = navKeyOf(usePathname(), item.id) === 'home';
+  const onHome = navKeyOf(pathname, item.id) === 'home';
+  const now = useBarNow(data, pathname);
   const w = t.workspace;
   const loc = item.locales.includes(locale) ? locale : item.defaultLocale;
   const name = hostsLine(item.hosts, loc) || t.eventTypes[item.eventType];
   const live = item.status === 'published';
   const archived = item.status === 'archived';
+  const agent = useEventInfo()?.agent ?? false;
   if (onHome) return null;
   return (
     <header
-      className="flex min-h-[64px] items-center gap-3 border-b border-line bg-surface/85 px-4 py-2 backdrop-blur sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:max-h-[72px]"
+      className="sticky top-0 z-30 flex min-h-[64px] items-center gap-3 border-b border-line bg-surface/85 px-4 py-2 backdrop-blur sm:px-6 lg:max-h-[72px]"
       data-testid="event-bar"
     >
       <EventThumb thumb={thumb} className="w-[34px] lg:hidden" />
@@ -548,8 +569,9 @@ export function EventBar({
             </Badge>
           ) : null}
         </p>
-        <p className="mt-0.5 flex items-center gap-2 text-[12.5px] text-muted">
-          <span suppressHydrationWarning className="truncate">
+        <p className="mt-0.5 flex min-w-0 items-center gap-2 text-[12.5px] text-muted">
+          {/* phones: the one thing to do now takes the date's place (no second line) */}
+          <span suppressHydrationWarning className={cn('truncate', now && 'shrink-[3] max-sm:hidden')}>
             {date(item.date, {
               weekday: 'long',
               day: 'numeric',
@@ -558,11 +580,36 @@ export function EventBar({
               timeZone: 'UTC',
             })}
           </span>
-          <CountdownChip date={item.date} className="max-sm:hidden" />
+          <CountdownChip date={item.date} className="shrink-0 max-sm:hidden" />
+          {now ? (
+            <Link
+              href={now.href}
+              data-testid="event-bar-now"
+              data-step={`${now.key}:${now.variant}`}
+              className="-my-1.5 flex min-w-0 items-center gap-1 rounded-btn py-1.5 text-[12.5px] font-semibold text-brand-deep hover:underline"
+            >
+              <span className="truncate">
+                {t.eventHome.journey.now}: {stepTitle(now)}
+              </span>
+              <ArrowRight aria-hidden className="icon-dir size-3.5 shrink-0" />
+            </Link>
+          ) : null}
         </p>
       </div>
       {archived ? null : (
         <div className="flex shrink-0 items-center gap-2">
+          {/* phones and tablets have no sidebar: the agent is one tap away from every screen */}
+          {agent ? (
+            <Link
+              href={agentHref(item.id)}
+              data-testid="event-bar-agent"
+              aria-label={t.agent.entry.nav}
+              title={t.agent.entry.nav}
+              className="grid size-10 shrink-0 place-items-center rounded-full lg:hidden"
+            >
+              <AgentMark size={30} />
+            </Link>
+          ) : null}
           {live ? (
             <Button
               variant="secondary"
@@ -585,6 +632,46 @@ export function EventBar({
       )}
     </header>
   );
+
+  /** A step's title, as the event's home words it (journey.steps[key][variant], with its count). */
+  function stepTitle(s: JourneyStep): string {
+    const words = (
+      t.eventHome.journey.steps[s.key] as Record<string, { title: string | { one: string; other: string } }>
+    )[s.variant]!;
+    return typeof words.title === 'string'
+      ? words.title
+      : plural(words.title, s.n ?? 0, { n: number(s.n ?? 0) });
+  }
+}
+
+/**
+ * The one thing to do now, for the strip (home/now.ts): the event's path worked out here from what the
+ * workspace already knows — once the visitor's own today is known (the days to the event).
+ */
+function useBarNow(d: EventSpaceData, pathname: string): JourneyStep | null {
+  const today = useToday();
+  if (!today) return null;
+  const { item, caps } = d;
+  const facts = summaryFacts(
+    item,
+    daysUntilEvent(item.date, today),
+    // the planning as the home's facts have it: not offered, no plan yet, or its numbers
+    !caps.planning
+      ? null
+      : d.plan
+        ? { planned: true, totalBudget: d.plan.totalBudget ?? null, week: d.plan.week, open: d.plan.open }
+        : { planned: false, totalBudget: null, week: 0, open: 0 },
+    {
+      seating: caps.seating === 'on' ? d.seating : null,
+      eventDay: caps.eventDay === 'on',
+      gallery: caps.gallery,
+    },
+  );
+  return barNow(journey(item.id, facts, new Set(caps.tools)), {
+    archived: item.status === 'archived',
+    tools: caps.tools,
+    pathname,
+  });
 }
 
 /**
@@ -593,7 +680,7 @@ export function EventBar({
  * the event's home.
  */
 export function EventBottomBar({ data }: { data: EventSpaceData }) {
-  const { t, fmt, number } = useUi();
+  const { t, fmt } = useUi();
   const N = t.workspace.nav;
   const { item, caps } = data;
   const path = usePathname();
@@ -614,19 +701,24 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
         <div className="flex h-16 items-stretch ps-1 pe-[76px]">
           <BarButton
             icon={House}
-            label={N.items.home}
+            label={N.homeShort}
+            name={N.items.home}
             active={current === 'home' || current === 'insights' || current === 'settings'}
             href={itemHref(item.id, 'home')}
           />
           {stages.map((s) => {
             const status = stageStatusSoFar(s, facts);
+            // a stage with one screen goes straight to it (a locked one keeps its sheet: it says why)
+            const only = singleScreen(s, caps);
             return (
               <BarButton
                 key={s}
                 icon={STAGE_ICONS[s]}
-                label={N.stages[s]}
+                label={N.stagesShort[s]}
+                name={N.stages[s]}
                 active={currentStage === s}
                 dot={status?.kind === 'open' || status?.kind === 'toSend' || status?.kind === 'today'}
+                href={only ? itemHref(item.id, only) : undefined}
                 onClick={() => setSheet(s)}
                 expanded={sheet === s}
                 stage={s}
@@ -639,11 +731,6 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
         open={sheet !== null}
         onOpenChange={(open) => !open && setSheet(null)}
         title={sheet && sheet !== 'more' ? N.stages[sheet] : N.more}
-        eyebrow={
-          sheet && sheet !== 'more'
-            ? fmt(N.stepOf, { n: number(stages.indexOf(sheet) + 1), total: number(stages.length) })
-            : undefined
-        }
         description={sheet && sheet !== 'more' ? N.stageHint[sheet] : undefined}
         closeLabel={t.common.close}
       >
@@ -676,9 +763,16 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
   );
 }
 
+/** The one screen of a stage that has just one (and isn't locked): the phone's bar goes straight to it. */
+function singleScreen(stage: StageKey, caps: WorkspaceCaps): NavKey | null {
+  const [only, ...more] = stageItems(stage, caps);
+  return only && !more.length && !lockedOf(only, caps) ? only : null;
+}
+
 function BarButton({
   icon: Icon,
   label,
+  name,
   active,
   href,
   onClick,
@@ -687,17 +781,21 @@ function BarButton({
   stage,
 }: {
   icon: LucideIcon;
+  /** the short word under the icon (one line on the narrowest phone) */
   label: string;
+  /** the full name, for screen readers ("ההזמנה והמוזמנים" for "הזמנה") */
+  name: string;
   active: boolean;
+  /** a link: the event's home, or a stage with one screen */
   href?: string;
   onClick?: () => void;
   dot?: boolean;
   expanded?: boolean;
-  /** the stage whose sheet it opens */
+  /** the stage it is for: its sheet opens, or (one screen) its screen */
   stage?: StageKey;
 }) {
   const cls = cn(
-    'relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors',
+    'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors',
     active ? 'text-brand-deep' : 'text-muted hover:text-ink',
   );
   const inner = (
@@ -716,13 +814,20 @@ function BarButton({
     </>
   );
   return href ? (
-    <Link href={href} aria-current={active ? 'page' : undefined} className={cls}>
+    <Link
+      href={href}
+      aria-label={name}
+      aria-current={active ? 'page' : undefined}
+      data-stage-button={stage}
+      className={cls}
+    >
       {inner}
     </Link>
   ) : (
     <button
       type="button"
       onClick={onClick}
+      aria-label={name}
       aria-haspopup="dialog"
       aria-expanded={expanded}
       data-stage-button={stage}

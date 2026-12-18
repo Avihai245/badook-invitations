@@ -3,7 +3,8 @@
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -392,7 +393,9 @@ function SortableRow({
         {...listeners}
         aria-label={fmt(r.drag, { name })}
         className={cn(
-          '-ms-1 grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded-[6px] text-faint hover:text-muted active:cursor-grabbing',
+          // a 24px handle, touched over the row's whole height out to its edge (about 40×44); it lets
+          // the list scroll (touch-manipulation): a section is picked up by pressing and holding
+          "relative -ms-1 grid size-6 shrink-0 cursor-grab touch-manipulation place-items-center rounded-[6px] text-faint after:absolute after:-inset-y-2.5 after:-start-1.5 after:-end-2.5 after:content-[''] hover:text-muted active:cursor-grabbing",
           COMPACT_HIDE,
         )}
       >
@@ -426,7 +429,9 @@ function SectionList({ onNavigate }: { onNavigate?: () => void }) {
   const dir = useDir();
   const openComments = useReview()?.openBySection;
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    // a finger: press and hold to pick a section up — a quick swipe over the handles scrolls the list
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const middle = doc.sections.filter((s) => !LOCKED_TYPES.includes(s.type));

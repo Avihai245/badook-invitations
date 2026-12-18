@@ -43,7 +43,7 @@
 
 ## הקמה (פעם אחת)
 1. להריץ את המיגרציות `20261011000100_scheduled_sends.sql` ו־`20261011000200_cron_schedule.sql`.
-2. ב־Vault: `INVITES_CRON_URL` = כתובת האתר (למשל `https://invitations.badooks.com`), ו־
+2. ב־Vault: `INVITES_CRON_URL` = כתובת האתר (למשל `https://rsvp.badooks.com`), ו־
    `INVITES_CRON_SECRET` = מחרוזת אקראית ארוכה. האפליקציה קוראת את הסוד מה־Vault בעצמה כשאין לה
    `INVITES_CRON_SECRET` משלה (ואם יש — מקבלת את שניהם).
 3. בדיקה: `select * from cron.job_run_details order by start_time desc limit 5;` ו־

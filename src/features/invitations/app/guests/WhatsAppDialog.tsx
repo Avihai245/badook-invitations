@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Button, Checkbox, cn, Dialog, Segmented, useToast } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { guestLocale, templateChain } from '@/features/whatsapp/languages';
-import { fillTemplate, TEMPLATE_TEXT } from '@/features/whatsapp/template-text';
+import { fillTemplate, LEGACY_TEXT, TEMPLATE_TEXT } from '@/features/whatsapp/template-text';
 import { WhatsAppChat } from '@/features/whatsapp/ui/WhatsAppChat';
 import type { Locale } from '../../contracts/types';
 import { hostApi, loginUrl } from '../api';
@@ -136,7 +136,9 @@ export function WhatsAppDialog({
       ?.locale ?? data.locale;
   const lang =
     previewLang && groups.some(([l]) => l === previewLang) ? previewLang : (groups[0]?.[0] ?? fallbackLang);
-  const template = TEMPLATE_TEXT[lang];
+  // the template in use: with the answer buttons (the link in the text), or the first one (a link button)
+  const buttons = data.whatsapp.buttons;
+  const template = buttons ? TEMPLATE_TEXT[lang] : (LEGACY_TEXT.invitation[lang] ?? TEMPLATE_TEXT[lang]);
   const values = data.whatsapp.values[lang];
   const sample =
     groups.find(([l]) => l === lang)?.[1][0]?.name ?? recipients[0]?.name ?? guests[0]?.name ?? '';
@@ -151,6 +153,7 @@ export function WhatsAppDialog({
     values?.hosts ?? '',
     values?.event ?? '',
     values?.date ?? '',
+    data.slug,
   ]);
 
   // why "send" can't be pressed, said next to it
@@ -232,7 +235,14 @@ export function WhatsAppDialog({
       setProgress({ done, total: queued, failed, waiting });
     }
     setPhase('done');
-    toast({ title: plural(w.done, done - failed, { n: number(done - failed) }), variant: 'success' });
+    // nothing went out: said plainly (never "sent")
+    toast(
+      done - failed > 0
+        ? { title: plural(w.done, done - failed, { n: number(done - failed) }), variant: 'success' }
+        : waiting > 0
+          ? { title: plural(w.waiting, waiting, { n: number(waiting) }) }
+          : { title: t.waMessages.manual.notSent, variant: 'danger' },
+    );
     onDone();
   };
 
@@ -264,7 +274,17 @@ export function WhatsAppDialog({
       className="max-w-[600px]"
       footer={
         phase === 'done' ? (
-          <Button onClick={onClose}>{t.common.close}</Button>
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              {t.common.close}
+            </Button>
+            {/* the next thing to watch after sending: who answered */}
+            <Button asChild>
+              <Link href={`/app/invitations/${data.id}/responses`} data-testid="whatsapp-to-responses">
+                {w.toResponses}
+              </Link>
+            </Button>
+          </>
         ) : (
           <>
             {phase === 'review' && blocked ? (
@@ -415,12 +435,18 @@ export function WhatsAppDialog({
             </div>
             {/* the message on the guest's phone, as WhatsApp shows it */}
             <WhatsAppChat
-              message={{
-                body: message,
-                footer: template.footer,
-                button: template.button,
-                link: 'invitation',
-              }}
+              message={
+                buttons
+                  ? {
+                      body: message,
+                      footer: template.footer,
+                      button: null,
+                      ...(template.replies ? { replies: template.replies } : {}),
+                      image: `${data.publicBaseUrl}/i/${data.slug}/opengraph-image`,
+                      link: null,
+                    }
+                  : { body: message, footer: template.footer, button: template.button, link: 'invitation' }
+              }
               locale={lang}
               business={t.waMessages.preview.business}
               businessHint={t.waMessages.preview.businessHint}

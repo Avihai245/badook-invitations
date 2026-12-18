@@ -26,6 +26,7 @@ import { isThemePref } from '@/features/site/theme';
 import { openHelp, openSupport } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import { setUiLocale } from '../../ui-locale';
+import { purgeThreads } from '@/features/agent/client/store';
 import { signOut } from '../../(auth)/actions';
 import { UiLanguageToggle } from '../../UiLanguageToggle';
 
@@ -312,7 +313,8 @@ export function UserMenu({
     ...(admin ? [{ label: t.shell.nav.admin, icon: <ShieldCheck />, href: '/app/admin' }] : []),
     { label: t.shell.nav.account, icon: <CircleUserRound />, href: '/app/account' },
     { label: t.shell.nav.billing, icon: <CreditCard />, href: '/app/billing' },
-    { label: t.shell.nav.invitations, icon: <LayoutGrid />, href: '/app/invitations' },
+    // the list itself, also for a host with one event (without ?all=1 the list sends them back into it)
+    { label: t.shell.nav.invitations, icon: <LayoutGrid />, href: '/app/invitations?all=1' },
     {
       label: unread ? `${t.tickets.nav} · ${plural(t.tickets.navUnread, unread)}` : t.tickets.nav,
       icon: <LifeBuoy />,
@@ -353,7 +355,15 @@ export function UserMenu({
           },
           { type: 'separator' },
         ] satisfies MenuItem[])),
-    { label: t.shell.signOut, icon: <LogOut className="icon-dir" />, onSelect: () => void signOut() },
+    {
+      label: t.shell.signOut,
+      icon: <LogOut className="icon-dir" />,
+      onSelect: () => {
+        // the agent's conversations stay in this browser: gone with the session
+        purgeThreads(null);
+        void signOut();
+      },
+    },
   ];
   return (
     <Menu

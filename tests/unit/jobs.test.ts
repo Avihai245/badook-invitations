@@ -22,7 +22,9 @@ const processQueue = vi.fn(async () => ({ sent: 0, failed: 0, retried: 0 }));
 vi.mock('@/features/whatsapp/sender', () => ({ processQueue }));
 // the scheduled WhatsApp messages: the stages whose time came, and their own queue (features/whatsapp)
 const runDueStages = vi.fn(async () => ({ ran: 0, failed: 0 }));
-vi.mock('@/features/whatsapp/hub', () => ({ runDueStages }));
+const syncScheduleEvents = vi.fn(async () => ({ shifted: 0 }));
+vi.mock('@/features/whatsapp/hub', () => ({ runDueStages, syncScheduleEvents }));
+vi.mock('@/features/whatsapp/statuses', () => ({ applyOrphanStatuses: vi.fn(async () => ({ applied: 0 })) }));
 const processNotices = vi.fn(async () => ({ sent: 0, failed: 0, retried: 0 }));
 vi.mock('@/features/whatsapp/notices', () => ({ processNotices }));
 // the table numbers' messages and the arrivals' keeping time (features/event-day)
@@ -123,7 +125,7 @@ describe('the WhatsApp queue', () => {
       .mockResolvedValueOnce({ sent: 0, failed: 0, retried: 0 });
     expect(await runWhatsAppQueue(60_000)).toEqual({ sent: 53, failed: 1, retried: 1 });
     expect(processQueue).toHaveBeenCalledTimes(3);
-    expect(processQueue).toHaveBeenCalledWith(null, 50);
+    expect(processQueue).toHaveBeenCalledWith(null, 10);
   });
 
   it('sends the table numbers’ messages in the same rounds', async () => {
@@ -134,7 +136,7 @@ describe('the WhatsApp queue', () => {
       .mockResolvedValueOnce({ sent: 0, failed: 0, retried: 0 });
     expect(await runWhatsAppQueue(60_000)).toEqual({ sent: 4, failed: 0, retried: 1 });
     expect(processNoticeQueue).toHaveBeenCalledTimes(2);
-    expect(processNoticeQueue).toHaveBeenCalledWith(null, 50);
+    expect(processNoticeQueue).toHaveBeenCalledWith(null, 10);
   });
 });
 
@@ -155,7 +157,7 @@ describe('the scheduled messages', () => {
       stages: { ran: 2, failed: 1 },
     });
     expect(order).toEqual(['stages', 'queue']);
-    expect(processNotices).toHaveBeenCalledWith(null, 50);
+    expect(processNotices).toHaveBeenCalledWith(null, 10);
   });
 
   it('a stage run that throws never stops the queues', async () => {

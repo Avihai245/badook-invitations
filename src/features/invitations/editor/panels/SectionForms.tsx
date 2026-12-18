@@ -158,7 +158,15 @@ function HeroForm({ base, section }: { base: string; section: SectionOf<'hero'> 
         {d.title.mode === 'custom' ? (
           <L10nField path={`${base}.title.text`} label={f.customTitle} cap={CAPS.heroTitle} />
         ) : null}
-        <L10nField path={`${base}.locationLine`} label={f.locationLine} cap={CAPS.locationLine} nullable />
+        <L10nField
+          path={`${base}.locationLine`}
+          label={f.locationLine}
+          cap={CAPS.locationLine}
+          multiline
+          rows={2}
+          help={f.locationLineHelp}
+          nullable
+        />
         <BoolField path={`${base}.showDate`} label={f.showDate} help={f.showDateHelp} />
         <SelectField
           path="event.hebrewDate"
@@ -786,7 +794,7 @@ function FooterForm({ base }: { base: string }) {
       <BoolField path={`${base}.showHosts`} label={ft.showHosts} />
       <BoolField path={`${base}.showDate`} label={ft.showDate} />
       <BoolField path={`${base}.showParents`} label={ft.showParents} help={f.hosts.parentsHelp} />
-      <L10nField path={`${base}.closingLine`} label={ft.closingLine} nullable />
+      <L10nField path={`${base}.closingLine`} label={ft.closingLine} multiline rows={2} nullable />
       <BoolField
         path={`${base}.showCredit`}
         label={ft.showCredit}
