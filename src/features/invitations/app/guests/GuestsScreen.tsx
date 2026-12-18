@@ -823,6 +823,8 @@ export function GuestsScreen({
                 role="group"
                 aria-label={plural(g.actions.selected, chosen.size, { n: number(chosen.size) })}
                 data-testid="guests-selection"
+                // the toast after a bulk action sits above the bar, not over its second row (Toast.tsx)
+                data-toast-above
                 className="sticky bottom-[calc(var(--app-toast-bottom,0px)+0.75rem)] z-20 mx-auto mt-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-card border border-brand-line bg-surface px-3 py-2 text-[13px] shadow-lg"
               >
                 {/* the count and its ✕ first (a phone's bar stays two rows high) */}

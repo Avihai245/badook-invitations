@@ -957,3 +957,51 @@ describe('readPastedGuests: numbered lists, phones with a typo, quoted cells', (
     ).toEqual([5, 3, 2]);
   });
 });
+
+// a list that numbers its rows in more than one way ("1." and then "2 name", "3)" and then "4 - name"):
+// the bare numbers were read as party sizes 2, 3, 4 (r42-n0)
+describe('readPastedGuests: row numbers written in mixed styles', () => {
+  const read = (text: string) => readPastedGuests(text);
+
+  it('"1." and then "2 name": every leading number is the row’s', () => {
+    expect(
+      read('1. עמית רז 050-2230001\n2 נגה רז 050-2230002\n3 יובל רז 050-2230003\n4 אביב רז 050-2230004')
+        ?.rows,
+    ).toEqual([
+      { name: 'עמית רז', phone: '050-2230001', partySize: null, group: null },
+      { name: 'נגה רז', phone: '050-2230002', partySize: null, group: null },
+      { name: 'יובל רז', phone: '050-2230003', partySize: null, group: null },
+      { name: 'אביב רז', phone: '050-2230004', partySize: null, group: null },
+    ]);
+  });
+
+  it('"1.", "2.", "3)" and "4 - name"; "(1)" and then "2 name"; a party size after the name stays', () => {
+    const sizes = (text: string) => read(text)?.rows.map((r) => [r.name, r.partySize]);
+    expect(
+      sizes(
+        '1. אילנה דהן 050-2220001\n2. בני דהן 050-2220002\n3) גבי דהן 050-2220003\n4 - דורית דהן 050-2220004',
+      ),
+    ).toEqual([
+      ['אילנה דהן', null],
+      ['בני דהן', null],
+      ['גבי דהן', null],
+      ['דורית דהן', null],
+    ]);
+    expect(sizes('(1) דנה 0501234567\n2 רון 0521234567\n3 גיל 0531234567')).toEqual([
+      ['דנה', null],
+      ['רון', null],
+      ['גיל', null],
+    ]);
+    expect(sizes('1. דנה 3 0501234567\n2 רון 0521234567\n3 גיל 2 0531234567')).toEqual([
+      ['דנה', 3],
+      ['רון', null],
+      ['גיל', 2],
+    ]);
+    // numbers that don't go up stay party sizes, as before
+    expect(sizes('1. דנה 0501234567\n3 רון 0521234567\n2 גיל 0531234567')).toEqual([
+      ['דנה', null],
+      ['רון', 3],
+      ['גיל', 2],
+    ]);
+  });
+});

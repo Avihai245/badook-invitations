@@ -7,6 +7,7 @@ import { useDir, type Dir } from './direction';
 import { ModalScope } from './Hint';
 import { IconButton } from './IconButton';
 import { focusMovedOn, focusOpener, handFocusOver } from './opener';
+import { escapeUnderToasts } from './Toast';
 import { cn } from './utils';
 
 export type DialogProps = {
@@ -97,6 +98,8 @@ export function Dialog({
             <RadixDialog.Content
               onPointerDownOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
               ref={content}
+              // one Escape closes it, a toast over it or not
+              onKeyDown={escapeUnderToasts(open, onOpenChange)}
               onCloseAutoFocus={(event) => {
                 // closing took the focus somewhere on purpose (a row that jumps to its field): it stays
                 if (focusMovedOn(content.current)) return event.preventDefault();

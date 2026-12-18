@@ -279,10 +279,12 @@ function isTitleRow(line: string): boolean {
   );
 }
 /**
- * A row's number at the start of a line: a column of its own ("1\t", "1,") or before the name
- * ("1 - דנה", "1-דנה", "1 דנה"). (A phone never starts with 1-9 and a name after it.)
+ * A row's number at the start of a line: a column of its own ("1\t", "1,"), before the name
+ * ("1 - דנה", "1-דנה", "1 דנה"), or as a list's bullet ("1.", "2)", "(3)") — one list may mix them.
+ * (A phone never starts with 1-9 and a name after it; "1.5" and a date are no row's number.)
  */
-const ROW_NUMBER = /^(\d{1,3})\s*[\t,;|]+\s*|^([1-9]\d{0,2})(?:\s*[-–—]\s*|\s+)(?=[^\d\s])/;
+const ROW_NUMBER =
+  /^(\d{1,3})\s*[\t,;|]+\s*|^([1-9]\d{0,2})(?:\s*[-–—]\s*|\s+)(?=[^\d\s])|^(?:(\d{1,3})[.)]|\((\d{1,3})\))(?:\s+|(?=[^\d\s]))/;
 const FIRST_NAME = /^(?:שם פרטי|פרטי|first name|first)$/i;
 const LAST_NAME = /^(?:שם משפחה|משפחה|last name|surname|last)$/i;
 
@@ -387,7 +389,7 @@ export function readPastedGuests(text: string): { rows: NewGuestRow[]; skipped: 
   // row numbers (1, 2, 3…, one row taken out on the way included) are not how many are invited
   const numbered = lines.map((l) => {
     const m = ROW_NUMBER.exec(l);
-    return m ? Number(m[1] ?? m[2]) : undefined;
+    return m ? Number(m[1] ?? m[2] ?? m[3] ?? m[4]) : undefined;
   });
   const steps = numbered.slice(1).filter((n, i) => n === numbered[i]! + 1).length;
   if (

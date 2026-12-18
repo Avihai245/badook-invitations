@@ -241,30 +241,47 @@ const FILL_AT_ONCE = 8;
  * Guests on the list by name only whose row now brings a phone (phoneFills): the phone is written onto
  * them first, so the import then finds them by it and updates them instead of adding them again. A
  * guest that can't take it (their phone was just taken, a reply above their party size) stays as is,
- * and the row is added as before.
+ * and the row is added as before. Returns the guests filled, as they were (null: not the owner's).
  */
-async function fillPhones(userId: string, id: string, rows: readonly CleanGuest[]): Promise<boolean> {
-  if (!rows.some((r) => r.phone)) return true;
+async function fillPhones(
+  userId: string,
+  id: string,
+  rows: readonly CleanGuest[],
+): Promise<(CleanGuest & { id: string })[] | null> {
+  if (!rows.some((r) => r.phone)) return [];
   const list = await guestsDb.list(id, userId);
-  if (!list) return false;
+  if (!list) return null;
   const fills = [...phoneFills(rows, list)];
+  const filled: (CleanGuest & { id: string })[] = [];
   for (let i = 0; i < fills.length; i += FILL_AT_ONCE)
     await Promise.all(
-      fills.slice(i, i + FILL_AT_ONCE).map(([row, g]) =>
-        guestsDb
-          .update(id, userId, g.id, {
-            name: g.name,
-            phone: rows[row]!.phone,
-            email: g.email,
-            partySize: g.partySize,
-            group: g.group,
-            language: g.language,
-          })
+      fills.slice(i, i + FILL_AT_ONCE).map(async ([row, g]) => {
+        const was: CleanGuest = {
+          name: g.name,
+          phone: g.phone,
+          email: g.email,
+          partySize: g.partySize,
+          group: g.group,
+          language: g.language,
+        };
+        const res = await guestsDb
+          .update(id, userId, g.id, { ...was, phone: rows[row]!.phone })
           // (a fill that fails leaves the guest as they were: the row is added, as it would have been)
-          .catch(() => null),
-      ),
+          .catch(() => null);
+        if (res?.ok) filled.push({ id: g.id, ...was });
+      }),
     );
-  return true;
+  return filled;
+}
+
+/** The phones fillPhones wrote for an import that didn't go through, taken back: it changes nothing. */
+async function unfillPhones(userId: string, id: string, filled: readonly (CleanGuest & { id: string })[]) {
+  for (let i = 0; i < filled.length; i += FILL_AT_ONCE)
+    await Promise.all(
+      filled
+        .slice(i, i + FILL_AT_ONCE)
+        .map(({ id: guestId, ...was }) => guestsDb.update(id, userId, guestId, was).catch(() => null)),
+    );
 }
 
 /**
@@ -287,15 +304,23 @@ export async function importGuests(userId: string, id: string, raw: unknown): Pr
   }
   const account = await accountOf(userId);
   const max = account.limits.guestsPerInvitation;
+  const filled = await fillPhones(userId, id, rows);
+  if (!filled) return fail(404, 'not_found');
+  // all or nothing: an import that fails (the plan's list size) rolls back its own rows, and the phones
+  // written onto guests for it go back too
+  let result: Awaited<ReturnType<typeof guestsDb.import>>;
   try {
-    if (!(await fillPhones(userId, id, rows))) return fail(404, 'not_found');
-    const result = await guestsDb.import(id, userId, rows, max);
-    if (!result) return fail(404, 'not_found');
-    return ok({ ok: true, ...result });
+    result = await guestsDb.import(id, userId, rows, max);
   } catch (err) {
+    await unfillPhones(userId, id, filled);
     if (guestLimit(err)) return fail(402, 'guest_limit', { max, plan: account.effective });
     throw err;
   }
+  if (!result) {
+    await unfillPhones(userId, id, filled);
+    return fail(404, 'not_found');
+  }
+  return ok({ ok: true, ...result });
 }
 
 /**
