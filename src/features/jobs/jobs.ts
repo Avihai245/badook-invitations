@@ -29,6 +29,7 @@ import { processScheduledSends } from '@/features/scheduler/server/run';
 import { cloudApiConfigured } from '@/features/whatsapp/cloud-api';
 import { runDeliveryReports } from '@/features/whatsapp/delivery-reports';
 import { runDueStages } from '@/features/whatsapp/hub';
+import { runScheduledSends } from '@/features/whatsapp/scheduled-sends';
 import { processNotices } from '@/features/whatsapp/notices';
 import { processQueue } from '@/features/whatsapp/sender';
 import { serverEnv } from '@/lib/env';
@@ -151,6 +152,8 @@ const CLAIM = 10;
 export async function runWhatsAppQueue(budgetMs: number) {
   const total = { sent: 0, failed: 0, retried: 0 };
   const until = Date.now() + budgetMs;
+  // the manual sends set for later whose time has come: queued like a send now (never throws)
+  const later = await runScheduledSends();
   const stages = await runDueStages().catch(
     (err) => (console.error('[jobs] whatsapp stages failed', err), null),
   );
@@ -181,7 +184,8 @@ export async function runWhatsAppQueue(budgetMs: number) {
   if (total.sent + total.failed > 0) await adminNudge('message');
   // the stages that ran this turn, when any did (the cron's answer says so)
   const out = reports.reported ? { ...total, reports: reports.reported } : total;
-  return stages?.ran ? { ...out, stages } : out;
+  const withLater = later.sent || later.failed ? { ...out, scheduledSends: later } : out;
+  return stages?.ran ? { ...withLater, stages } : withLater;
 }
 
 /**

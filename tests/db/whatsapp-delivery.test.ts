@@ -457,6 +457,115 @@ describe('the host’s delivery report', () => {
   });
 });
 
+describe('a manual send set for later', () => {
+  const later = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+  it('is kept for the owner, listed, taken once when its time comes, and cancelled until then', async () => {
+    await c.query(`delete from whatsapp_scheduled_sends where invitation_id = $1`, [inv]);
+    // not in the past, not someone else's invitation, the invitation's own guests only
+    expect(
+      await call('whatsapp_scheduled_add', [inv, OWNER, 'reminder', [guest['דנה']], false, later(1)]),
+    ).toEqual({
+      ok: false,
+      code: 'past',
+    });
+    expect(
+      await call('whatsapp_scheduled_add', [
+        inv,
+        '00000000-0000-4000-8000-000000000999',
+        'reminder',
+        [guest['דנה']],
+        false,
+        later(60),
+      ]),
+    ).toBeNull();
+    expect(
+      await call('whatsapp_scheduled_add', [
+        inv,
+        OWNER,
+        'reminder',
+        ['00000000-0000-4000-8000-000000000998'],
+        false,
+        later(60),
+      ]),
+    ).toEqual({ ok: false, code: 'nobody' });
+    const a = await call<{ ok: boolean; id: string; guests: number }>('whatsapp_scheduled_add', [
+      inv,
+      OWNER,
+      'reminder',
+      [guest['דנה'], guest['יוסי']],
+      false,
+      later(60),
+    ]);
+    expect(a).toMatchObject({ ok: true, guests: 2 });
+    const b = await call<{ id: string }>('whatsapp_scheduled_add', [
+      inv,
+      OWNER,
+      'event_update',
+      [guest['רותי']],
+      false,
+      later(120),
+    ]);
+    expect(await call<unknown[]>('whatsapp_scheduled_list', [inv, OWNER])).toHaveLength(2);
+
+    // not yet due: nothing taken
+    expect(await call('whatsapp_scheduled_claim', [10])).toEqual([]);
+    // cancelled: never goes
+    expect(await call('whatsapp_scheduled_cancel', [inv, OWNER, b.id])).toBe(true);
+    expect(await call('whatsapp_scheduled_cancel', [inv, OWNER, b.id])).toBe(false);
+    // due: taken once, with whom to send it as
+    await c.query(`update whatsapp_scheduled_sends set send_at = now() - interval '1 minute' where id = $1`, [
+      a.id,
+    ]);
+    const claimed = await call<Record<string, unknown>[]>('whatsapp_scheduled_claim', [10]);
+    expect(claimed).toHaveLength(1);
+    expect(claimed[0]).toMatchObject({
+      id: a.id,
+      invitationId: inv,
+      ownerId: OWNER,
+      kind: 'reminder',
+      resend: false,
+    });
+    expect(claimed[0]!.guestIds).toHaveLength(2);
+    expect(await call('whatsapp_scheduled_claim', [10])).toEqual([]);
+    expect(await call('whatsapp_scheduled_cancel', [inv, OWNER, a.id])).toBe(false);
+    const done = await call<Record<string, unknown>>('whatsapp_scheduled_done', [
+      a.id,
+      'failed',
+      JSON.stringify({ code: 'credits' }),
+    ]);
+    expect(done).toMatchObject({
+      email: 'wa-delivery@example.com',
+      invitationId: inv,
+      kind: 'reminder',
+      guests: 2,
+    });
+    // what the screen shows: the failed one (with why); the cancelled one is gone
+    expect(await call('whatsapp_scheduled_list', [inv, OWNER])).toMatchObject([
+      { id: a.id, status: 'failed', outcome: { code: 'credits' } },
+    ]);
+  });
+
+  it('one the scheduler missed by more than 12 hours doesn’t go', async () => {
+    await c.query(`delete from whatsapp_scheduled_sends where invitation_id = $1`, [inv]);
+    const a = await call<{ id: string }>('whatsapp_scheduled_add', [
+      inv,
+      OWNER,
+      'reminder',
+      [guest['דנה']],
+      false,
+      later(60),
+    ]);
+    await c.query(`update whatsapp_scheduled_sends set send_at = now() - interval '13 hours' where id = $1`, [
+      a.id,
+    ]);
+    expect(await call('whatsapp_scheduled_claim', [10])).toEqual([]);
+    expect(await call('whatsapp_scheduled_list', [inv, OWNER])).toMatchObject([
+      { status: 'failed', outcome: { code: 'late' } },
+    ]);
+  });
+});
+
 describe('privileges', () => {
   it('nothing for anon or authenticated', async () => {
     for (const role of ['anon', 'authenticated']) {
@@ -466,10 +575,21 @@ describe('privileges', () => {
                 has_table_privilege($1, 'public.whatsapp_inbound', 'select') as t,
                 has_function_privilege($1, 'public.whatsapp_stage_alert_target(uuid)', 'execute') as s,
                 has_function_privilege($1, 'public.whatsapp_delivery_report_take(uuid)', 'execute') as d,
-                has_table_privilege($1, 'public.whatsapp_delivery_reports', 'select') as dt`,
+                has_table_privilege($1, 'public.whatsapp_delivery_reports', 'select') as dt,
+                has_function_privilege($1, 'public.whatsapp_scheduled_claim(int)', 'execute') as sc,
+                has_table_privilege($1, 'public.whatsapp_scheduled_sends', 'select') as st`,
         [role],
       );
-      expect(r.rows[0]).toEqual({ a: false, b: false, t: false, s: false, d: false, dt: false });
+      expect(r.rows[0]).toEqual({
+        a: false,
+        b: false,
+        t: false,
+        s: false,
+        d: false,
+        dt: false,
+        sc: false,
+        st: false,
+      });
     }
   });
 });

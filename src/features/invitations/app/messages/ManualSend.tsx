@@ -1,8 +1,11 @@
 'use client';
 
-import { Search, Send } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Search, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button, Card, Checkbox, cn, Input } from '@/components/app';
+import { Button, Card, Checkbox, cn, Input, Segmented } from '@/components/app';
+import { addDaysISO, zonedTimeToUtc } from '@/features/invitations/lib/dates';
+import { onShabbat, zonedParts } from '@/features/whatsapp/schedule';
+import type { ScheduledSend } from '@/features/whatsapp/scheduled-db';
 import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
 import type { HubData } from '@/features/whatsapp/hub';
@@ -10,6 +13,7 @@ import { whatsappReach } from '../../lib/guest-list';
 import { matchesGuestSearch, wasSent } from '../../lib/guest-status';
 import type { GuestRecord, GuestsPageData } from '../../server/guests';
 import { WhatsAppDialog } from '../guests/WhatsAppDialog';
+import { ScheduledSendsList, ScheduleSendDialog } from './ScheduledSends';
 import { SendDialog } from './SendDialog';
 import { availability, MessagePreview, PreviewButton, previewLanguages, TemplatePicker } from './shared';
 
@@ -66,6 +70,16 @@ export function ManualSend({
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [sending, setSending] = useState(false);
+  // now, or a date and time in the event's zone (default: tomorrow at 11:00)
+  const [when, setWhen] = useState<'now' | 'later'>('now');
+  const [day, setDay] = useState(() => addDaysISO(zonedParts(Date.now(), hub.timeZone).date, 1));
+  const [hour, setHour] = useState('11:00');
+  const [sends, setSends] = useState<ScheduledSend[]>(hub.scheduledSends);
+  const later = when === 'later';
+  const atMs = later ? zonedTimeToUtc(day, hour, hub.timeZone).getTime() : 0;
+  const atPast = later && atMs < Date.now() + 2 * 60_000;
+  const atNight = later && (hour < '09:00' || hour >= '21:00');
+  const atShabbat = later && hub.timeZone === 'Asia/Jerusalem' && onShabbat(day, hour);
 
   const counts = useMemo(
     () =>
@@ -104,7 +118,9 @@ export function ManualSend({
         ? w.template.unavailable
         : !selected.size
           ? w.manual.pick
-          : null;
+          : atPast
+            ? w.manual.warnPast
+            : null;
   const languages = previewLanguages(data);
   const sample = chosen[0]?.name ?? null;
 
@@ -217,6 +233,48 @@ export function ManualSend({
               })}
             </ul>
           )}
+          <div className="flex flex-col gap-2 border-t border-line px-4 py-3" data-testid="manual-when">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[13.5px] font-bold">{w.manual.step3}</span>
+              <Segmented<'now' | 'later'>
+                label={w.manual.step3}
+                value={when}
+                onValueChange={setWhen}
+                options={[
+                  { value: 'now', label: w.manual.when.now },
+                  { value: 'later', label: w.manual.when.later },
+                ]}
+              />
+            </div>
+            {later ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    type="date"
+                    value={day}
+                    aria-label={w.manual.date}
+                    onChange={(ev) => ev.target.value && setDay(ev.target.value)}
+                    className="w-auto"
+                  />
+                  <Input
+                    type="time"
+                    step={300}
+                    value={hour}
+                    aria-label={w.manual.time}
+                    onChange={(ev) => ev.target.value && setHour(ev.target.value)}
+                    className="w-auto"
+                  />
+                  <span className="text-[12px] text-muted">{fmt(w.manual.zone, { zone: hub.timeZone })}</span>
+                </div>
+                {atNight || atShabbat ? (
+                  <p className="flex items-start gap-1.5 text-[12.5px] text-warning">
+                    <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                    {atShabbat ? w.manual.warnShabbat : w.manual.warnNight}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-4 py-3">
             <p className="text-[13px] font-medium text-muted" data-testid="manual-blocked">
               {blocked ?? plural(w.manual.selected, selected.size, { n: number(selected.size) })}
@@ -232,18 +290,23 @@ export function ManualSend({
                 picture={hub.picture}
               />
               <Button
-                variant="whatsapp"
-                icon={<Send />}
+                variant={later ? 'primary' : 'whatsapp'}
+                icon={later ? <CalendarClock /> : <Send />}
                 disabled={!!blocked}
                 onClick={() => setSending(true)}
+                data-testid="manual-send"
               >
-                {selected.size
-                  ? plural(w.manual.send, selected.size, { n: number(selected.size) })
-                  : w.manual.sendNone}
+                {later
+                  ? plural(w.manual.schedule, selected.size, { n: number(selected.size) })
+                  : selected.size
+                    ? plural(w.manual.send, selected.size, { n: number(selected.size) })
+                    : w.manual.sendNone}
               </Button>
             </div>
           </div>
         </Card>
+
+        <ScheduledSendsList data={data} hub={hub} sends={sends} onChange={setSends} />
       </div>
 
       <aside className="hidden lg:block">
@@ -260,7 +323,22 @@ export function ManualSend({
         </div>
       </aside>
 
-      {sending && kind === 'invitation' ? (
+      {sending && later ? (
+        <ScheduleSendDialog
+          data={data}
+          kind={kind}
+          chosen={chosen}
+          at={new Date(atMs).toISOString()}
+          timeZone={hub.timeZone}
+          onClose={() => setSending(false)}
+          onDone={(next) => {
+            setSends(next);
+            setSending(false);
+            setSelected(new Set());
+            onSent();
+          }}
+        />
+      ) : sending && kind === 'invitation' ? (
         <WhatsAppDialog
           data={data}
           guests={guests}

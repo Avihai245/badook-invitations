@@ -34,6 +34,7 @@ import {
 } from './schedule';
 import { configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
 import { ogVersion } from '@/features/invitations/server/og-image';
+import { scheduledDb, type ScheduledSend } from './scheduled-db';
 import { alertStage } from './stage-alerts';
 
 /**
@@ -209,6 +210,8 @@ export interface HubData {
   maybe: string[];
   /** the invitation and the follow-up carry answer buttons (and the invitation its picture) */
   rsvpButtons: boolean;
+  /** sends set for later on the "send" tab (and the last week's that ran) */
+  scheduledSends: ScheduledSend[];
   /** the picture at the top of the invitation (its share picture) and where the host changes it */
   picture: { src: string; edit: string } | null;
   /** the invitation's address (the guests' personal links) */
@@ -265,6 +268,10 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     replies: state.replies ?? [],
     maybe: state.maybe ?? [],
     rsvpButtons: serverEnv().INVITES_WHATSAPP_RSVP_BUTTONS,
+    scheduledSends: await scheduledDb.list(id, userId).catch((err: unknown) => {
+      console.error('[whatsapp] scheduled sends unavailable', err);
+      return [];
+    }),
     // what Meta fetches for the header: the published invitation's (none before it is published)
     picture: inv.published
       ? {
@@ -424,6 +431,8 @@ const SendSchema = z.strictObject({
   consent: z.literal(true),
   /** the invitation only: also guests who already have it (paid again) */
   resend: z.boolean().optional(),
+  /** later: the moment to send it (scheduled-sends.ts); none — now */
+  at: z.iso.datetime({ offset: true }).optional(),
 });
 
 /** Messages sent right away in the request; the page asks for the rest batch by batch. */
@@ -450,7 +459,8 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
   if (!isUuid(id)) return fail(404, 'not_found');
   const parsed = SendSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
-  const { kind, guestIds, resend } = parsed.data;
+  const { kind, guestIds, resend, at } = parsed.data;
+  if (at) return scheduleSend(userId, id, { kind, guestIds, resend: !!resend, at });
   if (kind === 'invitation') return sendInvitations(userId, id, { guestIds, consent: true, resend });
   if (!cloudApiConfigured()) return fail(503, 'not_configured');
   if (!approvedKinds().includes(kind)) return fail(503, 'template');
@@ -486,6 +496,42 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
     ...first,
     ...(await progress(id)),
   });
+}
+
+/**
+ * A send set for later (`at`): checked as far as it can be now — the system's number, the message
+ * approved, the invitation published — and kept; at its time it goes through sendMessages like a send
+ * now (scheduled-sends.ts runScheduledSends), credits taken then.
+ */
+async function scheduleSend(
+  userId: string,
+  id: string,
+  s: { kind: MessageKind; guestIds: string[]; resend: boolean; at: string },
+): Promise<ApiResult> {
+  if (!cloudApiConfigured()) return fail(503, 'not_configured');
+  if (!approvedKinds().includes(s.kind)) return fail(503, 'template');
+  const inv = await hostDb.get(id, userId);
+  if (!inv) return fail(404, 'not_found');
+  if (inv.status !== 'published') return fail(409, 'not_published');
+  const r = await scheduledDb.add(id, userId, s.kind, s.guestIds, s.resend, s.at);
+  if (!r) return fail(404, 'not_found');
+  if (!r.ok) return fail(422, r.code);
+  return ok({
+    ok: true,
+    scheduled: true,
+    id: r.id,
+    guests: r.guests,
+    scheduledSends: await scheduledDb.list(id, userId),
+  });
+}
+
+/** DELETE /api/invitations/:id/whatsapp/messages — { sendId }: a send set for later, cancelled. */
+export async function cancelScheduledSend(userId: string, id: string, raw: unknown): Promise<ApiResult> {
+  if (!isUuid(id)) return fail(404, 'not_found');
+  const sendId = (raw as { sendId?: unknown } | null)?.sendId;
+  if (typeof sendId !== 'string' || !isUuid(sendId)) return fail(400, 'invalid');
+  if (!(await scheduledDb.cancel(id, userId, sendId))) return fail(404, 'not_found');
+  return ok({ ok: true, scheduledSends: await scheduledDb.list(id, userId) });
 }
 
 /** POST /api/invitations/:id/whatsapp/messages/process — the next batch of every queue of the event. */

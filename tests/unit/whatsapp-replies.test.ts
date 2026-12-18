@@ -418,3 +418,59 @@ describe('the answer buttons as Meta takes them', () => {
     expect(c.map((x) => (x as { type: string }).type)).toEqual(['body', 'button', 'button', 'button']);
   });
 });
+
+describe('manual sends set for later', () => {
+  it('go like a send now at their time; one that can’t is marked with why and the host emailed', async () => {
+    const { FIXTURES } = await import('@/features/invitations/templates/demo');
+    const { runScheduledSends } = await import('@/features/whatsapp/scheduled-sends');
+    const claimed = [
+      {
+        id: 'a',
+        invitationId: 'i1',
+        ownerId: 'u1',
+        ownerEmail: 'h@x.test',
+        kind: 'reminder',
+        guestIds: ['g1'],
+        resend: false,
+        sendAt: '',
+      },
+      {
+        id: 'b',
+        invitationId: 'i1',
+        ownerId: 'u1',
+        ownerEmail: 'h@x.test',
+        kind: 'event_update',
+        guestIds: ['g2'],
+        resend: false,
+        sendAt: '',
+      },
+    ] as never[];
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 200, body: { ok: true, queued: 1 } })
+      .mockResolvedValueOnce({ status: 402, body: { ok: false, code: 'credits', needed: 1, balance: 0 } });
+    const done = vi.fn(async () => ({
+      email: 'h@x.test',
+      invitationId: 'i1',
+      kind: 'event_update' as const,
+      guests: 1,
+      sendAt: '',
+      document: FIXTURES['wedding-he-en'],
+    }));
+    const email = vi.fn(async () => undefined);
+    const r = await runScheduledSends({
+      claim: async () => claimed,
+      send,
+      done,
+      email,
+      base: 'https://x.test',
+    });
+    expect(r).toEqual({ sent: 1, failed: 1 });
+    expect(done).toHaveBeenNthCalledWith(1, 'a', 'done', { queued: 1 });
+    expect(done).toHaveBeenNthCalledWith(2, 'b', 'failed', { code: 'credits', needed: 1, balance: 0 });
+    expect(email).toHaveBeenCalledTimes(1);
+    const mail = (email.mock.calls[0] as unknown as [{ text: string }])[0];
+    expect(mail.text).toContain('חסרו קרדיטים');
+    expect(mail.text).toContain('https://x.test/app/invitations/i1/guests/whatsapp');
+  });
+});
