@@ -1,4 +1,5 @@
 import { intlLocale, type UiLocale } from '@/lib/i18n/app';
+import { formatRelative } from '@/lib/i18n/relative-time';
 
 /**
  * Times on the tickets' screens: Israel time for dates (the server and the browser print the same), and
@@ -24,9 +25,9 @@ export function relativeTime(locale: UiLocale, value: string | number | Date, no
   const rtf = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: 'auto' });
   const s = Math.round((new Date(value).getTime() - now) / 1000);
   const abs = Math.abs(s);
-  if (abs < 60) return rtf.format(s, 'second');
-  if (abs < 3600) return rtf.format(Math.round(s / 60), 'minute');
-  if (abs < 86400) return rtf.format(Math.round(s / 3600), 'hour');
-  if (abs < 86400 * 30) return rtf.format(Math.round(s / 86400), 'day');
+  if (abs < 60) return formatRelative(rtf, s, 'second');
+  if (abs < 3600) return formatRelative(rtf, Math.round(s / 60), 'minute');
+  if (abs < 86400) return formatRelative(rtf, Math.round(s / 3600), 'hour');
+  if (abs < 86400 * 30) return formatRelative(rtf, Math.round(s / 86400), 'day');
   return ilDate(locale, value);
 }

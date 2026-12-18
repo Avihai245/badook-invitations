@@ -20,7 +20,7 @@ export const INSIGHTS = {
   buckets: [0, 5, 10, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900, 1200, 1800] as const,
   /** the page loads themselves (needed to count each once) are deleted after this */
   rawDays: 7,
-  /** the server's memory of an invitation's slug and feature (fewer queries per beacon) */
+  /** the server's memory of an invitation's slug (fewer queries per beacon; the feature is read each time) */
   cacheMs: 60_000,
   /** the host's screen: the ranges it offers (days; 0 = since the invitation was published) */
   ranges: [7, 30, 0] as const,

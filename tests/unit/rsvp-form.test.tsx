@@ -400,6 +400,72 @@ describe('RSVP form: the custom questions', () => {
   });
 });
 
+// What the hosts' counts read is what the guest chose: a select starts on "choose an answer" (an option
+// nobody picked was counted as theirs — a shuttle seat, a meal); a yes/no left unticked is sent as "no",
+// told apart from a reply that never had the question.
+describe('RSVP form: the answers the guest gives', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  const questions = (required: boolean): RsvpFormConfig['customQuestions'] => [
+    {
+      id: 'shuttle',
+      type: 'select',
+      required,
+      label: 'צריכים הסעה?',
+      options: [
+        { value: 'tlv', label: 'מתל אביב' },
+        { value: 'haifa', label: 'מחיפה' },
+      ],
+    },
+    { id: 'stay', type: 'boolean', required: false, label: 'נשארים ללון?' },
+  ];
+
+  it('a select starts unchosen; left so, it sends no answer — and an unticked yes/no sends "no"', async () => {
+    answer({ ok: true, responseId: 'r-a', editToken: 'a-token-0123456789' });
+    render(<RsvpForm config={{ ...config('answers-untouched'), customQuestions: questions(false) }} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    const shuttle = screen.getByLabelText(/צריכים הסעה/) as HTMLSelectElement;
+    expect(shuttle.value).toBe('');
+    expect(shuttle.options[0]?.textContent).toBe(t('he', 'rsvp.choose'));
+    await replyYes('דנה לוי');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.answers).toEqual({ stay: false });
+  });
+
+  it('sends what the guest picked', async () => {
+    answer({ ok: true, responseId: 'r-b', editToken: 'b-token-0123456789' });
+    render(<RsvpForm config={{ ...config('answers-chosen'), customQuestions: questions(false) }} />);
+    fireEvent.click(screen.getByLabelText(t('he', 'rsvp.yes')));
+    fireEvent.change(screen.getByLabelText(/צריכים הסעה/), { target: { value: 'haifa' } });
+    fireEvent.click(screen.getByLabelText(/נשארים ללון/));
+    await replyYes('דנה לוי');
+    expect(sent[0]!.answers).toEqual({ shuttle: 'haifa', stay: true });
+  });
+
+  it('a required select is chosen, not taken from its first option', async () => {
+    answer({ ok: true, responseId: 'r-c', editToken: 'c-token-0123456789' });
+    render(<RsvpForm config={{ ...config('answers-required'), customQuestions: questions(true) }} />);
+    await replyYes('דנה לוי');
+    expect(sent).toHaveLength(0);
+    const shuttle = screen.getByLabelText(/צריכים הסעה/);
+    expect(shuttle.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(shuttle, { target: { value: 'tlv' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: t('he', 'rsvp.submit') }));
+    });
+    expect(sent[0]!.answers).toEqual({ shuttle: 'tlv', stay: false });
+  });
+
+  it('"choose an answer" is in every language', () => {
+    for (const l of LOCALES) {
+      const text = t(l, 'rsvp.choose');
+      expect(text.trim(), l).toBeTruthy();
+      if (l !== 'en') expect(text, l).not.toBe(t('en', 'rsvp.choose'));
+    }
+  });
+});
+
 // A personal link (?g=): the form starts from the guest the hosts listed. The live language switch renders
 // the form again (a remount: it starts from the draft kept in memory); a reload shows the guest kept for
 // the visit first and the server's fresh details next — renamed since, or gone.

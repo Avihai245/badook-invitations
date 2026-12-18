@@ -7,14 +7,16 @@ import { insightsDb } from './db';
 
 /** The real dependencies of the insights' API (tests pass their own). */
 
-// an invitation's slug and its feature, remembered for a minute per server: most beacons cost one query
+// an invitation's slug, remembered for a minute per server. Its feature is not: the host switches the
+// measuring off and on with immediate effect ("nothing is measured while it's off"), and a remembered
+// answer — on every server that has one — would keep counting visits for up to a minute after the
+// switch, or turn them away after it is back on.
 const invitationOf = memo(INSIGHTS.cacheMs, (slug: string) => insightsDb.invitation(slug));
-const analyticsOf = memo(INSIGHTS.cacheMs, async (id: string) => (await featuresFor(id)).has('analytics'));
 
 export function beaconDeps(): BeaconDeps {
   return {
     db: { invitation: (slug) => invitationOf(slug), hit: insightsDb.hit },
-    analytics: (id) => analyticsOf(id),
+    analytics: async (id) => (await featuresFor(id)).has('analytics'),
     rateKey: (ip) => rateKey('insights', 'ip', ip ?? 'unknown'),
     now: () => Date.now(),
   };

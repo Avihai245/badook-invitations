@@ -32,6 +32,7 @@ export const RSVP_KEYS = [
   'rsvp.dietary',
   'rsvp.dietaryNotes',
   'rsvp.message',
+  'rsvp.choose',
   'rsvp.submit',
   'rsvp.sending',
   'rsvp.editResponse',

@@ -512,15 +512,20 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     return e;
   }
 
-  /** A select shows its first option until changed — that option is the answer. */
+  /**
+   * What the guest answered. A select starts on "choose an answer", not on its first option: an option
+   * the guest never picked would reach the hosts' counts (a shuttle seat, a meal) as theirs. A yes/no
+   * is a box the guest saw: left unticked, the answer is "no" — sent as such, so the hosts can tell it
+   * from a reply that never had the question.
+   */
   const answerOf = (q: RsvpFormConfig['customQuestions'][number]) =>
-    answers[q.id] ?? (q.type === 'select' ? q.options?.[0]?.value : undefined);
+    answers[q.id] ?? (q.type === 'boolean' ? false : undefined);
 
   function payload(): RsvpSubmission {
     const answered = Object.fromEntries(
       config.customQuestions.flatMap((q) => {
         const v = answerOf(q);
-        return v === undefined ? [] : [[q.id, v]];
+        return v === undefined || v === '' ? [] : [[q.id, v]];
       }),
     );
     const base = {
@@ -1089,6 +1094,7 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
                         onChange={(ev) => answer(ev.target.value)}
                         {...aria}
                       >
+                        <option value="">{t(L, 'rsvp.choose')}</option>
                         {q.options?.map((o) => (
                           <option key={o.value} value={o.value}>
                             {o.label}

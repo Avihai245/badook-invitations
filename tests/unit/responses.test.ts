@@ -3,9 +3,11 @@ import type { DietaryKey } from '@/features/invitations/contracts/types';
 import { NATIVE_NAMES } from '@/features/invitations/lib/locales';
 import {
   csvCell,
+  daysUntil,
   dietaryCounts,
   matchesSearch,
   questionBreakdown,
+  replyAnswer,
   replyDietary,
   responseStats,
   responsesCsv,
@@ -132,16 +134,58 @@ describe('dietaryCounts / replyDietary', () => {
 });
 
 describe('questionBreakdown', () => {
-  it('weights select answers by party size; a select nobody touched keeps its first option', () => {
+  it('weights answers by party size; a reply without an answer is left out, not counted as the first option or "no"', () => {
+    // Michal's reply holds no answers (set by the hosts, or sent before the questions were added)
     expect(questionBreakdown(LIST, SHUTTLE)).toEqual([
-      { value: 'no', count: 1 },
+      { value: 'no', count: 0 },
       { value: 'tlv', count: 3 },
     ]);
     expect(questionBreakdown(LIST, PARKING)).toEqual([
       { value: 'true', count: 3 },
+      { value: 'false', count: 0 },
+    ]);
+    // a "no" the guest sent is counted
+    const declinedParking: ResponseRecord = { ...LIST[2]!, answers: { parking: false, shuttle: 'no' } };
+    expect(questionBreakdown([LIST[0]!, declinedParking], PARKING)).toEqual([
+      { value: 'true', count: 3 },
       { value: 'false', count: 1 },
     ]);
+    expect(questionBreakdown([LIST[0]!, declinedParking], SHUTTLE)).toEqual([
+      { value: 'no', count: 1 },
+      { value: 'tlv', count: 3 },
+    ]);
     expect(questionBreakdown(LIST, { ...PARKING, type: 'text' })).toBeNull();
+  });
+});
+
+describe('replyAnswer', () => {
+  it('reads only what the reply holds: nothing for a missing, empty or mistyped answer, or a "no" reply', () => {
+    const [dana, avi, michal] = LIST as [ResponseRecord, ResponseRecord, ResponseRecord];
+    expect(replyAnswer(dana, SHUTTLE)).toBe('tlv');
+    expect(replyAnswer(dana, PARKING)).toBe('true');
+    expect(replyAnswer({ ...dana, answers: { parking: false } }, PARKING)).toBe('false');
+    expect(replyAnswer(michal, SHUTTLE)).toBeNull();
+    expect(replyAnswer(michal, PARKING)).toBeNull();
+    expect(replyAnswer({ ...michal, answers: { shuttle: '' } }, SHUTTLE)).toBeNull();
+    expect(replyAnswer({ ...michal, answers: { parking: 'true' } }, PARKING)).toBeNull();
+    expect(replyAnswer({ ...avi, answers: { shuttle: 'tlv' } }, SHUTTLE)).toBeNull();
+  });
+});
+
+describe("daysUntil (the RSVP deadline, in the event's time zone)", () => {
+  const zone = 'Asia/Jerusalem';
+  const at = (iso: string) => Date.parse(iso);
+  it('is 0 all through the deadline day, 1 the day before and negative from the day after', () => {
+    // Jerusalem is UTC+3 in May
+    expect(daysUntil('2027-05-20', at('2027-05-19T20:30:00Z'), zone)).toBe(1); // 23:30 the day before
+    expect(daysUntil('2027-05-20', at('2027-05-19T21:30:00Z'), zone)).toBe(0); // 00:30 on the day
+    expect(daysUntil('2027-05-20', at('2027-05-20T12:00:00Z'), zone)).toBe(0);
+    expect(daysUntil('2027-05-20', at('2027-05-20T20:59:00Z'), zone)).toBe(0); // 23:59 on the day
+    expect(daysUntil('2027-05-20', at('2027-05-20T21:30:00Z'), zone)).toBe(-1); // the form is closed
+    expect(daysUntil('2027-05-20', at('2027-05-21T20:00:00Z'), zone)).toBe(-1);
+    expect(daysUntil('2027-05-30', at('2027-05-20T12:00:00Z'), zone)).toBe(10);
+    // the same moment is another day in New York
+    expect(daysUntil('2027-05-20', at('2027-05-20T02:00:00Z'), 'America/New_York')).toBe(1);
   });
 });
 
