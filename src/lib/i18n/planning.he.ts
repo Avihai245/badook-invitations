@@ -107,6 +107,7 @@ export const planningHe = {
       title: 'הוצאה חדשה',
       name: 'על מה?',
       amount: 'סכום בשקלים',
+      amountMissing: 'כתבו כמה זה עולה.',
       category: 'קטגוריה בתקציב',
       none: 'קודם מוסיפים קטגוריה בתקציב.',
       toBudget: 'לתקציב',

@@ -22,7 +22,7 @@ export function PartyRow({
   onArrive(): void;
   onMove(): void;
 }) {
-  const { t, fmt, number } = useUi();
+  const { t, fmt, plural, number } = useUi();
   const s = t.eventDay.sheet;
   const declined = party.status === 'declined';
   const done = party.seats > 0 && party.arrived >= party.seats;
@@ -50,6 +50,14 @@ export function PartyRow({
         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
           {declined && !party.arrived ? (
             <Badge variant="draft">{s.declined}</Badge>
+          ) : party.arrived && !party.seats ? (
+            // came without seats (they had replied they aren't coming): how many came, not "of 0"
+            <>
+              <Badge variant="warning">
+                {plural(s.arrivedNoSeats, party.arrived, { n: number(party.arrived) })}
+              </Badge>
+              {declined ? <Badge variant="draft">{s.declined}</Badge> : null}
+            </>
           ) : party.arrived ? (
             <Badge variant={over ? 'danger' : done ? 'live' : 'warning'}>
               {fmt(s.arrived, { arrived: number(party.arrived), seats: number(party.seats) })}

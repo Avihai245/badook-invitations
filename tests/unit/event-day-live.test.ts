@@ -3,12 +3,14 @@ import { codeFromScan, qrPayload } from '@/features/event-day/codes';
 import {
   arrivalTimeline,
   eventStartMs,
+  familyTotals,
   fits,
   halfEmptyAlerts,
   heatOf,
   HEAT,
   liveSeats,
   mergeSuggestions,
+  phoneMatches,
   released,
   tableFills,
 } from '@/features/event-day/live';
@@ -142,6 +144,54 @@ describe('table fill, heat and the half-empty alert', () => {
     const half = tableFills([table('t9', 9)], [party('t9', 4, [[2, `${T}20:00Z`]])], true);
     expect(halfEmptyAlerts(half, start, start + 50 * 60_000)).toEqual([]);
     expect(halfEmptyAlerts(fills, null, start + 50 * 60_000)).toEqual([]);
+  });
+});
+
+describe('the hall’s families: "families arrived … of …"', () => {
+  const T = '2027-06-17T16:30:00Z';
+  // M64: Cohen 3 (t12), Levi 2 (t12), Peretz 4 (t3) and Mizrahi 2 (no table) confirmed; Biton (t3)
+  // declined; Cohen, Peretz, Mizrahi and Biton (who came anyway) checked in — Levi is still on the way
+  const cohen = party('t12', 3, [[3, T]]);
+  const levi = party('t12', 2);
+  const peretz = party('t3', 4, [[4, T]]);
+  const mizrahi = party(null, 2, [[2, T]]);
+  const biton = party('t3', 0, [[1, T]], 'declined');
+
+  it('counts only the families expected, and which of them arrived', () => {
+    expect(familyTotals([cohen, levi, peretz, mizrahi, biton])).toEqual({ parties: 4, arrivedParties: 3 });
+    // everyone expected here: the bar is full only then
+    expect(familyTotals([cohen, peretz, mizrahi, biton])).toEqual({ parties: 3, arrivedParties: 3 });
+    expect(familyTotals([])).toEqual({ parties: 0, arrivedParties: 0 });
+  });
+
+  it('a family that hasn’t replied counts once it has a table; without one (or seats) it doesn’t', () => {
+    const seatedPending = party('t12', 2, [], 'pending');
+    const unseatedPending = party(null, 2, [[2, T]], 'pending');
+    const noSeats = party('t12', 0, [[1, T]]);
+    expect(familyTotals([seatedPending, unseatedPending, noSeats])).toEqual({
+      parties: 1,
+      arrivedParties: 0,
+    });
+    expect(familyTotals([{ ...seatedPending, arrived: 1 }])).toEqual({ parties: 1, arrivedParties: 1 });
+  });
+});
+
+describe('finding a family by its phone on the live screen', () => {
+  it('the last digits, more of them, or the whole number — with or without dashes and +972', () => {
+    for (const typed of [
+      '01',
+      '101',
+      '4101',
+      '54101',
+      '7654101',
+      '0577654101',
+      '057-765-4101',
+      '+972 57-765-4101',
+    ])
+      expect(phoneMatches('4101', typed), typed).toBe(true);
+    for (const typed of ['1', '41', '410', '0577654102', '4101a', 'לוי', ''])
+      expect(phoneMatches('4101', typed), typed).toBe(false);
+    expect(phoneMatches(null, '4101')).toBe(false);
   });
 });
 

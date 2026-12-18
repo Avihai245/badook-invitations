@@ -100,6 +100,7 @@ export const planningEn: PlanningDict = {
       title: 'New expense',
       name: 'What for?',
       amount: 'Amount in shekels',
+      amountMissing: 'Write how much it costs.',
       category: 'Budget category',
       none: 'Add a budget category first.',
       toBudget: 'To the budget',

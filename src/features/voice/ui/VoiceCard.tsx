@@ -11,10 +11,41 @@ import { useEditor } from '@/features/invitations/editor/state/EditorProvider';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 
+interface VoiceLanguage {
+  locale: string;
+  status: 'pending' | 'processing' | 'ready' | 'failed';
+  ready: boolean;
+  /** the draft's words differ from the audio's: the next publish reads it again (absent: not known) */
+  changes?: boolean;
+}
+
 interface VoiceState {
   on: boolean;
   configured: boolean;
-  languages: { locale: string; status: 'pending' | 'processing' | 'ready' | 'failed'; ready: boolean }[];
+  languages: VoiceLanguage[];
+}
+
+export type VoiceLanguageState =
+  'unpublished' | 'device' | 'changes' | 'ready' | 'readyChanges' | 'failed' | 'pending';
+
+/**
+ * What the card says of one language: before the first publish, read by the guest's device, its audio
+ * ready — and, when its own words changed in the draft, that the next publish reads it again (a
+ * language whose words are the same keeps its audio, whatever else changed) — failed, or on its way.
+ */
+export function languageState(
+  l: VoiceLanguage | undefined,
+  {
+    published,
+    configured,
+    unpublishedChanges,
+  }: { published: boolean; configured: boolean; unpublishedChanges: boolean },
+): VoiceLanguageState {
+  if (!published) return 'unpublished';
+  if (!configured) return 'device';
+  if (!l) return 'changes';
+  if (l.ready) return unpublishedChanges && l.changes !== false ? 'readyChanges' : 'ready';
+  return l.status === 'failed' ? 'failed' : 'pending';
 }
 
 /**
@@ -78,12 +109,15 @@ export function VoiceCard() {
   };
 
   const stateText = (locale: string) => {
-    if (meta.status !== 'published') return v.states.unpublished;
-    if (!state?.configured) return v.states.device;
-    const l = state.languages.find((x) => x.locale === locale);
-    if (!l) return v.states.changes;
-    if (l.ready) return meta.unpublishedChanges ? `${v.states.ready} · ${v.states.changes}` : v.states.ready;
-    return l.status === 'failed' ? v.states.failed : v.states.pending;
+    const said = languageState(
+      state?.languages.find((x) => x.locale === locale),
+      {
+        published: meta.status === 'published',
+        configured: !!state?.configured,
+        unpublishedChanges: !!meta.unpublishedChanges,
+      },
+    );
+    return said === 'readyChanges' ? `${v.states.ready} · ${v.states.changes}` : v.states[said];
   };
 
   return (

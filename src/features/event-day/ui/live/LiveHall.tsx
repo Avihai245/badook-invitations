@@ -41,9 +41,11 @@ import { EVENT_DAY } from '../../config';
 import {
   HEAT,
   arrivalTimeline,
+  familyTotals,
   halfEmptyAlerts,
   knownZone,
   mergeSuggestions,
+  phoneMatches,
   released,
   tableFills,
   type TableFill,
@@ -144,6 +146,8 @@ export function LiveHall({ initial, planBase }: { initial: DayView; planBase: st
   const alerts = halfEmptyAlerts(fills, view.startMs, now);
   const suggestions = useMemo(() => mergeSuggestions(fills, isReleased), [fills, isReleased]);
   const bars = useMemo(() => arrivalTimeline(view.parties), [view.parties]);
+  // only the families expected, and which of them arrived (not every family someone checked in)
+  const families = useMemo(() => familyTotals(view.parties), [view.parties]);
   const recent = useMemo(
     () =>
       view.parties
@@ -287,7 +291,7 @@ export function LiveHall({ initial, planBase }: { initial: DayView; planBase: st
           (p) =>
             p.name.toLowerCase().includes(q) ||
             p.people.some((n) => n.toLowerCase().includes(q)) ||
-            (/^\d{2,}$/.test(q) && !!p.phoneTail?.endsWith(q)),
+            phoneMatches(p.phoneTail, q),
         )
         .slice(0, 30)
     : [];
@@ -380,11 +384,11 @@ export function LiveHall({ initial, planBase }: { initial: DayView; planBase: st
         <KpiCard
           label={E.kpi.families}
           icon={<Users />}
-          value={number(view.totals.arrivedParties)}
+          value={<span data-testid="kpi-families">{number(families.arrivedParties)}</span>}
           sub={
             <>
-              {fmt(E.kpi.of, { n: number(view.totals.parties) })}
-              {bar(view.totals.arrivedParties, view.totals.parties)}
+              {fmt(E.kpi.of, { n: number(families.parties) })}
+              {bar(families.arrivedParties, families.parties)}
             </>
           }
         />

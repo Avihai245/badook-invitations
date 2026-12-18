@@ -25,6 +25,24 @@ export interface VoiceHostDeps {
   >;
   /** the speech service is set up */
   configured: boolean;
+  /**
+   * The words each language's audio was made from (their hash) and the words the draft holds now: a
+   * language whose two differ is read again at the next publish, one whose words are the same keeps
+   * its audio. Null or absent: not known (the card then says it of every language while there are
+   * unpublished changes).
+   */
+  hashes?(
+    invitationId: string,
+  ): Promise<{ stored: Record<string, string>; draft: Record<string, string> } | null>;
+}
+
+/** Each language's state, and whether the next publish reads it again (its words changed). */
+export function withChanges<L extends { locale: string }>(
+  languages: readonly L[],
+  hashes: { stored: Record<string, string>; draft: Record<string, string> } | null,
+): (L & { changes?: boolean })[] {
+  if (!hashes) return [...languages];
+  return languages.map((l) => ({ ...l, changes: hashes.draft[l.locale] !== hashes.stored[l.locale] }));
 }
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -41,7 +59,9 @@ export async function getVoice(userId: string, id: string, deps: VoiceHostDeps):
       status: 403,
       body: { ok: false, code: 'feature_off', feature: 'voice', package: packageFor('voice') },
     };
-  const languages = (await deps.state(id, userId)) ?? [];
+  const rows = (await deps.state(id, userId)) ?? [];
+  const hashes = (await deps.hashes?.(id).catch(() => null)) ?? null;
+  const languages = withChanges(rows, hashes);
   return {
     status: 200,
     body: { ok: true, on: why === null, configured: deps.configured, languages },

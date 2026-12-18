@@ -1533,6 +1533,16 @@ describe('the composer', () => {
       body: 'כדאי לראות https://example.com',
     });
     expect(parseComposer('notes.txt')).toEqual({ type: 'note', body: 'notes.txt' });
+    // M63: an address typed without https:// is a link, as in the full editor
+    expect(parseComposer('example.org/cake')).toEqual({ type: 'link', url: 'https://example.org/cake' });
+    expect(parseComposer('gan-hall.co.il')).toEqual({ type: 'link', url: 'https://gan-hall.co.il' });
+    expect(parseComposer('Example.com/hall?x=1')).toEqual({
+      type: 'link',
+      url: 'https://Example.com/hall?x=1',
+    });
+    expect(parseComposer('example.com/photos/hall.jpg')).toMatchObject({ type: 'link' });
+    for (const note of ['hall.JPG', 'Mr.Cohen', '3.50', 'v1.2', 'i.e.', 'e.g', 'לקנות.נרות', 'a.b'])
+      expect(parseComposer(note), note).toEqual({ type: 'note', body: note });
     expect(parseComposer('לקנות נרות')).toEqual({ type: 'note', body: 'לקנות נרות' });
     expect(parseComposer('javascript:alert(1)')).toEqual({ type: 'note', body: 'javascript:alert(1)' });
     expect(parseComposer('ftp://example.com/x')).toEqual({ type: 'note', body: 'ftp://example.com/x' });

@@ -91,6 +91,7 @@ export const eventDayEn: EventDayDict = {
     title: 'Table {number}',
     summary: '{arrived} of {expected} arrived · {capacity} seats',
     arrived: '{arrived} of {seats} arrived',
+    arrivedNoSeats: { one: '1 guest arrived', other: '{n} guests arrived' },
     notYet: 'Not here yet',
     over: 'More than their seats',
     declined: 'Replied they aren’t coming',

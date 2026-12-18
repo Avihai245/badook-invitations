@@ -265,6 +265,19 @@ export const eventDayDb = {
       at: r.created_at,
     }));
   },
+  /**
+   * The event day's Realtime channel (null: the host hasn't opened the event day yet). Reads the table
+   * itself; the caller has checked the owner.
+   */
+  dayChannel: async (id: string): Promise<string | null> => {
+    const { data, error } = await serviceDb()
+      .from('event_days')
+      .select('channel')
+      .eq('invitation_id', id)
+      .maybeSingle();
+    if (error) throw new Error(`event_days: ${error.message}`);
+    return (data as { channel: string | null } | null)?.channel ?? null;
+  },
   queueNotices: (id: string, ownerId: string, unitIds: string[], priceUsd: number) =>
     rpc<QueueRow | null>('seating_notice_queue', {
       p_id: id,

@@ -48,13 +48,24 @@ export function normalizeUrl(input: string): string | null {
 export type Composed = { type: 'link'; url: string } | { type: 'note'; body: string };
 
 /**
- * What the one-line composer holds: a pasted link (an http(s):// address, or one starting with www.) is a
- * link card; anything else is a note. Null when it is empty.
+ * An address typed without https:// ("example.org/cake", "gan-hall.co.il"): Latin host names whose
+ * ending is lowercase letters (a phone capitalizes the first letter, never the ending — "Mr.Cohen" or
+ * "3.50" stay notes), then a port, path, query or fragment if any.
+ */
+const BARE_ADDRESS =
+  /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[a-z]{2,24}(?::\d{1,5})?(?:[/?#]\S*)?$/;
+/** A file's name jotted down ("notes.txt", "hall.jpg"): a note — unless it is a path on a site. */
+const FILE_NAME =
+  /^[^/?#]+\.(?:txt|pdf|docx?|xlsx?|pptx?|csv|rtf|odt|jpe?g|png|gif|webp|heic|svg|mp[34]|mov|m4a|wav|zip)$/i;
+
+/**
+ * What the one-line composer holds: an address — http(s)://, www., or a site's address typed without
+ * them ("example.org/cake") — is a link card; anything else is a note. Null when it is empty.
  */
 export function parseComposer(text: string): Composed | null {
   const t = text.trim();
   if (!t) return null;
-  if (/^(https?:\/\/|www\.)\S+$/i.test(t)) {
+  if (/^(https?:\/\/|www\.)\S+$/i.test(t) || (BARE_ADDRESS.test(t) && !FILE_NAME.test(t))) {
     const url = normalizeUrl(t);
     if (url) return { type: 'link', url };
   }

@@ -87,6 +87,7 @@ export const eventDayHe = {
     title: 'שולחן {number}',
     summary: 'הגיעו {arrived} מתוך {expected} · {capacity} מקומות',
     arrived: 'הגיעו {arrived} מתוך {seats}',
+    arrivedNoSeats: { one: 'הגיע אורח אחד', other: 'הגיעו {n} אורחים' },
     notYet: 'עוד לא הגיעו',
     over: 'יותר מהמקומות שלהם',
     declined: 'השיבו שלא יגיעו',

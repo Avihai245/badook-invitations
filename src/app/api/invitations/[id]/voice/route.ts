@@ -1,6 +1,6 @@
 import { featureInput } from '@/features/flags/server';
 import { hostRoute } from '@/features/invitations/server/host-route';
-import { speechConfig } from '@/features/voice/server/deps';
+import { speechConfig, voiceHashes } from '@/features/voice/server/deps';
 import { getVoice } from '@/features/voice/server/host-api';
 import { speechConfigured } from '@/features/voice/server/speech';
 import { serviceDb } from '@/lib/supabase/server';
@@ -22,6 +22,7 @@ export async function GET(request: Request, { params }: Params) {
         return data;
       },
       configured: speechConfigured(speechConfig()),
+      hashes: voiceHashes,
     }),
   );
 }
