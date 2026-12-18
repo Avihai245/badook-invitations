@@ -88,6 +88,14 @@ export function newTemplates(headerHandle: string | null): TemplateDefinition[] 
         answers(invitation),
       ],
     });
+    // the same invitation without the picture at the top: the words, the guest's link and the three
+    // answers only (INVITES_WHATSAPP_TEMPLATE=badook_invitation_text_v2 — invitationPicture in sender.ts)
+    out.push({
+      name: 'badook_invitation_text_v2',
+      language: lang,
+      category: 'UTILITY',
+      components: [body(invitation, invite), footer(invitation), answers(invitation)],
+    });
     const reminder = REMINDER_TEMPLATE_TEXT[lang];
     out.push({
       name: 'badook_rsvp_reminder_v2',

@@ -35,7 +35,13 @@ import {
   type StageKind,
   type StageStatus,
 } from './schedule';
-import { buttonKinds, configuredTemplateLanguages, processQueue, whatsappDb } from './sender';
+import {
+  buttonKinds,
+  configuredTemplateLanguages,
+  invitationPicture,
+  processQueue,
+  whatsappDb,
+} from './sender';
 import { ogVersion } from '@/features/invitations/server/og-image';
 import { scheduledDb, type ScheduledSend } from './scheduled-db';
 import { alertStage } from './stage-alerts';
@@ -315,12 +321,13 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
       return [];
     }),
     // what Meta fetches for the header: the published invitation's (none before it is published)
-    picture: inv.published
-      ? {
-          src: `/i/${inv.slug}/opengraph-image?v=${ogVersion(inv.published)}`,
-          edit: `/app/invitations/${id}/edit?panel=share`,
-        }
-      : null,
+    picture:
+      inv.published && invitationPicture()
+        ? {
+            src: `/i/${inv.slug}/opengraph-image?v=${ogVersion(inv.published)}`,
+            edit: `/app/invitations/${id}/edit?panel=share`,
+          }
+        : null,
     slug: inv.slug,
     approved: approvedKinds(),
     album: ctx.albumFeature && state.album,

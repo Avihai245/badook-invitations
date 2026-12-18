@@ -107,7 +107,7 @@ export function templateMessage(
     guestName: m.guestName ?? '',
     ...templateValues(doc, lang.locale),
     linkSuffix: query ? `${m.slug}?${query}` : m.slug,
-    ...rsvpButtons('invitation', m.slug, m.guestToken, true, ogVersion(doc)),
+    ...rsvpButtons('invitation', m.slug, m.guestToken, invitationPicture(), ogVersion(doc)),
     ref: m.id,
   };
 }
@@ -139,6 +139,15 @@ export function rsvpButtons(
  * is sent — a v2 template always gets its buttons, a v1 template never — so a setting can't send one
  * the other's parameters (Meta refuses those). Going back: the old names.
  */
+/**
+ * The invitation's template has the picture at the top — all but the one made without it
+ * (badook_invitation_text_v2: the words, the link and the answers only). A template without a header
+ * refuses a message that sends one, and one with a header refuses a message without it.
+ */
+export function invitationPicture(): boolean {
+  return !serverEnv().INVITES_WHATSAPP_TEMPLATE.includes('_text_');
+}
+
 export function buttonKinds(): ('invitation' | 'reminder')[] {
   const env = serverEnv();
   return [

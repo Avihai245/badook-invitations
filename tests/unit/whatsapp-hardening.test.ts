@@ -96,3 +96,35 @@ describe('a message for before the event that waited out the night or Shabbat', 
     expect(tooLate(true, d, before)).toBe(false);
   });
 });
+
+describe('the invitation without the picture (badook_invitation_text_v2)', () => {
+  it('is the same words, link and three answers, with no header', async () => {
+    const { newTemplates } = await import('@/features/whatsapp/meta-templates');
+    const all = newTemplates('handle');
+    for (const lang of ['he', 'en']) {
+      const withPic = all.find((t) => t.name === 'badook_invitation_v2' && t.language === lang)!;
+      const text = all.find((t) => t.name === 'badook_invitation_text_v2' && t.language === lang)!;
+      expect(text.components).toEqual(
+        (withPic.components as { type: string }[]).filter((c) => c.type !== 'HEADER'),
+      );
+      expect((text.components as { type: string }[]).some((c) => c.type === 'HEADER')).toBe(false);
+    }
+  });
+
+  it('sends the answer buttons and no picture; the picture template keeps its picture', async () => {
+    vi.stubEnv('INVITES_WHATSAPP_TEMPLATE', 'badook_invitation_text_v2');
+    const a = await import('@/features/whatsapp/sender');
+    expect(a.buttonKinds()).toContain('invitation');
+    expect(a.invitationPicture()).toBe(false);
+    const out = a.rsvpButtons('invitation', 'noa', 'tok', a.invitationPicture());
+    expect(out.quickReplies).toHaveLength(3);
+    expect(out.headerImage).toBeUndefined();
+    vi.resetModules();
+    vi.stubEnv('INVITES_WHATSAPP_TEMPLATE', 'badook_invitation_v2');
+    const b = await import('@/features/whatsapp/sender');
+    expect(b.invitationPicture()).toBe(true);
+    expect(b.rsvpButtons('invitation', 'noa', 'tok', b.invitationPicture()).headerImage).toContain(
+      '/i/noa/opengraph-image',
+    );
+  });
+});
