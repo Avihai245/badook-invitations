@@ -71,9 +71,16 @@ test('the arrow steps aside from the reply’s choices, and a click there answer
   test.setTimeout(90_000);
   const frame = await editorFrame(page);
 
-  // above the invitation's end, over text only: the arrow is there
+  // at the top the hero's own arrow says it: the frame's stays away (not two arrows, one on the other)
   await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect.poll(() => cueShown(frame)).toBe(true);
+  await expect(frame.locator('.hero .cue')).toBeInViewport();
+  await expect.poll(() => cueShown(frame)).toBe(false);
+  // past it, above the invitation's end, over text only: the arrow is there
+  await expect(async () => {
+    await frame.evaluate(() => window.scrollBy({ top: 100, behavior: 'instant' }));
+    await expect(frame.locator('.hero .cue')).not.toBeInViewport({ timeout: 100 });
+    expect(await cueShown(frame)).toBe(true);
+  }).toPass({ timeout: 15_000, intervals: [200] });
 
   for (const [i, expected] of [
     [1, [false, true]],
