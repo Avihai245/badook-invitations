@@ -86,6 +86,9 @@ export interface ToolDef<I = unknown> {
 export const defineTool = <S extends z.ZodType>(def: ToolDef<z.infer<S>> & { input: S }): ToolDef =>
   def as unknown as ToolDef;
 
+/** undo_last_change's name: the turn runs it itself (server/turn.ts), with the thread's actions. */
+export const UNDO_LAST = 'undo_last_change';
+
 /** The invitation id every event tool takes. */
 export const InvitationIdSchema = z.uuid().describe('The event (invitation) id, from list_events');
 

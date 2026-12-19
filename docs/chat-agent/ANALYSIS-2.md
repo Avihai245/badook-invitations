@@ -37,8 +37,9 @@ says `agent: true`), and the mode `INVITES_AGENT_EXEC` set to `admins` or `all`.
 `admins` on `main` **only when the Amplify console has no value**. A console value of `off` or empty
 wins. The database answers correctly, so the remaining cause is the console value.
 
-To check this from outside, `/api/version` now also reports `agentChat: off | admins | all`. If it
-says `off`, delete `INVITES_AGENT_EXEC` in Amplify (or set it to `admins`) and redeploy `main`.
+To check this from outside, `/api/version` now also reports `agentChat: true | false` (whether it is
+on at all, not who it is for). If it says `false`, delete `INVITES_AGENT_EXEC` in Amplify (or set it
+to `admins`) and redeploy `main`.
 
 ## 2. Coverage: everything the editor does, from the chat
 
@@ -63,6 +64,15 @@ What still needs the editor, and why. The agent says so in one line and does eve
   history.** These are separate tools with their own screens. The agent can write translations
   itself.
 - **Payments, legal approvals.** By design (R4: human only).
+- **Smaller gaps:**
+  - the music panel's own audio upload: the chat takes photos only, and library tracks work by path;
+  - duplicating a section or a list item with fresh ids: the agent can insert a copy, but builds the
+    ids itself;
+  - adding or removing a language with the seeded copy: a raw `locales` change leaves every text to
+    fill by hand;
+  - colours from a section's own photo;
+  - after a whole-invitation colour change, a section with its own colours is not re-checked for
+    contrast. The editor has the same gap.
 
 ## 3. How the conversation should feel
 
@@ -89,6 +99,13 @@ These are the scenarios the committee read the prompt, tools and UI against.
   pays.
 - Colours are validated as `#rrggbb`, and the section id must exist. Saves go through `saveDraft`,
   with the same schema, feature (`cinematic`) and ownership checks as the editor.
-- A photo ref must be `upload:<this user>/…`, checked in the turn route. Only photos are accepted.
-- `offer_choices` changes nothing. A tapped reply is an ordinary host message, so it passes the same
-  rate limit and checks.
+- A photo ref must be exactly what `createUpload` makes, `upload:<this user>/<this event>/<uuid>.<jpg|png|webp|avif>`.
+  It is checked in the turn route, so there is no `..` and no other folder. Only photos are accepted.
+  The file name reaches the model as letters, digits and a few signs only.
+- `offer_choices` changes nothing. A tapped reply is **not** treated as a fresh word from the host:
+  the model wrote it, maybe after reading a guest's note. When the turn that offered it had read other
+  people's text, the next turn's writes still wait for confirmation (`tainted()` in server/turn.ts).
+  The bubble shows the button's words, and the button's tooltip shows the exact reply.
+- `undo_last_change` and the card's undo never put back an earlier whole draft once the draft has
+  moved on (`draftMovedOn`), so a later change in the chat or the editor is never wiped.
+- Links in the chat are this site's own paths only: no `//host`, no `/\host`, no backslash.

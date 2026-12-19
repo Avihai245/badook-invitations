@@ -513,7 +513,7 @@ const updateAlbumTool = defineTool({
   group: 'gallery',
   label: 'מעדכן את האלבום',
   description:
-    "Changes the album's settings: title and thank-you message per language, cover item, items left out (hiddenItems: the full list of ids), show videos, chapters, a future opening moment (opensAt, ISO with offset; null: the morning after the event), or turn it off (enabled false). Opening it to guests now is done by the host in the album screen. Only the fields given change. Undo restores the previous settings.",
+    "Changes the album's settings: title and thank-you message per language, cover item, items left out (hiddenItems: the full list of ids), show videos, chapters, a future opening moment (opensAt, ISO with offset; null: the morning after the event), or turn it off (enabled false). To open it to guests right now, set opensAt to a minute from now. Only the fields given change. Undo restores the previous settings.",
   risk: 'R1',
   event: true,
   input: z.strictObject({

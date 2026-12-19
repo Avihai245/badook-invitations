@@ -1,7 +1,7 @@
 import type { Card, Proposal } from '../types';
 import type { ToolContext, ToolDef, ToolOutcome } from './registry';
 import type { ActionRecord, AgentStore } from './store';
-import { checkCall, effectiveRisk, inputHash, riskRank, safeRun } from './turn';
+import { checkCall, draftMovedOn, effectiveRisk, inputHash, riskRank, safeRun } from './turn';
 
 /**
  * The host's clicks on the chat's cards: confirm or cancel a proposal (R2/R3), undo a change.
@@ -124,6 +124,11 @@ export async function undoAction(actionId: string, deps: ActionDeps): Promise<Ac
   const rec = await deps.store.getAction(owner, actionId);
   if (!rec) return fail('not_found');
   if (rec.status !== 'done' || !rec.undo) return fail('not_undoable');
+  if (await draftMovedOn(deps, rec))
+    return fail(
+      'newer_change',
+      'ההזמנה השתנתה מאז השינוי הזה, וביטול שלו היה מוחק גם את מה שבא אחריו. בקשו ממני בצ׳אט להחזיר את מה שצריך.',
+    );
   const tool = deps.tools.find((t) => t.name === rec.undo!.tool);
   if (!tool) return fail('not_undoable');
   const ctx = toolCtx(deps, rec);

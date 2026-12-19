@@ -40,6 +40,20 @@ const PaletteInput = z
 const KEY_ROLES =
   'bg = background, surface = cards and boxes, ink = text, inkMuted = secondary text, accent = titles/buttons/ornaments, accentInk = text on accent buttons, line = dividers, heroText = text over the cover photo';
 
+/** Text on its background below WCAG AA (4.5:1): the pairs, with their ratio. */
+const PAIRS: readonly [keyof Palette, keyof Palette][] = [
+  ['ink', 'bg'],
+  ['inkMuted', 'bg'],
+  ['ink', 'surface'],
+  ['accentInk', 'accent'],
+];
+function lowContrast(p: Palette) {
+  return PAIRS.map(([fg, bg]) => ({
+    pair: `${fg}/${bg}`,
+    ratio: Math.round(contrastRatio(p[fg], p[bg]) * 10) / 10,
+  })).filter((x) => x.ratio < 4.5);
+}
+
 /** The five colours that show a palette best, as swatches. */
 const swatchesOf = (p: Palette) => [p.bg, p.surface, p.ink, p.accent, p.accentInk];
 
@@ -66,7 +80,7 @@ const getColors = defineTool({
   name: 'get_colors',
   group: 'invitation',
   label: 'בודק את הצבעים',
-  description: `The invitation's colours: its palette (${KEY_ROLES}), the keys the host may change for the whole invitation, the design's ready colour presets, and every section's own colours. With \`section\` (an id from get_invitation's outline): that section's colours now and three ready readable bands for it (dark, soft, accent) — good options to offer with offer_choices. Use before suggesting or changing colours.`,
+  description: `The invitation's colours: its palette (${KEY_ROLES}) — note: many designs let the host change only some keys for the whole invitation (editableKeys), while a section's own colours take any key — the keys the host may change for the whole invitation, the design's ready colour presets, and every section's own colours. With \`section\` (an id from get_invitation's outline): that section's colours now and three ready readable bands for it (dark, soft, accent) — good options to offer with offer_choices. Use before suggesting or changing colours.`,
   risk: 'R0',
   event: true,
   input: z.strictObject({
@@ -77,7 +91,14 @@ const getColors = defineTool({
     const l = await load(ctx, invitationId);
     if ('error' in l) return l.error;
     const t = TEMPLATES.get(l.doc.templateId)!;
+    const scene = sceneOn(l.doc, t.manifest, true);
     const data: Record<string, unknown> = {
+      ...(scene
+        ? {
+            scrollScene:
+              "On: the invitation plays as one scene, so sections can't take their own colours. Offer turning the scene off (edit_invitation theme.scene.enabled false) or the whole invitation's colours.",
+          }
+        : {}),
       palette: l.base,
       editableKeys: [...l.editable],
       presets: t.manifest.palettePresets.map((p) => ({
@@ -157,9 +178,7 @@ const setSectionColorsTool = defineTool({
         : e;
     }
     const result = applied as Palette | null;
-    const adjusted = Object.entries(wanted)
-      .filter(([k, v]) => result && !sameHex(result[k as keyof Palette], v))
-      .map(([k]) => k);
+    const low = result ? lowContrast(result) : [];
     return fromApi(saved.res, (body) => {
       const done = draftSaved(
         invitationId,
@@ -170,8 +189,8 @@ const setSectionColorsTool = defineTool({
         data: {
           updatedAt: body.updatedAt,
           colors: result,
-          ...(result ? { contrast: Math.round(contrastRatio(result.ink, result.bg) * 10) / 10 } : {}),
-          ...(adjusted.length ? { adjustedForReadability: adjusted } : {}),
+          // pairs the host's own colours left hard to read (both of a pair named): offer a band
+          ...(low.length ? { lowContrast: low } : {}),
         },
         ...done,
         card: { ...done.card, ...(result ? { swatches: swatchesOf(result) } : {}) },
@@ -216,17 +235,32 @@ const setInvitationColors = defineTool({
         next = { ...m.tokens.palette, ...p.palette };
       } else {
         ignored = Object.keys(wanted).filter((k) => !editable.has(k as keyof Palette));
-        const fixed = new Set(Object.keys(wanted).filter((k) => editable.has(k as keyof Palette)));
-        const free = new Set([...editable].filter((k) => !fixed.has(k)));
-        next = repairPalette({ ...resolvePalette(m, doc), ...wanted }, free);
+        // only what this design lets the host change counts — repairing against a colour that is
+        // never stored would make the page unreadable where it really shows
+        const usable = Object.fromEntries(
+          Object.entries(wanted).filter(([k]) => editable.has(k as keyof Palette)),
+        ) as Partial<Palette>;
+        if (!Object.keys(usable).length) return { error: 'not_editable' };
+        const free = new Set([...editable].filter((k) => !(k in usable)));
+        next = repairPalette({ ...resolvePalette(m, doc), ...usable }, free);
       }
-      applied = next;
       const own = Object.fromEntries(
         [...editable].filter((k) => !sameHex(next[k], m.tokens.palette[k])).map((k) => [k, next[k]]),
       );
-      return { ...doc, theme: { ...doc.theme, palette: Object.keys(own).length ? own : null } };
+      const out = { ...doc, theme: { ...doc.theme, palette: Object.keys(own).length ? own : null } };
+      // what the page really shows: the design's colours with the stored ones
+      applied = resolvePalette(m, out);
+      return out;
     });
-    if ('error' in saved) return saved.error!;
+    if ('error' in saved) {
+      const e = saved.error!;
+      return !e.ok && e.error === 'not_editable'
+        ? toolError(
+            'not_editable',
+            'This design keeps those colours of the whole invitation fixed (get_colors editableKeys lists what it lets the host change). Offer instead: one of its presets, giving the sections their own colours one by one with set_section_colors (e.g. the dark band), or another design (change_template).',
+          )
+        : e;
+    }
     const result = applied as Palette | null;
     return fromApi(saved.res, (body) => {
       const done = draftSaved(invitationId, saved.previous, summary || 'צבעי ההזמנה עודכנו');

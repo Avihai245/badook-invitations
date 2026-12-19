@@ -173,7 +173,9 @@ describe('AgentChat', () => {
     const body = JSON.parse(String(fetchMock.mock.calls[1]![1].body)) as { text: string; threadId: string };
     expect(body.text).toBe('רקע ורוד עתיק #E8C4C0');
     expect(body.threadId).toBe(THREAD);
-    expect(screen.getByText('רקע ורוד עתיק #E8C4C0')).toBeTruthy();
+    // the host's bubble shows the button's words; the agent got the exact reply
+    expect(screen.queryByText('רקע ורוד עתיק #E8C4C0')).toBeNull();
+    expect(screen.getAllByText('ורוד עתיק').length).toBeGreaterThan(1);
     expect((screen.getByRole('button', { name: /זית/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 

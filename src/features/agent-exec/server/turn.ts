@@ -3,7 +3,9 @@ import type { AgentEvent, Card, Risk } from '../types';
 import type { ModelCall, ModelMessage, ModelTool } from './model';
 import { contextLine } from './prompt';
 import type { ToolContext, ToolDef, ToolOutcome } from './registry';
+import type { ActionDeps } from './actions';
 import type { ActionRecord, AgentStore } from './store';
+import { UNDO_LAST } from './registry';
 
 /**
  * One turn of the agent: the host's message → model steps → tools → the answer, as a stream of
@@ -97,7 +99,9 @@ const blocksOf = (m: { content: unknown }): Block[] =>
 
 /**
  * Whether the current turn (since the host's last typed message) already read other people's text —
- * from the conversation itself, so it holds across a `continue`.
+ * from the conversation itself, so it holds across a `continue`. A message that is a reply of an
+ * offer_choices button is not a fresh word from the host: the model wrote that text (maybe after
+ * reading a guest's note), so the turn that offered it decides (docs/chat-agent/COUNCIL-2.md).
  */
 export function tainted(
   history: ReadonlyArray<{ role: string; content: unknown }>,
@@ -107,9 +111,36 @@ export function tainted(
   for (let i = history.length - 1; i >= 0; i--) {
     const m = history[i]!;
     const blocks = blocksOf(m);
-    if (m.role === 'user' && blocks.some((b) => b.type === 'text')) return false;
+    if (m.role === 'user' && blocks.some((b) => b.type === 'text')) {
+      if (!fromChoice(history, i, saidIn(blocks))) return false;
+      continue;
+    }
     if (m.role === 'assistant' && blocks.some((b) => b.type === 'tool_use' && untrusted.has(String(b.name))))
       return true;
+  }
+  return false;
+}
+
+/** The host's words in a stored message: the text after the context line (contextLine, "[…]\n"). */
+function saidIn(blocks: Block[]): string {
+  const text = blocks.find((b) => b.type === 'text')?.text;
+  const s = typeof text === 'string' ? text : '';
+  return (s.startsWith('[') && s.includes('\n') ? s.slice(s.indexOf('\n') + 1) : s).trim();
+}
+
+/** Whether `said` is the reply of a button the latest offer_choices before message `at` offered. */
+function fromChoice(
+  history: ReadonlyArray<{ role: string; content: unknown }>,
+  at: number,
+  said: string,
+): boolean {
+  for (let i = at - 1; i >= 0; i--) {
+    const m = history[i]!;
+    if (m.role !== 'assistant') continue;
+    const offer = blocksOf(m).find((b) => b.type === 'tool_use' && b.name === 'offer_choices');
+    if (!offer) continue;
+    const choices = (offer.input as { choices?: { reply?: unknown }[] } | undefined)?.choices ?? [];
+    return choices.some((c) => typeof c.reply === 'string' && c.reply.trim() === said);
   }
   return false;
 }
@@ -268,6 +299,80 @@ export async function runTurn(
   emit({ type: 'done' });
 }
 
+/**
+ * An undo that puts back a whole earlier draft (restore_draft) would also wipe every change made after
+ * it — another edit in the chat, or the host's own in the editor. It runs only while the draft is still
+ * the one that change saved (its updatedAt).
+ */
+export async function draftMovedOn(deps: Pick<ActionDeps, 'ctx'>, rec: ActionRecord): Promise<boolean> {
+  if (rec.undo?.tool !== 'restore_draft' || !rec.invitationId) return false;
+  const saved = (rec.result as { updatedAt?: unknown } | null)?.updatedAt;
+  if (typeof saved !== 'string') return false;
+  const inv = await deps.ctx.deps.db.get(rec.invitationId, deps.ctx.userId).catch(() => null);
+  return !!inv && inv.updatedAt !== saved;
+}
+
+/**
+ * "תחזיר כמו שהיה": the thread's latest change that has an undo, undone by the agent itself — the same
+ * step as the card's undo button (its undo tool, run as R1; one that needs a confirmation stays on the
+ * card), and never past a newer change to the same draft.
+ */
+async function undoLast(
+  toolUseId: string,
+  ctx: ToolContext,
+  deps: TurnDeps,
+  threadId: string,
+  emit: (e: AgentEvent) => void,
+) {
+  const owner = ctx.userId;
+  const done = (await deps.store.actions(owner, threadId))
+    .filter((a) => a.status === 'done' && a.undo)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const rec = done[0];
+  if (!rec)
+    return toolResult(
+      toolUseId,
+      { error: 'nothing_to_undo', message: 'No change in this conversation to undo.' },
+      true,
+    );
+  emit({ type: 'tool', name: UNDO_LAST, label: 'מבטל את השינוי' });
+  if (await draftMovedOn(deps, rec))
+    return toolResult(
+      toolUseId,
+      {
+        error: 'newer_change',
+        message:
+          'The draft changed after that change (in the chat or the editor). Undoing it would wipe the newer changes: put back the specific values instead with edit_invitation.',
+      },
+      true,
+    );
+  const tool = deps.tools.find((t) => t.name === rec.undo!.tool);
+  if (!tool) return toolResult(toolUseId, { error: 'not_undoable' }, true);
+  const uctx = { ...ctx, invitationId: rec.invitationId };
+  const checked = await checkCall(tool, rec.undo!.input, uctx);
+  if ('error' in checked) return toolResult(toolUseId, checked.error, true);
+  if (riskRank(await effectiveRisk(tool, uctx, checked.input)) >= 2)
+    return toolResult(
+      toolUseId,
+      {
+        error: 'needs_card',
+        message:
+          'This undo needs the host’s confirmation: ask them to press the undo button on that change’s card.',
+      },
+      true,
+    );
+  if (!(await deps.store.finishAction(owner, rec.id, ['done'], 'undone', {})))
+    return toolResult(toolUseId, { error: 'not_undoable' }, true);
+  const out = await safeRun(tool, uctx, checked.input);
+  if (!out.ok) {
+    await deps.store.finishAction(owner, rec.id, ['undone'], 'done', { error: out.error });
+    return toolResult(toolUseId, out, true);
+  }
+  emit({ type: 'card', card: out.card ?? { title: rec.undo!.label } });
+  for (const what of out.changed ?? []) emit({ type: 'changed', what });
+  return toolResult(toolUseId, { undone: rec.tool, label: rec.undo!.label });
+}
+
 /** One tool call: checks, then a read, a reversible write, or a proposal. Returns its tool_result. */
 async function handleCall(
   toolUseId: string,
@@ -281,6 +386,7 @@ async function handleCall(
 ) {
   const tool = deps.tools.find((t) => t.name === name && !t.hidden);
   if (!tool) return toolResult(toolUseId, { error: 'unknown_tool' }, true);
+  if (tool.name === UNDO_LAST) return undoLast(toolUseId, ctx, deps, threadId, emit);
   const checked = await checkCall(tool, raw, ctx);
   if ('error' in checked) return toolResult(toolUseId, checked.error, true);
   const { input, invitationId } = checked;

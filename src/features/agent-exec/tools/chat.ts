@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { defineTool, type ToolDef } from '../server/registry';
+import { defineTool, UNDO_LAST, type ToolDef } from '../server/registry';
 
 const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour as #rrggbb');
 
@@ -44,4 +44,16 @@ const offerChoices = defineTool({
   }),
 });
 
-export const chatTools: ToolDef[] = [offerChoices];
+const undoLastChange = defineTool({
+  name: UNDO_LAST,
+  group: 'core',
+  label: 'מבטל את השינוי',
+  description:
+    'Undoes the latest change made in this conversation (the same as the undo button on its card): when the host says "בטל", "תחזיר כמו שהיה", "לא, הקודם היה יותר טוב". Run it again to go one more step back. If the draft changed since (newer_change), put back the earlier values yourself with edit_invitation.',
+  risk: 'R1',
+  input: z.strictObject({}),
+  // never runs: the turn handles it (it needs the thread's actions, which tools don't see)
+  run: async () => ({ ok: false, error: 'not_here' }),
+});
+
+export const chatTools: ToolDef[] = [offerChoices, undoLastChange];

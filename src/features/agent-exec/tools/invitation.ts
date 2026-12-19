@@ -143,7 +143,12 @@ const getTemplateDetails = defineTool({
         languages: m.supportsLocales,
         palettePresets: m.palettePresets,
         editablePaletteKeys: m.tokens.editablePaletteKeys,
-        fontPairs: m.fontPairs.map((f) => ({ id: f.id })),
+        // by their fonts, so the host hears names they can picture (titles / text, Hebrew and Latin)
+        fontPairs: m.fontPairs.map((f) => ({
+          id: f.id,
+          titles: { he: f.display.hebrew, en: f.display.latin },
+          text: { he: f.body.hebrew, en: f.body.latin },
+        })),
         sealColors: m.cover.sealColors,
       },
     };
@@ -432,7 +437,7 @@ const editInvitation = defineTool({
   group: 'invitation',
   label: 'מעדכן את ההזמנה',
   description:
-    "Changes the invitation draft: any field the editor has, by its dotted path. Texts per language (sections.N.data.title.he…), hosts, event (date, startTime, endTime, hebrewDate, hebrewDateLocales, timeFormat, rsvpDeadline), venues, timeline items, FAQ, RSVP options (the rsvp section's data), cover (enabled, monogram, sealColor from get_template, hint, opening), fonts (theme.fontPairId), the invitation's type size/spacing/motion (theme.tokens.typeScale|spacing|motion, 1 = as designed), the scroll scene (theme.scene), a section's layout, motion (sections.N.animation), media (sections.N.media: an image ref already in the document or a YouTube/Vimeo link), its own type size/spacing/corners (sections.N.themeOverrides.typography|spacing|radius), section enabled flags, music, the share card (share.ogTitle…), plus inserting/removing/moving array items and adding a section. For COLOURS use set_section_colors / set_invitation_colors (they keep text readable). Missing objects along a set path are created. Read the document with get_invitation first for exact paths and values; keep every language the invitation has in sync. All ops are applied together and saved once; the result lists rules the draft now breaks (problems), fix them in another call. Changes go to the draft; publishing is separate.",
+    "Changes the invitation draft: any field the editor has, by its dotted path. Texts per language (sections.N.data.title.he…), hosts, event (date, startTime, endTime, hebrewDate, hebrewDateLocales, timeFormat, rsvpDeadline), venues, timeline items, FAQ, RSVP options (the rsvp section's data), cover (enabled, monogram, sealColor from get_template, hint, opening), fonts (theme.fontPairId), the invitation's type size/spacing/motion (theme.tokens.typeScale|spacing|motion, 1 = as designed), the scroll scene (theme.scene), a section's layout, motion (sections.N.animation), media (sections.N.media: an image ref already in the document or a YouTube/Vimeo link), its own type size/spacing/corners (sections.N.themeOverrides.typography|spacing|radius), section enabled flags, music, the share card (share.ogTitle…), plus inserting/removing/moving array items and adding a section. For COLOURS use set_section_colors / set_invitation_colors (they keep text readable). Missing objects along a set path are created. Read the document with get_invitation first for exact paths and values; keep every language the invitation has in sync. All ops are applied together and saved once; the result lists rules the draft now breaks (problems), fix them in another call; if fixing one changes the host's words (a text cut to its limit), tell them what you shortened. Changes go to the draft; publishing is separate.",
   risk: 'R1',
   event: true,
   input: z.strictObject({
@@ -469,7 +474,7 @@ const restoreDraft = defineTool({
     if ('error' in saved) return saved.error!;
     return fromApi(saved.res, () => ({
       data: { restored: true },
-      card: { title: 'השינוי בוטל', link: { href: editorHref(invitationId), label: 'צפייה בעורך' } },
+      card: { title: 'השינוי בוטל', link: { href: editorHref(invitationId), label: 'לכוונון ידני בעורך' } },
       changed: ['draft'],
     }));
   },

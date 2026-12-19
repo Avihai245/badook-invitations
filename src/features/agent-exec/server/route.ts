@@ -36,6 +36,9 @@ async function session(): Promise<AgentRequest | Response> {
   return 'status' in req ? json(req.status, { ok: false, code: req.code }) : req;
 }
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const UPLOAD_REF = new RegExp(`^upload:${UUID}/${UUID}/${UUID}\\.(jpg|png|webp|avif)$`);
+
 export const TurnSchema = z.strictObject({
   threadId: z.uuid().nullable().optional(),
   invitationId: z.uuid().nullable().optional(),
@@ -45,7 +48,8 @@ export const TurnSchema = z.strictObject({
   /** a photo the host attached, already uploaded to the event's media (as the editor uploads one) */
   media: z
     .strictObject({
-      ref: z.string().regex(/^upload:[A-Za-z0-9/_.-]{1,300}$/),
+      // exactly what createUpload makes: upload:<user>/<event>/<uuid>.<ext> (no "..", no other folder)
+      ref: z.string().regex(UPLOAD_REF),
       // photos: a video needs its poster frame, which the editor's uploader makes
       kind: z.literal('image'),
       name: z.string().max(120),
@@ -68,7 +72,11 @@ export async function turnRoute(request: Request): Promise<Response> {
   if (req instanceof Response) return req;
   const input = parsed.data;
   // a photo the chat uploaded is in this account's own folder (createUpload: <user>/<event>/<uuid>)
-  if (input.media && !input.media.ref.startsWith(`upload:${req.userId}/`))
+  if (
+    input.media &&
+    (!input.media.ref.startsWith(`upload:${req.userId}/`) ||
+      (input.invitationId && !input.media.ref.startsWith(`upload:${req.userId}/${input.invitationId}/`)))
+  )
     return json(400, { ok: false, code: 'invalid' });
   try {
     if (input.text && !(await agentRateOk(req.userId))) return json(429, { ok: false, code: 'rate' });

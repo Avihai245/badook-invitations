@@ -60,8 +60,9 @@ const TEXTS = {
   he: {
     launcher: 'עוזר חכם',
     title: 'העוזר החכם',
-    subtitle: 'מבצע בשבילך: הזמנה, אורחים, שולחנות והודעות',
-    placeholder: 'מה לעשות? למשל: ״תוסיף לטיוטה שעת קבלת פנים 19:30״',
+    subtitle: 'מבצע בשבילך: עיצוב, הזמנה, אורחים, שולחנות והודעות',
+    placeholder: 'מה לעשות? למשל: ״תצבע את לוח הזמנים בוורוד עתיק״',
+    photoSent: 'צירפתי תמונה',
     send: 'שליחה',
     stop: 'עצירה',
     attach: 'צירוף תמונה או קובץ אורחים (Excel או CSV)',
@@ -81,7 +82,7 @@ const TEXTS = {
     expires: 'בתוקף עד',
     help: 'מדריך ותמיכה',
     hello:
-      'היי! מה נעשה היום? אני יכול לבנות הזמנה, לשנות בה כל פרט, לייבא רשימת אורחים, לסדר שולחנות ולשלוח או לתזמן הודעות. כל דבר משמעותי אציג קודם לאישור שלך.',
+      'היי! מה נעשה היום? אני בונה ומעצב את ההזמנה: צבעים, פונטים, תמונות וטקסטים, ואפשר גם לבקש ממני רעיונות. אני גם מייבא אורחים, מסדר שולחנות ושולח הודעות. כל דבר משמעותי אציג קודם לאישור שלך.',
     failed: 'לא הצלחתי. נסו שוב בעוד רגע.',
     rate: 'הגעתם למספר הבקשות לשעה. נסו שוב מעט מאוחר יותר.',
     fileError: 'לא הצלחתי לקרוא את הקובץ. שמרו אותו כ־xlsx או CSV ונסו שוב.',
@@ -90,8 +91,9 @@ const TEXTS = {
   en: {
     launcher: 'Smart assistant',
     title: 'Smart assistant',
-    subtitle: 'Does it for you: invitation, guests, tables, messages',
-    placeholder: 'What should I do? e.g. "Add a 19:30 reception to the draft"',
+    subtitle: 'Does it for you: design, invitation, guests, tables, messages',
+    placeholder: 'What should I do? e.g. "Make the schedule section dusty pink"',
+    photoSent: 'I attached a photo',
     send: 'Send',
     stop: 'Stop',
     attach: 'Attach a photo or a guest list (Excel or CSV)',
@@ -111,7 +113,7 @@ const TEXTS = {
     expires: 'Valid until',
     help: 'Guide & support',
     hello:
-      "Hi! What shall we do? I can build an invitation, change any detail, import a guest list, seat the tables and send or schedule messages. Anything significant I'll show you first to confirm.",
+      "Hi! What shall we do? I build and design the invitation: colours, fonts, photos and texts, and you can ask me for ideas. I also import guests, seat the tables and send messages. Anything significant I'll show you first to confirm.",
     failed: "That didn't work. Please try again in a moment.",
     rate: "You've reached this hour's limit. Please try again a bit later.",
     fileError: "I couldn't read that file. Save it as xlsx or CSV and try again.",
@@ -141,7 +143,8 @@ function Rich({ text, onNavigate }: { text: string; onNavigate: () => void }) {
   let k = 0;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
-    if (m[1] && m[2] && !m[2].startsWith('//'))
+    // only this site's own paths: not //host, /\host (browsers read it as //host) or any backslash
+    if (m[1] && m[2] && /^\/(?![/\\])/.test(m[2]) && !m[2].includes('\\'))
       out.push(
         <Link
           key={k++}
@@ -204,7 +207,10 @@ function CardView({
   onNavigate,
   onChoose,
   picked,
+  here,
 }: {
+  /** the page the host is on: a link to it (the editor, from inside the editor) is left out */
+  here?: string;
   card: Card;
   children?: ReactNode;
   onNavigate: () => void;
@@ -246,6 +252,7 @@ function CardView({
               disabled={!onChoose || picked !== undefined}
               onClick={() => onChoose?.(i)}
               aria-pressed={picked === i}
+              title={c.reply}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition disabled:cursor-default ${
                 picked === i
                   ? 'border-brand-deep bg-brand-deep text-white'
@@ -258,7 +265,7 @@ function CardView({
           ))}
         </div>
       ) : null}
-      {card.link ? (
+      {card.link && card.link.href !== here ? (
         <Link
           href={card.link.href}
           onClick={onNavigate}
@@ -297,23 +304,25 @@ export function AgentChat() {
   // the OPEN_AGENT event (a button on any screen)
   useEffect(() => {
     try {
-      if (sessionStorage.getItem(REOPEN)) {
-        sessionStorage.removeItem(REOPEN);
-        setOpen(true);
-      }
+      // set just before the editor reloaded (a few seconds at most): a stale one opens nothing
+      const at = Number(sessionStorage.getItem(REOPEN));
+      sessionStorage.removeItem(REOPEN);
+      if (at && Date.now() - at < 10_000) setOpen(true);
     } catch {
       // storage off
-    }
-    const url = new URL(window.location.href);
-    if (url.searchParams.get('chat') === 'open') {
-      setOpen(true);
-      url.searchParams.delete('chat');
-      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     }
     const onOpen = () => setOpen(true);
     window.addEventListener(OPEN_AGENT, onOpen);
     return () => window.removeEventListener(OPEN_AGENT, onOpen);
   }, []);
+  // the layout stays mounted across in-app moves: look for ?chat=open on every page, not only the first
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('chat') !== 'open') return;
+    setOpen(true);
+    url.searchParams.delete('chat');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [path]);
   useEffect(() => {
     try {
       sessionStorage.setItem(STORE, JSON.stringify({ ...saved, items: saved.items.slice(-MAX_ITEMS) }));
@@ -343,7 +352,7 @@ export function AgentChat() {
     if (inEditor && what.has('draft')) {
       // the editor reloads its draft; the chat opens again where it was, beside the new preview
       try {
-        sessionStorage.setItem(REOPEN, '1');
+        sessionStorage.setItem(REOPEN, String(Date.now()));
       } catch {
         // storage off: the host opens it again
       }
@@ -415,10 +424,11 @@ export function AgentChat() {
 
   /** The host's message (typed, or a choice tapped) goes to the agent. */
   const say = useCallback(
-    (raw: string, typed: boolean) => {
-      const text = raw.trim();
+    (raw: string, typed: boolean, shown?: string) => {
+      // a photo needs no words: "צירפתי תמונה", and the agent asks where it goes
+      const text = raw.trim() || (file && 'media' in file ? s.photoSent : '');
       if (!text || busy) return;
-      push({ kind: 'user', text, ...(file ? { file: file.name } : {}) });
+      push({ kind: 'user', text: shown ?? text, ...(file ? { file: file.name } : {}) });
       if (typed) setInput('');
       const body = {
         threadId: saved.threadId,
@@ -431,7 +441,7 @@ export function AgentChat() {
       setFile(null);
       void run(body);
     },
-    [busy, push, file, saved.threadId, invitationId, path, inEditor, run],
+    [busy, push, file, saved.threadId, invitationId, path, inEditor, run, s.photoSent],
   );
   const send = useCallback(() => say(input, true), [say, input]);
   /** A choice tapped on a card: marked as picked, and its reply sent as the host's message. */
@@ -447,7 +457,8 @@ export function AgentChat() {
           i === itemIndex && it.kind === 'card' ? { ...it, picked: choice } : it,
         ),
       }));
-      say(c.reply, false);
+      // the bubble shows what the host chose (the button's words); the agent gets the exact reply
+      say(c.reply, false, c.label);
     },
     [busy, saved.items, say],
   );
@@ -694,6 +705,7 @@ export function AgentChat() {
                   <CardView
                     key={i}
                     card={item.card}
+                    here={path}
                     onNavigate={closeOnPhone}
                     picked={item.picked}
                     onChoose={busy ? undefined : (c) => choose(i, c)}
@@ -831,7 +843,7 @@ export function AgentChat() {
               ) : (
                 <button
                   type="submit"
-                  disabled={!input.trim()}
+                  disabled={!input.trim() && !(file && 'media' in file)}
                   className="rounded-full bg-brand-strong p-2.5 text-white disabled:opacity-50"
                   aria-label={s.send}
                 >

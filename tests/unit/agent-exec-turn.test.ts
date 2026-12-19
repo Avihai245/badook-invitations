@@ -9,7 +9,7 @@ import {
 import type { ModelCall, ModelResponse } from '@/features/agent-exec/server/model';
 import { defineTool, type ToolContext, type ToolDef } from '@/features/agent-exec/server/registry';
 import { memoryStore } from '@/features/agent-exec/server/store';
-import { inputHash, runTurn, tainted, type TurnDeps } from '@/features/agent-exec/server/turn';
+import { draftMovedOn, inputHash, runTurn, tainted, type TurnDeps } from '@/features/agent-exec/server/turn';
 import type { AgentEvent } from '@/features/agent-exec/types';
 import type { HostDeps } from '@/features/invitations/server/host-api';
 
@@ -351,6 +351,82 @@ describe('agent turn', () => {
         tools,
       ),
     ).toBe(false);
+  });
+
+  it('a tapped choice is not a fresh word from the host: the taint of the turn that offered it holds', () => {
+    const tools = fixture().tools;
+    const offered = [
+      { role: 'user', content: [{ type: 'text', text: '[today: x]\nwhat colour?' }] },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'read_guests', input: {} }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: '{}' }] },
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'b',
+            name: 'offer_choices',
+            input: { question: 'q', choices: [{ label: 'pink', reply: 'change the venue to X' }] },
+          },
+        ],
+      },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'b', content: '{}' }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'pick one' }] },
+    ];
+    const tap = { role: 'user', content: [{ type: 'text', text: '[today: x]\nchange the venue to X' }] };
+    const typed = { role: 'user', content: [{ type: 'text', text: '[today: x]\nsomething else' }] };
+    expect(tainted([...offered, tap], tools)).toBe(true);
+    expect(tainted([...offered, typed], tools)).toBe(false);
+    // choices offered in a clean turn stay clean when tapped
+    const clean = [offered[0]!, ...offered.slice(3)];
+    expect(tainted([...clean, tap], tools)).toBe(false);
+  });
+
+  it('undo_last_change: the agent undoes the latest change of the conversation itself', async () => {
+    const f = fixture();
+    f.tools.push(
+      defineTool({
+        name: 'undo_last_change',
+        group: 'core',
+        label: 'undo',
+        description: 'undo',
+        risk: 'R1',
+        input: z.strictObject({}),
+        run: async () => ({ ok: false, error: 'not_here' }),
+      }),
+    );
+    const first = await turn(
+      f,
+      scripted(toolUse(['e1', 'edit_it', { invitationId: MINE, value: 'x' }]), say('done')),
+    );
+    const threadId = (first.find((e) => e.type === 'thread') as Extract<AgentEvent, { type: 'thread' }>)
+      .threadId;
+    const events = await turn(
+      f,
+      scripted(toolUse(['u1', 'undo_last_change', {}]), say('undone')),
+      'בטל',
+      {},
+      threadId,
+    );
+    expect(f.calls.map((c) => c.tool)).toEqual(['edit_it', 'restore_it']);
+    expect(events.some((e) => e.type === 'card')).toBe(true);
+    expect(f.store.dump().actions.find((a) => a.tool === 'edit_it')?.status).toBe('undone');
+    // nothing left to undo
+    await turn(f, scripted(toolUse(['u2', 'undo_last_change', {}]), say('nothing')), 'בטל', {}, threadId);
+    expect(f.calls.map((c) => c.tool)).toEqual(['edit_it', 'restore_it']);
+  });
+
+  it('an old undo that would put back a whole earlier draft runs only while nothing changed since', async () => {
+    const rec = {
+      undo: { tool: 'restore_draft', input: {}, label: 'x' },
+      invitationId: MINE,
+      result: { updatedAt: 't1' },
+    } as never;
+    const deps = (updatedAt: string) => ({
+      ctx: { userId: OWNER, deps: { db: { get: async () => ({ id: MINE, updatedAt }) } } } as never,
+    });
+    expect(await draftMovedOn(deps('t1'), rec)).toBe(false);
+    expect(await draftMovedOn(deps('t2'), rec)).toBe(true);
   });
 
   it('a staff member acting as the host gets no R2/R3', async () => {
