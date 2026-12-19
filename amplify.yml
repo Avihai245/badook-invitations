@@ -42,6 +42,9 @@ frontend:
           if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_AGENT_EXEC:-}" ]; then
             echo "INVITES_AGENT_EXEC=admins" >> .env.production
           fi
+          # The type check inside `next build` outgrew Node's default heap (about 2 GB) and the build died
+          # with "JavaScript heap out of memory" (deployments 173-175). The build machine has 8 GB.
+          export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144"
           npm run build
         # Amplify refuses an SSR build output over 220 MB: take out what the deployed server never uses
         # (the CSS copied into the route handlers' manifests, sharp's musl build). See the script.
