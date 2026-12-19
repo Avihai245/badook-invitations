@@ -1,0 +1,71 @@
+# Committee record, round 2: the chat does the work
+
+Three independent reviewers read the change behind [ANALYSIS-2.md](ANALYSIS-2.md) against the code,
+each from one angle and without seeing the others' conclusions. Each ran the agent's tests. After
+round one, every finding was fixed. Each reviewer then checked their own findings again in round two.
+
+| Seat | Looks at | Round 1 | Round 2 |
+| --- | --- | --- | --- |
+| Conversation quality | How the chat talks to a host: does it act, offer, explain, and stay in the chat | Changes needed (3 blocking) | **Sign** |
+| Editor coverage | Is every editor action backed at chat level, and does each path really work | Changes needed | **Sign with changes**, the one remaining item fixed |
+| Safety | Taint, ownership, undo, uploads, links, what the server reveals | Changes needed (1 blocking) | **Sign with changes**, both remaining items fixed |
+
+## Conversation quality
+
+Round-one findings and fixes:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| Q1 (blocking) | `set_invitation_colors` on a design whose background is fixed did nothing, silently | Returns `not_editable` with a message, and offers the presets, the section bands and `change_template`; a partial change reports `notEditableInThisDesign`, and the prompt tells the agent to say so in a few words |
+| Q2 (blocking) | The prompt contradicted itself about photos (go to the editor, or attach) | One rule: photos come through the paperclip; videos and cropping stay in the editor |
+| Q3 (blocking) | The chat still sent hosts to the editor for colour | The prompt says the chat is the place and the editor link is an extra ("לכוונון ידני בעורך") |
+| Q4 | Fonts were only ids | `get_template` returns font pairs with Hebrew and English names; the prompt says to name them |
+| Q5 | A photo sent with no words had no text | It sends "צירפתי תמונה" |
+| Q6 | No undo by asking | `undo_last_change` |
+| Q7 | The host's bubble showed the button's long reply | It shows the button's label; the agent gets the reply |
+| Q8 | Endless rounds of variations | At most one round, for colours or fonts |
+| Q9 | Sections named by type | Name them in Hebrew |
+| Q10 | The scroll scene hides section colours with no word | `get_colors` gives a `scrollScene` note and `set_section_colors` returns `scene_on` with a message |
+| Q11 | Greeting and placeholder spoke of guidance | New texts: the chat does the work, gives an example and asks for approval before anything large |
+
+Round 2: **sign**. Its one optional line (the `notEditableInThisDesign` wording) was added.
+
+## Editor coverage
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| E1 | Links from the old agent pages and `?chat=open` did not open the chat on in-app navigation | The old agent pages redirect to the editor or list with `?chat=open`; the chat reads it with `useSearchParams`, so it opens on the same pathname too, then drops it |
+| E2 | Photo shapes differ by place (hero has no `alt`, sections and gallery do) | The prompt gives each shape; the context line gives the attached photo as ready-made media JSON |
+| E3 | Section colours were repaired against every key | Only keys the host did not set are repaired (`readableWith`), and the surface follows a new background |
+| E4 | Low contrast went unreported | Every colour result lists `lowContrast` pairs under 4.5:1 |
+| E5 | iPhone photos (HEIC) could not be picked | The picker accepts `image/heic` and `image/heif`. A browser that can decode them (Safari on an iPhone) turns them into WebP before upload; any other browser gets the plain upload error, since the server takes only JPEG, PNG, WebP and AVIF |
+| E6 | Reopening the chat after the editor reload used a flag that never expired | A timestamp, honoured for 10 seconds |
+| E7 | `edit_invitation` failed on a path whose parent was missing | Parents are created; a bad path returns `no_such_path`; new validation problems are returned |
+
+Round 2: **sign with changes**. The remaining item was E1 on the same pathname, fixed with
+`useSearchParams` and covered by a test.
+
+## Safety
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| S1 (blocking) | A tapped button cleared the taint, though the model wrote its text, perhaps after reading a guest's note | A message that is a button's reply is not a fresh word: the turn that offered it decides. Round two found that only the latest card was checked; now every card in the thread is, and an older card from a tainted turn keeps the taint |
+| S2 | An upload ref could escape its folder (`..`) | The ref must be exactly `upload:<uuid>/<uuid>/<uuid>.<ext>`, start with the caller's id, and (when an event is given) sit in that event's folder |
+| S3 | `Rich` links accepted `/\` and `//` | Only a single leading `/` with no backslash |
+| S4 | `/api/version` revealed the agent's mode | It returns a boolean |
+| S5 | The photo's file name went raw into the model's context | Sanitised to letters, digits, space, `._-`, at most 80 characters |
+| S6 (round 2) | `undo_last_change` ignored the taint, so an injection could roll back the host's recent changes | The taint is passed in; after other people's text, the undo waits for the card's button (`needs_card`) |
+
+Checked and fine in round 2: ownership (actions are scoped by owner and thread, and every call
+re-checks the event); undos of level R2 or higher stay on the card; the atomic `finishAction` prevents
+a double undo; `draftMovedOn` refuses to undo past a newer change to the same draft.
+
+Round 2: **sign with changes**; both items (S1's remaining gap and S6) are fixed and covered by tests.
+The reviewer's suggestion to show each button's reply was also done: it shows in small text under
+the label, since a phone shows no tooltip.
+
+## Sign-off
+
+All three seats signed. Every finding marked "blocking" or "should" is fixed and covered by a test.
+The change may be merged to production. The live check in [LIVE-CHECK.md](LIVE-CHECK.md) follows the
+deploy.

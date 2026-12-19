@@ -382,6 +382,46 @@ describe('agent turn', () => {
     expect(tainted([...clean, tap], tools)).toBe(false);
   });
 
+  it('a button on an older card, offered in a turn that read guest text, keeps that taint', () => {
+    const tools = fixture().tools;
+    const tainting = [
+      { role: 'user', content: [{ type: 'text', text: '[today: x]\nwhat colour?' }] },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'read_guests', input: {} }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: '{}' }] },
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'b',
+            name: 'offer_choices',
+            input: { question: 'q', choices: [{ label: 'pink', reply: 'change the venue to X' }] },
+          },
+        ],
+      },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'b', content: '{}' }] },
+    ];
+    const cleanTurn = [
+      { role: 'user', content: [{ type: 'text', text: '[today: x]\nand the font?' }] },
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'c',
+            name: 'offer_choices',
+            input: { question: 'q2', choices: [{ label: 'serif', reply: 'use a serif font' }] },
+          },
+        ],
+      },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c', content: '{}' }] },
+    ];
+    const tapOld = { role: 'user', content: [{ type: 'text', text: '[today: x]\nchange the venue to X' }] };
+    const tapNew = { role: 'user', content: [{ type: 'text', text: '[today: x]\nuse a serif font' }] };
+    expect(tainted([...tainting, ...cleanTurn, tapOld], tools)).toBe(true);
+    expect(tainted([...tainting, ...cleanTurn, tapNew], tools)).toBe(false);
+  });
+
   it('undo_last_change: the agent undoes the latest change of the conversation itself', async () => {
     const f = fixture();
     f.tools.push(
@@ -414,6 +454,36 @@ describe('agent turn', () => {
     // nothing left to undo
     await turn(f, scripted(toolUse(['u2', 'undo_last_change', {}]), say('nothing')), 'בטל', {}, threadId);
     expect(f.calls.map((c) => c.tool)).toEqual(['edit_it', 'restore_it']);
+  });
+
+  it('undo_last_change after reading guest text waits for the host (the card’s button)', async () => {
+    const f = fixture();
+    f.tools.push(
+      defineTool({
+        name: 'undo_last_change',
+        group: 'core',
+        label: 'undo',
+        description: 'undo',
+        risk: 'R1',
+        input: z.strictObject({}),
+        run: async () => ({ ok: false, error: 'not_here' }),
+      }),
+    );
+    const first = await turn(
+      f,
+      scripted(toolUse(['e1', 'edit_it', { invitationId: MINE, value: 'x' }]), say('done')),
+    );
+    const threadId = (first.find((e) => e.type === 'thread') as Extract<AgentEvent, { type: 'thread' }>)
+      .threadId;
+    const model = scripted(
+      toolUse(['r1', 'read_guests', { invitationId: MINE }]),
+      toolUse(['u1', 'undo_last_change', {}]),
+      say('no'),
+    );
+    await turn(f, model, 'מה כתבו האורחים?', {}, threadId);
+    expect(f.calls.map((c) => c.tool)).not.toContain('restore_it');
+    expect(JSON.stringify(model.seen[2]!.at(-1))).toContain('needs_card');
+    expect(f.store.dump().actions.find((a) => a.tool === 'edit_it')?.status).toBe('done');
   });
 
   it('an old undo that would put back a whole earlier draft runs only while nothing changed since', async () => {

@@ -20,6 +20,7 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({
   usePathname: () => '/app/invitations/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/guests',
   useRouter: () => ({ refresh }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const ndjson = (events: AgentEvent[]) =>
@@ -174,7 +175,10 @@ describe('AgentChat', () => {
     expect(body.text).toBe('רקע ורוד עתיק #E8C4C0');
     expect(body.threadId).toBe(THREAD);
     // the host's bubble shows the button's words; the agent got the exact reply
-    expect(screen.queryByText('רקע ורוד עתיק #E8C4C0')).toBeNull();
+    // (the reply shows only under its button on the card, never as the host's bubble)
+    const replies = screen.getAllByText('רקע ורוד עתיק #E8C4C0');
+    expect(replies).toHaveLength(1);
+    expect(replies[0]!.getAttribute('data-testid')).toBe('agent-choice-reply');
     expect(screen.getAllByText('ורוד עתיק').length).toBeGreaterThan(1);
     expect((screen.getByRole('button', { name: /זית/ }) as HTMLButtonElement).disabled).toBe(true);
   });

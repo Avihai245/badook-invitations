@@ -2,7 +2,7 @@
 
 import { Check, LifeBuoy, Paperclip, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -252,15 +252,25 @@ function CardView({
               disabled={!onChoose || picked !== undefined}
               onClick={() => onChoose?.(i)}
               aria-pressed={picked === i}
-              title={c.reply}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition disabled:cursor-default ${
+              className={`flex max-w-full flex-col items-start rounded-2xl border px-3 py-1.5 text-start text-[13px] transition disabled:cursor-default ${
                 picked === i
                   ? 'border-brand-deep bg-brand-deep text-white'
                   : 'border-line bg-white text-ink hover:border-brand-deep disabled:opacity-60'
               }`}
             >
-              {c.swatches?.length ? <Swatches colors={c.swatches} /> : null}
-              <span>{c.label}</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                {c.swatches?.length ? <Swatches colors={c.swatches} /> : null}
+                <span>{c.label}</span>
+              </span>
+              {/* what tapping sends, in full view: a phone shows no tooltip */}
+              {c.reply.trim() !== c.label.trim() ? (
+                <span
+                  className={`line-clamp-2 text-[11px] font-normal ${picked === i ? 'text-white/80' : 'text-muted'}`}
+                  data-testid="agent-choice-reply"
+                >
+                  {c.reply}
+                </span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -283,6 +293,8 @@ export function AgentChat() {
   const { locale } = useUi();
   const s = locale === 'he' ? TEXTS.he : TEXTS.en;
   const path = usePathname();
+  // ?chat=open: read on every move, also to the same page (the list's own link comes back to the list)
+  const askedOpen = useSearchParams()?.get('chat') === 'open';
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<Saved>({ threadId: null, items: [] });
@@ -317,12 +329,12 @@ export function AgentChat() {
   }, []);
   // the layout stays mounted across in-app moves: look for ?chat=open on every page, not only the first
   useEffect(() => {
+    if (!askedOpen) return;
     const url = new URL(window.location.href);
-    if (url.searchParams.get('chat') !== 'open') return;
     setOpen(true);
     url.searchParams.delete('chat');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  }, [path]);
+  }, [askedOpen, path]);
   useEffect(() => {
     try {
       sessionStorage.setItem(STORE, JSON.stringify({ ...saved, items: saved.items.slice(-MAX_ITEMS) }));

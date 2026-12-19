@@ -108,12 +108,25 @@ export function tainted(
   tools: readonly ToolDef[],
 ): boolean {
   const untrusted = new Set(tools.filter((t) => t.untrusted).map((t) => t.name));
-  for (let i = history.length - 1; i >= 0; i--) {
+  return taintedAt(history, history.length - 1, untrusted, 0);
+}
+
+/** Whether the turn holding message `from` (scanning back to the host's typed message) read other people's text. */
+function taintedAt(
+  history: ReadonlyArray<{ role: string; content: unknown }>,
+  from: number,
+  untrusted: ReadonlySet<string>,
+  depth: number,
+): boolean {
+  if (depth > 20) return true;
+  for (let i = from; i >= 0; i--) {
     const m = history[i]!;
     const blocks = blocksOf(m);
     if (m.role === 'user' && blocks.some((b) => b.type === 'text')) {
-      if (!fromChoice(history, i, saidIn(blocks))) return false;
-      continue;
+      const offers = offersOf(history, i, saidIn(blocks));
+      if (offers.length === 0) return false;
+      // a tapped button, from any card still on screen: the turns that offered it decide
+      return offers.some((at) => taintedAt(history, at, untrusted, depth + 1));
     }
     if (m.role === 'assistant' && blocks.some((b) => b.type === 'tool_use' && untrusted.has(String(b.name))))
       return true;
@@ -128,21 +141,26 @@ function saidIn(blocks: Block[]): string {
   return (s.startsWith('[') && s.includes('\n') ? s.slice(s.indexOf('\n') + 1) : s).trim();
 }
 
-/** Whether `said` is the reply of a button the latest offer_choices before message `at` offered. */
-function fromChoice(
+/** The messages before `at` whose offer_choices offered `said` as a button's reply (any card, not only the latest). */
+function offersOf(
   history: ReadonlyArray<{ role: string; content: unknown }>,
   at: number,
   said: string,
-): boolean {
+): number[] {
+  const found: number[] = [];
   for (let i = at - 1; i >= 0; i--) {
     const m = history[i]!;
     if (m.role !== 'assistant') continue;
-    const offer = blocksOf(m).find((b) => b.type === 'tool_use' && b.name === 'offer_choices');
-    if (!offer) continue;
-    const choices = (offer.input as { choices?: { reply?: unknown }[] } | undefined)?.choices ?? [];
-    return choices.some((c) => typeof c.reply === 'string' && c.reply.trim() === said);
+    const offered = blocksOf(m)
+      .filter((b) => b.type === 'tool_use' && b.name === 'offer_choices')
+      .some((offer) =>
+        ((offer.input as { choices?: { reply?: unknown }[] } | undefined)?.choices ?? []).some(
+          (c) => typeof c.reply === 'string' && c.reply.trim() === said,
+        ),
+      );
+    if (offered) found.push(i);
   }
-  return false;
+  return found;
 }
 
 const toolResult = (id: string, value: unknown, isError = false) => ({
@@ -322,6 +340,7 @@ async function undoLast(
   ctx: ToolContext,
   deps: TurnDeps,
   threadId: string,
+  isTainted: boolean,
   emit: (e: AgentEvent) => void,
 ) {
   const owner = ctx.userId;
@@ -351,7 +370,7 @@ async function undoLast(
   const uctx = { ...ctx, invitationId: rec.invitationId };
   const checked = await checkCall(tool, rec.undo!.input, uctx);
   if ('error' in checked) return toolResult(toolUseId, checked.error, true);
-  if (riskRank(await effectiveRisk(tool, uctx, checked.input)) >= 2)
+  if (riskRank(await effectiveRisk(tool, uctx, checked.input, isTainted)) >= 2)
     return toolResult(
       toolUseId,
       {
@@ -386,7 +405,7 @@ async function handleCall(
 ) {
   const tool = deps.tools.find((t) => t.name === name && !t.hidden);
   if (!tool) return toolResult(toolUseId, { error: 'unknown_tool' }, true);
-  if (tool.name === UNDO_LAST) return undoLast(toolUseId, ctx, deps, threadId, emit);
+  if (tool.name === UNDO_LAST) return undoLast(toolUseId, ctx, deps, threadId, isTainted, emit);
   const checked = await checkCall(tool, raw, ctx);
   if ('error' in checked) return toolResult(toolUseId, checked.error, true);
   const { input, invitationId } = checked;
