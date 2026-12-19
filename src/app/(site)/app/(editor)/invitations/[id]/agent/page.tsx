@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { agentAvailable } from '@/features/agent/server/deps';
+import { agentAllowed } from '@/features/agent-exec/server/access';
 import { AgentScreen } from '@/features/agent/ui/AgentScreen';
 import { whyOff } from '@/features/flags/features';
 import { featureInput } from '@/features/flags/server';
@@ -34,6 +35,11 @@ export default async function EventAgentPage({ params }: { params: Params }) {
   const user = await requireUser(`/app/invitations/${id}/agent`);
   const inv = await hostDb.get(id, user.id);
   if (!inv) notFound();
+  // the agent chat that acts for the host is on for them: one assistant, which does the work in the chat
+  // beside the editor's live preview (docs/chat-agent/ANALYSIS-2.md), instead of this one
+  const actingNow = await getActingAs();
+  if (inv.status !== 'archived' && (await agentAllowed(actingNow?.staff ?? user)))
+    redirect(`/app/invitations/${id}/edit?chat=open`);
   // no model on this deployment, or an event in the archive: its ordinary screens
   if (!agentAvailable() || inv.status === 'archived') redirect(`/app/invitations/${id}`);
   const [{ t, locale }, acting, publicBaseUrl, input] = await Promise.all([

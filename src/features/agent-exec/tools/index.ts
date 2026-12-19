@@ -1,5 +1,7 @@
 import 'server-only';
 import type { ToolDef } from '../server/registry';
+import { chatTools } from './chat';
+import { designTools } from './design';
 import { galleryTools } from './gallery';
 import { guestTools } from './guests';
 import { invitationTools } from './invitation';
@@ -14,11 +16,13 @@ import { seatingTools } from './seating';
 export const allTools: readonly ToolDef[] = (() => {
   const tools = [
     ...invitationTools,
+    ...designTools,
     ...guestTools,
     ...messageTools,
     ...seatingTools,
     ...planningTools,
     ...galleryTools,
+    ...chatTools,
   ];
   const names = new Set<string>();
   for (const t of tools) {

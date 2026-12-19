@@ -17,7 +17,15 @@ import {
   type SectionLayout,
   type TextReveal,
 } from '../../contracts/types';
-import { contrastRatio, mixHex, relativeLuminance } from '../../lib/contrast';
+import { contrastRatio } from '../../lib/contrast';
+import {
+  EDIT_ALL,
+  SECTION_PALETTE_KEYS as ALL_KEYS,
+  bandsOf,
+  paletteDiff,
+  sameHex as same,
+  type SectionBand,
+} from '../../lib/section-colors';
 import {
   AA_TEXT,
   extractSwatches,
@@ -563,69 +571,7 @@ function MotionCard({ section, index }: { section: Section; index: number }) {
 
 // ─── colors ──────────────────────────────────────────────────────────────────────────────────────
 
-const ALL_KEYS: readonly (keyof Palette)[] = [
-  'bg',
-  'surface',
-  'ink',
-  'inkMuted',
-  'accent',
-  'accentInk',
-  'line',
-  'heroText',
-];
-const EDIT_ALL = new Set(ALL_KEYS);
-
-type Band = 'own' | 'dark' | 'soft' | 'accent';
-
-/** The ready bands, from the invitation's own colors, each readable (repaired to AA). */
-function bandsOf(p: Palette): Record<Exclude<Band, 'own'>, Palette> {
-  const darkBg =
-    relativeLuminance(p.bg) < 0.2
-      ? mixHex(p.bg, '#000000', 0.45)
-      : relativeLuminance(p.ink) < 0.03
-        ? p.ink
-        : mixHex(p.ink, '#000000', 0.35);
-  const lightInk = relativeLuminance(p.bg) > 0.6 ? p.bg : '#FAF7F2';
-  const dark = repairPalette(
-    {
-      ...p,
-      bg: darkBg,
-      surface: mixHex(darkBg, lightInk, 0.08),
-      ink: lightInk,
-      inkMuted: mixHex(lightInk, darkBg, 0.28),
-      accent: relativeLuminance(p.accent) < 0.25 ? mixHex(p.accent, '#FFFFFF', 0.45) : p.accent,
-      accentInk: darkBg,
-      line: mixHex(lightInk, darkBg, 0.72),
-    },
-    EDIT_ALL,
-  );
-  const softBg = relativeLuminance(p.bg) < 0.2 ? mixHex(p.bg, p.accent, 0.14) : mixHex(p.bg, p.accent, 0.09);
-  const soft = repairPalette({ ...p, bg: softBg, surface: mixHex(softBg, p.bg, 0.5) }, EDIT_ALL);
-  const accent = repairPalette(
-    {
-      ...p,
-      bg: p.accent,
-      surface: mixHex(p.accent, p.accentInk, 0.1),
-      ink: p.accentInk,
-      inkMuted: mixHex(p.accentInk, p.accent, 0.22),
-      accent: p.accentInk,
-      accentInk: p.accent,
-      line: mixHex(p.accentInk, p.accent, 0.6),
-    },
-    EDIT_ALL,
-  );
-  return { dark, soft, accent };
-}
-
-const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
-
-/**
- * A section palette as the change to store: the colors that differ from the invitation's, and null
- * for the others (a color the section had of its own and no longer needs goes).
- */
-function paletteDiff(base: Palette, target: Palette): Partial<Record<keyof Palette, string | null>> {
-  return Object.fromEntries(ALL_KEYS.map((k) => [k, same(base[k], target[k]) ? null : target[k]]));
-}
+type Band = 'own' | SectionBand;
 
 /** One color of the section: the invitation's colors as swatches, or any other. */
 function ColorPick({

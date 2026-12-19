@@ -25,6 +25,20 @@ export interface Card {
   link?: { href: string; label: string };
   /** a picture to show (a template's poster) */
   image?: string;
+  /** colours to show as small swatches (a palette that was applied or is offered), #rrggbb */
+  swatches?: string[];
+  /**
+   * Options the host picks with one tap (offer_choices): the chat sends the choice's reply as the host's
+   * next message, so the conversation goes on in the chat instead of in a screen.
+   */
+  choices?: Choice[];
+}
+
+/** One option the host can tap: what the button says, what it sends, and its colours if it is a palette. */
+export interface Choice {
+  label: string;
+  reply: string;
+  swatches?: string[];
 }
 
 /** A pending action that waits for the host's click. */

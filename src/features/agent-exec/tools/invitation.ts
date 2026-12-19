@@ -341,20 +341,60 @@ export function applyOps(
     }
     if (op.op !== 'insert' && op.op !== 'move' && getAt(next, op.path) === undefined && op.op === 'remove')
       return { error: 'no_such_path', op: i };
-    next =
-      op.op === 'set'
-        ? setAt(next, op.path, op.value)
-        : op.op === 'insert'
-          ? insertAt(next, op.path, op.value, op.index)
-          : op.op === 'remove'
-            ? removeAt(next, op.path)
-            : moveAt(next, op.path, op.from, op.to);
+    try {
+      next =
+        op.op === 'set'
+          ? setAt(withParents(next, op.path), op.path, op.value)
+          : op.op === 'insert'
+            ? insertAt(next, op.path, op.value, op.index)
+            : op.op === 'remove'
+              ? removeAt(next, op.path)
+              : moveAt(next, op.path, op.from, op.to);
+    } catch {
+      // a path through something that isn't there (an array item past the end, a value that isn't an object)
+      return { error: 'no_such_path', op: i };
+    }
+  }
+  return next;
+}
+
+/**
+ * The rules a change broke (validate.ts, as the editor shows them: content rules are warnings while
+ * editing, errors only those that block): the ones the draft didn't break before, at most 10, so the
+ * agent fixes them now instead of the host finding them at publish.
+ */
+function newProblems(previous: InvitationDocument, next: InvitationDocument) {
+  const t = TEMPLATES.get(next.templateId);
+  if (!t) return [];
+  const key = (i: { path: string; code: string }) => `${i.path}|${i.code}`;
+  const check = (d: InvitationDocument) => validateDocument(d, t.manifest, { mode: 'edit' }).errors;
+  const before = new Set(check(previous).map(key));
+  return check(next)
+    .filter((i) => !before.has(key(i)))
+    .slice(0, 10)
+    .map((i) => ({ path: i.path, code: i.code, ...(i.params ? { params: i.params } : {}) }));
+}
+
+/**
+ * The objects a `set` goes through, made where they are missing or null — as the editor does when a
+ * control first gives a section its own colours (sections.3.themeOverrides.palette.bg with no
+ * themeOverrides yet). Only object keys: an array item that isn't there stays an error.
+ */
+function withParents(doc: InvitationDocument, path: string): InvitationDocument {
+  const keys = path.split('.');
+  let next = doc;
+  for (let i = 1; i < keys.length; i++) {
+    const at = keys.slice(0, i).join('.');
+    const here = getAt(next, at);
+    if (here !== undefined && here !== null) continue;
+    if (/^\d+$/.test(keys[i - 1]!) || /^\d+$/.test(keys[i]!)) return next;
+    next = setAt(next, at, {});
   }
   return next;
 }
 
 /** Saves a new draft over the stored one: once more on a conflict, from the fresh copy. */
-async function saveFrom(
+export async function saveFrom(
   ctx: ToolContext,
   invitationId: string,
   make: (current: InvitationDocument) => InvitationDocument | { error: string; op?: number },
@@ -376,13 +416,13 @@ async function saveFrom(
   return { error: toolError('conflict') };
 }
 
-const draftSaved = (
+export const draftSaved = (
   invitationId: string,
   previous: InvitationDocument,
   title: string,
   lines?: Card['lines'],
 ) => ({
-  card: { title, lines, link: { href: editorHref(invitationId), label: 'צפייה בעורך' } },
+  card: { title, lines, link: { href: editorHref(invitationId), label: 'לכוונון ידני בעורך' } },
   undo: { tool: 'restore_draft', input: { invitationId, draft: previous }, label: 'ביטול השינוי' },
   changed: ['draft' as const],
 });
@@ -392,7 +432,7 @@ const editInvitation = defineTool({
   group: 'invitation',
   label: 'מעדכן את ההזמנה',
   description:
-    'Changes the invitation draft: any field the editor has, by its dotted path (texts per language, dates and times, venues, timeline items, FAQ, colours under theme.palette, fonts under theme.fontPairId, section enabled flags, layouts, media refs), plus inserting/removing/moving array items and adding a section. Read the document with get_invitation first to get exact paths and the current values; keep every language the invitation has in sync. All ops are applied together and saved once; the server validates the result and refuses an invalid document (the error lists the issue paths). Changes go to the draft; publishing is separate.',
+    "Changes the invitation draft: any field the editor has, by its dotted path. Texts per language (sections.N.data.title.he…), hosts, event (date, startTime, endTime, hebrewDate, hebrewDateLocales, timeFormat, rsvpDeadline), venues, timeline items, FAQ, RSVP options (the rsvp section's data), cover (enabled, monogram, sealColor from get_template, hint, opening), fonts (theme.fontPairId), the invitation's type size/spacing/motion (theme.tokens.typeScale|spacing|motion, 1 = as designed), the scroll scene (theme.scene), a section's layout, motion (sections.N.animation), media (sections.N.media: an image ref already in the document or a YouTube/Vimeo link), its own type size/spacing/corners (sections.N.themeOverrides.typography|spacing|radius), section enabled flags, music, the share card (share.ogTitle…), plus inserting/removing/moving array items and adding a section. For COLOURS use set_section_colors / set_invitation_colors (they keep text readable). Missing objects along a set path are created. Read the document with get_invitation first for exact paths and values; keep every language the invitation has in sync. All ops are applied together and saved once; the result lists rules the draft now breaks (problems), fix them in another call. Changes go to the draft; publishing is separate.",
   risk: 'R1',
   event: true,
   input: z.strictObject({
@@ -407,8 +447,9 @@ const editInvitation = defineTool({
   run: async (ctx, { invitationId, ops, summary }) => {
     const saved = await saveFrom(ctx, invitationId, (doc) => applyOps(doc, ops));
     if ('error' in saved) return saved.error!;
+    const problems = newProblems(saved.previous, saved.next);
     return fromApi(saved.res, (body) => ({
-      data: { updatedAt: body.updatedAt, ops: ops.length },
+      data: { updatedAt: body.updatedAt, ops: ops.length, ...(problems.length ? { problems } : {}) },
       ...draftSaved(invitationId, saved.previous, summary || 'ההזמנה עודכנה'),
     }));
   },

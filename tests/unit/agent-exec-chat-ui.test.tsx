@@ -138,6 +138,52 @@ describe('AgentChat', () => {
     });
   });
 
+  it('options on a card: a tap sends its reply as the host’s message, and the others go off', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        ndjson([
+          { type: 'thread', threadId: THREAD, invitationId: null },
+          {
+            type: 'card',
+            card: {
+              title: 'איזה רקע?',
+              choices: [
+                { label: 'ורוד עתיק', reply: 'רקע ורוד עתיק #E8C4C0', swatches: ['#E8C4C0'] },
+                { label: 'זית', reply: 'רקע זית #708238', swatches: ['#708238'] },
+              ],
+            },
+          },
+          { type: 'done' },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        ndjson([
+          { type: 'text', text: 'צבעתי את האזור בוורוד עתיק.' },
+          { type: 'card', card: { title: 'צבעי האזור עודכנו', swatches: ['#E8C4C0', '#F5EAE7'] } },
+          { type: 'done' },
+        ]),
+      );
+    mount();
+    fireEvent.click(screen.getByTestId('agent-launcher'));
+    fireEvent.change(screen.getByTestId('agent-input'), { target: { value: 'תציע רקע לאזור' } });
+    fireEvent.keyDown(screen.getByTestId('agent-input'), { key: 'Enter' });
+    const pink = await screen.findByRole('button', { name: /ורוד עתיק/ });
+    await act(async () => fireEvent.click(pink));
+    await screen.findByText('צבעתי את האזור בוורוד עתיק.');
+    const body = JSON.parse(String(fetchMock.mock.calls[1]![1].body)) as { text: string; threadId: string };
+    expect(body.text).toBe('רקע ורוד עתיק #E8C4C0');
+    expect(body.threadId).toBe(THREAD);
+    expect(screen.getByText('רקע ורוד עתיק #E8C4C0')).toBeTruthy();
+    expect((screen.getByRole('button', { name: /זית/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('opens by itself from a link with ?chat=open, and drops the parameter', () => {
+    window.history.replaceState(null, '', '/app/invitations?chat=open');
+    mount();
+    expect(screen.getByTestId('agent-launcher').getAttribute('aria-expanded')).toBe('true');
+    expect(window.location.search).toBe('');
+  });
+
   it('shows a plain error when the server refuses', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429 }));
     mount();

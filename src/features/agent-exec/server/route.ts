@@ -42,6 +42,18 @@ export const TurnSchema = z.strictObject({
   text: z.string().trim().min(1).max(MAX_USER_TEXT).optional(),
   page: z.string().max(200).nullable().optional(),
   uploadId: z.uuid().nullable().optional(),
+  /** a photo the host attached, already uploaded to the event's media (as the editor uploads one) */
+  media: z
+    .strictObject({
+      ref: z.string().regex(/^upload:[A-Za-z0-9/_.-]{1,300}$/),
+      // photos: a video needs its poster frame, which the editor's uploader makes
+      kind: z.literal('image'),
+      name: z.string().max(120),
+      width: z.number().int().positive().max(20000).optional(),
+      height: z.number().int().positive().max(20000).optional(),
+    })
+    .nullable()
+    .optional(),
   continue: z.boolean().optional(),
 });
 
@@ -55,6 +67,9 @@ export async function turnRoute(request: Request): Promise<Response> {
   const req = await session();
   if (req instanceof Response) return req;
   const input = parsed.data;
+  // a photo the chat uploaded is in this account's own folder (createUpload: <user>/<event>/<uuid>)
+  if (input.media && !input.media.ref.startsWith(`upload:${req.userId}/`))
+    return json(400, { ok: false, code: 'invalid' });
   try {
     if (input.text && !(await agentRateOk(req.userId))) return json(429, { ok: false, code: 'rate' });
   } catch (err) {
@@ -73,6 +88,7 @@ export async function turnRoute(request: Request): Promise<Response> {
             text: input.text,
             page: input.page ?? null,
             uploadId: input.uploadId ?? null,
+            media: input.media ?? null,
             continue: input.continue,
           },
           {

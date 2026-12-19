@@ -43,6 +43,8 @@ export interface TurnInput {
   text?: string;
   page?: string | null;
   uploadId?: string | null;
+  /** a photo the host attached (uploaded by the chat to the event's media) */
+  media?: { ref: string; kind: 'image'; name: string; width?: number; height?: number } | null;
   /** go on after a `continue` event */
   continue?: boolean;
 }
@@ -201,6 +203,7 @@ export async function runTurn(
         upload: upload
           ? { id: upload.id, name: upload.name, rows: upload.rows.length, headers: upload.headers }
           : null,
+        media: input.media ?? null,
       });
       await store.addMessage(owner, thread.id, 'user', [{ type: 'text', text: `${line}\n${input.text}` }]);
     }

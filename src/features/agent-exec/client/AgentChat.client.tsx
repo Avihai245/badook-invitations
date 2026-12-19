@@ -22,7 +22,13 @@ import { readTable } from './table';
 type Item =
   | { kind: 'user'; text: string; file?: string }
   | { kind: 'assistant'; text: string }
-  | { kind: 'card'; card: Card; undo?: { actionId: string; label: string; state?: 'busy' | 'done' } }
+  | {
+      kind: 'card';
+      card: Card;
+      undo?: { actionId: string; label: string; state?: 'busy' | 'done' };
+      /** the choice the host tapped (offer_choices): the others are then off */
+      picked?: number;
+    }
   | {
       kind: 'proposal';
       proposal: Proposal;
@@ -31,12 +37,23 @@ type Item =
     }
   | { kind: 'error'; text: string };
 
+type Attachment =
+  | { name: string; uploadId: string }
+  | {
+      name: string;
+      media: { ref: string; kind: 'image'; name: string; width?: number; height?: number };
+    };
+
 interface Saved {
   threadId: string | null;
   items: Item[];
 }
 
 const STORE = 'badook:agent-exec';
+/** window event that opens the chat (any screen: `window.dispatchEvent(new Event(OPEN_AGENT))`) */
+export const OPEN_AGENT = 'badook:open-agent';
+/** set before the editor reloads after a change: the chat opens again */
+const REOPEN = 'badook:agent-exec:reopen';
 const MAX_ITEMS = 120;
 
 const TEXTS = {
@@ -47,7 +64,10 @@ const TEXTS = {
     placeholder: 'מה לעשות? למשל: ״תוסיף לטיוטה שעת קבלת פנים 19:30״',
     send: 'שליחה',
     stop: 'עצירה',
-    attach: 'צירוף קובץ אורחים (Excel או CSV)',
+    attach: 'צירוף תמונה או קובץ אורחים (Excel או CSV)',
+    photoNeedsEvent: 'כדי לצרף תמונה, פתחו קודם את האירוע שאליו היא שייכת.',
+    photoError: 'לא הצלחתי להעלות את התמונה. נסו תמונה אחרת (JPG או PNG).',
+    uploading: 'מעלה את התמונה…',
     attached: 'מצורף',
     newChat: 'שיחה חדשה',
     close: 'סגירה',
@@ -74,7 +94,10 @@ const TEXTS = {
     placeholder: 'What should I do? e.g. "Add a 19:30 reception to the draft"',
     send: 'Send',
     stop: 'Stop',
-    attach: 'Attach a guest list (Excel or CSV)',
+    attach: 'Attach a photo or a guest list (Excel or CSV)',
+    photoNeedsEvent: 'To attach a photo, open the event it belongs to first.',
+    photoError: "I couldn't upload that photo. Try another one (JPG or PNG).",
+    uploading: 'Uploading the photo…',
     attached: 'Attached',
     newChat: 'New chat',
     close: 'Close',
@@ -137,14 +160,57 @@ function Rich({ text, onNavigate }: { text: string; onNavigate: () => void }) {
   return <span className="whitespace-pre-wrap break-words">{out}</span>;
 }
 
+/**
+ * The page for the agent's context; in the editor, with the section the host has open there (the editor
+ * keeps its selection in sessionStorage), so "this section" means it: /app/invitations/x/edit#section=id.
+ */
+function pageWithSection(path: string, invitationId: string | null, inEditor: boolean): string {
+  if (!inEditor || !invitationId) return path;
+  try {
+    const sel = JSON.parse(sessionStorage.getItem(`badook:editor-position:${invitationId}`) ?? 'null') as {
+      kind?: string;
+      id?: string;
+    } | null;
+    if (sel?.kind === 'section' && typeof sel.id === 'string' && sel.id.length <= 60)
+      return `${path}#section=${sel.id}`.slice(0, 200);
+  } catch {
+    // storage off: the page alone
+  }
+  return path;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A row of colour dots (a palette applied or offered); anything but #rrggbb is skipped. */
+function Swatches({ colors }: { colors: readonly string[] }) {
+  const ok = colors.filter((c) => HEX.test(c)).slice(0, 8);
+  if (!ok.length) return null;
+  return (
+    <span className="inline-flex items-center gap-1" aria-hidden>
+      {ok.map((c, i) => (
+        <span
+          key={i}
+          className="inline-block size-4 rounded-full border border-black/10"
+          style={{ backgroundColor: c }}
+        />
+      ))}
+    </span>
+  );
+}
+
 function CardView({
   card,
   children,
   onNavigate,
+  onChoose,
+  picked,
 }: {
   card: Card;
   children?: ReactNode;
   onNavigate: () => void;
+  /** taps a choice: the chat sends its reply; absent while a turn runs */
+  onChoose?: (index: number) => void;
+  picked?: number;
 }) {
   return (
     <div className="rounded-[14px] border border-line bg-white p-3 text-[13px] shadow-sm">
@@ -165,6 +231,32 @@ function CardView({
             <li key={i}>{it}</li>
           ))}
         </ul>
+      ) : null}
+      {card.swatches?.length ? (
+        <div className="mt-1.5">
+          <Swatches colors={card.swatches} />
+        </div>
+      ) : null}
+      {card.choices?.length ? (
+        <div className="mt-2 flex flex-wrap gap-1.5" data-testid="agent-choices">
+          {card.choices.slice(0, 6).map((c, i) => (
+            <button
+              key={i}
+              type="button"
+              disabled={!onChoose || picked !== undefined}
+              onClick={() => onChoose?.(i)}
+              aria-pressed={picked === i}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition disabled:cursor-default ${
+                picked === i
+                  ? 'border-brand-deep bg-brand-deep text-white'
+                  : 'border-line bg-white text-ink hover:border-brand-deep disabled:opacity-60'
+              }`}
+            >
+              {c.swatches?.length ? <Swatches colors={c.swatches} /> : null}
+              <span>{c.label}</span>
+            </button>
+          ))}
+        </div>
       ) : null}
       {card.link ? (
         <Link
@@ -190,7 +282,9 @@ export function AgentChat() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [file, setFile] = useState<{ uploadId: string; name: string } | null>(null);
+  /** what is attached to the next message: a guest table (uploadId) or a photo already uploaded (media) */
+  const [file, setFile] = useState<Attachment | null>(null);
+  const [uploading, setUploading] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -199,6 +293,27 @@ export function AgentChat() {
   const inEditor = /^\/app\/invitations\/[^/]+\/edit/.test(path);
 
   useEffect(() => setSaved(load()), []);
+  // opened from elsewhere: a link with ?chat=open (the former smart agent's pages send hosts here), or
+  // the OPEN_AGENT event (a button on any screen)
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(REOPEN)) {
+        sessionStorage.removeItem(REOPEN);
+        setOpen(true);
+      }
+    } catch {
+      // storage off
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('chat') === 'open') {
+      setOpen(true);
+      url.searchParams.delete('chat');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    }
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_AGENT, onOpen);
+    return () => window.removeEventListener(OPEN_AGENT, onOpen);
+  }, []);
   useEffect(() => {
     try {
       sessionStorage.setItem(STORE, JSON.stringify({ ...saved, items: saved.items.slice(-MAX_ITEMS) }));
@@ -225,8 +340,15 @@ export function AgentChat() {
     const what = changed.current;
     if (!what.size) return;
     changed.current = new Set();
-    if (inEditor && what.has('draft')) window.location.reload();
-    else router.refresh();
+    if (inEditor && what.has('draft')) {
+      // the editor reloads its draft; the chat opens again where it was, beside the new preview
+      try {
+        sessionStorage.setItem(REOPEN, '1');
+      } catch {
+        // storage off: the host opens it again
+      }
+      window.location.reload();
+    } else router.refresh();
   }, [inEditor, router]);
 
   const run = useCallback(
@@ -291,21 +413,44 @@ export function AgentChat() {
   const savedRef = useRef(saved);
   savedRef.current = saved;
 
-  const send = useCallback(() => {
-    const text = input.trim();
-    if (!text || busy) return;
-    push({ kind: 'user', text, ...(file ? { file: file.name } : {}) });
-    setInput('');
-    const body = {
-      threadId: saved.threadId,
-      invitationId,
-      text: text.slice(0, MAX_USER_TEXT),
-      page: path,
-      uploadId: file?.uploadId ?? null,
-    };
-    setFile(null);
-    void run(body);
-  }, [input, busy, push, file, saved.threadId, invitationId, path, run]);
+  /** The host's message (typed, or a choice tapped) goes to the agent. */
+  const say = useCallback(
+    (raw: string, typed: boolean) => {
+      const text = raw.trim();
+      if (!text || busy) return;
+      push({ kind: 'user', text, ...(file ? { file: file.name } : {}) });
+      if (typed) setInput('');
+      const body = {
+        threadId: saved.threadId,
+        invitationId,
+        text: text.slice(0, MAX_USER_TEXT),
+        page: pageWithSection(path, invitationId, inEditor),
+        uploadId: file && 'uploadId' in file ? file.uploadId : null,
+        media: file && 'media' in file ? file.media : null,
+      };
+      setFile(null);
+      void run(body);
+    },
+    [busy, push, file, saved.threadId, invitationId, path, inEditor, run],
+  );
+  const send = useCallback(() => say(input, true), [say, input]);
+  /** A choice tapped on a card: marked as picked, and its reply sent as the host's message. */
+  const choose = useCallback(
+    (itemIndex: number, choice: number) => {
+      const item = saved.items[itemIndex];
+      if (busy || item?.kind !== 'card' || item.picked !== undefined) return;
+      const c = item.card.choices?.[choice];
+      if (!c) return;
+      setSaved((v) => ({
+        ...v,
+        items: v.items.map((it, i) =>
+          i === itemIndex && it.kind === 'card' ? { ...it, picked: choice } : it,
+        ),
+      }));
+      say(c.reply, false);
+    },
+    [busy, saved.items, say],
+  );
 
   const act = useCallback(
     async (actionId: string, op: 'confirm' | 'cancel' | 'undo') => {
@@ -385,6 +530,31 @@ export function AgentChat() {
 
   const attach = useCallback(
     async (f: File) => {
+      if (f.type.startsWith('image/')) {
+        // a photo goes to the event's media as the editor sends it (ready for phones, WebP), and the
+        // agent puts it where the host says
+        if (!invitationId) return push({ kind: 'error', text: s.photoNeedsEvent });
+        setUploading(true);
+        try {
+          const { uploadFile } = await import('@/features/invitations/editor/fields/media');
+          const up = await uploadFile(invitationId, f);
+          if (up.kind !== 'image') throw new Error('kind');
+          setFile({
+            name: f.name,
+            media: {
+              ref: up.ref,
+              kind: 'image',
+              name: f.name.slice(0, 120),
+              ...(up.width && up.height ? { width: up.width, height: up.height } : {}),
+            },
+          });
+        } catch {
+          push({ kind: 'error', text: s.photoError });
+        } finally {
+          setUploading(false);
+        }
+        return;
+      }
       try {
         const table = await readTable(f);
         if (!table.rows.length) return push({ kind: 'error', text: s.empty });
@@ -400,7 +570,7 @@ export function AgentChat() {
         push({ kind: 'error', text: s.fileError });
       }
     },
-    [push, s, saved.threadId],
+    [push, s, saved.threadId, invitationId],
   );
 
   const reset = () => {
@@ -521,7 +691,13 @@ export function AgentChat() {
                 );
               if (item.kind === 'card')
                 return (
-                  <CardView key={i} card={item.card} onNavigate={closeOnPhone}>
+                  <CardView
+                    key={i}
+                    card={item.card}
+                    onNavigate={closeOnPhone}
+                    picked={item.picked}
+                    onChoose={busy ? undefined : (c) => choose(i, c)}
+                  >
                     {item.undo ? (
                       <button
                         type="button"
@@ -595,6 +771,9 @@ export function AgentChat() {
               send();
             }}
           >
+            {uploading ? (
+              <div className="mb-2 animate-pulse text-[12px] text-muted">{s.uploading}</div>
+            ) : null}
             {file ? (
               <div className="mb-2 flex items-center gap-2 text-[12px] text-muted">
                 <Paperclip className="size-3" /> {s.attached}: {file.name}
@@ -607,7 +786,8 @@ export function AgentChat() {
               <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
-                className="rounded-full p-2 text-muted hover:bg-subtle"
+                disabled={uploading}
+                className="rounded-full p-2 text-muted hover:bg-subtle disabled:opacity-50"
                 aria-label={s.attach}
                 title={s.attach}
               >
@@ -616,7 +796,7 @@ export function AgentChat() {
               <input
                 ref={fileInput}
                 type="file"
-                accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,image/jpeg,image/png,image/webp,image/heic,image/heif"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];

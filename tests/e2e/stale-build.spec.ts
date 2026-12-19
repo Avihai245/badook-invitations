@@ -30,11 +30,14 @@ test('after a new deployment, the next link loads the page in full instead of fr
   expect(await marked(page)).toBe(false);
 });
 
-test('the version endpoint: the build, and whether the agent is on — never its key', async ({ request }) => {
+test('the version endpoint: the build, whether the agent is on and who the agent chat is for — never its key', async ({
+  request,
+}) => {
   const res = await request.get('/api/version');
   expect(res.headers()['cache-control']).toBe('no-store');
   const body = await res.json();
-  expect(Object.keys(body).sort()).toEqual(['agent', 'commit']);
+  expect(Object.keys(body).sort()).toEqual(['agent', 'agentChat', 'commit']);
+  expect(['off', 'admins', 'all']).toContain(body.agentChat);
   // the test server has a key: the agent is on
   expect(body.agent).toBe(true);
 });
