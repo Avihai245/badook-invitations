@@ -1,4 +1,5 @@
 'use client';
+import { eventAgentHref } from '@/features/agent-exec/client/events';
 
 import {
   Armchair,
@@ -95,8 +96,8 @@ export const STAGE_ICONS: Record<StageKey, LucideIcon> = {
   celebrate: PartyPopper,
 };
 
-/** The event's chat with the smart agent (feature agent; a full-screen page, like the editor). */
-export const agentHref = (id: string) => `/app/invitations/${id}/agent`;
+/** "The smart agent" of an event: the agent chat, open beside the editor's preview (features/agent-exec). */
+export const agentHref = eventAgentHref;
 
 export interface EventSpaceData {
   item: InvitationSummary;
@@ -377,7 +378,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
         aria-label={N.label}
         className="mt-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-2 [scrollbar-width:thin]"
       >
-        {agent ? (
+        {agent && item.status !== 'archived' ? (
           <Link
             href={agentHref(item.id)}
             data-nav="agent"

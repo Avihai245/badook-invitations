@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { agentAvailable } from '@/features/agent/server/deps';
+import { agentOnHere } from '@/features/agent-exec/server/access';
 import { isAdminEmail } from '@/features/billing/server/account';
 import { NO_OVERRIDES, whyOff } from '@/features/flags/features';
 import { accountFeatures, deploymentFeatures } from '@/features/flags/server';
@@ -47,7 +47,7 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
   const { previews, template, type } = params;
   // "New event" starts with three questions (the start wizard); the gallery is the next screen, or
   // straight away for a link to a design (?template=), a type (?type=) or "skip" (?gallery=1)
-  if (opensStartWizard(params)) return <StartWizard agent={agentAvailable()} />;
+  if (opensStartWizard(params)) return <StartWizard agent={await agentOnHere()} />;
   // the host's plan in force and this deployment (before signing in: only what this deployment offers)
   const account = user ? await accountFeatures(user).catch(() => null) : null;
   // languages beyond Hebrew and English (feature `languages`)

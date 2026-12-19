@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AgentChat } from '@/features/agent-exec/client/AgentChat.client';
+import { AgentChat, OPEN_AGENT } from '@/features/agent-exec/client/AgentChat.client';
+import { AskAgent } from '@/features/agent/ui/AskAgent';
 import { tableOf } from '@/features/agent-exec/client/table';
 import type { AgentEvent } from '@/features/agent-exec/types';
 import { UiProvider } from '@/lib/i18n/provider';
@@ -31,6 +32,7 @@ const ndjson = (events: AgentEvent[]) =>
 
 const THREAD = '33333333-3333-4333-8333-333333333333';
 const ACTION = '44444444-4444-4444-8444-444444444444';
+const EVENT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 describe('AgentChat', () => {
   const fetchMock = vi.fn();
@@ -188,6 +190,42 @@ describe('AgentChat', () => {
     mount();
     expect(screen.getByTestId('agent-launcher').getAttribute('aria-expanded')).toBe('true');
     expect(window.location.search).toBe('');
+  });
+
+  it('the event home’s question box opens the chat here and sends the question', async () => {
+    window.history.replaceState(null, '', `/app/invitations/${EVENT}`);
+    fetchMock.mockResolvedValueOnce(
+      ndjson([
+        { type: 'thread', threadId: THREAD, invitationId: EVENT },
+        { type: 'text', text: 'בטח.' },
+        { type: 'done' },
+      ]),
+    );
+    render(
+      <UiProvider locale="he">
+        <AskAgent />
+        <AgentChat />
+      </UiProvider>,
+    );
+    fireEvent.change(screen.getByTestId('ask-agent-input'), { target: { value: 'תצבע את הלו״ז בוורוד' } });
+    await act(async () => fireEvent.click(screen.getByTestId('ask-agent-send')));
+    await screen.findByText('בטח.');
+    expect(screen.getByTestId('agent-launcher').getAttribute('aria-expanded')).toBe('true');
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as {
+      text: string;
+      invitationId: string;
+    };
+    expect(body.text).toBe('תצבע את הלו״ז בוורוד');
+    expect(body.invitationId).toBe(EVENT);
+  });
+
+  it('the open event without words only opens the chat', () => {
+    mount();
+    act(() => {
+      window.dispatchEvent(new CustomEvent(OPEN_AGENT, { detail: null }));
+    });
+    expect(screen.getByTestId('agent-launcher').getAttribute('aria-expanded')).toBe('true');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows a plain error when the server refuses', async () => {

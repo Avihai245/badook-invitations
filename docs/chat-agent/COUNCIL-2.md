@@ -93,6 +93,33 @@ Round 3: both seats **sign with changes**; every finding is fixed and covered by
 already has `OPENAI_API_KEY`, and `INVITES_AGENT_EXEC` is unset there, so the build sets `admins`: the
 chat goes on for the platform's owners and admins on deploy, not for every host.
 
+## Round 4: one smart agent, the new one
+
+The owner asked to keep both ways in (the event menu's "הסוכן החכם" and the "עוזר חכם" bubble) with
+only the new agent behind them. Every entry now shows only where the agent chat is on for the host
+(`agentOnHere()`), and links straight to it: the menu item opens the editor with the chat open, the
+list's button and the start wizard open the events with the chat open, and the event home's box sends
+its question into the chat. The older assistant's two pages only redirect, to the chat or to the
+ordinary screens; its screen is not rendered anywhere. One seat reviewed it (entry points, behaviour,
+safety).
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| A1 | The older screen's loading skeleton still flashed on every entry | Both skeletons removed; entries link straight to the chat |
+| A2 | The support assistant still offered the older pages, to the hosts who can't use them | Removed from its pages; its knowledge (section 26) now describes the new chat |
+| A3 | The event home box's hint promised "every change is shown for approval" | Reworded: sending and publishing are shown first |
+| A4 | An archived event's sidebar showed an entry that went nowhere | Hidden, as on phones |
+| A5 | A question from the box overwrote words the host was typing in the chat | It fills the box only when it is empty |
+| A6 | The box pulled the whole chat's code into the event home | The event's name lives in a small module |
+| A7 | No test of the redirect pages | Added: on, off, archived, unknown event |
+
+Left for the owner: the older assistant's API (`/api/agent`) still answers a direct request from a
+signed-in host. Setting `INVITES_AGENT=false` in Amplify turns it off (the new chat does not depend on
+it); `/api/version` then reports `agent: false`. The end-to-end spec of the older screen was removed with
+it.
+
+Round 4: **sign with changes**; every "should" finding is fixed and covered by a test.
+
 ## Sign-off
 
 All seats signed, in every round. Every finding marked "blocking" or "should" is fixed and covered by a test.

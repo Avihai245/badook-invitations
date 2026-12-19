@@ -1,36 +1,30 @@
 'use client';
 
 import { ArrowUp } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { navigate } from '@/components/app/NavEffects.client';
 import { useState } from 'react';
+import { OPEN_AGENT } from '@/features/agent-exec/client/events';
 import { useUi } from '@/lib/i18n/client';
-import { markAsk } from '../client/store';
 import { AGENT } from '../model/protocol';
 import { AgentMark } from './AgentMark';
 
 /**
- * The agent, from the event's home: one line to write what to do. Sending opens the event's chat with
- * the words already asked (handed over in the tab's storage, read once by the chat); an empty line
- * just opens the chat.
+ * The agent, from the event's home: one line to write what to do. Sending opens the agent chat right
+ * here with the words sent as the host's message (features/agent-exec, OPEN_AGENT); an empty line just
+ * opens the chat. Shown only where that chat is on (agentOnHere).
  */
-export function AskAgent({ eventId }: { eventId: string }) {
+export function AskAgent() {
   const { t } = useUi();
   const E = t.agent.entry;
-  const router = useRouter();
   const [text, setText] = useState('');
-  const [going, setGoing] = useState(false);
   return (
     <form
       data-testid="ask-agent"
       className="rounded-card border border-brand-line bg-linear-to-br from-brand-soft/70 via-surface to-surface p-3 shadow-xs sm:p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (going) return;
-        setGoing(true);
         const q = text.trim();
-        if (q) markAsk(eventId, q);
-        navigate(router, `/app/invitations/${eventId}/agent`);
+        window.dispatchEvent(new CustomEvent(OPEN_AGENT, { detail: q ? { text: q } : null }));
+        setText('');
       }}
     >
       <label htmlFor="ask-agent-input" className="flex items-center gap-2 text-[14px] font-bold">
@@ -58,7 +52,6 @@ export function AskAgent({ eventId }: { eventId: string }) {
           data-testid="ask-agent-send"
           aria-label={E.askButton}
           title={E.askButton}
-          disabled={going}
           className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-60 motion-reduce:transition-none pointer-coarse:size-11"
         >
           <ArrowUp aria-hidden className="size-5" strokeWidth={2.4} />

@@ -609,10 +609,11 @@ describe('the support assistant knows every screen', () => {
       }
     };
     walk(root);
-    // not for hosts: the staff console, dev tools, auth callbacks, the home redirect, one ticket by id;
+    // not for hosts: the staff console, dev tools, auth callbacks, the home redirect, one ticket by id,
+    // the older assistant's pages (only redirects now: to the agent chat or the ordinary screens);
     // one guide article by its slug is linked as /app/guide/<slug> (pages.ts checks the slug itself)
     const internal =
-      /^\/(dev|auth|app\/admin)(\/|$)|^\/app$|^\/$|^\/app\/support\/:id$|^\/app\/guide\/:id$|test-checkout/;
+      /^\/(dev|auth|app\/admin)(\/|$)|^\/app$|^\/$|^\/app\/support\/:id$|^\/app\/guide\/:id$|test-checkout|^\/app\/agent$|^\/app\/invitations\/:id\/agent$/;
     const known = new Set(SUPPORT_PAGES.map((p) => p.path));
     // a new screen fails here until it's added to pages.ts — and its feature to knowledge.ts
     expect(found.filter((p) => !internal.test(p) && !known.has(p)).sort()).toEqual([]);

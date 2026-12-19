@@ -4,6 +4,7 @@ import { Check, LifeBuoy, Paperclip, RotateCcw, Send, Sparkles, Square, X } from
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { OPEN_AGENT } from './events';
 import { cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { currentInvitationId } from '@/features/support/pages';
@@ -50,8 +51,7 @@ interface Saved {
 }
 
 const STORE = 'badook:agent-exec';
-/** window event that opens the chat (any screen: `window.dispatchEvent(new Event(OPEN_AGENT))`) */
-export const OPEN_AGENT = 'badook:open-agent';
+export { OPEN_AGENT };
 /** set before the editor reloads after a change: the chat opens again */
 const REOPEN = 'badook:agent-exec:reopen';
 const MAX_ITEMS = 120;
@@ -323,7 +323,15 @@ export function AgentChat() {
     } catch {
       // storage off
     }
-    const onOpen = () => setOpen(true);
+    const onOpen = (e: Event) => {
+      setOpen(true);
+      const text = (e as CustomEvent<{ text?: unknown } | null>).detail?.text;
+      if (typeof text !== 'string' || !text.trim()) return;
+      // in the box first (never over words the host is typing there): sent at once, or left there to
+      // send while the chat is still answering
+      setInput((typing) => (typing.trim() ? typing : text.trim().slice(0, MAX_USER_TEXT)));
+      setTimeout(() => sayRef.current(text, true), 0);
+    };
     window.addEventListener(OPEN_AGENT, onOpen);
     return () => window.removeEventListener(OPEN_AGENT, onOpen);
   }, []);
@@ -456,6 +464,10 @@ export function AgentChat() {
     [busy, push, file, saved.threadId, invitationId, path, inEditor, run, s.photoSent],
   );
   const send = useCallback(() => say(input, true), [say, input]);
+  const sayRef = useRef(say);
+  useEffect(() => {
+    sayRef.current = say;
+  });
   /** A choice tapped on a card: marked as picked, and its reply sent as the host's message. */
   const choose = useCallback(
     (itemIndex: number, choice: number) => {

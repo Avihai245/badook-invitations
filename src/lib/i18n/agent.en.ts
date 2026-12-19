@@ -8,16 +8,15 @@ export const agentEn: AgentDict = {
   /** the ways in, on the app's other screens */
   entry: {
     nav: 'Smart agent',
-    navHint: 'One chat that runs the whole event: invitation, guests and tables.',
+    navHint: 'A chat that does it for you: design, invitation, guests, tables and messages.',
     askLabel: 'Smart agent',
     askPlaceholder: 'Write what to do in the event…',
     askButton: 'Send to the agent',
     askHint:
-      'For example: add guests, change the wording, arrange tables. Every change is shown for your approval.',
+      'For example: colour a section, add guests, arrange tables. Sending and publishing are shown for your approval first.',
     listButton: 'New event with the agent',
     startTitle: 'Just write to the agent',
-    startBody:
-      'Tell it about the event in a few words, and the agent prepares an invitation for you to approve.',
+    startBody: 'Tell it about the event in a few words, and the agent opens it and designs the invitation.',
     badge: 'New',
   },
   top: {

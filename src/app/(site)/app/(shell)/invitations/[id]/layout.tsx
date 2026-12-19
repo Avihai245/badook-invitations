@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { mayOpenConsole } from '@/features/admin/server/gate';
-import { agentAvailable } from '@/features/agent/server/deps';
+import { agentOnHere } from '@/features/agent-exec/server/access';
 import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { ItemPoster } from '@/features/invitations/app/ItemPoster';
@@ -86,7 +86,7 @@ export default async function InvitationLayout({
             : null
         }
         seating={planning?.seating ?? null}
-        agent={agentAvailable()}
+        agent={await agentOnHere()}
         account={<UserMenu email={user.email ?? null} admin={admin} unread={unread} compact />}
         thumb={
           <ItemPoster

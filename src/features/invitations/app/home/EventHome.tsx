@@ -107,7 +107,7 @@ export function EventHome({
     <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-4 pt-5 pb-16 sm:px-6 sm:pt-6">
       <Tour seenOnAccount={tourDone} />
       <Hero data={data} poster={poster} daysLeft={daysLeft} />
-      {agent ? <AskAgent eventId={id} /> : null}
+      {agent ? <AskAgent /> : null}
       {archived ? <ArchivedCard id={id} /> : <JourneyCard id={id} path={path} past={daysLeft < 0} />}
       {widgets ? (
         <section aria-labelledby="home-progress">

@@ -11,7 +11,7 @@ import { getUiLocale } from '@/lib/i18n/server';
 import { getActingAs, requireUser } from '@/lib/supabase/session';
 import { SupportChat } from '@/features/support/SupportChat.client';
 import { AgentChat } from '@/features/agent-exec/client/AgentChat.client';
-import { agentAllowed } from '@/features/agent-exec/server/access';
+import { agentOnHere } from '@/features/agent-exec/server/access';
 import { NavEffects } from '@/components/app/NavEffects.client';
 import { AppToasts } from '../AppProviders';
 
@@ -28,10 +28,10 @@ import { AppToasts } from '../AppProviders';
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   assertInvitationsEnabled();
-  const [user, locale] = await Promise.all([requireUser('/app/invitations'), getUiLocale()]);
+  const [, locale] = await Promise.all([requireUser('/app/invitations'), getUiLocale()]);
   const acting = await getActingAs();
   // the agent chat in place of the support assistant, where it's on (features/agent-exec; INVITES_AGENT_EXEC)
-  const agent = await agentAllowed(acting?.staff ?? user);
+  const agent = await agentOnHere();
   after(() => tick());
   return (
     <UiProvider locale={locale}>

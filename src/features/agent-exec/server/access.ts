@@ -2,7 +2,9 @@ import 'server-only';
 import { adminDb } from '@/features/admin/server/db';
 import { isAdminEmail } from '@/features/billing/server/account';
 import { serverEnv } from '@/lib/env';
+import { cache } from 'react';
 import { invitationsEnabled } from '@/lib/feature';
+import { getActingAs, getRealUser } from '@/lib/supabase/session';
 import { agentModelConfigured } from './model';
 
 /**
@@ -29,3 +31,15 @@ export async function agentAllowed(user: { id: string; email?: string | null }):
     .catch((err: unknown) => (console.error('[agent-exec] staff lookup', err), null));
   return who?.role === 'owner' || who?.role === 'admin';
 }
+
+/**
+ * Whether the agent chat is on for whoever is signed in on this request (a staff member acting as a
+ * host: for themself), once per request. Every entry to "the smart agent" (the app's chat bubble, the
+ * event's menu, the list's button, the start wizard, the event home's question box) shows only when it
+ * is: the older assistant that only guided is not offered anywhere.
+ */
+export const agentOnHere = cache(async (): Promise<boolean> => {
+  const acting = await getActingAs();
+  const user = acting?.staff ?? (await getRealUser());
+  return user ? agentAllowed(user) : false;
+});

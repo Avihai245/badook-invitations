@@ -1,4 +1,5 @@
 'use client';
+import { AGENT_START_HREF } from '@/features/agent-exec/client/events';
 
 import {
   Archive,
@@ -206,7 +207,7 @@ export function InvitationsList({
             <EnvelopeDecor />
             {agent && !showArchived && active.length ? (
               <Button variant="secondary" icon={<AgentMark size={20} />} asChild>
-                <Link href="/app/agent" data-testid="list-agent">
+                <Link href={AGENT_START_HREF} data-testid="list-agent">
                   {t.agent.entry.listButton}
                 </Link>
               </Button>
@@ -318,7 +319,7 @@ function EmptyList({ agent, noActive }: { agent: boolean; noActive: boolean }) {
             </Link>
             {agent ? (
               <Link
-                href="/app/agent"
+                href={AGENT_START_HREF}
                 data-testid="list-agent"
                 className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-brand-deep underline-offset-4 hover:underline"
               >
