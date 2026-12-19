@@ -31,7 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const [user, locale] = await Promise.all([requireUser('/app/invitations'), getUiLocale()]);
   const acting = await getActingAs();
   // the agent chat in place of the support assistant, where it's on (features/agent-exec; INVITES_AGENT_EXEC)
-  const agent = agentAllowed((acting?.staff ?? user).email);
+  const agent = await agentAllowed(acting?.staff ?? user);
   after(() => tick());
   return (
     <UiProvider locale={locale}>

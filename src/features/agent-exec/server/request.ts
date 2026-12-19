@@ -26,7 +26,7 @@ export async function agentRequest(): Promise<AgentRequest | { status: number; c
   if (!user) return { status: 401, code: 'unauthorized' };
   const acting = await getActingAs();
   const real = acting?.staff ?? user;
-  if (!agentAllowed(real.email)) return { status: 404, code: 'not_found' };
+  if (!(await agentAllowed(real))) return { status: 404, code: 'not_found' };
   return {
     userId: user.id,
     deps: {
