@@ -32,14 +32,25 @@ So there were two problems, and both are fixed here:
 
 ### Why production still shows SupportChat
 
-`agentAllowed` needs three things: invitations on, `ANTHROPIC_API_KEY` set (it is: `/api/version`
-says `agent: true`), and the mode `INVITES_AGENT_EXEC` set to `admins` or `all`. The build sets
-`admins` on `main` **only when the Amplify console has no value**. A console value of `off` or empty
-wins. The database answers correctly, so the remaining cause is the console value.
+`agentAllowed` needs three things: invitations on, a model key, and the mode `INVITES_AGENT_EXEC` set
+to `admins` or `all`. A first guess was the mode. After the deploy, `/api/version` said
+`agentChat: true`, and the Amplify console holds no `INVITES_AGENT_EXEC`, so the build's `admins`
+applies. The real cause is the key: production has **no `ANTHROPIC_API_KEY`**, only `OPENAI_API_KEY`.
+(`agent: true` comes from the old assistant, which already falls back to OpenAI.) Without the
+Anthropic key, `agentAllowed` was false for everyone, and the layout showed SupportChat.
 
-To check this from outside, `/api/version` now also reports `agentChat: true | false` (whether it is
-on at all, not who it is for). If it says `false`, delete `INVITES_AGENT_EXEC` in Amplify (or set it
-to `admins`) and redeploy `main`.
+The owner asked for the OpenAI key that is already there, not a new key. So the chat now runs on
+either provider (`server/model.ts`, `agentModel()`):
+
+- Anthropic when `ANTHROPIC_API_KEY` is set, since the prompts are written for it.
+- Otherwise OpenAI's Chat Completions on `OPENAI_API_KEY` (`server/openai-model.ts`). The model is
+  `INVITES_AGENT_EXEC_MODEL_OPENAI`, else `INVITES_AGENT_AI_MODEL_OPENAI`, else the site's
+  `INVITES_AI_MODEL_OPENAI` (default `gpt-5-mini`).
+
+The adapter translates one step's request and answer at the `ModelCall` seam. The turn loop, the
+tools, the levels, the taint and the stored conversation are unchanged. The stored conversation keeps
+the Messages shape, so a deployment can switch provider between turns. A tool description longer
+than 1,000 characters keeps its start on the tool and goes whole into the system message.
 
 ## 2. Coverage: everything the editor does, from the chat
 

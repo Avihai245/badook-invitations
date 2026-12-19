@@ -7,6 +7,7 @@ import {
   type ActionDeps,
 } from '@/features/agent-exec/server/actions';
 import type { ModelCall, ModelResponse } from '@/features/agent-exec/server/model';
+import { openAiModel } from '@/features/agent-exec/server/openai-model';
 import { defineTool, type ToolContext, type ToolDef } from '@/features/agent-exec/server/registry';
 import { memoryStore } from '@/features/agent-exec/server/store';
 import { draftMovedOn, inputHash, runTurn, tainted, type TurnDeps } from '@/features/agent-exec/server/turn';
@@ -497,6 +498,109 @@ describe('agent turn', () => {
     });
     expect(await draftMovedOn(deps('t1'), rec)).toBe(false);
     expect(await draftMovedOn(deps('t2'), rec)).toBe(true);
+  });
+
+  it('a whole turn on OpenAI: its tool calls run through the same checks, and a write after guest text waits', async () => {
+    const f = fixture();
+    const sent: Array<{ messages: Array<Record<string, unknown>> }> = [];
+    const answers = [
+      {
+        choices: [
+          {
+            finish_reason: 'tool_calls',
+            message: {
+              content: null,
+              tool_calls: [
+                {
+                  id: 'call_r',
+                  type: 'function',
+                  function: { name: 'read_guests', arguments: JSON.stringify({ invitationId: MINE }) },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        choices: [
+          {
+            finish_reason: 'tool_calls',
+            message: {
+              content: null,
+              tool_calls: [
+                {
+                  id: 'call_e',
+                  type: 'function',
+                  function: {
+                    name: 'edit_it',
+                    arguments: JSON.stringify({ invitationId: MINE, value: 'x' }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      { choices: [{ finish_reason: 'stop', message: { content: 'הכנתי לך כרטיס לאישור.' } }] },
+    ];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)) as never);
+      return new Response(JSON.stringify(answers.shift()), { status: 200 });
+    }) as unknown as typeof fetch;
+    const model = openAiModel(
+      { apiKey: 'k', model: 'gpt-5-mini', apiBase: 'https://api.example', effort: 'low' },
+      fetchImpl,
+    );
+    const events = await turn(f, model, 'מה כתבו האורחים?');
+    // the read ran; the write after it became a card for the host, not a change
+    expect(f.calls.map((c) => c.tool)).toEqual([]);
+    expect(events.some((e) => e.type === 'proposal')).toBe(true);
+    expect(events).toContainEqual({ type: 'text', text: 'הכנתי לך כרטיס לאישור.' });
+    // each step sent the conversation so far, the tool results answering their calls
+    const last = sent.at(-1)!.messages;
+    expect(last.filter((m) => m.role === 'tool').map((m) => m.tool_call_id)).toEqual(['call_r', 'call_e']);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('the taint holds through the app’s note of a confirmed card, and when the window starts mid-turn', () => {
+    const tools = fixture().tools;
+    const read = [
+      { role: 'user', content: [{ type: 'text', text: '[today: x]\nwhat did guests write?' }] },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'read_guests', input: {} }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: '{}' }] },
+    ];
+    const note = {
+      role: 'user',
+      content: [{ type: 'text', text: '[note from the app] The host confirmed: delete.' }],
+    };
+    expect(tainted([...read, note], tools)).toBe(true);
+    // the window lost the turn's start: counted as tainted
+    expect(tainted(read.slice(1), tools)).toBe(true);
+    expect(tainted([], tools)).toBe(false);
+  });
+
+  it('a call id reused by a different call does nothing, and says so', async () => {
+    const f = fixture();
+    const first = await turn(
+      f,
+      scripted(toolUse(['same', 'edit_it', { invitationId: MINE, value: 'a' }]), say('done')),
+    );
+    const threadId = (first.find((e) => e.type === 'thread') as Extract<AgentEvent, { type: 'thread' }>)
+      .threadId;
+    const model = scripted(toolUse(['same', 'edit_it', { invitationId: MINE, value: 'b' }]), say('ok'));
+    await turn(f, model, 'again', {}, threadId);
+    expect(f.calls.filter((c) => c.tool === 'edit_it')).toHaveLength(1);
+    expect(JSON.stringify(model.seen[1]!.at(-1))).toContain('duplicate_call_id');
+  });
+
+  it('an empty answer is never stored, and the host hears of it', async () => {
+    const f = fixture();
+    const empty: ModelResponse = { content: [] as never, stop_reason: 'end_turn', usage };
+    const events = await turn(f, scripted(empty));
+    expect(events.some((e) => e.type === 'error')).toBe(true);
+    expect([...f.store.dump().messages.values()].flat().filter((m) => m.role === 'assistant')).toHaveLength(
+      0,
+    );
   });
 
   it('a staff member acting as the host gets no R2/R3', async () => {

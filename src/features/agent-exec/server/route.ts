@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { MAX_USER_TEXT, type AgentEvent } from '../types';
 import { cancelAction, confirmAction, undoAction } from './actions';
-import { anthropicModel } from './model';
+import { agentModel } from './model';
 import { agentModelTools, agentRateOk, agentRequest, agentSystem, type AgentRequest } from './request';
 import { runTurn } from './turn';
 
@@ -70,6 +70,8 @@ export async function turnRoute(request: Request): Promise<Response> {
     return json(400, { ok: false, code: 'invalid' });
   const req = await session();
   if (req instanceof Response) return req;
+  const model = agentModel();
+  if (!model) return json(503, { ok: false, code: 'unavailable' });
   const input = parsed.data;
   // a photo the chat uploaded is in this account's own folder (createUpload: <user>/<event>/<uuid>)
   if (
@@ -101,7 +103,7 @@ export async function turnRoute(request: Request): Promise<Response> {
           },
           {
             ...req.deps,
-            model: anthropicModel,
+            model,
             system: agentSystem(),
             modelTools: agentModelTools(),
             budgetMs: TURN_BUDGET_MS,

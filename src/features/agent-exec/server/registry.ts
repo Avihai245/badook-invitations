@@ -89,6 +89,12 @@ export const defineTool = <S extends z.ZodType>(def: ToolDef<z.infer<S>> & { inp
 /** undo_last_change's name: the turn runs it itself (server/turn.ts), with the thread's actions. */
 export const UNDO_LAST = 'undo_last_change';
 
+/**
+ * How the app's own notes in the thread start (a confirmed card, actions.ts). A host's message always
+ * starts with its context line instead, so the taint check can tell the two apart (turn.ts).
+ */
+export const APP_NOTE = '[note from the app]';
+
 /** The invitation id every event tool takes. */
 export const InvitationIdSchema = z.uuid().describe('The event (invitation) id, from list_events');
 

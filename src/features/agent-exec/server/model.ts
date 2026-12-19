@@ -1,9 +1,11 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { serverEnv } from '@/lib/env';
+import { openAiModel } from './openai-model';
 
 /**
- * The model behind the agent: Anthropic's Messages API with tools (no streaming — each step is one
+ * The model behind the agent: Anthropic's Messages API with tools (or OpenAI's, openai-model.ts, which
+ * speaks this same shape to the turn loop) (no streaming — each step is one
  * request, the turn loop streams its own events). Prompt caching on the tools and the system prompt,
  * which never change between steps; the conversation is append-only (thinking blocks go back as they
  * came). A refusal falls back server-side to another model ("default").
@@ -32,8 +34,30 @@ export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5';
 
 let client: Anthropic | null = null;
 
+/**
+ * The model this deployment runs the agent on: Anthropic's when its key is set (the prompts are written
+ * for it), else OpenAI's on OPENAI_API_KEY (INVITES_AGENT_EXEC_MODEL_OPENAI, else the site's OpenAI
+ * model), else none and the chat stays off.
+ */
+export function agentModel(): ModelCall | null {
+  const env = serverEnv();
+  if (env.ANTHROPIC_API_KEY) return anthropicModel;
+  if (env.OPENAI_API_KEY)
+    return openAiModel({
+      apiKey: env.OPENAI_API_KEY,
+      model:
+        env.INVITES_AGENT_EXEC_MODEL_OPENAI ||
+        env.INVITES_AGENT_AI_MODEL_OPENAI ||
+        env.INVITES_AI_MODEL_OPENAI,
+      apiBase: env.INVITES_AI_API_BASE_OPENAI,
+      effort: env.INVITES_AGENT_EXEC_EFFORT_OPENAI,
+    });
+  return null;
+}
+
 export function agentModelConfigured(): boolean {
-  return !!serverEnv().ANTHROPIC_API_KEY;
+  const env = serverEnv();
+  return !!(env.ANTHROPIC_API_KEY || env.OPENAI_API_KEY);
 }
 
 export const anthropicModel: ModelCall = async ({ system, tools, messages, timeoutMs }) => {

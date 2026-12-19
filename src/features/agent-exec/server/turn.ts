@@ -5,7 +5,7 @@ import { contextLine } from './prompt';
 import type { ToolContext, ToolDef, ToolOutcome } from './registry';
 import type { ActionDeps } from './actions';
 import type { ActionRecord, AgentStore } from './store';
-import { UNDO_LAST } from './registry';
+import { APP_NOTE, UNDO_LAST } from './registry';
 
 /**
  * One turn of the agent: the host's message → model steps → tools → the answer, as a stream of
@@ -123,6 +123,8 @@ function taintedAt(
     const m = history[i]!;
     const blocks = blocksOf(m);
     if (m.role === 'user' && blocks.some((b) => b.type === 'text')) {
+      // the app's own note (a confirmed card, actions.ts) is not the host typing: the turn goes on
+      if (isAppNote(blocks)) continue;
       const offers = offersOf(history, i, saidIn(blocks));
       if (offers.length === 0) return false;
       // a tapped button, from any card still on screen: the turns that offered it decide
@@ -131,8 +133,14 @@ function taintedAt(
     if (m.role === 'assistant' && blocks.some((b) => b.type === 'tool_use' && untrusted.has(String(b.name))))
       return true;
   }
-  return false;
+  // no word of the host's in the window: it starts in the middle of a long turn, whose start (and
+  // any read of other people's text there) fell out of it
+  return history.length > 0;
 }
+
+/** Whether a stored user message is the app's own note (actions.ts), never the host's words. */
+const isAppNote = (blocks: Block[]) =>
+  blocks.some((b) => b.type === 'text' && typeof b.text === 'string' && b.text.startsWith(APP_NOTE));
 
 /** The host's words in a stored message: the text after the context line (contextLine, "[…]\n"). */
 function saidIn(blocks: Block[]): string {
@@ -273,9 +281,16 @@ export async function runTurn(
         messages: history.map((m) => ({ role: m.role, content: m.content }) as ModelMessage),
         timeoutMs: Math.max(left, STEP_RESERVE_MS) + 6_000,
       });
+      // an empty answer is never stored (a thread with one is refused by the API from then on)
+      if (!response.content.length) {
+        emit({ type: 'error', code: 'server_error', message: 'משהו השתבש. נסו שוב בעוד רגע.' });
+        break;
+      }
       await store.addMessage(owner, thread.id, 'assistant', response.content);
-      for (const b of response.content)
-        if (b.type === 'text' && b.text.trim()) emit({ type: 'text', text: b.text });
+      // a refusal is said once, in the app's words below
+      if (response.stop_reason !== 'refusal')
+        for (const b of response.content)
+          if (b.type === 'text' && b.text.trim()) emit({ type: 'text', text: b.text });
 
       if (response.stop_reason === 'refusal') {
         emit({ type: 'text', text: 'אני לא יכול לעזור בזה. אפשר לעזור במשהו אחר באירוע?' });
@@ -392,6 +407,17 @@ async function undoLast(
   return toolResult(toolUseId, { undone: rec.tool, label: rec.undo!.label });
 }
 
+/**
+ * A call id already used in this thread by another call (another tool or other input): a provider
+ * that repeats ids would otherwise get the earlier action's result, or its card, for this call.
+ */
+const reusedId = (rec: { existing?: boolean; tool: string; inputHash: string }, tool: string, hash: string) =>
+  !!rec.existing && (rec.tool !== tool || rec.inputHash !== hash);
+const DUPLICATE_ID = {
+  error: 'duplicate_call_id',
+  message: 'This call reused the id of an earlier, different call, so nothing was done. Call the tool again.',
+};
+
 /** One tool call: checks, then a read, a reversible write, or a proposal. Returns its tool_result. */
 async function handleCall(
   toolUseId: string,
@@ -446,6 +472,7 @@ async function handleCall(
       expiresAt: null,
     });
     if (!rec) return toolResult(toolUseId, { error: 'server_error' }, true);
+    if (reusedId(rec, tool.name, hash)) return toolResult(toolUseId, DUPLICATE_ID, true);
     // the same model step again: the action ran already
     if (rec.existing) return toolResult(toolUseId, rec.result ?? { status: rec.status });
     const out = await safeRun(tool, ctx, input);
@@ -482,6 +509,7 @@ async function handleCall(
     expiresAt,
   });
   if (!rec) return toolResult(toolUseId, { error: 'server_error' }, true);
+  if (reusedId(rec, tool.name, hash)) return toolResult(toolUseId, DUPLICATE_ID, true);
   if (!rec.existing)
     emit({ type: 'proposal', proposal: { actionId: rec.id, risk, tool: tool.name, card, expiresAt } });
   return toolResult(toolUseId, {

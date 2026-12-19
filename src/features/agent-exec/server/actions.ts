@@ -1,5 +1,5 @@
 import type { Card, Proposal } from '../types';
-import type { ToolContext, ToolDef, ToolOutcome } from './registry';
+import { APP_NOTE, type ToolContext, type ToolDef, type ToolOutcome } from './registry';
 import type { ActionRecord, AgentStore } from './store';
 import { checkCall, draftMovedOn, effectiveRisk, inputHash, riskRank, safeRun } from './turn';
 
@@ -44,9 +44,7 @@ const toolCtx = (deps: ActionDeps, rec: ActionRecord): ToolContext => ({
 
 async function note(deps: ActionDeps, rec: ActionRecord, text: string) {
   await deps.store
-    .addMessage(deps.ctx.userId, rec.threadId, 'user', [
-      { type: 'text', text: `[note from the app] ${text}` },
-    ])
+    .addMessage(deps.ctx.userId, rec.threadId, 'user', [{ type: 'text', text: `${APP_NOTE} ${text}` }])
     .catch(() => undefined);
 }
 

@@ -57,11 +57,16 @@ const ServerEnvSchema = z.object({
   INVITES_PLANNING: flag(false),
   // the agent chat (features/agent): the assistant that acts in the host's account. Off until its
   // migration (supabase/migrations/*_agent.sql) is applied; "admins": the platform's admins only;
-  // "all": every signed-in host. Needs ANTHROPIC_API_KEY.
+  // "all": every signed-in host. Needs ANTHROPIC_API_KEY, or else OPENAI_API_KEY.
   INVITES_AGENT_EXEC: z.enum(['', 'off', 'admins', 'all']).default(''),
   // its model (Anthropic's id; empty: features/agent-exec/server/model.ts's default) and effort
   INVITES_AGENT_EXEC_MODEL: z.string().trim().default(''),
   INVITES_AGENT_EXEC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  // its model when it runs on OpenAI's key (no Anthropic key); empty: INVITES_AGENT_AI_MODEL_OPENAI, then
+  // INVITES_AI_MODEL_OPENAI
+  INVITES_AGENT_EXEC_MODEL_OPENAI: z.string().trim().default(''),
+  // and its reasoning effort there: low, as every OpenAI call here (a step has about 24 s)
+  INVITES_AGENT_EXEC_EFFORT_OPENAI: z.enum(['low', 'medium', 'high']).default('low'),
   // turns a host may run in an hour, and the site's turns a day (a cost ceiling)
   INVITES_AGENT_EXEC_HOURLY_LIMIT: z.coerce.number().int().nonnegative().default(60),
   INVITES_AGENT_EXEC_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(3000),

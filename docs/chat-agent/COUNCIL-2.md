@@ -64,8 +64,37 @@ Round 2: **sign with changes**; both items (S1's remaining gap and S6) are fixed
 The reviewer's suggestion to show each button's reply was also done: it shows in small text under
 the label, since a phone shows no tooltip.
 
+## Round 3: the chat on the OpenAI key
+
+The first live check found the real reason the old bubble still showed: production has no Anthropic
+key, only OpenAI's ([ANALYSIS-2.md](ANALYSIS-2.md), section 1). The owner asked for the OpenAI key
+that is already there. So the chat now runs on either provider, through an adapter at the model seam
+(`server/openai-model.ts`). Two seats reviewed it: correctness against the Chat Completions API, and
+safety.
+
+| # | Seat | Finding | Fix |
+| --- | --- | --- | --- |
+| O1 | Correctness | A card's button can add the app's note between a step's calls and their results; the API refuses that order, and the thread would fail from then on | Each result is sent right after its call, wherever it is stored |
+| O2 | Correctness | An empty answer was stored as an empty message and the host saw nothing | An empty answer is an error the host hears; the turn never stores empty content (both providers) |
+| O3 | Both | A missing or repeated call id could return an earlier action's result or card | Ids are made unique per answer; a reused id with another tool or input does nothing and says so (`duplicate_call_id`, both providers) |
+| O4 | Correctness | Medium reasoning effort on 60 tools could pass the step's 24 s | OpenAI runs at `low` (`INVITES_AGENT_EXEC_EFFORT_OPENAI`), as every other OpenAI call here |
+| O5 | Safety | An answer cut off at the token cap still ran its whole calls | It stops the turn, as on Anthropic |
+| O6 | Safety | The one shortened description lost its risk tag | The tag is kept |
+| O7 | Safety | An auth error's text, which quotes part of the key, went to the log | Not logged on 401/403 |
+| O8 | Safety (older) | After the host confirmed a card, the app's note counted as the host typing and cleared the taint; a window that started mid-turn counted as clean | The app's note is skipped by the taint check; a window with no host message in it counts as tainted |
+| O9 | Correctness | An empty tools list and a refusal said twice | Left out; said once |
+
+Checked and sound by both seats: every schema of the 60 tools is valid for the API; ownership,
+levels, cards and taint stay in the turn loop and read the stored conversation, which is the same
+for both providers; the key goes only in the request's header and never to the browser; the chat is
+on only for the modes it was on for before.
+
+Round 3: both seats **sign with changes**; every finding is fixed and covered by a test. Production
+already has `OPENAI_API_KEY`, and `INVITES_AGENT_EXEC` is unset there, so the build sets `admins`: the
+chat goes on for the platform's owners and admins on deploy, not for every host.
+
 ## Sign-off
 
-All three seats signed. Every finding marked "blocking" or "should" is fixed and covered by a test.
+All seats signed, in every round. Every finding marked "blocking" or "should" is fixed and covered by a test.
 The change may be merged to production. The live check in [LIVE-CHECK.md](LIVE-CHECK.md) follows the
 deploy.

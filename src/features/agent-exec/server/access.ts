@@ -3,12 +3,13 @@ import { adminDb } from '@/features/admin/server/db';
 import { isAdminEmail } from '@/features/billing/server/account';
 import { serverEnv } from '@/lib/env';
 import { invitationsEnabled } from '@/lib/feature';
+import { agentModelConfigured } from './model';
 
 /**
  * Who may use the agent chat (INVITES_AGENT_EXEC): '' / 'off' — nobody (the migration isn't applied yet);
  * 'admins' — the platform's admins: INVITES_ADMIN_EMAILS, and the console's owners and admins (a
  * platform owner added in the console isn't in that list, and was left with the old assistant);
- * 'all' — every host. It also needs the Anthropic key. A staff member acting as a host counts as
+ * 'all' — every host. It also needs a model key: Anthropic's, or else OpenAI's (model.ts). A staff member acting as a host counts as
  * themself for this check.
  */
 export function agentMode(): 'off' | 'admins' | 'all' {
@@ -17,7 +18,7 @@ export function agentMode(): 'off' | 'admins' | 'all' {
 }
 
 export async function agentAllowed(user: { id: string; email?: string | null }): Promise<boolean> {
-  if (!invitationsEnabled() || !serverEnv().ANTHROPIC_API_KEY) return false;
+  if (!invitationsEnabled() || !agentModelConfigured()) return false;
   const mode = agentMode();
   if (mode === 'all') return true;
   if (mode !== 'admins') return false;
