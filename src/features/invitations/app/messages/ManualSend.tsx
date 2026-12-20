@@ -8,6 +8,7 @@ import { packageFor, planForPackage } from '@/features/flags/features';
 import { addDaysISO, zonedTimeToUtc } from '@/features/invitations/lib/dates';
 import { onShabbat, QUIET_END, QUIET_START, SHABBAT_ZONES, zonedParts } from '@/features/whatsapp/schedule';
 import type { ScheduledSend } from '@/features/whatsapp/scheduled-db';
+import { zoneCity } from '@/features/scheduler/time';
 import { useUi } from '@/lib/i18n/client';
 import type { MessageKind } from '@/features/whatsapp/catalog';
 import type { HubData } from '@/features/whatsapp/hub';
@@ -17,6 +18,7 @@ import type { GuestRecord, GuestsPageData } from '../../server/guests';
 import { WhatsAppDialog } from '../guests/WhatsAppDialog';
 import { ScheduledSendsList, ScheduleSendDialog } from './ScheduledSends';
 import { SendDialog } from './SendDialog';
+import { TimeSelect } from './TimeSelect';
 import { availability, MessagePreview, PreviewButton, previewLanguages, TemplatePicker } from './shared';
 
 /**
@@ -75,7 +77,7 @@ export function ManualSend({
   hub: HubData;
   onSent: () => void;
 }) {
-  const { t, fmt, plural, number, date: dateFmt } = useUi();
+  const { t, fmt, plural, number, date: dateFmt, locale } = useUi();
   const w = t.waMessages;
   const guests = data.guests;
   const [kind, setKind] = useState<MessageKind>('invitation');
@@ -289,15 +291,16 @@ export function ManualSend({
                     onChange={(ev) => ev.target.value && setDay(ev.target.value)}
                     className="w-auto"
                   />
-                  <Input
-                    type="time"
-                    step={300}
+                  <TimeSelect
                     value={hour}
-                    aria-label={w.manual.time}
-                    onChange={(ev) => ev.target.value && setHour(ev.target.value)}
-                    className="w-auto"
+                    onChange={setHour}
+                    hoursLabel={w.manual.hours}
+                    minutesLabel={w.manual.minutes}
+                    testId="manual-time"
                   />
-                  <span className="text-[12px] text-muted">{fmt(w.manual.zone, { zone: hub.timeZone })}</span>
+                  <span className="text-[12px] text-muted">
+                    {fmt(w.manual.zone, { zone: zoneCity(hub.timeZone, locale) })}
+                  </span>
                 </div>
                 {!atPast ? (
                   <p className="text-[13px] font-semibold" data-testid="manual-when-summary">
