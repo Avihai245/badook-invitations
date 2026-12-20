@@ -6,7 +6,7 @@
 
 1. **פריסה:** הגרסה בייצור כוללת את main העדכני. אפשר לבדוק ב-`/api/version`: ‏`commit` הוא ה-commit של main.
 2. **מסד:** המיגרציה `supabase/migrations/20261218000300_agent_exec.sql` הורצה (הוחלה בייצור ב־18.12.2026). השאילתה הראשונה למטה מחזירה 4 טבלאות.
-3. **Amplify:** מוגדרים `INVITES_AGENT_EXEC=admins` ו-`ANTHROPIC_API_KEY`. אחרי פריסה מחדש, בחשבון מנהל הצ'אט בפינה הוא הסוכן החדש ולא העוזר הקודם.
+3. **Amplify:** ‏`INVITES_AGENT_EXEC=admins` (ברירת המחדל של main כשהמשתנה לא מוגדר) ומפתח מודל: `OPENAI_API_KEY` מספיק (`ANTHROPIC_API_KEY`, אם יוגדר, קודם לו). ‏`/api/version` מחזיר `agentChat: true`. בחשבון מנהל, "עוזר חכם" בפינה ו"סוכן חכם" בתפריט האירוע פותחים את הצ'אט החדש.
 4. **אורח בדיקה:** באירוע הבדיקה יש רק אורח אחד, עם הטלפון שלך. שום הודעה לא תגיע לאנשים אמיתיים.
 
 ## השיחה
@@ -56,3 +56,16 @@ select kind, status, send_at, array_length(guest_ids, 1) as guests
 from whatsapp_scheduled_sends
 where created_at > now() - interval '2 hours' order by created_at;
 ```
+
+## בדיקה מקומית מקצה לקצה (בלי ייצור)
+
+אותו מסלול כמו בייצור, על מסד מקומי: הרשמה, אירוע, ובצ'אט שינוי צבע, ביטול שלו, הוספת אורח ומחיקה עם כרטיס אישור (`tests/e2e/agent-chat.spec.ts`). המודל הוא תחליף שמשחק שיחה קבועה בפורמט של OpenAI (`answerAgentChat` ב-`tests/support/mock-whatsapp.mjs`). כל השאר, האפליקציה והמסד, אמיתי.
+
+1. Postgres מקומי, ואז `npx tsx tests/support/reset-local-db.ts badook_e2e --any-hour` ו-`npm run build`.
+2. להריץ את `tests/support/rest-shim.mjs` (‏`DATABASE_URL` למסד, `REST_SHIM_PORT=54329`) ואת `tests/support/mock-whatsapp.mjs` (‏`MOCK_WHATSAPP_PORT=54340`, `MOCK_OPENAI_KEY=e2e-openai-key`).
+3. ‏`next start -p 3100` **בלי** `ANTHROPIC_API_KEY`, עם `INVITES_AGENT_EXEC=all`, `OPENAI_API_KEY=e2e-openai-key`, `INVITES_AI_API_BASE_OPENAI=http://127.0.0.1:54340`, וכתובות ה-Supabase והמפתחות המקומיים כמו ב-`playwright.config.ts`.
+4. ‏`PW_AGENT_CHAT=1 PW_BASE_URL=http://127.0.0.1:3100 npx playwright test agent-chat`.
+
+אחרי ההרצה, השאילתה למעלה מראה במסד המקומי: `set_section_colors` במצב `undone`, ‏`add_guests` במצב `done`, ו-`delete_guests` (‏R2) במצב `done` רק אחרי "אישור וביצוע".
+
+הרצה אחרונה (20.12.2026, על main העדכני): עבר בנייד ובמחשב. במסד נרשמו השיחות, ההודעות והפעולות כמצופה.

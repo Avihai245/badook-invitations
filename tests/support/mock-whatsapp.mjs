@@ -107,6 +107,98 @@ const ANSWERS = [
 ];
 
 /**
+ * The agent chat (features/agent-exec) on OpenAI's key: a scripted host conversation, read from the
+ * host's last words and the tools already called since them —
+ *   "…תכלת…"  get_invitation, then set_section_colors (the first section's background) and a reply;
+ *   "תוסיף…" add_guests (דנה כהן) and a reply;
+ *   "תמחק…"  list_guests, then delete_guests (a card for the host to confirm);
+ *   anything else, the app's note included: a short reply.
+ */
+const agentChatRequests = [];
+let agentChatCall = 0;
+function answerAgentChat(res, body) {
+  agentChatRequests.push(body);
+  const messages = body?.messages ?? [];
+  let last = -1;
+  messages.forEach((m, i) => {
+    if (m.role === 'user') last = i;
+  });
+  const said = last >= 0 ? textOf(messages[last].content) : '';
+  const event = [...messages]
+    .reverse()
+    .map((m) => /event in view: ([0-9a-f-]{36})/.exec(textOf(m.content))?.[1])
+    .find(Boolean);
+  const since = messages.slice(last + 1);
+  const called = new Set(since.flatMap((m) => (m.tool_calls ?? []).map((c) => c.function.name)));
+  const resultOf = (name) => {
+    const call = since.flatMap((m) => m.tool_calls ?? []).find((c) => c.function.name === name);
+    const out = call && since.find((m) => m.role === 'tool' && m.tool_call_id === call.id);
+    try {
+      return out ? JSON.parse(textOf(out.content)) : null;
+    } catch {
+      return null;
+    }
+  };
+  const call = (name, args) => reply(null, [{ name, args }]);
+  const reply = (content, calls = []) =>
+    json(res, 200, {
+      id: `chatcmpl-e2e-${++agentChatCall}`,
+      object: 'chat.completion',
+      model: body.model,
+      choices: [
+        {
+          index: 0,
+          finish_reason: calls.length ? 'tool_calls' : 'stop',
+          message: {
+            role: 'assistant',
+            content,
+            ...(calls.length
+              ? {
+                  tool_calls: calls.map((c, i) => ({
+                    id: `call_e2e_${agentChatCall}_${i}`,
+                    type: 'function',
+                    function: { name: c.name, arguments: JSON.stringify(c.args) },
+                  })),
+                }
+              : {}),
+          },
+        },
+      ],
+      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
+    });
+  if (said.includes('תכלת')) {
+    if (!called.has('get_invitation')) return call('get_invitation', { invitationId: event });
+    if (!called.has('set_section_colors')) {
+      const outline = resultOf('get_invitation')?.outline ?? [];
+      return call('set_section_colors', {
+        invitationId: event,
+        section: outline[0]?.id ?? 'missing',
+        colors: { bg: '#cde9f7' },
+        summary: 'אזור הפתיחה ברקע תכלת',
+      });
+    }
+    return reply('צבעתי את הרקע של אזור הפתיחה בתכלת. אם לא מתאים, אפשר לבטל.');
+  }
+  if (said.includes('תוסיף')) {
+    if (!called.has('add_guests'))
+      return call('add_guests', {
+        invitationId: event,
+        guests: [{ name: 'דנה כהן', phone: '050-1234567', partySize: 2 }],
+      });
+    return reply('הוספתי את דנה כהן לרשימה, לשני אנשים.');
+  }
+  if (said.includes('תמחק')) {
+    if (!called.has('list_guests')) return call('list_guests', { invitationId: event, search: 'דנה' });
+    if (!called.has('delete_guests')) {
+      const guests = resultOf('list_guests')?.guests ?? [];
+      return call('delete_guests', { invitationId: event, guestIds: guests.map((g) => g.id).slice(0, 1) });
+    }
+    return reply('הכנתי את המחיקה לאישור שלך.');
+  }
+  return reply('בוצע.');
+}
+
+/**
  * OpenAI's Chat Completions (POST /v1/chat/completions): the smart agent on OpenAI's key — the same
  * reader as above, answered in OpenAI's shape. Anything else here is not expected: a 404.
  */
@@ -120,6 +212,7 @@ async function answerChatCompletions(req, res) {
     // not JSON
   }
   const opening = textOf(body?.messages?.find((m) => m.role === 'system')?.content);
+  if (opening.startsWith('You are the assistant inside')) return answerAgentChat(res, body);
   if (opening.startsWith('You run an event for its host')) return answerAgent(res, body, 'event', 'openai');
   if (opening.startsWith('You start a new event for its host'))
     return answerAgent(res, body, 'start', 'openai');
@@ -927,6 +1020,7 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/__ai/planning') return json(res, 200, planningAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/seating') return json(res, 200, seatingAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/agent') return json(res, 200, agentAiRequests);
+  if (req.method === 'GET' && url.pathname === '/__ai/agent-chat') return json(res, 200, agentChatRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/arrange') return json(res, 200, arrangeAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/assist') return json(res, 200, assistAiRequests);
   if (req.method === 'GET' && url.pathname === '/__ai/art') return json(res, 200, artAiRequests);
