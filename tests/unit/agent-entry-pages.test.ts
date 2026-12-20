@@ -48,7 +48,7 @@ describe('the smart agent pages', () => {
     const params = Promise.resolve({ id: 'ev-1' });
     get.mockResolvedValue({ id: 'ev-1', status: 'draft' });
     on.mockResolvedValue(true);
-    expect(await where(Page({ params }))).toBe('/app/invitations/ev-1/edit?chat=open');
+    expect(await where(Page({ params }))).toBe('/app/invitations/ev-1?chat=open');
     on.mockResolvedValue(false);
     expect(await where(Page({ params }))).toBe('/app/invitations/ev-1');
     get.mockResolvedValue({ id: 'ev-1', status: 'archived' });

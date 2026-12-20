@@ -1,5 +1,5 @@
 'use client';
-import { AGENT_START_HREF } from '@/features/agent-exec/client/events';
+import { openAgent } from '@/features/agent-exec/client/events';
 
 import {
   Archive,
@@ -206,10 +206,14 @@ export function InvitationsList({
           <div className="relative flex flex-wrap content-end items-center gap-2 self-stretch">
             <EnvelopeDecor />
             {agent && !showArchived && active.length ? (
-              <Button variant="secondary" icon={<AgentMark size={20} />} asChild>
-                <Link href={AGENT_START_HREF} data-testid="list-agent">
-                  {t.agent.entry.listButton}
-                </Link>
+              <Button
+                variant="secondary"
+                icon={<AgentMark size={20} />}
+                onClick={() => openAgent()}
+                aria-haspopup="dialog"
+                data-testid="list-agent"
+              >
+                {t.agent.entry.listButton}
               </Button>
             ) : null}
             {showArchived ? (
@@ -318,14 +322,16 @@ function EmptyList({ agent, noActive }: { agent: boolean; noActive: boolean }) {
               {t.list.emptyCta}
             </Link>
             {agent ? (
-              <Link
-                href={AGENT_START_HREF}
+              <button
+                type="button"
+                onClick={() => openAgent()}
+                aria-haspopup="dialog"
                 data-testid="list-agent"
                 className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-brand-deep underline-offset-4 hover:underline"
               >
                 <AgentMark size={18} />
                 {t.agent.entry.listButton}
-              </Link>
+              </button>
             ) : null}
           </div>
         </div>

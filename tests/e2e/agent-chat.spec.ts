@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // The agent chat end to end (features/agent-exec), on the path production runs: OpenAI's key and no
-// Anthropic key. A host signs up, opens an event, and in the chat
+// Anthropic key. A host signs up, opens an event's "smart agent" (the chat opens over the event's
+// home, the host stays there), and in the chat
 //   • asks for a light blue opening section: the chat reads the invitation and colours it, with undo;
 //   • undoes it, and the draft goes back;
 //   • adds a guest, who is on the list;
@@ -78,12 +79,24 @@ test('the agent chat designs, undoes, adds a guest and asks before deleting', as
   await signUp(page);
   const { id } = await createInvitation(page);
 
-  // the event menu's "smart agent" opens the editor with the chat open
+  // an older link to the event's agent: the event's home, with the chat open over it
   await page.goto(`/app/invitations/${id}/agent`);
   // (the chat takes ?chat=open off the address once it is open)
-  await expect(page).toHaveURL(new RegExp(`/app/invitations/${id}/edit`));
+  await expect(page).toHaveURL(new RegExp(`/app/invitations/${id}$`));
   const chat = page.getByTestId('agent-chat');
   await expect(chat).toBeVisible({ timeout: 20_000 });
+  await chat.getByRole('button', { name: 'סגירה' }).click();
+  await expect(chat).toBeHidden();
+
+  // the event's "smart agent" (the sidebar's first item; on phones, the top bar's icon, which the
+  // event's home doesn't have) opens the chat right where the host is: not the editor
+  const phone = (page.viewportSize()?.width ?? 0) < 1024;
+  const here = phone ? `/app/invitations/${id}/guests` : `/app/invitations/${id}`;
+  if (phone) await page.goto(here);
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await (phone ? page.getByTestId('event-bar-agent') : page.locator('[data-nav="agent"]')).click();
+  await expect(chat).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${here}$`));
 
   // 1. a design change: done at once, with undo
   await say(page, 'תצבע את הרקע של אזור הפתיחה בתכלת');

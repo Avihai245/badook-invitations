@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentChat, OPEN_AGENT } from '@/features/agent-exec/client/AgentChat.client';
 import { AskAgent } from '@/features/agent/ui/AskAgent';
+import { openAgent } from '@/features/agent-exec/client/events';
 import { tableOf } from '@/features/agent-exec/client/table';
 import type { AgentEvent } from '@/features/agent-exec/types';
 import { UiProvider } from '@/lib/i18n/provider';
@@ -226,6 +227,32 @@ describe('AgentChat', () => {
     });
     expect(screen.getByTestId('agent-launcher').getAttribute('aria-expanded')).toBe('true');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a menu button opens it in place: the focus goes in, Escape closes it and the button gets it back', () => {
+    mount();
+    const button = document.createElement('button');
+    document.body.append(button);
+    button.focus();
+    act(() => openAgent());
+    const chat = screen.getByTestId('agent-chat');
+    expect(document.activeElement).toBe(chat);
+    act(() => {
+      fireEvent.keyDown(chat, { key: 'Escape' });
+    });
+    expect(screen.queryByTestId('agent-chat')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    button.remove();
+  });
+
+  it('a tap before the chat listens is kept, and opens it with the words in the box when it starts', () => {
+    openAgent('תוסיף את דנה');
+    expect(fetchMock).not.toHaveBeenCalled();
+    mount();
+    expect(screen.getByTestId('agent-chat')).toBeTruthy();
+    expect((screen.getByTestId('agent-input') as HTMLTextAreaElement).value).toBe('תוסיף את דנה');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('badook:agent-exec:open')).toBeNull();
   });
 
   it('shows a plain error when the server refuses', async () => {

@@ -120,6 +120,27 @@ it.
 
 Round 4: **sign with changes**; every "should" finding is fixed and covered by a test.
 
+## Round 5: the agent opens where the host is
+
+The owner, on an iPhone on the live site: tapping "סוכן חכם" took him into the invitation's editor,
+which felt strange and unclear. Round 4 had pointed every entry at the editor with the chat open. Now
+every entry (the event sidebar's first item, the phone top bar's icon, the events list's button, the
+start wizard's card, the event home's question box) is a button that opens the chat over the screen the
+host is on; nothing navigates. Older links to the agent's pages land on the event's home (or the events)
+with the chat open, never the editor. One seat reviewed it.
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| B1 | The end-to-end spec tapped the phone top bar's icon on the event's home, which has no top bar | On phones it taps it on the guest list, and checks the address stays there |
+| B2 | A comment left above nothing, describing the old behaviour; the start link's address written twice | Removed; the old start page uses the shared constant |
+| B3 | Opening the chat left the focus behind it (on phones the chat covers the screen); no Escape | The focus goes into the chat (not the box, so the phone keyboard stays down), back to the button on close; Escape closes |
+| B4 | A tap before the chat was listening (still loading) did nothing, where a link never failed | The chat takes the event and says so; a tap nobody took is kept for 10 seconds and opens the chat as it starts, its words in the box, not sent |
+
+Checked end to end on the local stack (phone and desktop) and in a phone screenshot: the chat opens over
+the guest list and the address stays on the guest list.
+
+Round 5: **sign with changes**, then **sign** on the fixes.
+
 ## Sign-off
 
 All seats signed, in every round. Every finding marked "blocking" or "should" is fixed and covered by a test.

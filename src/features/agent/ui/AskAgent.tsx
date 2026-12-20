@@ -2,7 +2,7 @@
 
 import { ArrowUp } from 'lucide-react';
 import { useState } from 'react';
-import { OPEN_AGENT } from '@/features/agent-exec/client/events';
+import { openAgent } from '@/features/agent-exec/client/events';
 import { useUi } from '@/lib/i18n/client';
 import { AGENT } from '../model/protocol';
 import { AgentMark } from './AgentMark';
@@ -23,7 +23,7 @@ export function AskAgent() {
       onSubmit={(e) => {
         e.preventDefault();
         const q = text.trim();
-        window.dispatchEvent(new CustomEvent(OPEN_AGENT, { detail: q ? { text: q } : null }));
+        openAgent(q);
         setText('');
       }}
     >

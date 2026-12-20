@@ -4,7 +4,7 @@ import { Check, LifeBuoy, Paperclip, RotateCcw, Send, Sparkles, Square, X } from
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { OPEN_AGENT } from './events';
+import { OPEN_AGENT, OPEN_PENDING } from './events';
 import { cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { currentInvitationId } from '@/features/support/pages';
@@ -293,7 +293,7 @@ export function AgentChat() {
   const { locale } = useUi();
   const s = locale === 'he' ? TEXTS.he : TEXTS.en;
   const path = usePathname();
-  // ?chat=open: read on every move, also to the same page (the list's own link comes back to the list)
+  // ?chat=open: read on every move, also to the same page (an older link to the agent comes here)
   const askedOpen = useSearchParams()?.get('chat') === 'open';
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -307,6 +307,9 @@ export function AgentChat() {
   const abort = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  /** what had the focus when the chat opened (a menu button, the bubble): it gets it back on close */
+  const opener = useRef<HTMLElement | null>(null);
   const changed = useRef(new Set<string>());
   const invitationId = currentInvitationId(path);
   const inEditor = /^\/app\/invitations\/[^/]+\/edit/.test(path);
@@ -320,10 +323,23 @@ export function AgentChat() {
       const at = Number(sessionStorage.getItem(REOPEN));
       sessionStorage.removeItem(REOPEN);
       if (at && Date.now() - at < 10_000) setOpen(true);
+      // a button tapped before this chat was listening (openAgent): open now, with its words in the box
+      const kept = sessionStorage.getItem(OPEN_PENDING);
+      sessionStorage.removeItem(OPEN_PENDING);
+      const pending = JSON.parse(kept ?? 'null') as {
+        at?: unknown;
+        text?: unknown;
+      } | null;
+      if (pending && typeof pending.at === 'number' && Date.now() - pending.at < 10_000) {
+        setOpen(true);
+        if (typeof pending.text === 'string' && pending.text.trim())
+          setInput(pending.text.trim().slice(0, MAX_USER_TEXT));
+      }
     } catch {
-      // storage off
+      // storage off, or not ours
     }
     const onOpen = (e: Event) => {
+      e.preventDefault(); // taken (openAgent)
       setOpen(true);
       const text = (e as CustomEvent<{ text?: unknown } | null>).detail?.text;
       if (typeof text !== 'string' || !text.trim()) return;
@@ -335,6 +351,19 @@ export function AgentChat() {
     window.addEventListener(OPEN_AGENT, onOpen);
     return () => window.removeEventListener(OPEN_AGENT, onOpen);
   }, []);
+  // the focus goes into the chat as it opens (not the box: on phones that would bring the keyboard up),
+  // and back where it was when it closes
+  useEffect(() => {
+    if (open) {
+      const was = document.activeElement;
+      opener.current = was instanceof HTMLElement && was !== document.body ? was : null;
+      dialog.current?.focus({ preventScroll: true });
+      return;
+    }
+    const back = opener.current;
+    opener.current = null;
+    if (back?.isConnected) back.focus({ preventScroll: true });
+  }, [open]);
   // the layout stays mounted across in-app moves: look for ?chat=open on every page, not only the first
   useEffect(() => {
     if (!askedOpen) return;
@@ -641,11 +670,19 @@ export function AgentChat() {
 
       {open ? (
         <div
+          ref={dialog}
           role="dialog"
           aria-labelledby="agent-title"
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+              e.stopPropagation();
+              setOpen(false);
+            }
+          }}
           data-testid="agent-chat"
           className={cn(
-            'fixed z-[65] flex flex-col overflow-hidden border border-line bg-surface text-ink shadow-[0_30px_80px_-20px_rgba(28,25,23,0.45)] print:hidden',
+            'fixed z-[65] flex flex-col overflow-hidden border outline-none border-line bg-surface text-ink shadow-[0_30px_80px_-20px_rgba(28,25,23,0.45)] print:hidden',
             // phones: the whole screen, so the cards and the keyboard fit
             'inset-0 h-dvh',
             'sm:inset-auto sm:end-6 sm:bottom-6 sm:h-[min(760px,calc(100dvh-48px))] sm:w-[460px] sm:rounded-[22px]',
