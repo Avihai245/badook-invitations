@@ -62,6 +62,7 @@ import { hostApi, loginUrl } from '../api';
 import { formatIls } from '../../lib/guest-list';
 import type { GuestsPageData } from '../../server/guests';
 import { estimateGuest, MessagePreview, PreviewButton, previewLanguages } from './shared';
+import { TimeSelect } from './TimeSelect';
 
 /**
  * A stored stage as the screen edits it: its moment in the event's time zone. A canceled sequence's
@@ -826,11 +827,12 @@ function StageEditor({
               />
             </Field>
             <Field label={e.time}>
-              <Input
-                type="time"
-                step={300}
+              <TimeSelect
                 value={d.time}
-                onChange={(ev) => ev.target.value && set({ time: ev.target.value })}
+                onChange={(time) => set({ time })}
+                hoursLabel={w.manual.hours}
+                minutesLabel={w.manual.minutes}
+                testId="stage-time"
               />
             </Field>
           </div>

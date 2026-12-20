@@ -143,6 +143,8 @@ export const waMessagesEn: WaMessagesDict = {
     when: { now: 'Now', later: 'On a date and time' },
     date: 'Date',
     time: 'Time',
+    hours: 'Hours',
+    minutes: 'Minutes',
     zone: 'In the event’s time zone ({zone})',
     warnNight: 'Night — the system doesn’t send between 22:00 and 08:00; it will go at 08:30.',
     warnShabbat: 'On Shabbat — the system doesn’t send on Shabbat; it will go on Saturday night at 20:30.',
