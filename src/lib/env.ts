@@ -62,8 +62,8 @@ const ServerEnvSchema = z.object({
   // its model (Anthropic's id; empty: features/agent-exec/server/model.ts's default) and effort
   INVITES_AGENT_EXEC_MODEL: z.string().trim().default(''),
   INVITES_AGENT_EXEC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
-  // its model when it runs on OpenAI's key (no Anthropic key); empty: INVITES_AGENT_AI_MODEL_OPENAI, then
-  // INVITES_AI_MODEL_OPENAI
+  // its model when it runs on OpenAI's key (no Anthropic key); empty: gpt-5, falling back to
+  // INVITES_AGENT_AI_MODEL_OPENAI, then INVITES_AI_MODEL_OPENAI, if the account can't use it
   INVITES_AGENT_EXEC_MODEL_OPENAI: z.string().trim().default(''),
   // and its reasoning effort there: low, as every OpenAI call here (a step has about 24 s)
   INVITES_AGENT_EXEC_EFFORT_OPENAI: z.enum(['low', 'medium', 'high']).default('low'),

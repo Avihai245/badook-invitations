@@ -59,6 +59,8 @@ export const TurnSchema = z.strictObject({
     .nullable()
     .optional(),
   continue: z.boolean().optional(),
+  /** the bubble (questions; changes move to the studio) or the studio page */
+  surface: z.enum(['bubble', 'studio']).optional(),
 });
 
 /** POST /api/agent-exec/turn — one turn, as NDJSON events (features/agent-exec/types.ts). */
@@ -100,6 +102,7 @@ export async function turnRoute(request: Request): Promise<Response> {
             uploadId: input.uploadId ?? null,
             media: input.media ?? null,
             continue: input.continue,
+            surface: input.surface,
           },
           {
             ...req.deps,

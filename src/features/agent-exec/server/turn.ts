@@ -49,7 +49,22 @@ export interface TurnInput {
   media?: { ref: string; kind: 'image'; name: string; width?: number; height?: number } | null;
   /** go on after a `continue` event */
   continue?: boolean;
+  /**
+   * Where the chat is: the bubble (questions; to change anything it opens the studio) or the studio
+   * page (the work, with the invitation beside it). Absent: the studio's rules.
+   */
+  surface?: Surface;
 }
+
+export type Surface = 'bubble' | 'studio';
+
+/** What the bubble may run itself: reads, its own buttons, the move to the studio and an undo. */
+const BUBBLE_TOOLS = new Set(['open_studio', 'offer_choices', UNDO_LAST]);
+const BUBBLE_ONLY_READS = {
+  error: 'open_studio_first',
+  message:
+    'This is the small chat window. To make or change anything, call open_studio with the host’s request; the studio page does it with the invitation in view.',
+};
 
 const MAX_STEPS = 12;
 const HISTORY = 400;
@@ -257,6 +272,7 @@ export async function runTurn(
         today,
         invitationId: thread.invitationId,
         page: input.page ?? null,
+        surface: input.surface ?? 'studio',
         upload: upload
           ? { id: upload.id, name: upload.name, rows: upload.rows.length, headers: upload.headers }
           : null,
@@ -317,6 +333,7 @@ export async function runTurn(
             thread.id,
             tainted(history2, deps.tools),
             emit,
+            input.surface ?? 'studio',
           ),
         );
       }
@@ -428,9 +445,13 @@ async function handleCall(
   threadId: string,
   isTainted: boolean,
   emit: (e: AgentEvent) => void,
+  surface: Surface = 'studio',
 ) {
   const tool = deps.tools.find((t) => t.name === name && !t.hidden);
   if (!tool) return toolResult(toolUseId, { error: 'unknown_tool' }, true);
+  // the bubble only asks and reads: a change happens in the studio, where the host sees it
+  if (surface === 'bubble' && tool.risk !== 'R0' && !BUBBLE_TOOLS.has(tool.name))
+    return toolResult(toolUseId, BUBBLE_ONLY_READS, true);
   if (tool.name === UNDO_LAST) return undoLast(toolUseId, ctx, deps, threadId, isTainted, emit);
   const checked = await checkCall(tool, raw, ctx);
   if ('error' in checked) return toolResult(toolUseId, checked.error, true);
@@ -452,6 +473,7 @@ async function handleCall(
   if (risk === 'R0') {
     const out = await safeRun(tool, ctx, input);
     if (out.ok && out.card) emit({ type: 'card', card: out.card });
+    if (out.ok && out.open) emit({ type: 'open', ...out.open });
     return toolResult(toolUseId, out.ok ? out.data : out, !out.ok);
   }
 

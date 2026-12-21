@@ -9,6 +9,7 @@ import {
   type InvitationDocument,
   type L10n,
 } from '@/features/invitations/contracts/types';
+import { InvitationDocumentSchema } from '@/features/invitations/contracts/schemas';
 import { validateDocument } from '@/features/invitations/contracts/validate';
 import {
   createInvitation,
@@ -17,7 +18,10 @@ import {
   saveDraft,
   setArchived,
 } from '@/features/invitations/server/host-api';
+import { posterImage } from '@/features/invitations/app/poster';
+import { assetBasesFromEnv } from '@/features/invitations/renderer/assets';
 import { isPremiumTemplate } from '@/features/invitations/templates/tier';
+import { serverEnv } from '@/lib/env';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
 import type { Card } from '../types';
 import {
@@ -85,18 +89,30 @@ const listTemplates = defineTool({
   group: 'invitation',
   label: 'מחפש עיצובים',
   description:
-    'Lists invitation designs (templates) from the gallery: id, name, premium or not, event types, languages and colour presets. Filter by event type and/or a word from the name. Show the host a few that fit and let them choose.',
+    "Shows the host the invitation designs (templates) as a row of pictures in the chat, each a button: a tap sends their pick (the design's name and id) and you then call change_template (or create_invitation). Returns id, name, premium or not, event types, languages and colour presets. Filter by event type (the event's own, so every design fits) and/or a word from the name; with invitationId the current design is marked and left out of the row.",
   risk: 'R0',
   input: z.strictObject({
+    invitationId: z.uuid().optional().describe('The event whose design may change (marks its current one)'),
     eventType: z.enum(EVENT_TYPES).optional().describe('Only designs made for this event type'),
     search: z.string().max(60).optional().describe('A word from the design name (Hebrew or English)'),
     limit: z.number().int().min(1).max(63).optional().describe('Default 12'),
   }),
   run: async (ctx, input) => {
     const q = input.search?.trim().toLowerCase();
+    const inv = input.invitationId
+      ? await ctx.deps.db.get(input.invitationId, ctx.userId).catch(() => null)
+      : null;
+    const current = inv?.templateId ?? null;
+    const eventType = input.eventType ?? inv?.draft.eventType;
+    const env = serverEnv();
+    const bases = assetBasesFromEnv({
+      supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
+      templateMediaBaseUrl: env.NEXT_PUBLIC_TEMPLATE_MEDIA_BASE_URL,
+    });
     const rows = [...TEMPLATES.values()]
       .filter((t) => t.manifest.listed || ctx.deps.admin === true)
-      .filter((t) => !input.eventType || t.manifest.categories.includes(input.eventType))
+      .filter((t) => !eventType || t.manifest.categories.includes(eventType))
+      .filter((t) => t.manifest.id !== current)
       .filter(
         (t) =>
           !q ||
@@ -111,12 +127,29 @@ const listTemplates = defineTool({
         eventTypes: t.manifest.categories,
         languages: t.manifest.supportsLocales,
         palettes: t.manifest.palettePresets.map((p) => ({ id: p.id, name: pick(p.name) })),
+        poster: posterImage(t.manifest, bases),
       }));
     const card: Card = {
-      title: 'עיצובים מתאימים',
-      items: rows.map((r) => `${pick(r.name)}${r.premium ? ' (פרימיום)' : ''}`),
+      title: current ? 'עיצובים אחרים להזמנה' : 'עיצובים מתאימים',
+      choices: rows.map((r) => {
+        const name = pick(r.name) || r.id;
+        return {
+          label: `${name}${r.premium ? ' · פרימיום' : ''}`,
+          reply: `העיצוב "${name}" (${r.id})`,
+          template: r.id,
+          ...(r.poster ? { image: r.poster } : {}),
+        };
+      }),
     };
-    return { ok: true, data: { templates: rows }, card };
+    return {
+      ok: true,
+      data: {
+        ...(current ? { current } : {}),
+        templates: rows.map(({ poster: _poster, ...r }) => r),
+        note: 'The host sees these as pictures to tap. Wait for their pick.',
+      },
+      card,
+    };
   },
 });
 
@@ -432,6 +465,13 @@ export const draftSaved = (
   changed: ['draft' as const],
 });
 
+/** The draft's shape problems, each with what the field takes (Zod names the allowed values). */
+export function shapeIssues(doc: InvitationDocument): Array<{ path: string; message: string }> {
+  const parsed = InvitationDocumentSchema.safeParse(doc);
+  if (parsed.success) return [];
+  return parsed.error.issues.slice(0, 12).map((i) => ({ path: i.path.join('.'), message: i.message }));
+}
+
 const editInvitation = defineTool({
   name: 'edit_invitation',
   group: 'invitation',
@@ -450,7 +490,21 @@ const editInvitation = defineTool({
       .describe('One line in Hebrew describing the change, for the host'),
   }),
   run: async (ctx, { invitationId, ops, summary }) => {
-    const saved = await saveFrom(ctx, invitationId, (doc) => applyOps(doc, ops));
+    // the draft's shape is checked here first, so a value it doesn't take comes back with the values it
+    // does (the save itself only names the paths)
+    let issues: Array<{ path: string; message: string }> = [];
+    const saved = await saveFrom(ctx, invitationId, (doc) => {
+      const next = applyOps(doc, ops);
+      if ('error' in next) return next;
+      issues = shapeIssues(next);
+      return issues.length ? { error: 'invalid' } : next;
+    });
+    if (issues.length)
+      return toolError(
+        'invalid',
+        'Nothing was saved: some values are not allowed. Each issue says what the field takes; fix them and call again.',
+        { issues },
+      );
     if ('error' in saved) return saved.error!;
     const problems = newProblems(saved.previous, saved.next);
     return fromApi(saved.res, (body) => ({

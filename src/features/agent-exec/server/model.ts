@@ -31,6 +31,8 @@ export type ModelCall = (req: ModelRequest) => Promise<ModelResponse>;
 
 /** The model id: INVITES_AGENT_EXEC_MODEL, else the current Opus. */
 export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5';
+/** The agent's model on OpenAI's key when INVITES_AGENT_EXEC_MODEL_OPENAI isn't set. */
+export const DEFAULT_AGENT_MODEL_OPENAI = 'gpt-5';
 
 let client: Anthropic | null = null;
 
@@ -45,10 +47,10 @@ export function agentModel(): ModelCall | null {
   if (env.OPENAI_API_KEY)
     return openAiModel({
       apiKey: env.OPENAI_API_KEY,
-      model:
-        env.INVITES_AGENT_EXEC_MODEL_OPENAI ||
-        env.INVITES_AGENT_AI_MODEL_OPENAI ||
-        env.INVITES_AI_MODEL_OPENAI,
+      // a strong model by default (the owner: "not a dumb chat", docs/chat-agent/ANALYSIS-3.md); the
+      // site's own model if the account can't use it
+      model: env.INVITES_AGENT_EXEC_MODEL_OPENAI || DEFAULT_AGENT_MODEL_OPENAI,
+      fallbackModel: env.INVITES_AGENT_AI_MODEL_OPENAI || env.INVITES_AI_MODEL_OPENAI,
       apiBase: env.INVITES_AI_API_BASE_OPENAI,
       effort: env.INVITES_AGENT_EXEC_EFFORT_OPENAI,
     });

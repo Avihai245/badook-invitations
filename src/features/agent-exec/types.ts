@@ -39,6 +39,10 @@ export interface Choice {
   label: string;
   reply: string;
   swatches?: string[];
+  /** the design this option is (a template id): the choices show as a row of its posters */
+  template?: string;
+  /** that design's preview picture, when it has one (else its poster draws the scenery) */
+  image?: string;
 }
 
 /** A pending action that waits for the host's click. */
@@ -62,6 +66,11 @@ export type AgentEvent =
   | { type: 'card'; card: Card; undo?: { actionId: string; label: string } }
   /** an action waiting for the host's confirmation */
   | { type: 'proposal'; proposal: Proposal }
+  /**
+   * The bubble hands the work to the studio (open_studio): once this turn ends the chat moves to `href`
+   * with the same conversation, and `request` goes on there.
+   */
+  | { type: 'open'; href: string; request: string }
   /** something the chat should reload (the editor's draft, the guest list…) */
   | { type: 'changed'; what: 'draft' | 'guests' | 'seating' | 'messages' | 'planning' | 'events' }
   /** the turn stopped at its time budget: the chat posts { continue: true } to go on */

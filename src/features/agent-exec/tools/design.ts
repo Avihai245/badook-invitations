@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { setSectionColors } from '@/features/invitations/editor/presentation';
-import type { InvitationDocument, Palette } from '@/features/invitations/contracts/types';
+import type { InvitationDocument, Palette, SectionAnimation } from '@/features/invitations/contracts/types';
 import { contrastRatio } from '@/features/invitations/lib/contrast';
 import { repairPalette } from '@/features/invitations/lib/photo-palette';
 import {
@@ -277,4 +277,110 @@ const setInvitationColors = defineTool({
   },
 });
 
-export const designTools: ToolDef[] = [getColors, setSectionColorsTool, setInvitationColors];
+/**
+ * Motion by style: each a whole, valid section animation (contracts SectionAnimation), so the model never
+ * writes the fields by guess (docs/chat-agent/ANALYSIS-3.md: "slow_zoom" and "fade" were refused).
+ */
+export const MOTION_STYLES = {
+  none: {
+    enter: { preset: 'none', duration: 600, delay: 0, distance: 0, easing: 'smooth' },
+    scroll: 'none',
+    text: 'none',
+    stagger: 0,
+    intensity: 1,
+  },
+  gentle: {
+    enter: { preset: 'fade', duration: 900, delay: 0, distance: 16, easing: 'gentle' },
+    scroll: 'none',
+    text: 'none',
+    stagger: 80,
+    intensity: 0.7,
+  },
+  lively: {
+    enter: { preset: 'rise', duration: 700, delay: 0, distance: 48, easing: 'spring' },
+    scroll: 'parallax',
+    text: 'words',
+    stagger: 90,
+    intensity: 1,
+  },
+  dramatic: {
+    enter: { preset: 'rise_blur', duration: 1200, delay: 0, distance: 80, easing: 'smooth' },
+    scroll: 'ken_burns',
+    text: 'letters',
+    stagger: 60,
+    intensity: 1.4,
+  },
+  zoom: {
+    enter: { preset: 'zoom', duration: 900, delay: 0, distance: 40, easing: 'smooth' },
+    scroll: 'ken_burns',
+    text: 'none',
+    stagger: 80,
+    intensity: 1,
+  },
+} as const satisfies Record<string, SectionAnimation>;
+type MotionStyle = keyof typeof MOTION_STYLES | 'design';
+const STYLE_NAMES: Record<MotionStyle, string> = {
+  none: 'בלי תנועה',
+  gentle: 'תנועה עדינה',
+  lively: 'תנועה חיה',
+  dramatic: 'תנועה דרמטית',
+  zoom: 'זום',
+  design: 'התנועה של העיצוב',
+};
+
+const setMotion = defineTool({
+  name: 'set_motion',
+  group: 'invitation',
+  label: 'משנה את התנועה',
+  description:
+    "Sets how sections move as guests scroll, by style: none (still), gentle (a soft fade), lively (rise with a little bounce, words appear one by one, pictures drift), dramatic (blur-in rise, letters appear, pictures slowly zoom), zoom (sections zoom in, pictures slowly zoom), or design (back to the design's own motion). For every section (sections omitted) or the ones named by id (get_invitation's outline). Saved to the draft at once, with undo.",
+  risk: 'R1',
+  event: true,
+  input: z.strictObject({
+    invitationId: InvitationIdSchema,
+    style: z.enum(['none', 'gentle', 'lively', 'dramatic', 'zoom', 'design']),
+    sections: z
+      .array(z.string().min(1).max(60))
+      .min(1)
+      .max(40)
+      .optional()
+      .describe('Section ids; omitted: all'),
+  }),
+  run: async (ctx, { invitationId, style, sections }) => {
+    const wanted = sections ? new Set(sections) : null;
+    let count = 0;
+    const saved = await saveFrom(ctx, invitationId, (doc) => {
+      if (wanted && !doc.sections.some((s) => wanted.has(s.id))) return { error: 'not_found' };
+      count = 0;
+      return {
+        ...doc,
+        sections: doc.sections.map((s) => {
+          if (wanted && !wanted.has(s.id)) return s;
+          count++;
+          return {
+            ...s,
+            animation: style === 'design' ? null : structuredClone(MOTION_STYLES[style] as SectionAnimation),
+          };
+        }),
+      } as InvitationDocument;
+    });
+    if ('error' in saved) {
+      const e = saved.error!;
+      return !e.ok && e.error === 'not_found'
+        ? toolError('not_found', 'No section with these ids.', {
+            sections: (await ctx.deps.db.get(invitationId, ctx.userId))?.draft.sections.map((s) => s.id),
+          })
+        : e;
+    }
+    return fromApi(saved.res, (body) => ({
+      data: { updatedAt: body.updatedAt, style, sections: count },
+      ...draftSaved(
+        invitationId,
+        saved.previous,
+        `${STYLE_NAMES[style]}${wanted ? ` ב־${count} אזורים` : ' בכל ההזמנה'}`,
+      ),
+    }));
+  },
+});
+
+export const designTools: ToolDef[] = [getColors, setSectionColorsTool, setInvitationColors, setMotion];

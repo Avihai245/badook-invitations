@@ -56,4 +56,29 @@ const undoLastChange = defineTool({
   run: async () => ({ ok: false, error: 'not_here' }),
 });
 
-export const chatTools: ToolDef[] = [offerChoices, undoLastChange];
+/** The studio page of an event (the agent beside its invitation), or before there is one. */
+export const studioHref = (invitationId: string | null) =>
+  invitationId ? `/app/invitations/${invitationId}/agent` : '/app/agent';
+
+const openStudio = defineTool({
+  name: 'open_studio',
+  group: 'core',
+  label: 'פותח את הסטודיו',
+  description:
+    "From the bubble (the small chat window): moves this conversation to the studio page, where the host sees the invitation beside the chat and every change as it happens, and the request goes on there. Call it as soon as the host asks to make or change anything, with their request in their own words and the event (in view or named) if there is one; then say in a few words that you're opening the studio. In the studio itself you don't need it.",
+  risk: 'R0',
+  input: z.strictObject({
+    request: z.string().trim().min(1).max(2000).describe("The host's request, in their own words"),
+    invitationId: z.uuid().optional().describe('The event it is about (in view, or from list_events)'),
+  }),
+  run: async (ctx, { request, invitationId }) => {
+    // another account's event is "not found", like one that doesn't exist
+    const own = invitationId ? await ctx.deps.db.get(invitationId, ctx.userId).catch(() => null) : null;
+    if (invitationId && !own)
+      return { ok: false, error: 'not_found', message: 'No such event in this account.' };
+    const href = studioHref(own ? invitationId! : null);
+    return { ok: true, data: { opening: href }, open: { href, request } };
+  },
+});
+
+export const chatTools: ToolDef[] = [offerChoices, undoLastChange, openStudio];

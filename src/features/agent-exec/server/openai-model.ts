@@ -15,6 +15,8 @@ export interface OpenAiConfig {
   apiBase: string;
   /** OpenAI's reasoning effort (INVITES_AGENT_EXEC_EFFORT_OPENAI, low by default: a step has ~24 s) */
   effort: 'low' | 'medium' | 'high';
+  /** the model to use instead when the account refuses `model` (not found, no access) */
+  fallbackModel?: string;
 }
 
 /** A description longer than this goes in full into the system message (a cap some deployments have). */
@@ -217,7 +219,18 @@ const tokenParamFor = (model: string): 'max_tokens' | 'max_completion_tokens' =>
 const reasons = (model: string) => /^(gpt-5|o\d)/i.test(model);
 
 /** What this server learned the model refuses (the token parameter's name, the reasoning effort). */
-const learned = { tokenParam: null as 'max_tokens' | 'max_completion_tokens' | null, noEffort: false };
+const learned = {
+  tokenParam: null as 'max_tokens' | 'max_completion_tokens' | null,
+  noEffort: false,
+  /** models the account refused (not found, no access): the fallback runs instead */
+  refused: new Set<string>(),
+};
+
+/** The account can't use this model: it doesn't exist for it, or it has no access. */
+const modelRefused = (status: number, code: string, message: string) =>
+  code === 'model_not_found' ||
+  (status === 404 && /model/i.test(message)) ||
+  /model .*(does not exist|not found|do not have access|not available)/i.test(message);
 
 export class OpenAiError extends Error {
   constructor(
@@ -236,13 +249,15 @@ export function openAiModel(config: OpenAiConfig, fetchImpl: typeof fetch = fetc
     const functions = openAiTools(tools);
     let retried = false;
     for (let attempt = 0; attempt < 5; attempt++) {
-      const tokenParam = learned.tokenParam ?? tokenParamFor(config.model);
-      const effort = reasons(config.model) && !learned.noEffort;
+      const model =
+        config.fallbackModel && learned.refused.has(config.model) ? config.fallbackModel : config.model;
+      const tokenParam = learned.tokenParam ?? tokenParamFor(model);
+      const effort = reasons(model) && !learned.noEffort;
       const res = await fetchImpl(`${config.apiBase}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
         body: JSON.stringify({
-          model: config.model,
+          model,
           [tokenParam]: MAX_COMPLETION_TOKENS,
           messages: chat,
           ...(functions.length ? { tools: functions } : {}),
@@ -253,6 +268,15 @@ export function openAiModel(config: OpenAiConfig, fetchImpl: typeof fetch = fetc
       const body = (await res.json().catch(() => null)) as ChatResponse | null;
       if (res.ok && body) return fromOpenAi(body);
       const message = body?.error?.message ?? '';
+      if (
+        config.fallbackModel &&
+        model === config.model &&
+        res.status !== 401 &&
+        modelRefused(res.status, String((body?.error as { code?: unknown } | undefined)?.code ?? ''), message)
+      ) {
+        learned.refused.add(config.model);
+        continue;
+      }
       if (res.status === 400) {
         const other = tokenParam === 'max_tokens' ? 'max_completion_tokens' : 'max_tokens';
         if (message.includes(tokenParam) && message.includes(other) && learned.tokenParam !== other) {
@@ -281,4 +305,5 @@ export function openAiModel(config: OpenAiConfig, fetchImpl: typeof fetch = fetc
 export function resetOpenAiLearned() {
   learned.tokenParam = null;
   learned.noEffort = false;
+  learned.refused.clear();
 }
