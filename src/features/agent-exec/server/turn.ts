@@ -50,6 +50,12 @@ export interface TurnInput {
   /** go on after a `continue` event */
   continue?: boolean;
   /**
+   * The studio opened by the bubble's open_studio: the agent goes on with the host's request from there.
+   * Only an app note is added (never text the model wrote), so the host's own message still decides
+   * the turn's taint; honoured only right after a turn that called open_studio.
+   */
+  handoff?: boolean;
+  /**
    * Where the chat is: the bubble (questions; to change anything it opens the studio) or the studio
    * page (the work, with the invitation beside it). Absent: the studio's rules.
    */
@@ -63,7 +69,7 @@ const BUBBLE_TOOLS = new Set(['open_studio', 'offer_choices', UNDO_LAST]);
 const BUBBLE_ONLY_READS = {
   error: 'open_studio_first',
   message:
-    'This is the small chat window. To make or change anything, call open_studio with the host’s request; the studio page does it with the invitation in view.',
+    'This is the small chat window. To make or change anything, call open_studio (with the event, if there is one) and stop; the studio page opens with the invitation in view and carries on with the host’s request there.',
 };
 
 const MAX_STEPS = 12;
@@ -151,6 +157,27 @@ function taintedAt(
   // no word of the host's in the window: it starts in the middle of a long turn, whose start (and
   // any read of other people's text there) fell out of it
   return history.length > 0;
+}
+
+/**
+ * Whether the conversation's last turn (since the host's last message) moved to the studio with
+ * open_studio, and nothing has gone on since: a hand-off is honoured once, right after it.
+ */
+export function handedOff(history: ReadonlyArray<{ role: string; content: unknown }>): boolean {
+  const failed = new Set<unknown>();
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i]!;
+    const blocks = blocksOf(m);
+    if (m.role === 'user' && blocks.some((b) => b.type === 'text')) return false;
+    for (const b of blocks) if (b.type === 'tool_result' && b.is_error) failed.add(b.tool_use_id);
+    // only a studio that did open (an archived or unknown event's call fails, and opens nothing)
+    if (
+      m.role === 'assistant' &&
+      blocks.some((b) => b.type === 'tool_use' && b.name === 'open_studio' && !failed.has(b.id))
+    )
+      return true;
+  }
+  return false;
 }
 
 /** Whether a stored user message is the app's own note (actions.ts), never the host's words. */
@@ -279,6 +306,18 @@ export async function runTurn(
         media: input.media ?? null,
       });
       await store.addMessage(owner, thread.id, 'user', [{ type: 'text', text: `${line}\n${input.text}` }]);
+    } else if (input.handoff) {
+      const history = await store.messages(owner, thread.id, HISTORY);
+      if (!handedOff(history)) {
+        emit({ type: 'done' });
+        return;
+      }
+      await store.addMessage(owner, thread.id, 'user', [
+        {
+          type: 'text',
+          text: `${APP_NOTE} The studio is open now [chat: studio${thread.invitationId ? ` | event in view: ${thread.invitationId}` : ''}]: the host sees the invitation beside the chat. Carry on with their request from the bubble, as they asked it; don't ask them to repeat it.`,
+        },
+      ]);
     }
 
     for (let step = 0; step < MAX_STEPS; step++) {

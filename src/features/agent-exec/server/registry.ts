@@ -53,8 +53,8 @@ export type ToolOutcome =
       undo?: { tool: string; input: unknown; label: string };
       /** what the chat should reload */
       changed?: Array<'draft' | 'guests' | 'seating' | 'messages' | 'planning' | 'events'>;
-      /** moves the chat to a studio page: open_studio's request, or a new event's own studio (no request) */
-      open?: { href: string; request: string };
+      /** moves the chat to a studio page: open_studio (carryOn: the host's request goes on there), or a new event's own studio */
+      open?: { href: string; carryOn: boolean };
     }
   | { ok: false; error: string; message?: string; details?: unknown };
 

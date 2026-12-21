@@ -49,8 +49,11 @@ export function agentModel(): ModelCall | null {
       apiKey: env.OPENAI_API_KEY,
       // a strong model by default (the owner: "not a dumb chat", docs/chat-agent/ANALYSIS-3.md); the
       // site's own model if the account can't use it
+      // (a model set on purpose is used as it is: a mistake there shows as an error, not a quiet downgrade)
       model: env.INVITES_AGENT_EXEC_MODEL_OPENAI || DEFAULT_AGENT_MODEL_OPENAI,
-      fallbackModel: env.INVITES_AGENT_AI_MODEL_OPENAI || env.INVITES_AI_MODEL_OPENAI,
+      ...(env.INVITES_AGENT_EXEC_MODEL_OPENAI
+        ? {}
+        : { fallbackModel: env.INVITES_AGENT_AI_MODEL_OPENAI || env.INVITES_AI_MODEL_OPENAI }),
       apiBase: env.INVITES_AI_API_BASE_OPENAI,
       effort: env.INVITES_AGENT_EXEC_EFFORT_OPENAI,
     });

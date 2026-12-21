@@ -59,6 +59,8 @@ export const TurnSchema = z.strictObject({
     .nullable()
     .optional(),
   continue: z.boolean().optional(),
+  /** the studio the bubble opened goes on with the host's request (turn.ts, TurnInput.handoff) */
+  handoff: z.boolean().optional(),
   /** the bubble (questions; changes move to the studio) or the studio page */
   surface: z.enum(['bubble', 'studio']).optional(),
 });
@@ -68,7 +70,7 @@ export async function turnRoute(request: Request): Promise<Response> {
   const read = await readJson(request, 16 * 1024);
   if (read instanceof Response) return read;
   const parsed = TurnSchema.safeParse(read.body);
-  if (!parsed.success || (!parsed.data.text && !parsed.data.continue))
+  if (!parsed.success || (!parsed.data.text && !parsed.data.continue && !parsed.data.handoff))
     return json(400, { ok: false, code: 'invalid' });
   const req = await session();
   if (req instanceof Response) return req;
@@ -102,6 +104,7 @@ export async function turnRoute(request: Request): Promise<Response> {
             uploadId: input.uploadId ?? null,
             media: input.media ?? null,
             continue: input.continue,
+            handoff: input.handoff,
             surface: input.surface,
           },
           {

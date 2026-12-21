@@ -123,7 +123,17 @@ function answerAgentChat(res, body) {
   messages.forEach((m, i) => {
     if (m.role === 'user') last = i;
   });
-  const said = last >= 0 ? textOf(messages[last].content) : '';
+  const lastSaid = last >= 0 ? textOf(messages[last].content) : '';
+  // the studio's hand-off note: carry on with the host's own words from the bubble
+  const handedOff = lastSaid.startsWith('[note from the app] The studio is open now');
+  const hostSaid = handedOff
+    ? [...messages.slice(0, last)]
+        .reverse()
+        .filter((m) => m.role === 'user')
+        .map((m) => textOf(m.content))
+        .find((t) => !t.startsWith('[note from the app]'))
+    : null;
+  const said = handedOff ? (hostSaid ?? '').replace('chat: bubble', 'chat: studio') : lastSaid;
   const event = [...messages]
     .reverse()
     .map((m) => /event in view: ([0-9a-f-]{36})/.exec(textOf(m.content))?.[1])
@@ -166,11 +176,9 @@ function answerAgentChat(res, body) {
       ],
       usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
     });
-  // the bubble only asks: a change moves to the studio with the host's words (open_studio)
-  const words = said.replace(/^\[[^\]]*\]\s*/, '').trim();
+  // the bubble only asks: a change opens the studio (open_studio), and the studio's note carries it on
   if (said.includes('chat: bubble') && !said.includes('?')) {
-    if (!called.has('open_studio'))
-      return call('open_studio', { request: words, ...(event ? { invitationId: event } : {}) });
+    if (!called.has('open_studio')) return call('open_studio', event ? { invitationId: event } : {});
     return reply('פותח לך את הסטודיו, שם אעשה את זה וההזמנה תהיה לידי.');
   }
   // designs as posters, then the host's tap

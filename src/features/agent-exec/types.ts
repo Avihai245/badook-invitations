@@ -43,6 +43,8 @@ export interface Choice {
   template?: string;
   /** that design's preview picture, when it has one (else its poster draws the scenery) */
   image?: string;
+  /** that design is premium (a crown on its poster) */
+  premium?: boolean;
 }
 
 /** A pending action that waits for the host's click. */
@@ -67,10 +69,11 @@ export type AgentEvent =
   /** an action waiting for the host's confirmation */
   | { type: 'proposal'; proposal: Proposal }
   /**
-   * The bubble hands the work to the studio (open_studio): once this turn ends the chat moves to `href`
-   * with the same conversation, and `request` goes on there.
+   * The chat moves to a studio page once this turn ends, with the same conversation: `carryOn` (open_studio)
+   * — there it asks the server to go on with the host's request (a turn input `handoff`: the host's own
+   * words, never text the model wrote); a new event's own studio (create_invitation) only moves.
    */
-  | { type: 'open'; href: string; request: string }
+  | { type: 'open'; href: string; carryOn: boolean }
   /** something the chat should reload (the editor's draft, the guest list…) */
   | { type: 'changed'; what: 'draft' | 'guests' | 'seating' | 'messages' | 'planning' | 'events' }
   /** the turn stopped at its time budget: the chat posts { continue: true } to go on */

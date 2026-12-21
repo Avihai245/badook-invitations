@@ -139,6 +139,7 @@ const listTemplates = defineTool({
           reply: `העיצוב "${name}" (${r.id})`,
           template: r.id,
           ...(r.poster ? { image: r.poster } : {}),
+          ...(r.premium ? { premium: true } : {}),
         };
       }),
     };
@@ -254,7 +255,7 @@ const createInvitationTool = defineTool({
         undo: { tool: 'set_archived', input: { invitationId: id, archived: true }, label: 'העברה לארכיון' },
         changed: ['events'],
         // the studio goes on in the new event's own studio (its invitation beside the chat)
-        open: { href: studioHref(id), request: '' },
+        open: { href: studioHref(id), carryOn: false },
       };
     });
   },

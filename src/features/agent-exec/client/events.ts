@@ -34,5 +34,5 @@ export const isStudioPath = (path: string) => /^\/app\/(?:agent|invitations\/[^/
 /** Window event the studio's chat sends when the agent changed something: `detail: { what: string[] }`. */
 export const AGENT_CHANGED = 'badook:agent-changed';
 
-/** A request the bubble handed to the studio (open_studio): `{ at, request }`, sent as the studio opens. */
+/** A move to another page that goes on there (open_studio, or a turn that continues): `{ at, href, threadId, mode }`, read once by that page. */
 export const HANDOFF = 'badook:agent-exec:handoff';

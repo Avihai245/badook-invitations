@@ -405,7 +405,11 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
   /** the agent changed the invitation while a phone shows the chat: "see the change" */
   const [fresh, setFresh] = useState(false);
   /** where the turn said to go on (open_studio, a new event's studio): after the turn ends */
-  const opening = useRef<{ href: string; request: string } | null>(null);
+  const opening = useRef<{ href: string; carryOn: boolean } | null>(null);
+  /** the thread the last run's stream named: ahead of `saved`, which waits for a render */
+  const streamThread = useRef<string | null>(null);
+  /** the conversation was read from the tab's storage: only then is it written back (not the empty start) */
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [saved, setSaved] = useState<Saved>({ threadId: null, items: [] });
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -426,21 +430,32 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
   useEffect(() => {
     const loaded = load();
     setSaved(loaded);
+    setLoadedOnce(true);
     if (!page) return;
-    // a request the bubble handed on (open_studio): it goes on here, in the same conversation (the host's
-    // words are already in it)
+    // the conversation moved here (goOn): it goes on — the host's request from the bubble (a hand-off:
+    // the server adds only a note, the host's own words decide), or a turn that stopped at its time
+    // budget. Only for this page and this conversation, and only just after the move.
     try {
       const raw = sessionStorage.getItem(HANDOFF);
       sessionStorage.removeItem(HANDOFF);
-      const h = JSON.parse(raw ?? 'null') as { at?: unknown; request?: unknown } | null;
-      if (h && typeof h.at === 'number' && Date.now() - h.at < 60_000 && typeof h.request === 'string')
-        if (h.request.trim())
-          void runRef.current?.({
-            threadId: loaded.threadId,
-            invitationId,
-            text: h.request.trim().slice(0, MAX_USER_TEXT),
-            page: path,
-          });
+      const h = JSON.parse(raw ?? 'null') as {
+        at?: unknown;
+        href?: unknown;
+        threadId?: unknown;
+        mode?: unknown;
+      } | null;
+      if (
+        h &&
+        typeof h.at === 'number' &&
+        Date.now() - h.at < 60_000 &&
+        h.href === window.location.pathname &&
+        loaded.threadId &&
+        h.threadId === loaded.threadId
+      ) {
+        if (h.mode === 'handoff')
+          void runRef.current?.({ threadId: loaded.threadId, invitationId, handoff: true, page: path });
+        else if (h.mode === 'continue') void runRef.current?.({ threadId: loaded.threadId, continue: true });
+      }
     } catch {
       // storage off, or not ours
     }
@@ -504,7 +519,9 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
     url.searchParams.delete('chat');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   }, [askedOpen, path]);
-  useEffect(() => persist(saved), [saved]);
+  useEffect(() => {
+    if (loadedOnce) persist(saved);
+  }, [saved, loadedOnce]);
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' });
   }, [saved.items.length, status, open]);
@@ -528,8 +545,7 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
     if (!what.size) return;
     changed.current = new Set();
     if (page) {
-      window.dispatchEvent(new CustomEvent(AGENT_CHANGED, { detail: { what: [...what] } }));
-      if (what.has('draft')) setFresh(true);
+      // (the invitation beside heard of each change as it came: changed())
       router.refresh();
     } else if (inEditor && what.has('draft')) {
       // the editor reloads its draft; the chat opens again where it was, beside the new preview
@@ -573,17 +589,25 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
             buffer = buffer.slice(nl + 1);
             if (!line) continue;
             const e = JSON.parse(line) as AgentEvent;
-            if (e.type === 'thread') setSaved((v) => ({ ...v, threadId: e.threadId }));
-            else if (e.type === 'text') push({ kind: 'assistant', text: e.text });
+            if (e.type === 'thread') {
+              streamThread.current = e.threadId;
+              setSaved((v) => ({ ...v, threadId: e.threadId }));
+            } else if (e.type === 'text') push({ kind: 'assistant', text: e.text });
             else if (e.type === 'tool') setStatus(e.label);
             else if (e.type === 'card')
               push({ kind: 'card', card: e.card, ...(e.undo ? { undo: e.undo } : {}) });
             else if (e.type === 'proposal')
               push({ kind: 'proposal', proposal: e.proposal, state: 'pending' });
-            else if (e.type === 'changed') changed.current.add(e.what);
-            else if (e.type === 'error') push({ kind: 'error', text: e.message });
+            else if (e.type === 'changed') {
+              changed.current.add(e.what);
+              // the studio's invitation shows each change as it is made, not at the turn's end
+              if (page) {
+                window.dispatchEvent(new CustomEvent(AGENT_CHANGED, { detail: { what: [e.what] } }));
+                if (e.what === 'draft') setFresh(true);
+              }
+            } else if (e.type === 'error') push({ kind: 'error', text: e.message });
             else if (e.type === 'continue') again = true;
-            else if (e.type === 'open') opening.current = { href: e.href, request: e.request };
+            else if (e.type === 'open') opening.current = { href: e.href, carryOn: e.carryOn };
           }
           if (done) break;
         }
@@ -594,7 +618,7 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
         setBusy(false);
         setStatus(null);
         applyChanges();
-        moved = goOn();
+        moved = goOn(again);
       }
       // the turn stopped at its time budget: go on where it stopped
       if (again && !moved)
@@ -604,22 +628,25 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
     [push, s, applyChanges, page],
   );
   /**
-   * The turn moved the conversation to a studio (open_studio from the bubble, or a new event's own
-   * studio): there it goes on — with the host's request, if the bubble handed one on.
+   * The turn moved the conversation to a studio (open_studio, or a new event's own studio): it goes on
+   * there — with the host's request (carryOn), or where a turn stopped at its time budget (`again`).
    */
-  const goOn = () => {
+  const goOn = (again: boolean) => {
     const go = opening.current;
     opening.current = null;
     if (!go || !go.href.startsWith('/app/') || go.href === window.location.pathname) return false;
-    try {
-      if (go.request.trim())
-        sessionStorage.setItem(HANDOFF, JSON.stringify({ at: Date.now(), request: go.request }));
-    } catch {
-      // storage off: the studio opens with the conversation, and the host asks again
-    }
-    // after this render (the turn's last words are in the conversation), then the move
+    const mode = go.carryOn ? 'handoff' : again ? 'continue' : null;
+    // after this render (the turn's last words and its thread are in the conversation), then the move
     setTimeout(() => {
-      persist(savedRef.current);
+      const now = savedRef.current;
+      persist(now);
+      try {
+        const threadId = now.threadId ?? streamThread.current;
+        if (mode && threadId)
+          sessionStorage.setItem(HANDOFF, JSON.stringify({ at: Date.now(), href: go.href, threadId, mode }));
+      } catch {
+        // storage off: the studio opens with the conversation, and the host asks again
+      }
       router.push(go.href);
     }, 0);
     return true;
@@ -689,6 +716,7 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
             undo?: { actionId: string; label: string };
             proposal?: Proposal;
             changed?: string[];
+            open?: { href: string; carryOn: boolean };
           }
         | { ok: false; code: string; message?: string }
         | null;
@@ -710,8 +738,11 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
           state: op === 'confirm' ? 'done' : 'canceled',
         }));
         if (body.card) push({ kind: 'card', card: body.card, ...(body.undo ? { undo: body.undo } : {}) });
-        // the assistant reads the note and says what's next
-        if (op === 'confirm') void run({ threadId: savedRef.current.threadId, continue: true });
+        // the assistant reads the note and says what's next — in a new event's studio, if this made one
+        if (op === 'confirm') {
+          if (body.open) opening.current = body.open;
+          if (!goOn(true)) void run({ threadId: savedRef.current.threadId, continue: true });
+        }
       } else {
         patch(same, (i) => ({
           ...(i as Extract<Item, { kind: 'proposal' }>),
@@ -720,6 +751,7 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
         }));
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goOn reads refs only
     [act, patch, push, run, s.failed],
   );
 
@@ -797,6 +829,7 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
 
   const reset = () => {
     abort.current?.abort();
+    streamThread.current = null;
     setSaved({ threadId: null, items: [] });
     setFile(null);
   };
@@ -1057,7 +1090,8 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
                 setShowAside((v) => !v);
                 setFresh(false);
               }}
-              aria-pressed={showAside}
+              aria-controls="studio-aside"
+              aria-expanded={showAside}
               data-testid="studio-toggle"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-subtle lg:hidden"
             >
@@ -1101,9 +1135,11 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
           </main>
           {aside ? (
             <aside
+              id="studio-aside"
+              tabIndex={-1}
               aria-label={s.showInvitation}
               className={cn(
-                'min-h-0 flex-col border-line lg:flex lg:w-[clamp(380px,42%,600px)] lg:shrink-0 lg:border-s',
+                'min-h-0 outline-none flex-col border-line lg:flex lg:w-[clamp(380px,42%,600px)] lg:shrink-0 lg:border-s',
                 showAside ? 'flex flex-1' : 'hidden',
               )}
             >
@@ -1118,6 +1154,8 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
             onClick={() => {
               setShowAside(true);
               setFresh(false);
+              // the focus goes with the view (this button is gone)
+              setTimeout(() => document.getElementById('studio-aside')?.focus({ preventScroll: true }), 0);
             }}
             data-testid="studio-see-change"
             className="fixed inset-x-0 bottom-[92px] z-20 mx-auto flex w-fit items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-white shadow-lg lg:hidden"

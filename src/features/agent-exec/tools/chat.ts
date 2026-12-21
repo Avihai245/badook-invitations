@@ -66,19 +66,28 @@ const openStudio = defineTool({
   group: 'core',
   label: 'פותח את הסטודיו',
   description:
-    "From the bubble (the small chat window): moves this conversation to the studio page, where the host sees the invitation beside the chat and every change as it happens, and the request goes on there. Call it as soon as the host asks to make or change anything, with their request in their own words and the event (in view or named) if there is one; then say in a few words that you're opening the studio. In the studio itself you don't need it.",
+    "From the bubble (the small chat window): moves this conversation to the studio page, where the host sees the invitation beside the chat and every change as it happens, and their request goes on there (you get it again there, from the conversation). Call it as soon as the host asks to make or change anything, with the event (in view or named) if there is one; then say in a few words that you're opening the studio, and do nothing more in this turn. In the studio before there is an event, call it to move to an existing event's studio when the host means one.",
   risk: 'R0',
   input: z.strictObject({
-    request: z.string().trim().min(1).max(2000).describe("The host's request, in their own words"),
-    invitationId: z.uuid().optional().describe('The event it is about (in view, or from list_events)'),
+    invitationId: z
+      .uuid()
+      .optional()
+      .describe('The event it is about (in view, or from list_events); default: the event in view'),
   }),
-  run: async (ctx, { request, invitationId }) => {
+  run: async (ctx, { invitationId }) => {
+    const id = invitationId ?? ctx.invitationId ?? null;
     // another account's event is "not found", like one that doesn't exist
-    const own = invitationId ? await ctx.deps.db.get(invitationId, ctx.userId).catch(() => null) : null;
-    if (invitationId && !own)
-      return { ok: false, error: 'not_found', message: 'No such event in this account.' };
-    const href = studioHref(own ? invitationId! : null);
-    return { ok: true, data: { opening: href }, open: { href, request } };
+    const own = id ? await ctx.deps.db.get(id, ctx.userId).catch(() => null) : null;
+    if (id && !own) return { ok: false, error: 'not_found', message: 'No such event in this account.' };
+    if (own?.status === 'archived')
+      return {
+        ok: false,
+        error: 'archived',
+        message:
+          'This event is in the archive: nothing in it can change. The host can bring it back from the events list first.',
+      };
+    const href = studioHref(own ? id : null);
+    return { ok: true, data: { opening: href }, open: { href, carryOn: true } };
   },
 });
 

@@ -31,6 +31,8 @@ export type ActionResult =
       undo?: { actionId: string; label: string };
       proposal?: Proposal;
       changed?: string[];
+      /** the chat moves on to this studio (a new event's, create_invitation) */
+      open?: { href: string; carryOn: boolean };
     }
   | { ok: false; code: string; message?: string };
 
@@ -91,6 +93,7 @@ export async function confirmAction(actionId: string, deps: ActionDeps): Promise
     card: out.card,
     ...(out.undo ? { undo: { actionId: claimed.id, label: out.undo.label } } : {}),
     changed: out.changed,
+    ...(out.open ? { open: out.open } : {}),
   };
 }
 

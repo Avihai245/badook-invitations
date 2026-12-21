@@ -32,7 +32,6 @@ export default function PosterChoices({
     >
       {choices.slice(0, 24).map((c, i) => {
         const entry = c.template ? getTemplate(c.template) : undefined;
-        const premium = c.label.includes('פרימיום') || /premium/i.test(c.label);
         return (
           <button
             key={i}
@@ -55,7 +54,7 @@ export default function PosterChoices({
                 image={c.image ?? null}
                 className="w-full"
                 badge={
-                  premium ? (
+                  c.premium ? (
                     <span className="grid size-6 place-items-center rounded-full bg-black/45 text-white">
                       <Crown aria-hidden className="size-3.5" />
                     </span>

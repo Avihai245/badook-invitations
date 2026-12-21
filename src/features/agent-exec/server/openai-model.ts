@@ -222,9 +222,12 @@ const reasons = (model: string) => /^(gpt-5|o\d)/i.test(model);
 const learned = {
   tokenParam: null as 'max_tokens' | 'max_completion_tokens' | null,
   noEffort: false,
-  /** models the account refused (not found, no access): the fallback runs instead */
-  refused: new Set<string>(),
+  /** models the account refused (not found, no access) and when: the fallback runs instead for an hour */
+  refused: new Map<string, number>(),
 };
+
+/** How long a refused model is left alone before it is asked for again (access may be granted since). */
+const REFUSED_FOR_MS = 60 * 60_000;
 
 /** The account can't use this model: it doesn't exist for it, or it has no access. */
 const modelRefused = (status: number, code: string, message: string) =>
@@ -250,7 +253,9 @@ export function openAiModel(config: OpenAiConfig, fetchImpl: typeof fetch = fetc
     let retried = false;
     for (let attempt = 0; attempt < 5; attempt++) {
       const model =
-        config.fallbackModel && learned.refused.has(config.model) ? config.fallbackModel : config.model;
+        config.fallbackModel && Date.now() - (learned.refused.get(config.model) ?? -Infinity) < REFUSED_FOR_MS
+          ? config.fallbackModel
+          : config.model;
       const tokenParam = learned.tokenParam ?? tokenParamFor(model);
       const effort = reasons(model) && !learned.noEffort;
       const res = await fetchImpl(`${config.apiBase}/v1/chat/completions`, {
@@ -270,11 +275,13 @@ export function openAiModel(config: OpenAiConfig, fetchImpl: typeof fetch = fetc
       const message = body?.error?.message ?? '';
       if (
         config.fallbackModel &&
+        config.fallbackModel !== config.model &&
         model === config.model &&
         res.status !== 401 &&
         modelRefused(res.status, String((body?.error as { code?: unknown } | undefined)?.code ?? ''), message)
       ) {
-        learned.refused.add(config.model);
+        learned.refused.set(config.model, Date.now());
+        console.warn(`[agent] the account can't use ${config.model}: using ${config.fallbackModel}`);
         continue;
       }
       if (res.status === 400) {
