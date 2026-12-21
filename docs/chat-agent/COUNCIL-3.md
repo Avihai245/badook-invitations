@@ -64,3 +64,26 @@ Left as is:
   - posters and a tap that changes the preview;
   - adding a guest, and a deletion that waits for confirmation;
   - the bubble on the guests screen asking for motion, which moves to the studio and does it there.
+
+## Round three: more designs (a report from production)
+
+**The report.** In production, the host asked for more designs and was shown the same six posters again.
+
+**The cause.** `list_templates` had no paging, so every call started from the top. The model also listed design names in an offer_choices card beside the posters.
+
+**The fix.**
+- **Paging:**
+  - a page holds up to 24 designs, which is every fitting design for most event types;
+  - `offset` and `nextOffset` move through the list;
+  - the row ends with a "+ N more designs" tile, whose reply carries the next offset;
+  - an offset past the end starts again, and the model is told it did.
+- **Rules:**
+  - an out-of-range page size is clamped to 6–24, not refused;
+  - an event's own type wins over a type the model asks for, since change_template takes no other;
+  - the prompt never lists designs with offer_choices and never shows the same page twice.
+
+**Tests.**
+- A unit test pages through every wedding design, six at a time, and none comes twice.
+- The browser test taps the tile on phone and desktop, and the second row shares no design with the first.
+
+**Verdict: SIGN-OFF: yes.** One finding was left open: if the host types "more" instead of tapping the tile, the model must carry `nextOffset` from the last result itself. The tool result and the prompt say so. A server-side guard would need the thread's history in the tool context.

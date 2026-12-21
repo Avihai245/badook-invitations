@@ -183,7 +183,10 @@ function answerAgentChat(res, body) {
   }
   // designs as posters, then the host's tap
   if (said.includes('עיצובים')) {
-    if (!called.has('list_templates')) return call('list_templates', { invitationId: event });
+    // a page of six, as a model may ask; the "more" tile's reply names where the next page starts
+    const from = Number(/offset (\d+)/.exec(said)?.[1] ?? 0);
+    if (!called.has('list_templates'))
+      return call('list_templates', { invitationId: event, limit: 6, ...(from ? { offset: from } : {}) });
     return reply('הנה עיצובים שמתאימים לאירוע. בחרו אחד ואלביש עליו את ההזמנה.');
   }
   const picked = /העיצוב "[^"]*" \(([a-z0-9-]+)\)/.exec(said)?.[1];

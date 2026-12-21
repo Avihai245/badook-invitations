@@ -159,8 +159,8 @@ describe('edit_invitation: a value the draft does not take', () => {
 
 describe('list_templates: pictures to tap', () => {
   it('each design is a choice with its poster, the current one left out', async () => {
-    const out = ok(await run('list_templates', { invitationId: ID, limit: 63 }));
-    const choices = out.card!.choices!;
+    const out = ok(await run('list_templates', { invitationId: ID }));
+    const choices = out.card!.choices!.filter((c) => !c.more);
     expect(choices.length).toBeGreaterThan(1);
     expect(choices.some((c) => c.reply.includes(`(${entry.manifest.id})`))).toBe(false);
     for (const c of choices) expect(c.reply).toMatch(/^העיצוב ".+" \([a-z0-9-]+\)$/);
@@ -173,6 +173,58 @@ describe('list_templates: pictures to tap', () => {
     expect(data.templates.every((t) => !('poster' in t))).toBe(true);
     // the event's own type: only wedding designs
     expect(data.templates.every((t) => (t.eventTypes as string[]).includes('wedding'))).toBe(true);
+  });
+
+  it('every fitting design, page after page, never the same one twice; a tile asks for more', async () => {
+    type Page = {
+      total: number;
+      offset: number;
+      nextOffset: number | null;
+      templates: Array<{ id: string }>;
+    };
+    const seen: string[] = [];
+    let offset: number | null = 0;
+    let pages = 0;
+    let total = 0;
+    while (offset !== null) {
+      const out = ok(await run('list_templates', { invitationId: ID, limit: 6, offset }));
+      const data = out.data as Page;
+      total = data.total;
+      seen.push(...data.templates.map((t) => t.id));
+      const more = out.card!.choices!.filter((c) => c.more);
+      // the row's last tile is the next page, and only while there is one
+      expect(more).toHaveLength(data.nextOffset === null ? 0 : 1);
+      if (data.nextOffset !== null) {
+        expect(out.card!.choices!.at(-1)!.more).toBe(true);
+        expect(more[0]!.label).toBe(`עוד ${data.total - data.nextOffset} עיצובים`);
+        expect(more[0]!.reply).toContain(`offset ${data.nextOffset}`);
+      }
+      offset = data.nextOffset;
+      pages++;
+    }
+    expect(pages).toBeGreaterThan(1);
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).toHaveLength(total);
+    // the wedding designs one can switch to: every listed one but the current
+    const fitting = [...TEMPLATES.values()].filter(
+      (t) =>
+        t.manifest.listed && t.manifest.categories.includes('wedding') && t.manifest.id !== entry.manifest.id,
+    );
+    expect(total).toBe(fitting.length);
+    // the default page holds them all
+    const all = ok(await run('list_templates', { invitationId: ID }));
+    expect((all.data as Page).nextOffset).toBeNull();
+    expect((all.data as Page).templates).toHaveLength(total);
+    // an offset past the end starts again
+    const again = ok(await run('list_templates', { invitationId: ID, offset: 199 })).data as Page & {
+      note: string;
+    };
+    expect(again.offset).toBe(0);
+    expect(again.note).toMatch(/starts again/);
+    // a page size out of range is brought into it; the event's own type wins over another one asked for
+    const small = ok(await run('list_templates', { invitationId: ID, limit: 2, eventType: 'birthday' }));
+    expect((small.data as Page).templates).toHaveLength(6);
+    expect((small.data as Page).total).toBe(total);
   });
 });
 

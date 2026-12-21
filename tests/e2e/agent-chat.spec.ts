@@ -139,9 +139,22 @@ test('the studio designs, undoes, changes the design, adds a guest and asks befo
 
   // 3. other designs: posters to tap; the tap changes the design, and the invitation beside shows it
   await say(page, 'תראה לי עיצובים אחרים');
-  const posters = chat.getByTestId('agent-posters');
+  const first = chat.getByTestId('agent-posters').first();
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  await expect(first.locator('[data-template="sahar-bordeaux"]')).toHaveCount(0); // the current one
+  const shown = await first
+    .locator('button[data-template]')
+    .evaluateAll((bs) => bs.map((b) => b.getAttribute('data-template')));
+  expect(shown).toHaveLength(6);
+  // more: the row's last tile brings the next designs, none of them shown before
+  await first.getByTestId('agent-posters-more').click();
+  const posters = chat.getByTestId('agent-posters').nth(1);
   await expect(posters).toBeVisible({ timeout: 30_000 });
-  await expect(posters.locator('[data-template="sahar-bordeaux"]')).toHaveCount(0); // the current one
+  const next = await posters
+    .locator('button[data-template]')
+    .evaluateAll((bs) => bs.map((b) => b.getAttribute('data-template')));
+  expect(next.length).toBeGreaterThan(0);
+  expect(next.filter((t) => shown.includes(t))).toEqual([]);
   const pick = posters.locator('button[data-template]').first();
   const chosen = await pick.getAttribute('data-template');
   expect(chosen).toBeTruthy();

@@ -39,6 +39,8 @@ export interface Choice {
   label: string;
   reply: string;
   swatches?: string[];
+  /** a row of designs' last tile: the next page of designs (list_templates) */
+  more?: boolean;
   /** the design this option is (a template id): the choices show as a row of its posters */
   template?: string;
   /** that design's preview picture, when it has one (else its poster draws the scenery) */

@@ -85,18 +85,34 @@ const listEvents = defineTool({
 
 // ─── templates ───────────────────────────────────────────────────────────────────────────────────
 
+/** designs in one row: every fitting one for most event types; birthdays page on */
+const PAGE = 24;
+
 const listTemplates = defineTool({
   name: 'list_templates',
   group: 'invitation',
   label: 'מחפש עיצובים',
   description:
-    "Shows the host the invitation designs (templates) as a row of pictures in the chat, each a button: a tap sends their pick (the design's name and id) and you then call change_template (or create_invitation). Returns id, name, premium or not, event types, languages and colour presets. Filter by event type (the event's own, so every design fits) and/or a word from the name; with invitationId the current design is marked and left out of the row.",
+    "Shows the host the invitation designs (templates) as a row of pictures in the chat, each a button: a tap sends their pick (the design's name and id) and you then call change_template (or create_invitation). A page holds every fitting design up to 24; when there are more, the row ends with a 'more' tile and the result gives nextOffset: call again with offset=nextOffset (same filters) for the next designs, never the same page twice. nextOffset null: every fitting design was shown. Returns id, name, premium or not, event types, languages and colour presets, and total. Filter by event type (the event's own: only those can be applied) and/or a word from the name; with invitationId the current design is marked and left out of the row.",
   risk: 'R0',
   input: z.strictObject({
     invitationId: z.uuid().optional().describe('The event whose design may change (marks its current one)'),
     eventType: z.enum(EVENT_TYPES).optional().describe('Only designs made for this event type'),
     search: z.string().max(60).optional().describe('A word from the design name (Hebrew or English)'),
-    limit: z.number().int().min(1).max(63).optional().describe('Default 12'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(63)
+      .optional()
+      .describe(`Designs per page, default ${PAGE} (6 to ${PAGE})`),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .max(200)
+      .optional()
+      .describe('Where the page starts: the last result’s nextOffset, for more designs'),
   }),
   run: async (ctx, input) => {
     const q = input.search?.trim().toLowerCase();
@@ -104,13 +120,14 @@ const listTemplates = defineTool({
       ? await ctx.deps.db.get(input.invitationId, ctx.userId).catch(() => null)
       : null;
     const current = inv?.templateId ?? null;
-    const eventType = input.eventType ?? inv?.draft.eventType;
+    // the event's own type when there is an event: change_template takes no other
+    const eventType = inv?.draft.eventType ?? input.eventType;
     const env = serverEnv();
     const bases = assetBasesFromEnv({
       supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
       templateMediaBaseUrl: env.NEXT_PUBLIC_TEMPLATE_MEDIA_BASE_URL,
     });
-    const rows = [...TEMPLATES.values()]
+    const fitting = [...TEMPLATES.values()]
       .filter((t) => t.manifest.listed || ctx.deps.admin === true)
       .filter((t) => !eventType || t.manifest.categories.includes(eventType))
       .filter((t) => t.manifest.id !== current)
@@ -119,19 +136,27 @@ const listTemplates = defineTool({
           !q ||
           Object.values(t.manifest.name).some((n) => n?.toLowerCase().includes(q)) ||
           t.manifest.id.includes(q),
-      )
-      .slice(0, input.limit ?? 12)
-      .map((t) => ({
-        id: t.manifest.id,
-        name: t.manifest.name,
-        premium: isPremiumTemplate(t.manifest),
-        eventTypes: t.manifest.categories,
-        languages: t.manifest.supportsLocales,
-        palettes: t.manifest.palettePresets.map((p) => ({ id: p.id, name: pick(p.name) })),
-        poster: posterImage(t.manifest, bases),
-      }));
+      );
+    const total = fitting.length;
+    // past the end (a stale offset): from the start again
+    const restarted = (input.offset ?? 0) > 0 && (input.offset ?? 0) >= total;
+    const offset = restarted ? 0 : (input.offset ?? 0);
+    const size = Math.min(PAGE, Math.max(6, input.limit ?? PAGE));
+    const page = fitting.slice(offset, offset + size);
+    const next = offset + page.length < total ? offset + page.length : null;
+    const rows = page.map((t) => ({
+      id: t.manifest.id,
+      name: t.manifest.name,
+      premium: isPremiumTemplate(t.manifest),
+      eventTypes: t.manifest.categories,
+      languages: t.manifest.supportsLocales,
+      palettes: t.manifest.palettePresets.map((p) => ({ id: p.id, name: pick(p.name) })),
+      poster: posterImage(t.manifest, bases),
+    }));
     const card: Card = {
-      title: current ? 'עיצובים אחרים להזמנה' : 'עיצובים מתאימים',
+      title: `${current ? 'עיצובים אחרים להזמנה' : 'עיצובים מתאימים'}${
+        total > page.length ? ` · ${offset + 1}–${offset + page.length} מתוך ${total}` : ''
+      }`,
       choices: rows.map((r) => {
         const name = pick(r.name) || r.id;
         return {
@@ -143,12 +168,27 @@ const listTemplates = defineTool({
         };
       }),
     };
+    if (next !== null)
+      card.choices!.push({
+        label: `עוד ${total - next} עיצובים`,
+        reply: `תראה לי עוד עיצובים (offset ${next})`,
+        more: true,
+      });
     return {
       ok: true,
       data: {
         ...(current ? { current } : {}),
+        total,
+        offset,
+        nextOffset: next,
         templates: rows.map(({ poster: _poster, ...r }) => r),
-        note: 'The host sees these as pictures to tap. Wait for their pick.',
+        note: `${restarted ? 'Every design was already shown; this starts again from the first. ' : ''}${
+          next === null
+            ? offset > 0
+              ? 'The host sees these as pictures to tap. This was the last page: every design for this event type has now been shown.'
+              : 'The host sees these as pictures to tap: every design for this event type. Wait for their pick.'
+            : `The host sees these as pictures to tap, and a tile for ${total - next} more. Wait for their pick; for more, call list_templates with offset ${next}.`
+        }`,
       },
       card,
     };

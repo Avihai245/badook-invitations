@@ -1,6 +1,6 @@
 'use client';
 
-import { Crown } from 'lucide-react';
+import { Crown, Plus } from 'lucide-react';
 import { cn } from '@/components/app';
 import { posterSample } from '@/features/invitations/app/poster';
 import { TemplatePoster } from '@/features/invitations/app/TemplatePoster';
@@ -30,7 +30,29 @@ export default function PosterChoices({
       className="-mx-3 mt-2 flex snap-x gap-2.5 overflow-x-auto px-3 pb-2 [scrollbar-width:thin]"
       data-testid="agent-posters"
     >
-      {choices.slice(0, 24).map((c, i) => {
+      {choices.slice(0, 25).map((c, i) => {
+        if (c.more)
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={!onChoose || picked !== undefined}
+              onClick={() => onChoose?.(i)}
+              aria-pressed={picked === i}
+              data-testid="agent-posters-more"
+              className={cn(
+                'grid w-[118px] shrink-0 snap-start place-content-center justify-items-center gap-2 rounded-[16px] border-2 border-dashed p-2 text-center text-[13px] font-semibold transition disabled:cursor-default',
+                picked === i
+                  ? 'border-brand-deep bg-brand-deep text-white'
+                  : 'border-line text-brand-deep hover:border-brand-deep disabled:opacity-60',
+              )}
+            >
+              <span className="grid size-10 place-items-center rounded-full bg-subtle text-brand-deep">
+                <Plus aria-hidden className="size-5" />
+              </span>
+              {c.label}
+            </button>
+          );
         const entry = c.template ? getTemplate(c.template) : undefined;
         return (
           <button
