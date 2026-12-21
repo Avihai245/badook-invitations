@@ -507,6 +507,7 @@ async function handleCall(
           ...(out.undo ? { undo: { actionId: rec.id, label: out.undo.label } } : {}),
         });
       for (const what of out.changed ?? []) emit({ type: 'changed', what });
+      if (out.open) emit({ type: 'open', ...out.open });
     }
     return toolResult(toolUseId, out.ok ? out.data : out, !out.ok);
   }

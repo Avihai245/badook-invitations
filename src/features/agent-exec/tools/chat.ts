@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { AGENT_START_HREF, eventAgentHref } from '../client/events';
 import { defineTool, UNDO_LAST, type ToolDef } from '../server/registry';
 
 const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour as #rrggbb');
@@ -58,7 +59,7 @@ const undoLastChange = defineTool({
 
 /** The studio page of an event (the agent beside its invitation), or before there is one. */
 export const studioHref = (invitationId: string | null) =>
-  invitationId ? `/app/invitations/${invitationId}/agent` : '/app/agent';
+  invitationId ? eventAgentHref(invitationId) : AGENT_START_HREF;
 
 const openStudio = defineTool({
   name: 'open_studio',

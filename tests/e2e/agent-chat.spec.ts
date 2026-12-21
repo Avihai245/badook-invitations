@@ -1,12 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The agent chat end to end (features/agent-exec), on the path production runs: OpenAI's key and no
-// Anthropic key. A host signs up, opens an event's "smart agent" (the chat opens over the event's
-// home, the host stays there), and in the chat
+// The agent's studio end to end (features/agent-exec, docs/chat-agent/ANALYSIS-3.md), on the path
+// production runs: OpenAI's key and no Anthropic key. A host signs up, opens an event's "smart agent" —
+// the studio: the chat beside the invitation (on a phone, a switch between the two) — and in the chat
 //   • asks for a light blue opening section: the chat reads the invitation and colours it, with undo;
 //   • undoes it, and the draft goes back;
-//   • adds a guest, who is on the list;
-//   • asks to delete her: a card to confirm, and only after "confirm" is she gone.
+//   • asks for other designs: a row of posters; a tap dresses the invitation in that design, and the
+//     invitation beside the chat shows it;
+//   • adds a guest, who is on the list, and asks to delete her: a card to confirm, and only after
+//     "confirm" is she gone;
+// then, on another screen, asks the bubble for a gentle animation: the bubble opens the studio, which
+// does it there, in the same conversation.
 // The model is the stand-in in tests/support/mock-whatsapp.mjs (answerAgentChat), which plays a
 // scripted conversation in OpenAI's Chat Completions shape; everything else is the real app and
 // database. The shared stack (playwright.config.ts) runs the agent on the Anthropic stand-in, so this
@@ -58,6 +62,18 @@ async function firstSectionBg(page: Page, id: string) {
   }, id);
 }
 
+/** The draft's design and its first section's motion, as the editor's API returns them. */
+async function draftDesign(page: Page, id: string) {
+  return page.evaluate(async (id) => {
+    const res = await fetch(`/api/invitations/${id}`);
+    const body = (await res.json()) as {
+      templateId: string;
+      draft: { sections: Array<{ animation?: { enter?: { preset?: string } } | null }> };
+    };
+    return { templateId: body.templateId, motion: body.draft.sections[0]?.animation?.enter?.preset ?? null };
+  }, id);
+}
+
 async function guestNames(page: Page, id: string) {
   return page.evaluate(async (id) => {
     const res = await fetch(`/api/invitations/${id}/guests`);
@@ -71,56 +87,90 @@ async function say(page: Page, text: string) {
   await page.getByTestId('agent-input').press('Enter');
 }
 
-test('the agent chat designs, undoes, adds a guest and asks before deleting', async ({ page }) => {
-  test.setTimeout(120_000);
+test('the studio designs, undoes, changes the design, adds a guest and asks before deleting', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
 
   await signUp(page);
   const { id } = await createInvitation(page);
-
-  // an older link to the event's agent: the event's home, with the chat open over it
-  await page.goto(`/app/invitations/${id}/agent`);
-  // (the chat takes ?chat=open off the address once it is open)
-  await expect(page).toHaveURL(new RegExp(`/app/invitations/${id}$`));
-  const chat = page.getByTestId('agent-chat');
-  await expect(chat).toBeVisible({ timeout: 20_000 });
-  await chat.getByRole('button', { name: 'סגירה' }).click();
-  await expect(chat).toBeHidden();
+  const studio = `/app/invitations/${id}/agent`;
 
   // the event's "smart agent" (the sidebar's first item; on phones, the top bar's icon, which the
-  // event's home doesn't have) opens the chat right where the host is: not the editor
+  // event's home doesn't have) opens the studio
   const phone = (page.viewportSize()?.width ?? 0) < 1024;
-  const here = phone ? `/app/invitations/${id}/guests` : `/app/invitations/${id}`;
-  if (phone) await page.goto(here);
+  await page.goto(phone ? `/app/invitations/${id}/guests` : `/app/invitations/${id}`);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await (phone ? page.getByTestId('event-bar-agent') : page.locator('[data-nav="agent"]')).click();
-  await expect(chat).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`${here}$`));
+  await expect(page).toHaveURL(new RegExp(`${studio}$`));
+  const chat = page.getByTestId('agent-chat');
+  await expect(chat).toBeVisible({ timeout: 20_000 });
+  // no bubble over the studio
+  await expect(page.getByTestId('agent-launcher')).toHaveCount(0);
+  const preview = page.getByTestId('studio-preview');
+  if (phone) {
+    // a phone: the chat, and the invitation one tap away
+    await expect(preview).toBeHidden();
+    await page.getByTestId('studio-toggle').click();
+    await expect(preview).toBeVisible();
+    await page.getByTestId('studio-toggle').click();
+    await expect(chat).toBeVisible();
+  } else await expect(preview).toBeVisible();
+  await expect(chat.getByTestId('agent-starters')).toBeVisible();
 
   // 1. a design change: done at once, with undo
   await say(page, 'תצבע את הרקע של אזור הפתיחה בתכלת');
   await expect(chat.getByText('צבעתי את הרקע של אזור הפתיחה בתכלת')).toBeVisible({ timeout: 30_000 });
   await expect(chat.getByText('אזור הפתיחה ברקע תכלת')).toBeVisible();
   await expect.poll(() => firstSectionBg(page, id)).toBe('#cde9f7');
+  // a phone on the chat: "see the change" shows the invitation
+  if (phone) {
+    await page.getByTestId('studio-see-change').click();
+    await expect(preview).toBeVisible();
+    await page.getByTestId('studio-toggle').click();
+  }
 
   // 2. undo: the draft goes back
   await chat.getByRole('button', { name: 'ביטול השינוי' }).click();
   await expect(chat.getByText('הפעולה בוטלה')).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => firstSectionBg(page, id)).not.toBe('#cde9f7');
 
-  // 3. a guest added from the chat
+  // 3. other designs: posters to tap; the tap changes the design, and the invitation beside shows it
+  await say(page, 'תראה לי עיצובים אחרים');
+  const posters = chat.getByTestId('agent-posters');
+  await expect(posters).toBeVisible({ timeout: 30_000 });
+  await expect(posters.locator('[data-template="sahar-bordeaux"]')).toHaveCount(0); // the current one
+  const pick = posters.locator('button[data-template]').first();
+  const chosen = await pick.getAttribute('data-template');
+  expect(chosen).toBeTruthy();
+  await pick.click();
+  await expect(chat.getByText('החלפתי את העיצוב')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await draftDesign(page, id)).templateId).toBe(chosen);
+  await expect(preview).toHaveAttribute('data-template', chosen!, { timeout: 15_000 });
+
+  // 4. a guest added from the chat; a deletion waits for the host's confirmation
   await say(page, 'תוסיף את דנה כהן, 050-1234567, שני אנשים');
   await expect(chat.getByText('הוספתי את דנה כהן לרשימה')).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => guestNames(page, id)).toContain('דנה כהן');
-
-  // 4. a deletion waits for the host's confirmation
   await say(page, 'תמחק את דנה מהרשימה');
   const confirm = chat.getByTestId('agent-confirm');
   await expect(confirm).toBeVisible({ timeout: 30_000 });
   expect(await guestNames(page, id)).toContain('דנה כהן');
   await confirm.click();
   await expect.poll(() => guestNames(page, id), { timeout: 15_000 }).not.toContain('דנה כהן');
+
+  // 5. the bubble on another screen only asks: a change opens the studio, which does it there
+  await page.goto(`/app/invitations/${id}/guests`);
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.getByTestId('agent-launcher').click();
+  await say(page, 'תוסיף אנימציה עדינה');
+  await expect(page).toHaveURL(new RegExp(`${studio}$`), { timeout: 30_000 });
+  await expect(chat.getByText('הוספתי אנימציה עדינה לכל ההזמנה')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await draftDesign(page, id)).motion).toBe('fade');
+  // the conversation came along: what was said before is still there
+  await expect(chat.getByText('החלפתי את העיצוב')).toBeVisible();
 
   expect(errors).toEqual([]);
 });

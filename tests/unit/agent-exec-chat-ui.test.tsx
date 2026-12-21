@@ -119,6 +119,7 @@ describe('AgentChat', () => {
     expect(JSON.parse(fetchMock.mock.calls[2]![1].body as string)).toEqual({
       threadId: THREAD,
       continue: true,
+      surface: 'bubble',
     });
     expect(screen.getByText('נשלח ל־40 אורחים')).toBeTruthy();
     expect(refresh).toHaveBeenCalled();
@@ -139,6 +140,7 @@ describe('AgentChat', () => {
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({
       threadId: THREAD,
       continue: true,
+      surface: 'bubble',
     });
   });
 

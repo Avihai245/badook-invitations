@@ -166,6 +166,28 @@ function answerAgentChat(res, body) {
       ],
       usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
     });
+  // the bubble only asks: a change moves to the studio with the host's words (open_studio)
+  const words = said.replace(/^\[[^\]]*\]\s*/, '').trim();
+  if (said.includes('chat: bubble') && !said.includes('?')) {
+    if (!called.has('open_studio'))
+      return call('open_studio', { request: words, ...(event ? { invitationId: event } : {}) });
+    return reply('פותח לך את הסטודיו, שם אעשה את זה וההזמנה תהיה לידי.');
+  }
+  // designs as posters, then the host's tap
+  if (said.includes('עיצובים')) {
+    if (!called.has('list_templates')) return call('list_templates', { invitationId: event });
+    return reply('הנה עיצובים שמתאימים לאירוע. בחרו אחד ואלביש עליו את ההזמנה.');
+  }
+  const picked = /העיצוב "[^"]*" \(([a-z0-9-]+)\)/.exec(said)?.[1];
+  if (picked) {
+    if (!called.has('change_template'))
+      return call('change_template', { invitationId: event, templateId: picked });
+    return reply('החלפתי את העיצוב. כל התוכן שלכם עבר אליו.');
+  }
+  if (said.includes('אנימציה')) {
+    if (!called.has('set_motion')) return call('set_motion', { invitationId: event, style: 'gentle' });
+    return reply('הוספתי אנימציה עדינה לכל ההזמנה.');
+  }
   if (said.includes('תכלת')) {
     if (!called.has('get_invitation')) return call('get_invitation', { invitationId: event });
     if (!called.has('set_section_colors')) {

@@ -1,14 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The older assistant's pages: only ways into the agent chat now (or, where it isn't on, the ordinary
-// screens). The older assistant itself is never rendered.
+// The smart agent's pages: the agent's studio (docs/chat-agent/ANALYSIS-3.md) — the chat, beside the
+// event's invitation when there is an event — or, where it isn't on, the ordinary screens. The older
+// assistant itself is never rendered.
 
 vi.mock('server-only', () => ({}));
 const on = vi.fn<() => Promise<boolean>>();
 vi.mock('@/features/agent-exec/server/access', () => ({ agentOnHere: () => on() }));
 const get = vi.fn();
 vi.mock('@/features/invitations/server/host-db', () => ({ hostDb: { get: (...a: unknown[]) => get(...a) } }));
-vi.mock('@/lib/supabase/session', () => ({ requireUser: async () => ({ id: 'user-1' }) }));
+vi.mock('@/lib/supabase/session', () => ({
+  requireUser: async () => ({ id: 'user-1' }),
+  getSessionUser: async () => ({ id: 'user-1' }),
+}));
+vi.mock('@/lib/i18n/server', () => ({
+  getUi: async () => ({
+    locale: 'he',
+    t: { agent: { metaTitle: 'x', metaTitleEvent: 'x {name}' }, eventTypes: { wedding: 'חתונה' } },
+  }),
+}));
+vi.mock('@/features/flags/server', () => ({
+  featureInput: async () => null,
+  deploymentFeatures: () => new Set(['cinematic']),
+}));
+vi.mock('@/features/agent-exec/client/AgentChat.client', () => ({ AgentChat: () => null }));
+vi.mock('@/features/agent-exec/client/StudioCanvas.client', () => ({ StudioCanvas: () => null }));
 class Redirect extends Error {}
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
@@ -35,23 +51,28 @@ describe('the smart agent pages', () => {
     get.mockReset();
   });
 
-  it('/app/agent opens the host’s events with the chat, or the gallery where it isn’t on', async () => {
+  it('/app/agent is the studio before there is an event, or the gallery where it isn’t on', async () => {
     const { default: Page } = await import('@/app/(site)/app/(editor)/agent/page');
     on.mockResolvedValue(true);
-    expect(await where(Page())).toBe('/app/invitations?chat=open');
+    expect(await where(Page())).toBe('rendered');
     on.mockResolvedValue(false);
     expect(await where(Page())).toBe('/app/invitations/new');
   });
 
-  it('an event’s agent page opens the editor with the chat; archived or off: the event’s home', async () => {
+  it('an event’s agent page is its studio; archived or off: the event’s home', async () => {
     const { default: Page } = await import('@/app/(site)/app/(editor)/invitations/[id]/agent/page');
     const params = Promise.resolve({ id: 'ev-1' });
-    get.mockResolvedValue({ id: 'ev-1', status: 'draft' });
+    const draft = {
+      locales: ['he'],
+      defaultLocale: 'he',
+      hosts: { primary: { he: 'דנה' }, secondary: null },
+    };
+    get.mockResolvedValue({ id: 'ev-1', status: 'draft', templateId: 't', eventType: 'wedding', draft });
     on.mockResolvedValue(true);
-    expect(await where(Page({ params }))).toBe('/app/invitations/ev-1?chat=open');
+    expect(await where(Page({ params }))).toBe('rendered');
     on.mockResolvedValue(false);
     expect(await where(Page({ params }))).toBe('/app/invitations/ev-1');
-    get.mockResolvedValue({ id: 'ev-1', status: 'archived' });
+    get.mockResolvedValue({ id: 'ev-1', status: 'archived', draft });
     on.mockResolvedValue(true);
     expect(await where(Page({ params }))).toBe('/app/invitations/ev-1');
     get.mockResolvedValue(null);

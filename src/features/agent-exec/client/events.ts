@@ -9,7 +9,7 @@ export const OPEN_AGENT = 'badook:open-agent';
 /** A tap the chat wasn't listening for yet (still loading): `{ at, text }`, picked up as it starts. */
 export const OPEN_PENDING = 'badook:agent-exec:open';
 
-/** Opens the chat over the screen the host is on (it stays there); with `text`, sends it as theirs. */
+/** Opens the chat (the bubble, or the studio's chat on its page); with `text`, sends it as theirs. */
 export function openAgent(text?: string) {
   const taken = !window.dispatchEvent(
     new CustomEvent(OPEN_AGENT, { detail: text ? { text } : null, cancelable: true }),
@@ -22,8 +22,17 @@ export function openAgent(text?: string) {
   }
 }
 
-/** A link to an event's agent (the former smart agent's page): the event's home, with the chat open. */
-export const eventAgentHref = (id: string) => `/app/invitations/${id}?chat=open`;
+/** The agent's studio on an event: the chat beside the invitation (docs/chat-agent/ANALYSIS-3.md). */
+export const eventAgentHref = (id: string) => `/app/invitations/${id}/agent`;
 
-/** And before there is an event (it creates one in the chat): the host's events, with the chat open. */
-export const AGENT_START_HREF = '/app/invitations?chat=open';
+/** And before there is an event: the studio creates one in the chat, then moves to its studio. */
+export const AGENT_START_HREF = '/app/agent';
+
+/** The studio's paths: the bubble isn't there (the page is the chat). */
+export const isStudioPath = (path: string) => /^\/app\/(?:agent|invitations\/[^/]+\/agent)\/?$/.test(path);
+
+/** Window event the studio's chat sends when the agent changed something: `detail: { what: string[] }`. */
+export const AGENT_CHANGED = 'badook:agent-changed';
+
+/** A request the bubble handed to the studio (open_studio): `{ at, request }`, sent as the studio opens. */
+export const HANDOFF = 'badook:agent-exec:handoff';

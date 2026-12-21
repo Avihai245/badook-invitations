@@ -53,7 +53,7 @@ export type ToolOutcome =
       undo?: { tool: string; input: unknown; label: string };
       /** what the chat should reload */
       changed?: Array<'draft' | 'guests' | 'seating' | 'messages' | 'planning' | 'events'>;
-      /** a read that moves the chat to another page of the app (open_studio) */
+      /** moves the chat to a studio page: open_studio's request, or a new event's own studio (no request) */
       open?: { href: string; request: string };
     }
   | { ok: false; error: string; message?: string; details?: unknown };

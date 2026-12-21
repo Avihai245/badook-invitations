@@ -24,6 +24,7 @@ import { isPremiumTemplate } from '@/features/invitations/templates/tier';
 import { serverEnv } from '@/lib/env';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
 import type { Card } from '../types';
+import { studioHref } from './chat';
 import {
   defineTool,
   fromApi,
@@ -252,6 +253,8 @@ const createInvitationTool = defineTool({
         },
         undo: { tool: 'set_archived', input: { invitationId: id, archived: true }, label: 'העברה לארכיון' },
         changed: ['events'],
+        // the studio goes on in the new event's own studio (its invitation beside the chat)
+        open: { href: studioHref(id), request: '' },
       };
     });
   },

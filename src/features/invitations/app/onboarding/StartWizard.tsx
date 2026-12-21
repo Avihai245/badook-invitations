@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight, CircleHelp, Loader2, X } from 'lucide-react';
-import { openAgent } from '@/features/agent-exec/client/events';
+import { AGENT_START_HREF } from '@/features/agent-exec/client/events';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -365,10 +365,8 @@ export function StartWizard({
                 })}
               </div>
               {agent ? (
-                <button
-                  type="button"
-                  onClick={() => openAgent()}
-                  aria-haspopup="dialog"
+                <Link
+                  href={AGENT_START_HREF}
                   data-testid="start-with-agent"
                   className="mt-6 flex w-full max-w-[640px] items-center text-start gap-3.5 rounded-[20px] border border-brand-line bg-linear-to-br from-brand-soft/80 to-surface p-4 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none"
                 >
@@ -385,7 +383,7 @@ export function StartWizard({
                     </span>
                   </span>
                   <ArrowRight aria-hidden className="icon-dir size-5 shrink-0 text-brand-deep" />
-                </button>
+                </Link>
               ) : null}
               <details className="group mt-8 max-w-[640px]">
                 <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-brand-line bg-surface px-4 py-2 text-[14px] font-semibold text-brand-deep hover:bg-brand-soft [&::-webkit-details-marker]:hidden">
