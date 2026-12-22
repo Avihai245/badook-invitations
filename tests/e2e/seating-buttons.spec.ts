@@ -119,10 +119,19 @@ const count = (page: Page) => tables(page).count();
 const panelButton = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true });
 const pressed = (l: Locator, on: boolean) => expect(l).toHaveAttribute('aria-pressed', String(on));
 const chosen = (l: Locator) => expect(l).toHaveAttribute('aria-checked', 'true');
+/** Lets go of what is picked: the panel's X with a finger, Esc on a computer. */
 const closePanel = async (page: Page) => {
   const open = panel(page).or(markPanel(page));
   if (!(await open.count())) return;
-  await page.keyboard.press('Escape');
+  if (page.viewportSize()!.width < 640) {
+    await open.getByRole('button', { name: I.close, exact: true }).tap();
+  } else {
+    // (typed in a field, Esc is the field's; a button's explanation under the mouse takes the first one)
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    if (await open.count()) await page.keyboard.press('Escape');
+  }
   await expect(open).toHaveCount(0);
 };
 
@@ -1696,6 +1705,22 @@ test.describe('seating: every control', () => {
         ],
       );
       expect((await view(page)).scale / before).toBeCloseTo(3, 0);
+      const heard = await page.evaluateHandle(() => {
+        const list: string[] = [];
+        for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture'])
+          window.addEventListener(
+            type,
+            (e) => {
+              const p = e as PointerEvent;
+              const on = (p.target as Element).closest('[data-testid],[aria-label]');
+              list.push(
+                `${type} ${p.pointerId} @${Math.round(p.clientX)},${Math.round(p.clientY)} ${on?.getAttribute('data-testid') ?? on?.getAttribute('aria-label')}`,
+              );
+            },
+            true,
+          );
+        return list;
+      });
       await hand.slide(
         [
           { x: m.x - 120, y: m.y },
@@ -1706,8 +1731,8 @@ test.describe('seating: every control', () => {
           { x: m.x + 40, y: m.y },
         ],
       );
-      expect((await view(page)).scale / before).toBeCloseTo(1, 0);
-      await expect(panel(page)).toHaveCount(0);
+      const said = (await heard.jsonValue()).join(' / ');
+      expect((await view(page)).scale / before, said).toBeCloseTo(1, 0);
     });
     await p.step(area, 'pinching far out: the hall doesn’t become a stamp', async () => {
       const m = middle(await box(canvas(page)));

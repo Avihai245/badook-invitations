@@ -34,7 +34,9 @@ import { sortKey } from '../export';
 import { unitCategory, unitSettings, type Plan, type SeatingTable, type UnitInfo } from '../model';
 
 export type GuestFilter = 'all' | 'unseated' | 'seated';
-const NO_CATEGORY = '\u0000none';
+/** "Without a category" in the list: no category starts with a space (they are trimmed). It can't hold a
+ * NUL: in the page the server sends, the browser reads one as another character, and the list was empty. */
+const NO_CATEGORY = ' none';
 
 /** Who the list shows: those coming, those who haven't replied (when asked, or already seated), and
  * anyone who declined but still holds a seat (to free it). */
