@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { excelSheets, guestRows, sortKey, tableRows } from '@/features/seating/export';
+import { bounds, isInside, placeArea } from '@/features/seating/geometry';
 import {
   DEFAULT_SETTINGS,
   LayoutSchema,
+  LIMITS,
   readState,
   toDbPlan,
   type Plan,
@@ -14,16 +16,25 @@ import {
   addRule,
   addTable,
   assign,
+  bringInside,
+  calibrateHall,
   canSeat,
+  changeHall,
   dropStale,
   duplicateTable,
+  isRemovalOf,
   mergePlans,
+  moveItems,
   nextTableNumber,
+  outsideTables,
   removeItems,
+  restoreItems,
+  rotateItems,
   seatingStats,
   setUnitSettings,
   unassign,
   unitsById,
+  updateLandmark,
   updateTable,
 } from '@/features/seating/plan';
 
@@ -167,6 +178,216 @@ describe('tables', () => {
     const { plan, id } = addLandmark(empty, 'stage', null);
     expect(plan.layout.landmarks).toEqual([expect.objectContaining({ id, kind: 'stage', w: 6, h: 3 })]);
     expect(removeItems(plan, new Set([id])).layout.landmarks).toEqual([]);
+  });
+});
+
+describe('nothing leaves the hall', () => {
+  const apart = (a: SeatingTable, b: SeatingTable) => {
+    const [x, y] = [bounds(a), bounds(b)];
+    return x.x + x.w <= y.x || y.x + y.w <= x.x || x.y + x.h <= y.y || y.y + y.h <= x.y;
+  };
+
+  it('a table moved past a wall stands by it; one already there makes no step to undo', () => {
+    const plan = moveItems(empty, new Map([['a', { x: 200, y: -50 }]]));
+    expect(plan.tables[0]).toMatchObject({ x: 29.25, y: 0.75 });
+    expect(plan.tables[1]).toBe(empty.tables[1]);
+    expect(moveItems(plan, new Map([['a', { x: 29.25, y: 0.75 }]]))).toBe(plan);
+  });
+
+  it('a table by the wall that grows, turns or changes shape moves off it', () => {
+    let plan = moveItems(empty, new Map([['a', { x: 200, y: 200 }]]));
+    const seats = updateTable(plan, byId, 'a', { capacity: 14 });
+    expect(seats.ok && seats.plan.tables[0]).toMatchObject({ w: 2.5, x: 28.75, y: 18.75 });
+    const long = updateTable(plan, byId, 'a', { shape: 'knights', capacity: 20 });
+    expect(long.ok && long.plan.tables[0]).toMatchObject({ w: 6, x: 27, y: 19.25 });
+    plan = long.ok ? long.plan : plan;
+    // (it turns where it stood by the floor's edge: 3 m of it would be past the wall)
+    expect(rotateItems(plan, new Set(['a']), 90).tables[0]).toMatchObject({ rotation: 90, x: 27, y: 17 });
+  });
+
+  it('a table that is outside stays there until it is moved: a new name doesn’t bring it in', () => {
+    const stray: Plan = { ...empty, tables: [t('a', 1, 6, { x: 59, y: 18 })] };
+    const named = updateTable(stray, byId, 'a', { label: 'VIP' });
+    expect(named.ok && named.plan.tables[0]).toMatchObject({ x: 59, y: 18, label: 'VIP' });
+    const nudged = moveItems(stray, new Map([['a', { x: 58.5, y: 18 }]]));
+    expect(nudged.tables[0]).toMatchObject({ x: 29.25, y: 18 });
+  });
+
+  it('a landmark made wider stays at the hall; the longest one is in its middle', () => {
+    const { plan, id } = addLandmark(empty, 'bar', { x: 28, y: 1 });
+    const wide = updateLandmark(plan, id, { w: 12 }).layout.landmarks[0]!;
+    expect(wide.x + 6).toBeLessThanOrEqual(31);
+    expect(updateLandmark(plan, id, { w: 500 }).layout.landmarks[0]!.x).toBe(15);
+  });
+
+  it('a turned table’s copy stands beside it, not on it', () => {
+    const plan: Plan = {
+      ...empty,
+      tables: [t('a', 1, 20, { shape: 'knights', w: 6, h: 1, x: 10, y: 10, rotation: 90 })],
+    };
+    const copy = duplicateTable(plan, 'a')!;
+    const [one, two] = copy.plan.tables;
+    expect(two).toMatchObject({ rotation: 90, w: 6 });
+    expect(apart(one!, two!)).toBe(true);
+    expect(Math.abs(two!.x - one!.x)).toBeLessThan(4);
+  });
+
+  it('a full plan takes no more tables', () => {
+    let plan: Plan = { ...empty, tables: [] };
+    for (let i = 0; i < LIMITS.tables; i++) plan = addTable(plan, 'round', null, 10).plan;
+    expect(plan.tables).toHaveLength(LIMITS.tables);
+    expect(addTable(plan, 'round', null)).toEqual({ plan, id: '' });
+    expect(duplicateTable(plan, plan.tables[0]!.id)).toBeNull();
+    // three hundred tables of ten: every one in the (grown) hall, none on another
+    expect(outsideTables(plan)).toEqual([]);
+    const spots = new Set(plan.tables.map((x) => `${x.x},${x.y}`));
+    expect(spots.size).toBe(LIMITS.tables);
+  });
+});
+
+describe('tables that are outside the hall', () => {
+  // two tables stored outside the 30×20 m room, with a family at one of them
+  const lost: Plan = {
+    ...empty,
+    tables: [
+      t('a', 1),
+      t('b', 2),
+      t('ten', 10, 10, { x: 42.5, y: 28.5, w: 1.8, h: 1.8 }),
+      t('twelve', 12, 10, { x: 59, y: 18, w: 1.8, h: 1.8 }),
+    ],
+    assignments: { cohen: { tableId: 'ten', source: 'host' }, levi: { tableId: 'a', source: 'host' } },
+  };
+
+  it('are found by number, and brought to free spots inside; nothing and nobody else moves', () => {
+    expect(outsideTables(lost).map((x) => x.number)).toEqual([10, 12]);
+    const plan = bringInside(lost);
+    expect(outsideTables(plan)).toEqual([]);
+    const area = placeArea(plan);
+    for (const x of plan.tables) expect(isInside(x, area)).toBe(true);
+    expect(plan.tables.map((x) => x.id)).toEqual(['a', 'b', 'ten', 'twelve']);
+    expect(plan.tables.slice(0, 2)).toEqual(lost.tables.slice(0, 2));
+    expect(plan.assignments).toBe(lost.assignments);
+    expect(`${plan.tables[2]!.x},${plan.tables[2]!.y}`).not.toBe(`${plan.tables[3]!.x},${plan.tables[3]!.y}`);
+    // near the side they were on
+    expect(plan.tables[2]!.x).toBeGreaterThan(20);
+    expect(plan.tables[3]!.x).toBeGreaterThan(20);
+  });
+
+  it('nothing outside: the very same plan', () => {
+    expect(outsideTables(empty)).toEqual([]);
+    expect(bringInside(empty)).toBe(empty);
+  });
+
+  it('ten on one far spot each get a place of their own', () => {
+    const plan = bringInside({
+      ...empty,
+      tables: Array.from({ length: 10 }, (_, i) => t(`f${i}`, i + 1, 10, { x: 80, y: 80, w: 1.8, h: 1.8 })),
+    });
+    expect(new Set(plan.tables.map((x) => `${x.x},${x.y}`)).size).toBe(10);
+    expect(outsideTables(plan)).toEqual([]);
+  });
+
+  it('a landmark far out comes in too', () => {
+    const { plan, id } = addLandmark(empty, 'stage', null);
+    const far: Plan = {
+      ...plan,
+      layout: { ...plan.layout, landmarks: plan.layout.landmarks.map((m) => ({ ...m, x: 70, y: 70 })) },
+    };
+    const back = bringInside(far).layout.landmarks.find((m) => m.id === id)!;
+    expect(back.x + 3).toBeLessThanOrEqual(31.01);
+    expect(back.y + 1.5).toBeLessThanOrEqual(21.01);
+  });
+});
+
+describe('the hall itself changes', () => {
+  const image = (width: number, height: number) => ({
+    path: 'o/i/p.png',
+    type: 'image/png' as const,
+    width,
+    height,
+  });
+
+  it('a new picture: everything keeps its place in the hall, and is inside the new one', () => {
+    const plan: Plan = { ...empty, tables: [t('a', 1, 6, { x: 15, y: 10 }), t('b', 2, 6, { x: 29, y: 19 })] };
+    // 1000 × 500 px, not measured yet: 30 × 15 m
+    const next = changeHall(plan, {
+      background: image(1000, 500),
+      source: 'upload',
+      venuePlan: null,
+      metersPerPixel: null,
+    });
+    expect(next.layout).toMatchObject({ source: 'upload', metersPerPixel: null });
+    expect(next.tables[0]).toMatchObject({ x: 15, y: 7.5, w: 1.5 });
+    expect(next.tables[1]).toMatchObject({ x: 29, y: 14.25 });
+    expect(outsideTables(next)).toEqual([]);
+    // removed again: back in the empty room
+    const back = changeHall(next, {
+      background: null,
+      source: 'none',
+      venuePlan: null,
+      metersPerPixel: null,
+    });
+    expect(back.tables[0]).toMatchObject({ x: 15, y: 10 });
+  });
+
+  it('a big hall’s picture taken away: no table is left out in the dark', () => {
+    const plan: Plan = {
+      ...empty,
+      layout: { ...empty.layout, background: image(1000, 800), metersPerPixel: 0.08 },
+      tables: [t('a', 1, 6, { x: 78, y: 60 }), t('b', 2, 6, { x: 40, y: 32 })],
+    };
+    const next = changeHall(plan, {
+      background: null,
+      source: 'none',
+      venuePlan: null,
+      metersPerPixel: null,
+    });
+    expect(next.tables[1]).toMatchObject({ x: 15, y: 10 });
+    expect(outsideTables(next)).toEqual([]);
+  });
+
+  it('measured: on the same spot of the picture, inside its walls', () => {
+    const plan: Plan = {
+      ...empty,
+      layout: { ...empty.layout, background: image(1000, 500) },
+      tables: [t('a', 1, 6, { x: 15, y: 7.5 }), t('b', 2, 6, { x: 29.25, y: 7.5 })],
+    };
+    const next = calibrateHall(plan, 0.5, 0.015);
+    expect(next.layout.metersPerPixel).toBe(0.015);
+    expect(next.tables[0]).toMatchObject({ x: 7.5, y: 3.75, w: 1.5 });
+    expect(next.tables[1]).toMatchObject({ x: 14.25, y: 3.75 });
+  });
+});
+
+describe('a deletion taken back', () => {
+  const full = assign(assign(empty, byId, 'cohen', 'a').plan, byId, 'levi', 'b').plan;
+  const ids = new Set(['a']);
+  const after = removeItems(full, ids);
+
+  it('knows when nothing was done since', () => {
+    expect(isRemovalOf(full, after, ids)).toBe(true);
+    expect(isRemovalOf(full, moveItems(after, new Map([['b', { x: 9, y: 9 }]])), ids)).toBe(false);
+    expect(isRemovalOf(undefined, after, ids)).toBe(false);
+  });
+
+  it('after other changes: the table and its family return, the other changes stay', () => {
+    let now = moveItems(after, new Map([['b', { x: 9, y: 9 }]]));
+    now = addTable(now, 'square', { x: 20, y: 10 }).plan;
+    // the new table took the number
+    expect(now.tables.map((x) => x.number)).toEqual([2, 1]);
+    const back = restoreItems(now, full, ids, byId);
+    expect(back.tables.find((x) => x.id === 'a')).toMatchObject({ number: 3, x: 3, y: 3 });
+    expect(back.tables.find((x) => x.id === 'b')).toMatchObject({ x: 9, y: 9 });
+    expect(back.assignments).toEqual({
+      cohen: { tableId: 'a', source: 'host' },
+      levi: { tableId: 'b', source: 'host' },
+    });
+  });
+
+  it('a family seated elsewhere since keeps its new seat, and what is back already isn’t doubled', () => {
+    const moved = assign(after, byId, 'cohen', 'b').plan;
+    expect(restoreItems(moved, full, ids, byId).assignments.cohen).toEqual({ tableId: 'b', source: 'host' });
+    expect(restoreItems(full, full, ids, byId)).toBe(full);
   });
 });
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { applySolution, seatableUnits, solverInput } from '@/features/seating/auto';
+import {
+  applySolution,
+  keptUnits,
+  movableSeated,
+  seatableUnits,
+  solverInput,
+  undoRun,
+} from '@/features/seating/auto';
 import { DEFAULT_SETTINGS, type Plan, type SeatingTable, type UnitInfo } from '@/features/seating/model';
 import { rng, solve, WEIGHTS, type SolverInput, type SolverResult } from '@/features/seating/solver';
 import { wedding } from './seating-fixtures';
@@ -373,5 +380,98 @@ describe('the plan and the solver', () => {
       u1: { tableId: 'c', source: 'solver' },
       u2: { tableId: 'b', source: 'host' },
     });
+  });
+
+  // u1 sits at c, u2 and u3 (who declined since) at b, which is locked; u4, asked for too, has no seat
+  const seated: Plan = {
+    ...plan,
+    layout: { ...plan.layout, settings: { ...DEFAULT_SETTINGS, includePending: true } },
+    assignments: {
+      u1: { tableId: 'c', source: 'host' },
+      u2: { tableId: 'b', source: 'host' },
+      u3: { tableId: 'b', source: 'host' },
+    },
+  };
+  const solved = (assignment: SolverResult['assignment']): SolverResult => ({
+    assignment,
+    score: 0,
+    breakdown: { unseated: 0, rules: 0, preferences: 0, categories: 0, fill: 0 },
+    issues: [],
+    seated: 0,
+    unseated: 0,
+    iterations: 0,
+  });
+
+  it('those kept in place stay, whatever the solver would rather; their rules still count', () => {
+    expect(movableSeated(seated, units)).toEqual(['u1']);
+    const keep = keptUnits(seated, true);
+    // u1 would be nearer the stage at a; u4 mustn't sit with them
+    const ruled: Plan = { ...seated, rules: [{ id: 'r', kind: 'apart', a: 'u1', b: 'u4', hard: true }] };
+    const i = solverInput(ruled, units, 7, keep);
+    expect(i.fixed).toEqual({ u1: 'c', u2: 'b' });
+    const r = solve(i);
+    expect([r.assignment.u1, r.assignment.u4]).toEqual(['c', 'a']);
+    expect(r.issues.filter((x) => x.code === 'rule')).toEqual([]);
+    const next = applySolution(ruled, units, r, keep);
+    expect(next.assignments.u1).toEqual({ tableId: 'c', source: 'host' });
+    // free to move, u1 goes to the stage
+    expect(solve(solverInput(seated, units, 7)).assignment.u1).toBe('a');
+  });
+
+  it('a unit kept at an open table that breaks a rule: said, without calling the table locked', () => {
+    const both: Plan = {
+      ...seated,
+      assignments: { u1: { tableId: 'a', source: 'host' }, u4: { tableId: 'c', source: 'host' } },
+      rules: [{ id: 'r', kind: 'together', a: 'u1', b: 'u4', hard: true }],
+    };
+    const r = solve(solverInput(both, units, 7, keptUnits(both, true)));
+    expect(r.issues).toContainEqual({ code: 'rule', kind: 'together', hard: true, a: 'u1', b: 'u4' });
+  });
+
+  it('a family that declined stays at its locked table: "exactly as it is"', () => {
+    const next = applySolution(seated, units, solved({ u1: 'a', u2: 'b' }));
+    expect(next.assignments.u3).toEqual({ tableId: 'b', source: 'host' });
+  });
+
+  it('a result that comes after a table is gone, or got smaller, seats nobody there', () => {
+    const later: Plan = {
+      ...seated,
+      tables: seated.tables
+        .filter((x) => x.id !== 'c')
+        .map((x) => (x.id === 'a' ? { ...x, capacity: 3 } : x)),
+    };
+    const next = applySolution(later, units, solved({ u1: 'c', u2: 'b', u4: 'a' }));
+    expect(Object.keys(next.assignments).sort()).toEqual(['u2', 'u3']);
+  });
+
+  it('undoing a run takes back its seats and nothing else; not once people were moved after it', () => {
+    const after = applySolution(seated, units, solved({ u1: 'a', u2: 'b', u4: 'a' }));
+    const run = { before: seated, after, keep: false, placed: new Set(['u1', 'u4']) };
+    expect(undoRun(after, run)).toBe(seated);
+    // a table named and locked since: it stays so
+    const locked: Plan = {
+      ...after,
+      tables: after.tables.map((x) => (x.id === 'a' ? { ...x, label: 'משפחה', locked: true } : x)),
+    };
+    const undone = undoRun(locked, run)!;
+    expect(undone.assignments).toBe(seated.assignments);
+    expect(undone.tables.find((x) => x.id === 'a')).toMatchObject({ label: 'משפחה', locked: true });
+    // undone already, people moved since, a table gone
+    expect(undoRun(undone, run)).toBeNull();
+    expect(undoRun({ ...after, assignments: { ...after.assignments } }, run)).toBeNull();
+    expect(undoRun({ ...after, tables: after.tables.slice(1) }, run)).toBeNull();
+  });
+
+  it('"rearrange" places again those the run placed, and keeps those it was asked to keep', () => {
+    const after = applySolution(
+      seated,
+      units,
+      solved({ u1: 'c', u2: 'b', u4: 'a' }),
+      keptUnits(seated, true),
+    );
+    const run = { before: seated, after, keep: true, placed: new Set(['u4']) };
+    expect([...keptUnits(after, true, run)].sort()).toEqual(['u1', 'u2', 'u3']);
+    expect([...keptUnits(after, true)].sort()).toEqual(['u1', 'u2', 'u3', 'u4']);
+    expect(keptUnits(after, false, run).size).toBe(0);
   });
 });

@@ -143,6 +143,10 @@ export function AccessibilityPanel({
               // edge (left in Hebrew, right in English), on a tablet and a computer too: at the start
               // it hid the first letters of lines
               'top-1/2 -translate-y-1/2 max-sm:end-0 max-sm:h-11 max-sm:w-8 max-sm:rounded-e-none max-sm:rounded-s-[14px] max-sm:ring-1 sm:end-4',
+          // the seating's full screen is a map from edge to edge: there it sits in the bar on top, which
+          // keeps room for it at its end (SeatingScreen: data-fullscreen="seating")
+          !corner &&
+            '[:root:has([data-fullscreen=seating])_&]:end-2.5 [:root:has([data-fullscreen=seating])_&]:top-1.5 [:root:has([data-fullscreen=seating])_&]:size-9 [:root:has([data-fullscreen=seating])_&]:translate-y-0 [:root:has([data-fullscreen=seating])_&]:rounded-full',
         )}
       >
         <Accessibility aria-hidden className={cn('size-6', !corner && 'max-sm:size-5')} />

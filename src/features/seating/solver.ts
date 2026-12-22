@@ -10,6 +10,7 @@ import type { CategoryMode, Pref } from './model';
  *   · a table never gets more people than seats;
  *   · a unit is never split between tables;
  *   · a locked table keeps exactly who sits there, and nobody joins it;
+ *   · a unit the host keeps in place (`fixed`) stays at its table, and others may join it;
  *   · a unit that needs an accessible table sits only at one (or stays without a seat, reported).
  *
  * Everything else is weighed by one explicit cost — the sum below; lower is better, 0 is perfect — and
@@ -97,7 +98,7 @@ export interface SolverInput {
   /** everyone to seat — those at locked tables too (they stay there) */
   units: SolverUnit[];
   rules: SolverRule[];
-  /** unit id → the locked table it sits at */
+  /** unit id → the table it sits at and doesn't leave: a locked one, or one the host keeps it at */
   fixed: Record<string, string>;
   options: SolverOptions;
 }
@@ -192,12 +193,12 @@ export function solve(input: SolverInput, onProgress?: (p: SolverProgress) => vo
   const rApart = Uint8Array.from(rules, (r) => (r.kind === 'apart' ? 1 : 0));
   const rWeight = Float64Array.from(rules, (r) => (r.hard ? W.hard : W.soft));
 
-  // units at locked tables stay where they are
+  // units at locked tables, and those the host keeps in place, stay where they are
   const fixedTable = new Int32Array(U).fill(-1);
   for (const [unitId, tableId] of Object.entries(input.fixed)) {
     const u = unitIndex.get(unitId);
     const t = tableIndex.get(tableId);
-    if (u !== undefined && t !== undefined && lockedT[t]) fixedTable[u] = t;
+    if (u !== undefined && t !== undefined) fixedTable[u] = t;
   }
 
   // ── blocks: hard "together" joins units into one block that moves as a whole ──
@@ -211,7 +212,8 @@ export function solve(input: SolverInput, onProgress?: (p: SolverProgress) => vo
     if (rApart[r] || !rules[r]!.hard) continue;
     const a = ra[r]!;
     const b = rb[r]!;
-    // someone at a locked table can't be joined (and doesn't move): reported, not merged
+    // someone who doesn't move isn't merged with who does: the rule weighs in as it is (at a locked
+    // table nobody can join them, and that is reported)
     if (fixedTable[a]! >= 0 || fixedTable[b]! >= 0) continue;
     parent[find(a)] = find(b);
   }
@@ -546,7 +548,8 @@ export function solve(input: SolverInput, onProgress?: (p: SolverProgress) => vo
     const c = ruleCost(r);
     if (!c) continue;
     rulesPart += c;
-    const other = fixedTable[ra[r]!]! >= 0 ? ra[r]! : fixedTable[rb[r]!]! >= 0 ? rb[r]! : -1;
+    const atLocked = (u: number) => fixedTable[u]! >= 0 && lockedT[fixedTable[u]!] === 1;
+    const other = atLocked(ra[r]!) ? ra[r]! : atLocked(rb[r]!) ? rb[r]! : -1;
     issues.push({
       code: 'rule',
       kind: rApart[r] ? 'apart' : 'together',

@@ -441,7 +441,8 @@ function answerSeating(res, body) {
 /**
  * "Change the plan in words" (src/features/seating/arrange.ts): a small reader of the phrases the
  * tests write, clause by clause (split on commas) — add N tables (of M), name table N "X", clear /
- * delete table N, make table N a table of M, seat <names> at table N, "everyone" → auto.
+ * delete table N, make table N a table of M, move table N next to table M (or the stage), seat <names>
+ * at table N, "everyone" → auto.
  */
 const agentAiRequests = [];
 
@@ -649,6 +650,7 @@ function answerArrange(res, body) {
   const out = {
     add_tables: [],
     edit_tables: [],
+    move_tables: [],
     clear_tables: [],
     unseat: [],
     seat: [],
@@ -687,7 +689,19 @@ function answerArrange(res, body) {
       });
     else if (/כולם|everyone/i.test(c)) out.auto = true;
     else if (!Number.isFinite(table)) out.unclear.push(c);
-    else if (/לפנות|clear/i.test(c)) out.clear_tables.push(table);
+    else if (/להזיז|לשים|move|put/i.test(c)) {
+      const other = Number([...c.matchAll(/(?:שולחן|table)\s*(?:מספר\s*)?(\d+)/gi)][1]?.[1] ?? NaN);
+      const stage = /במה|stage/i.test(c);
+      if (!Number.isFinite(other) && !stage) out.unclear.push(c);
+      else
+        out.move_tables.push({
+          table,
+          near_table: Number.isFinite(other) ? other : null,
+          near_landmark: Number.isFinite(other) ? null : 'stage',
+          side: null,
+          swap_with: null,
+        });
+    } else if (/לפנות|clear/i.test(c)) out.clear_tables.push(table);
     else if (/למחוק|delete/i.test(c)) out.remove_tables.push(table);
     else if (quoted) edit(table, { name: quoted });
     else if (Number.isFinite(of)) edit(table, { seats: of });

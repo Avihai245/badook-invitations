@@ -11,16 +11,17 @@ import {
   WandSparkles,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Hint, PageHeader, Segmented, cn, useToast } from '@/components/app';
 import type { SeatingDayInfo } from '@/features/event-day/server/pages';
 import { useSeatingDay } from '@/features/event-day/ui/SeatingDay';
 import { hostApi } from '@/features/invitations/app/api';
 import { commit, createHistory, redo, undo, type History } from '@/features/invitations/editor/history';
 import { useUi } from '@/lib/i18n/client';
-import { applySolution, solverInput } from '../auto';
-import { calibrate, normalizeRotation, planScale, rescalePlan, type Point } from '../geometry';
+import { applySolution, keptUnits, movableSeated, solverInput, undoRun, type AutoRun } from '../auto';
+import { calibrate, moveTogether, planScale, type Point } from '../geometry';
 import {
+  LIMITS,
   newId,
   type LandmarkKind,
   type Plan,
@@ -35,13 +36,20 @@ import {
   addRule,
   addTable,
   assign,
+  bringInside,
+  calibrateHall,
   canSeat,
+  changeHall,
   dropStale,
   duplicateTable,
+  isRemovalOf,
   moveItems,
   occupancy as occupancyOf,
+  outsideTables,
   removeItems,
   removeRule,
+  restoreItems,
+  rotateItems,
   seatingStats,
   setUnitSettings,
   unassign,
@@ -51,16 +59,17 @@ import {
   updateTable,
   type TablePatch,
 } from '../plan';
+import { panelShape, placePanel, type PanelPlace } from '../panel';
 import type { SolverProgress, SolverResult } from '../solver';
-import { applyTemplate, type HallTemplate } from '../templates';
-import { applyWords } from '../words';
+import { applyTemplate, templateCount, type HallTemplate } from '../templates';
+import { wordsChange } from '../words';
 import { applyArrange, type ArrangeAnswer } from '../arrange';
 import { ArrangeDialog } from './ArrangeDialog';
 import { AutoDialog, AutoResult, AutoUpgrade, runSolver, WordsPanel } from './auto';
 import { CanvasToolbar, SeatingHelp } from './CanvasToolbar';
 import { AddGuestsPicker, RulesDialog, SeatPicker, UnitDialog } from './dialogs';
 import { GuestsPanel, listedUnits } from './GuestsPanel';
-import { LandmarkInspector, TableInspector } from './Inspector';
+import { LandmarkInspector, TableInspector, type PanelDock } from './Inspector';
 import { PlanFileError, isPdf, preparePlanFile, renderStoredPdf, uploadTo } from './plan-file';
 import { LineLengthDialog, PlanDialog, type PlanBusy } from './PlanDialog';
 import { SeatingCanvas, type CanvasControls } from './SeatingCanvas';
@@ -85,6 +94,11 @@ type DialogState =
   | null;
 
 type Drag = { unitId: string; x: number; y: number; over: { tableId: string; ok: boolean } | null };
+
+/** Between the picked table's panel and the map's edge, px */
+const PANEL_EDGE = 12;
+/** The notice along the map's top (tables outside the hall): the room a panel leaves it, px */
+const NOTICE_ROOM = 60;
 
 /** One toast for seating people: the next one takes its place, so a run of drops doesn't pile toasts over the map. */
 const SEAT_TOAST = 'seating-seat';
@@ -119,7 +133,7 @@ export function SeatingScreen({
   /** the event day's side of the seating: what families were told, telling them, the history */
   day?: SeatingDayInfo | null;
 }) {
-  const { t, fmt, plural, number } = useUi();
+  const { t, fmt, plural, number, locale, dir } = useUi();
   const s = t.seating;
   const { toast } = useToast();
 
@@ -150,7 +164,9 @@ export function SeatingScreen({
     setUnits(state.units);
     setVenue(state.venue);
   }, []);
-  const save = useSeatingSave({ id, initial, plan, onServerPlan, onUnits });
+  const controls = useRef<CanvasControls>(null);
+  const held = useCallback(() => controls.current?.busy() ?? false, []);
+  const save = useSeatingSave({ id, initial, plan, onServerPlan, onUnits, held });
 
   const [selection, setSelection] = useState<string[]>([]);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -169,10 +185,11 @@ export function SeatingScreen({
   const [autoError, setAutoError] = useState<string | null>(null);
   // what the host wrote in "write what to change": kept while the dialog is closed, until it is done
   const [arrangeText, setArrangeText] = useState('');
-  const [result, setResult] = useState<SolverResult | null>(null);
+  // the automatic seating's latest run: its result beside the map, and what "undo the arrangement" takes back
+  const [autoRun, setAutoRun] = useState<(AutoRun & { result: SolverResult }) | null>(null);
+  const [keepSeated, setKeepSeated] = useState(true);
   const [runs, setRuns] = useState(0);
   const cancelRun = useRef<(() => void) | null>(null);
-  const controls = useRef<CanvasControls>(null);
   const root = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -221,6 +238,16 @@ export function SeatingScreen({
   };
   const stepRef = useRef(step);
   stepRef.current = step;
+  /**
+   * "Undo" on the notice of a deletion brings back what that deletion took, also when something else
+   * was done since: a plain undo when it is still the last step, else they return to the plan as it is
+   */
+  const undoRemoval = (before: Plan, ids: ReadonlySet<string>) => {
+    if (isRemovalOf(history.past.at(-1), history.present, ids)) step(undo);
+    else edit((p) => restoreItems(p, before, ids, byId));
+  };
+  const undoRemovalRef = useRef(undoRemoval);
+  undoRemovalRef.current = undoRemoval;
   const bg = plan.layout.background;
   const planUrl = bg && bg.type !== 'application/pdf' && planBase ? `${planBase}/${bg.path}` : null;
   // the venue's current plan is the one in use (after a new one arrives, the old one no longer is)
@@ -275,16 +302,19 @@ export function SeatingScreen({
         const image = await renderStoredPdf(`${planBase}/${bg.path}`);
         const stored = await storePlan(image.blob, image.type);
         const widthM = venue?.widthMeters ?? null;
-        setHistory((h) =>
-          createHistory({
-            ...h.present,
-            layout: {
-              ...h.present.layout,
-              background: { path: stored, type: image.type, width: image.width, height: image.height },
-              metersPerPixel: widthM ? widthM / image.width : h.present.layout.metersPerPixel,
-            },
+        // the same plan drawn: no step of its own, and no way back to the PDF nobody can see
+        setHistory((h) => ({
+          ...h,
+          past: h.past.filter((p) => p.layout.background?.path !== bg.path),
+          present: changeHall(h.present, {
+            background: { path: stored, type: image.type, width: image.width, height: image.height },
+            source: h.present.layout.source,
+            venuePlan: h.present.layout.venuePlan,
+            metersPerPixel: widthM ? widthM / image.width : h.present.layout.metersPerPixel,
           }),
-        );
+          future: [],
+          lastKey: null,
+        }));
         setConverting(null);
       } catch {
         setConverting('failed');
@@ -311,18 +341,38 @@ export function SeatingScreen({
     setTableError(null);
   };
   // (a click is a discrete event: the plan it sees is the latest one)
+  const tablesFull = () =>
+    toast({ variant: 'danger', title: fmt(s.toasts.tablesFull, { max: LIMITS.tables }) });
   const addTableAt = (shape: TableShape) => {
+    if (plan.tables.length >= LIMITS.tables) return tablesFull();
     const r = addTable(plan, shape, controls.current?.center() ?? null);
     update(() => r.plan);
     select([r.id]);
   };
   // a ready-made hall (templates.ts) for the guests there are — one step to undo
   const pickTemplate = (key: HallTemplate) => {
-    update((p) => applyTemplate(p, key, planFor), null);
+    const next = applyTemplate(plan, key, planFor);
+    update(() => next);
     setSelection([]);
-    toast({ title: fmt(s.templates.applied, { name: s.templates.items[key].title }), variant: 'success' });
+    const placed = next.tables.length - plan.tables.length;
+    const { needed } = templateCount(key, planFor);
+    toast({
+      title: fmt(s.templates.applied, { name: s.templates.items[key].title }),
+      // a full room holds fewer tables than the guests need: said, not found out later
+      ...(placed < needed
+        ? {
+            description: fmt(s.templates.fewer, { n: number(placed), needed: number(needed) }),
+            duration: 9000,
+          }
+        : {}),
+      variant: 'success',
+    });
   };
   const addLandmarkAt = (kind: LandmarkKind) => {
+    if (plan.layout.landmarks.length >= LIMITS.landmarks) {
+      toast({ variant: 'danger', title: fmt(s.toasts.landmarksFull, { max: LIMITS.landmarks }) });
+      return;
+    }
     const r = addLandmark(plan, kind, controls.current?.center() ?? null);
     update(() => r.plan);
     select([r.id]);
@@ -352,9 +402,11 @@ export function SeatingScreen({
     if (!ids.length) return;
     const first = plan.tables.find((x) => ids.includes(x.id));
     const mark = ids.length === 1 ? plan.layout.landmarks.find((m) => m.id === ids[0]) : undefined;
+    const before = plan;
+    const removed = new Set(ids);
     setSelection([]);
     edit(
-      (p) => removeItems(p, new Set(ids)),
+      (p) => removeItems(p, removed),
       null,
       () =>
         toast({
@@ -364,32 +416,44 @@ export function SeatingScreen({
               : mark
                 ? fmt(s.toasts.removedLandmark, { name: mark.label || s.landmarks[mark.kind] })
                 : plural(s.toasts.removed, ids.length),
-          action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
+          action: {
+            label: s.toasts.undo,
+            altText: s.toasts.undo,
+            onClick: () => undoRemovalRef.current(before, removed),
+          },
         }),
     );
   };
   const nudge = (ids: readonly string[], dx: number, dy: number) => {
-    const moves = new Map<string, Point>();
+    const from = new Map<string, Point>();
     for (const x of [...plan.tables, ...plan.layout.landmarks])
-      if (ids.includes(x.id)) moves.set(x.id, { x: x.x + dx, y: x.y + dy });
+      if (ids.includes(x.id)) from.set(x.id, { x: x.x, y: x.y });
+    const moves = moveTogether(plan, from, { x: dx, y: dy });
     update((p) => moveItems(p, moves), `nudge:${ids.join(',')}`);
   };
-  const rotateItems = (ids: readonly string[], degrees: number) =>
-    update(
-      (p) => ({
-        ...p,
-        tables: p.tables.map((x) =>
-          ids.includes(x.id) ? { ...x, rotation: normalizeRotation(x.rotation + degrees) } : x,
-        ),
-        layout: {
-          ...p.layout,
-          landmarks: p.layout.landmarks.map((x) =>
-            ids.includes(x.id) ? { ...x, rotation: normalizeRotation(x.rotation + degrees) } : x,
-          ),
-        },
-      }),
-      `rotate:${ids.join(',')}`,
-    );
+  const rotate = (ids: readonly string[], degrees: number) =>
+    update((p) => rotateItems(p, new Set(ids), degrees), `rotate:${ids.join(',')}`);
+
+  // ── tables outside the hall (moved there before the walls held them, or by a smaller hall) ──
+  const outside = useMemo(() => outsideTables(plan), [plan]);
+  const numbersOf = (list: readonly { number: number }[]) => {
+    const names = new Intl.ListFormat(locale === 'he' ? 'he' : 'en', { type: 'conjunction' });
+    const shown = list.slice(0, 6).map((x) => String(x.number));
+    return list.length > shown.length
+      ? fmt(s.warnings.outsideMore, { numbers: shown.join(', '), n: list.length - shown.length })
+      : names.format(shown);
+  };
+  const bringBack = () => {
+    const next = bringInside(plan);
+    update(() => next);
+    setSelection([]);
+    toast({
+      variant: 'success',
+      title: plural(s.toasts.broughtBack, outside.length, { numbers: numbersOf(outside) }),
+    });
+    // the whole hall in view, with them in it
+    requestAnimationFrame(() => controls.current?.fit());
+  };
 
   // ── seating people ──
   const seat = (unitId: string, tableId: string): boolean => {
@@ -441,7 +505,7 @@ export function SeatingScreen({
     source: Plan['layout']['source'],
     mpp: number | null,
     venuePlan: string | null = null,
-  ) => update((p) => ({ ...p, layout: { ...p.layout, background, source, venuePlan, metersPerPixel: mpp } }));
+  ) => update((p) => changeHall(p, { background, source, venuePlan, metersPerPixel: mpp }));
   const onPlanFile = async (file: File) => {
     setPlanError(null);
     setPlanBusy(isPdf(file) ? { kind: 'rendering' } : { kind: 'uploading', percent: 0 });
@@ -485,10 +549,7 @@ export function SeatingScreen({
       toast({ variant: 'danger', title: s.plan.lineTooShort });
       return;
     }
-    update((p) => {
-      const scaled = rescalePlan(p, next / current);
-      return { ...scaled, layout: { ...scaled.layout, metersPerPixel: next } };
-    });
+    update((p) => calibrateHall(p, next / current, next));
     toast({ variant: 'success', title: s.plan.calibratedToast });
   };
 
@@ -503,17 +564,25 @@ export function SeatingScreen({
     });
   };
 
+  // the plan at the moment a change is made: a run, or the question about told families, can take a while
+  const planNow = useRef(plan);
+  planNow.current = plan;
+
   // ── the automatic seating ──
-  const run = (seed = Math.floor(Math.random() * 2 ** 31)) => {
-    if (!plan.tables.length) {
-      setAutoError(s.auto.noTables);
-      return;
-    }
-    const input = solverInput(plan, units, seed);
-    if (!input.units.length) {
-      setAutoError(s.auto.noUnits);
-      return;
-    }
+  /** `last`: "rearrange", the run on the screen with whoever it placed placed again */
+  const run = (last: AutoRun | null = null) => {
+    if (cancelRun.current) return;
+    const refuse = (why: string) => {
+      setAutoError(why);
+      setDialog({ kind: 'auto' });
+    };
+    if (!plan.tables.length) return refuse(s.auto.noTables);
+    const keep = last ? last.keep : keepSeated;
+    const kept = keptUnits(plan, keep, last);
+    const input = solverInput(plan, units, Math.floor(Math.random() * 2 ** 31), kept);
+    if (!input.units.length) return refuse(s.auto.noUnits);
+    const placed = new Set(input.units.map((u) => u.id).filter((uid) => !input.fixed[uid]));
+    if (keep && !placed.size && movableSeated(plan, units).length) return refuse(s.auto.allKept);
     setAutoError(null);
     setRunning(true);
     setProgress(null);
@@ -524,10 +593,14 @@ export function SeatingScreen({
       done: (r) => {
         setRunning(false);
         cancelRun.current = null;
-        const fn = (p: Plan) => applySolution(p, units, r);
-        dayTools.guard(fn, () => {
-          update(fn);
-          setResult(r);
+        const place = (p: Plan) => applySolution(p, units, r, kept);
+        const before = planNow.current;
+        const after = place(before);
+        dayTools.guard(after, () => {
+          const now = planNow.current;
+          const made = now === before ? after : place(now);
+          update(() => made);
+          setAutoRun({ before: now, after: made, keep, placed, result: r });
           setRuns((n) => n + 1);
         });
         setDialog(null);
@@ -544,8 +617,16 @@ export function SeatingScreen({
     if (auto === 'plan') setDialog({ kind: 'upgrade', tool: 'auto' });
     else {
       setAutoError(null);
+      setKeepSeated(true);
       setDialog({ kind: 'auto' });
     }
+  };
+  // the result stays while the run can still be taken back as one; once it was undone, or people were
+  // moved after it, what the panel says is no longer how they sit
+  const shownRun = autoRun && undoRun(plan, autoRun) ? autoRun : null;
+  const undoAuto = (last: AutoRun) => {
+    if (plan === last.after) step(undo);
+    else edit((p) => undoRun(p, last) ?? p);
   };
   const setSettings = (patch: Partial<SeatingSettings>) =>
     update(
@@ -564,58 +645,101 @@ export function SeatingScreen({
     }
     return statusRef.current === 'saved';
   };
+  /** print and Excel would show an older seating: said, instead of opening it */
+  const notSaved = () =>
+    toast({
+      id: 'seating-not-saved',
+      variant: 'danger',
+      title: s.save.notYet,
+      action: { label: s.save.retry, altText: s.save.retry, onClick: save.retry },
+    });
+  const openPrint = async () => {
+    const url = new URL(`/app/invitations/${id}/seating/print`, window.location.href).href;
+    if (statusRef.current === 'saved') {
+      window.open(url, '_blank', 'noopener');
+      return;
+    }
+    // the tab opens with the click (browsers block one that opens later) and waits for the save
+    const page = window.open('', '_blank');
+    if (page) page.opener = null;
+    if (!(await whenSaved())) {
+      page?.close();
+      notSaved();
+    } else if (page) page.location.replace(url);
+    else window.open(url, '_blank', 'noopener');
+  };
+  const openExcel = async () => {
+    if (await whenSaved()) window.location.assign(`/api/invitations/${id}/seating/export`);
+    else notSaved();
+  };
 
   const selectedTable = selection.length === 1 ? tablesById.get(selection[0]!) : undefined;
   const selectedLandmark =
     selection.length === 1 ? plan.layout.landmarks.find((m) => m.id === selection[0]) : undefined;
 
-  // A picked table stays in sight: when its panel opens over it (a phone's panel along the bottom, or
-  // beside the map on a wider screen), the map moves just enough to show it — once the finger or the
-  // mouse is up, so a table being dragged never jumps away from under it.
-  const pickedId = selectedTable?.id;
-  const pickedRef = useRef(selectedTable);
-  pickedRef.current = selectedTable;
-  useEffect(() => {
-    if (!pickedId) return;
-    let frame = 0;
-    const check = () => {
-      const t = pickedRef.current;
-      const c = controls.current;
-      const area = mapArea.current;
-      const panel = area?.querySelector<HTMLElement>('[data-testid="table-inspector"]');
-      if (!t || t.id !== pickedId || !c || !area || !panel) return;
-      const a = area.getBoundingClientRect();
-      const r = panel.getBoundingClientRect();
-      const box = {
-        left: r.left - a.left,
-        right: r.right - a.left,
-        top: r.top - a.top,
-        bottom: r.bottom - a.top,
-      };
-      const p = c.screenOf(t);
-      // the table with its chairs
-      const reach = c.screenOf({ x: t.x + Math.hypot(t.w, t.h) / 2 + 0.6, y: t.y }).x - p.x;
-      const hidden =
-        p.x + reach > box.left &&
-        p.x - reach < box.right &&
-        p.y + reach > box.top &&
-        p.y - reach < box.bottom;
-      if (!hidden) return;
-      const gap = 12;
-      if (box.right - box.left > a.width * 0.6) c.panBy(0, box.top - gap - reach - p.y);
-      else if (box.left + box.right < a.width) c.panBy(box.right + gap + reach - p.x, 0);
-      else c.panBy(box.left - gap - reach - p.x, 0);
+  // The picked table's (or landmark's) panel opens beside it, so the map stays still: on the side of the
+  // map that doesn't cover it, once the finger or the mouse is up. It is looked at again after each move
+  // of the item (a drag, the arrow keys, an undo) and each new size of the map. Only when no side leaves
+  // it in sight does the map move, just enough to show it (panel.ts) — and it goes back when the panel
+  // closes, or a small screen's map would creep away under one table after the other.
+  const [pressing, setPressing] = useState(false);
+  const [measured, setMeasured] = useState(0);
+  const [place, setPlace] = useState<PanelPlace>({
+    sheet: false,
+    side: dir === 'rtl' ? 'right' : 'left',
+    width: 330,
+    inset: { left: PANEL_EDGE, right: PANEL_EDGE },
+  });
+  const picked = selectedTable ?? selectedLandmark;
+  const notice = outside.length > 0 && !calibrating && !shownRun;
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  useLayoutEffect(() => {
+    const item = pickedRef.current;
+    const c = controls.current;
+    const area = mapArea.current;
+    const panel = area?.querySelector<HTMLElement>(
+      '[data-testid="table-inspector"], [data-testid="landmark-inspector"]',
+    );
+    if (!item && !pressing) c?.settle();
+    // (a phone showing the guest list: the map has no size)
+    if (!item || pressing || !c || !panel || !area?.clientWidth) return;
+    const map = { w: area.clientWidth, h: area.clientHeight };
+    const shape = panelShape(map, window.innerWidth < 640);
+    // clear of the site's accessibility button, which floats at the side of the screen (`own`: in the
+    // map's own pixels, as larger text zooms the page)
+    const box = area.getBoundingClientRect();
+    const own = map.w / box.width;
+    const button = full ? null : document.querySelector('.a11y-launcher')?.getBoundingClientRect();
+    const onLeft = !!button && button.left < box.left + box.width / 2;
+    const clear = (px: number) => Math.max(PANEL_EDGE, Math.ceil(px * own) + 8);
+    const inset = {
+      left: button && onLeft ? clear(button.right - box.left) : PANEL_EDGE,
+      right: button && !onLeft ? clear(box.right - button.left) : PANEL_EDGE,
     };
-    const later = () => {
-      frame = requestAnimationFrame(check);
-    };
-    if (controls.current?.busy()) window.addEventListener('pointerup', later, { once: true });
-    else later();
-    return () => {
-      window.removeEventListener('pointerup', later);
-      cancelAnimationFrame(frame);
-    };
-  }, [pickedId]);
+    const now = { ...shape, inset };
+    if (
+      now.sheet !== place.sheet ||
+      now.width !== place.width ||
+      inset.left !== place.inset.left ||
+      inset.right !== place.inset.right
+    ) {
+      // its shape first (its height follows from it), then its side: this runs again before a paint
+      setPlace((p) => ({ ...p, ...now }));
+      return;
+    }
+    const { side, by } = placePanel(c.boxOf(item), map, panel.offsetHeight, place);
+    if (side !== place.side) setPlace((p) => ({ ...p, side }));
+    if (by.x || by.y) c.panBy(by.x, by.y);
+  }, [picked?.id, picked?.x, picked?.y, pressing, measured, place, full, notice]);
+  const dock: PanelDock = {
+    place,
+    away: pressing,
+    top: notice ? NOTICE_ROOM : 0,
+    launcher: !full,
+  };
+  // the automatic seating's result waits while a panel is in its corner, or along the bottom
+  const panelAtEnd = place.sheet || (place.side === 'left') === (dir === 'rtl');
   const unseatedCandidates = (tableId: string) =>
     listedUnits(plan, units, showPending).filter(
       (u) =>
@@ -667,24 +791,39 @@ export function SeatingScreen({
    * dialog (with the answer) stays until the change is really made — "no" to that question is not the
    * end of what was prepared.
    */
-  const applyArranged = (answer: ArrangeAnswer, done: number) =>
-    edit(
-      (p) => applyArrange(p, units, answer, newId).plan,
-      null,
-      () => {
-        setDialog(null);
-        setSelection([]);
-        setArrangeText('');
-        showMap();
-        toast({
-          variant: 'success',
-          title: plural(s.arrange.done, done),
-          // long enough to read what was done and still reach "undo"
-          duration: 8000,
-          action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
+  const applyArranged = (answer: ArrangeAnswer) => {
+    const before = planNow.current;
+    const asked = applyArrange(before, units, answer, newId);
+    dayTools.guard(asked.plan, () => {
+      // what is said is what was really done, on the plan as it is now
+      const now = planNow.current;
+      const made = now === before ? asked : applyArrange(now, units, answer, newId);
+      if (!made.done) {
+        toast({ title: s.arrange.doneNothing });
+        return;
+      }
+      update(() => made.plan);
+      setDialog(null);
+      // a table that was moved is picked and shown: it is no longer where the host last saw it
+      select(made.moved);
+      setArrangeText('');
+      showMap();
+      const table = made.plan.tables.find((x) => x.id === made.moved[0]);
+      if (table)
+        requestAnimationFrame(() => {
+          controls.current?.reveal({ x: table.x, y: table.y });
+          // (its panel opened by where it was: it finds its side again)
+          setMeasured((n) => n + 1);
         });
-      },
-    );
+      toast({
+        variant: 'success',
+        title: plural(s.arrange.done, made.done),
+        // long enough to read what was done and still reach "undo"
+        duration: 8000,
+        action: { label: s.toasts.undo, altText: s.toasts.undo, onClick: () => stepRef.current(undo) },
+      });
+    });
+  };
 
   const editorHeight = full ? 'min-h-0 flex-1' : 'h-[72dvh] min-h-[460px] lg:h-[min(76dvh,860px)]';
 
@@ -704,10 +843,7 @@ export function SeatingScreen({
               <Button
                 variant="secondary"
                 icon={<Printer />}
-                onClick={async () => {
-                  await whenSaved();
-                  window.open(`/app/invitations/${id}/seating/print`, '_blank', 'noopener');
-                }}
+                onClick={() => void openPrint()}
                 data-testid="print"
               >
                 {s.actions.print}
@@ -717,10 +853,7 @@ export function SeatingScreen({
               <Button
                 variant="secondary"
                 icon={<FileSpreadsheet />}
-                onClick={async () => {
-                  await whenSaved();
-                  window.location.assign(`/api/invitations/${id}/seating/export`);
-                }}
+                onClick={() => void openExcel()}
                 data-testid="excel"
               >
                 {s.actions.excel}
@@ -904,9 +1037,12 @@ export function SeatingScreen({
           full ? 'fixed inset-0 z-50 h-dvh' : 'mt-3 scroll-mt-16 rounded-card border shadow-sm',
         )}
         data-testid="seating-editor"
+        // the site's floating buttons step aside: the assistant's is hidden, and the accessibility one
+        // moves into the bar on top (AccessibilityMenu), which keeps room for it at its end
+        data-fullscreen={full ? 'seating' : undefined}
       >
         {full ? (
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
+          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line ps-3 pe-[56px]">
             <p className="min-w-0 flex-1 truncate text-[15px] font-bold">{s.title}</p>
             <div className="lg:hidden">
               <Segmented
@@ -946,6 +1082,8 @@ export function SeatingScreen({
                 setTab('map');
                 const x = tablesById.get(tableId);
                 if (x) controls.current?.reveal({ x: x.x, y: x.y });
+                // (picked already: its panel may be over the middle, where it is now)
+                setMeasured((n) => n + 1);
               }}
               onDragStart={(unitId, x, y) => setDrag({ unitId, x, y, over: null })}
               onDragMove={(x, y) => setDrag((d) => (d ? { ...d, x, y, over: overTable(x, y, d.unitId) } : d))}
@@ -990,11 +1128,34 @@ export function SeatingScreen({
                 onSelect={select}
                 onMove={(moves) => update((p) => moveItems(p, moves))}
                 onNudge={nudge}
-                onRotate={rotateItems}
+                onRotate={rotate}
                 onDelete={removeSelected}
                 onOpenTable={(tableId) => setDialog({ kind: 'add', tableId })}
                 onCalibrated={(a, b) => setDialog({ kind: 'line', a, b })}
+                onPress={setPressing}
+                onResized={() => setMeasured((n) => n + 1)}
               />
+              {notice ? (
+                <div
+                  role="status"
+                  className="absolute inset-x-2 top-2 z-10 flex items-center gap-2 rounded-card border border-warning-line bg-warning-bg px-3 py-1.5 text-[13px] text-warning shadow-sm sm:inset-x-auto sm:start-3 sm:max-w-[calc(100%-24px)]"
+                  data-testid="tables-outside"
+                >
+                  <CircleAlert aria-hidden className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    {plural(s.warnings.outside, outside.length, { numbers: numbersOf(outside) })}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="shrink-0"
+                    onClick={bringBack}
+                    data-testid="bring-inside"
+                  >
+                    {s.warnings.outsideFix}
+                  </Button>
+                </div>
+              ) : null}
               {/* nothing on the map yet and no picture of the hall: a ready-made hall, or the venue's plan */}
               {plan.tables.length === 0 && !plan.layout.background && !calibrating && !blank ? (
                 <div className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-6">
@@ -1013,33 +1174,35 @@ export function SeatingScreen({
               {calibrating ? (
                 <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-center gap-2 rounded-card border border-info-line bg-info-bg px-3 py-2 text-[13px] shadow-sm sm:inset-x-auto sm:start-3">
                   {s.canvas.calibrating}
-                  <Button size="sm" variant="secondary" onClick={() => setCalibrating(false)}>
+                  {/* (it takes the focus: back on the toolbar's button, its explanation opened, and the
+                      first Esc closed that instead of this) */}
+                  <Button size="sm" variant="secondary" autoFocus onClick={() => setCalibrating(false)}>
                     {s.canvas.calibrateCancel}
                   </Button>
                 </div>
               ) : null}
-              {result && !calibrating ? (
+              {shownRun && !calibrating ? (
                 <AutoResult
-                  result={result}
+                  result={shownRun.result}
                   run={runs}
                   names={names}
                   numbers={numbers}
                   rules={
-                    plan.rules.filter((r) => r.a in result.assignment && r.b in result.assignment).length
+                    plan.rules.filter(
+                      (r) => r.a in shownRun.result.assignment && r.b in shownRun.result.assignment,
+                    ).length
                   }
-                  onRerun={() => run()}
-                  onUndo={() => {
-                    step(undo);
-                    setResult(null);
-                  }}
-                  onClose={() => setResult(null)}
-                  // a phone has room for one panel: a picked table's comes first, the result waits
-                  className={selectedTable || selectedLandmark ? 'max-sm:hidden' : undefined}
+                  onRerun={() => run(shownRun)}
+                  onUndo={() => undoAuto(shownRun)}
+                  onClose={() => setAutoRun(null)}
+                  // there is room for one panel: a picked table's comes first, the result waits
+                  className={picked && panelAtEnd ? 'hidden' : undefined}
                 />
               ) : null}
               {selectedTable ? (
                 <TableInspector
                   key={selectedTable.id}
+                  dock={dock}
                   table={selectedTable}
                   seated={taken.get(selectedTable.id) ?? 0}
                   people={unitsAt(plan, selectedTable.id).flatMap((uid) =>
@@ -1049,7 +1212,7 @@ export function SeatingScreen({
                   onPatch={(patch, leaving) => patchTable(selectedTable.id, patch, leaving)}
                   onDuplicate={() => {
                     const r = duplicateTable(plan, selectedTable.id);
-                    if (!r) return;
+                    if (!r) return void tablesFull();
                     update(() => r.plan);
                     select([r.id]);
                   }}
@@ -1061,6 +1224,7 @@ export function SeatingScreen({
               ) : selectedLandmark ? (
                 <LandmarkInspector
                   key={selectedLandmark.id}
+                  dock={dock}
                   landmark={selectedLandmark}
                   onPatch={(patch) =>
                     update(
@@ -1183,10 +1347,16 @@ export function SeatingScreen({
         <AutoDialog
           settings={plan.layout.settings}
           lockedTables={lockedCount}
+          seated={movableSeated(plan, units).length}
+          keep={keepSeated}
           running={running}
           progress={progress}
           error={autoError}
           onSettings={setSettings}
+          onKeep={(keep) => {
+            setKeepSeated(keep);
+            setAutoError(null);
+          }}
           onRun={() => run()}
           onCancel={() => {
             cancelRun.current?.();
@@ -1199,7 +1369,11 @@ export function SeatingScreen({
               <WordsPanel
                 id={id}
                 names={names}
-                onApply={(answer) => update((p) => applyWords(p, answer, newId))}
+                onApply={(answer) => {
+                  const made = wordsChange(plan, answer, newId);
+                  update(() => made.plan);
+                  return made;
+                }}
               />
             ) : undefined
           }
