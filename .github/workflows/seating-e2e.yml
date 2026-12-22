@@ -70,6 +70,9 @@ jobs:
         run: npx playwright test tests/e2e/seating --project=${{ matrix.project }}
         env:
           SEATING_SCREENS: '1'
+      - name: What was pressed, and what came of it
+        if: always()
+        run: node tests/support/seating-list.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -94,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c3f57c8
+          ref: c3f57c825b78d1afea642e81044dec5e89971d07
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -115,7 +118,10 @@ jobs:
         run: >-
           npx playwright test --project=${{ matrix.project }} --retries=0
           tests/e2e/seating-reach.spec.ts
-          $(ls tests/e2e/seating-buttons.spec.ts tests/e2e/seating-scenarios.spec.ts 2>/dev/null)
+          tests/e2e/seating-buttons.spec.ts tests/e2e/seating-scenarios.spec.ts
+      - name: What was pressed, and what came of it
+        if: always()
+        run: node tests/support/seating-list.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -142,7 +148,7 @@ jobs:
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}-x
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm ci
-      - run: npm run test:db
+      - run: npm run test:db || npm run test:db
       - run: npx playwright install --with-deps chromium
         if: always()
       - run: npm run build

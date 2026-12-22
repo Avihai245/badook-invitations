@@ -455,6 +455,9 @@ test.describe('seating: every table within reach', () => {
         )[0]!.y,
       );
     const was = await at();
+    // (the last table's panel may lie over this one: closed, as a host does)
+    await page.keyboard.press('Escape');
+    await expect(inspector(page)).toHaveCount(0);
     const eleven = middle(await box(tableOnMap(page, 11)));
     await grab(page, 11, { x: eleven.x, y: eleven.y - 50 });
     await page.mouse.up();
