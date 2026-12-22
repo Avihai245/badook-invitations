@@ -411,6 +411,10 @@ test.describe('seating', () => {
       await expect(page.getByRole('dialog', { name: 'סידור אוטומטי' })).toContainText(
         'שולחן נעול אחד יישאר בדיוק כמו שהוא',
       );
+      // everyone sits already: they stay where they are unless the host lets them move
+      await page.getByTestId('run-auto').click();
+      await expect(page.getByRole('dialog', { name: 'סידור אוטומטי' })).toContainText('כולם כבר יושבים');
+      await page.getByTestId('auto-keep').getByRole('switch').click();
       await page.getByTestId('run-auto').click();
     } else await result.getByTestId('rerun').click();
     await expect(page.getByTestId('auto-result')).toHaveAttribute('data-run', '2', { timeout: 20_000 });

@@ -4,6 +4,7 @@ import { ArrowRight, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Button, Checkbox, Hint, Segmented } from '@/components/app';
+import { hallRoom } from '@/features/event-day/ui/hall';
 import { useUi } from '@/lib/i18n/client';
 import { guestRows, tableRows } from '../export';
 import { contentBounds, itemsBounds, planSize } from '../geometry';
@@ -46,6 +47,7 @@ export function SeatingPrint({
   const bg = plan.layout.background;
   // the plan whole; without one, just the tables and marks
   const box = (size ? null : itemsBounds(plan)) ?? contentBounds(plan);
+  const room = hallRoom({ ...plan.layout, tables: plan.tables });
   const planUrl = bg && bg.type !== 'application/pdf' && planBase ? `${planBase}/${bg.path}` : null;
   const columns = (paper === 'A3' ? 1 : 0) + (orientation === 'landscape' ? 3 : 2);
   // the page's columns on paper and on a wide screen; a phone's screen shows at most two
@@ -135,7 +137,20 @@ export function SeatingPrint({
             >
               {planUrl && size ? (
                 <image href={planUrl} x={0} y={0} width={size.w} height={size.h} preserveAspectRatio="none" />
-              ) : null}
+              ) : (
+                // the hall's walls: a table that stands outside them is seen to
+                <rect
+                  x={room.x}
+                  y={room.y}
+                  width={room.w}
+                  height={room.h}
+                  fill="none"
+                  stroke="#a8a29e"
+                  strokeWidth={1.5}
+                  vectorEffect="non-scaling-stroke"
+                  data-testid="print-room"
+                />
+              )}
               {plan.layout.landmarks.map((m) => (
                 <LandmarkGlyph
                   key={m.id}

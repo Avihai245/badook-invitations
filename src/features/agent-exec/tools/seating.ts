@@ -1,21 +1,34 @@
 import 'server-only';
 import { z } from 'zod';
+import { frozenChanges, positionOf } from '@/features/event-day/freeze';
+import { eventDayDb } from '@/features/event-day/server/db';
 import type { Feature } from '@/features/flags/features';
 import { loadSeating, readWords, saveSeating } from '@/features/seating/api';
-import { applySolution, seatableUnits, solverInput } from '@/features/seating/auto';
+import { applySolution, keptUnits, seatableUnits, solverInput } from '@/features/seating/auto';
 import {
   CATEGORY_MODES,
+  LANDMARK_KINDS,
   LIMITS,
+  newId,
   PlanSchema,
   PREF_ZONES,
   TABLE_SHAPES,
+  unitSettings,
   type Plan,
   type SeatingState,
   type SeatingTable,
   type UnitInfo,
 } from '@/features/seating/model';
 import {
-  addRule,
+  clash,
+  moveTable,
+  others,
+  settleTable,
+  SIDES,
+  type MoveTo,
+  type Side,
+} from '@/features/seating/move';
+import {
   addTable,
   assign,
   dropStale,
@@ -34,7 +47,7 @@ import {
 import { seatingDeps } from '@/features/seating/server';
 import { solve, type SolverResult } from '@/features/seating/solver';
 import { HALL_TEMPLATES, applyTemplate, tablesFor, templateTable } from '@/features/seating/templates';
-import { rulePairs } from '@/features/seating/words';
+import { wordsChange } from '@/features/seating/words';
 import type { Card } from '../types';
 import {
   defineTool,
@@ -112,34 +125,111 @@ async function save(ctx: ToolContext, id: string, version: number, plan: Plan): 
   return { version: typeof res.body.version === 'number' ? res.body.version : version + 1 };
 }
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Whether two plans are the same to the host: the hall, the tables, who sits where, the rules and the
+ * wishes. (Not who placed them, nor a unit's settings that say only the defaults.)
+ */
+export function samePlan(a: Plan, b: Plan): boolean {
+  if (a === b) return true;
+  if (!sameJson(a.layout, b.layout) || !sameJson(a.tables, b.tables)) return false;
+  const seats = (p: Plan) =>
+    Object.entries(p.assignments)
+      .map(([id, at]) => `${id}:${at.tableId}`)
+      .sort();
+  const rules = (p: Plan) => p.rules.map((x) => `${x.kind}:${[x.a, x.b].sort().join()}:${x.hard}`).sort();
+  if (!sameJson(seats(a), seats(b)) || !sameJson(rules(a), rules(b))) return false;
+  const settings = (p: Plan, id: string) => {
+    const { category, accessible, prefs } = unitSettings(p, id);
+    return [category, accessible, prefs.stage, prefs.dance, prefs.exit];
+  };
+  return [...Object.keys(a.units), ...Object.keys(b.units)].every((id) =>
+    sameJson(settings(a, id), settings(b, id)),
+  );
+}
+
+/**
+ * The families a change moves, renumbers or unseats after they were told their table's number, by
+ * name: the seating screen asks the host about them first (event-day/freeze.ts), and so does the chat.
+ */
+async function toldFamilies(
+  ctx: ToolContext,
+  id: string,
+  before: Plan,
+  after: Plan,
+  units: readonly UnitInfo[],
+): Promise<string[]> {
+  const moved = units.filter((u) => {
+    const a = positionOf(before, u.id);
+    const b = positionOf(after, u.id);
+    return a?.tableId !== b?.tableId || a?.number !== b?.number;
+  });
+  if (!moved.length) return [];
+  const notices = await eventDayDb.notices(id, ctx.userId);
+  const told = Object.fromEntries((notices?.rows ?? []).flatMap((n) => (n.told ? [[n.unitId, n.told]] : [])));
+  const names = new Map(units.map((u) => [u.id, u.name]));
+  return frozenChanges(before, after, told).flatMap((f) => names.get(f.unitId) ?? []);
+}
+
+/** The same after a change was saved: for the answer only, so a failure to read it isn't the change's. */
+const toldAfter = (...args: Parameters<typeof toldFamilies>) => toldFamilies(...args).catch(() => []);
+
+const someNames = (list: readonly string[], max = 6) =>
+  list.slice(0, max).join(', ') + (list.length > max ? ` +${list.length - max}` : '');
+
+/** What the model is told of families whose table's number isn't the one they were told any more. */
+const toldData = (names: readonly string[]) =>
+  names.length
+    ? {
+        toldAnotherNumber: {
+          families: names.length,
+          names: names.slice(0, 20),
+          note: 'These families were already told another table number. Tell the host; the seating screen can send them the new one.',
+        },
+      }
+    : {};
+
 /**
  * Load, change, save on the loaded version; when someone saved in between (409), load again and make
- * the same change on what is stored now, once. `change` may throw a Refusal.
+ * the same change on what is stored now, once. `change` may throw a Refusal; when it changes nothing
+ * (`same`), nothing is saved and the version stays.
  */
 async function loadChangeSave<R>(
   ctx: ToolContext,
   id: string,
-  change: (state: SeatingState) => { plan: Plan; result: R },
+  change: (state: SeatingState) => { plan: Plan; result: R; same?: boolean },
 ): Promise<
-  | { ok: true; before: Plan; after: Plan; state: SeatingState; version: number; result: R }
+  | { ok: true; saved: boolean; before: Plan; after: Plan; state: SeatingState; version: number; result: R }
   | { ok: false; outcome: ToolOutcome }
 > {
   for (let attempt = 0; attempt < 2; attempt++) {
     const loaded = await load(ctx, id);
     if ('fail' in loaded) return { ok: false, outcome: loaded.fail };
     const { state } = loaded;
-    let changed: { plan: Plan; result: R };
+    let changed: { plan: Plan; result: R; same?: boolean };
     try {
       changed = change(state);
     } catch (err) {
       if (err instanceof Refusal) return { ok: false, outcome: err.outcome };
       throw err;
     }
+    if (changed.same)
+      return {
+        ok: true,
+        saved: false,
+        before: state.plan,
+        after: state.plan,
+        state,
+        version: state.version,
+        result: changed.result,
+      };
     const saved = await save(ctx, id, state.version, changed.plan);
     if ('fail' in saved) return { ok: false, outcome: saved.fail };
     if ('version' in saved)
       return {
         ok: true,
+        saved: true,
         before: state.plan,
         after: changed.plan,
         state,
@@ -177,6 +267,21 @@ const ZONE_HE: Record<(typeof PREF_ZONES)[number], string> = {
   stage: 'הבמה',
   dance: 'רחבת הריקודים',
   exit: 'היציאה',
+};
+
+const MARK_HE: Record<(typeof LANDMARK_KINDS)[number], string> = {
+  stage: 'הבמה',
+  dance: 'רחבת הריקודים',
+  bar: 'הבר',
+  buffet: 'המזנון',
+  entrance: 'הכניסה',
+  exit: 'היציאה',
+};
+const SIDE_HE: Record<Side, string> = {
+  right: 'לצד ימין של',
+  left: 'לצד שמאל של',
+  above: 'לצד העליון של',
+  below: 'לצד התחתון של',
 };
 
 const tableName = (t: SeatingTable) => (t.label ? `${t.number} (${t.label})` : String(t.number));
@@ -317,6 +422,24 @@ const EditOp = z.discriminatedUnion('op', [
     })
     .describe("Changes the seats at a table (or every table); it can't go below the people seated there"),
   z
+    .strictObject({
+      op: z.literal('move_table'),
+      table: TableRef.describe('The table that moves on the map (its guests stay at it)'),
+      nearTable: TableRef.optional().describe('Put it next to this table'),
+      nearLandmark: z
+        .enum(LANDMARK_KINDS)
+        .optional()
+        .describe('Put it next to the stage, dance floor, bar, buffet, entrance or exit drawn on the map'),
+      swapWith: TableRef.optional().describe('Change places with this table'),
+      side: z
+        .enum(SIDES)
+        .optional()
+        .describe('With nearTable or nearLandmark: the side of it on the map, only when the host says one'),
+    })
+    .describe(
+      'Moves a TABLE to another place on the map ("put table 10 next to table 11"): give exactly one of nearTable, nearLandmark and swapWith. It goes to a free spot there, inside the hall, or fails if there is none. Also brings back a table that stands outside the hall. An exact spot, turning a table, and moving the stage or a door are done by hand on the seating screen',
+    ),
+  z
     .strictObject({ op: z.literal('seat_guests'), guests: GuestRefs, table: TableRef })
     .describe('Seats guests at a table (moving them if they sat elsewhere); fails if the table has no room'),
   z
@@ -329,7 +452,9 @@ const EditOp = z.discriminatedUnion('op', [
       fromTable: TableRef.optional().describe('Move everyone seated at this table'),
       table: TableRef.describe('The table they move to'),
     })
-    .describe('Moves guests (or a whole table) to another table'),
+    .describe(
+      'Moves GUESTS to sit at another table (with fromTable: everyone who sits at that table). The tables themselves stay where they are on the map; to move a table, use move_table',
+    ),
   z
     .strictObject({
       op: z.literal('keep_together'),
@@ -412,24 +537,28 @@ export type EditOp = z.infer<typeof EditOp>;
 
 export interface OpsResult {
   plan: Plan;
-  /** what each op did, for the model */
+  /** what each op did, for the model (`unchanged`: it was so already) */
   done: unknown[];
-  /** the same, in Hebrew, for the card */
+  /** what really changed, in Hebrew, for the card */
   lines: string[];
+  /** false: the plan is as it was */
+  changed: boolean;
 }
 
 /** The ops on a plan, in order (pure; throws a Refusal at the first op that can't be done). */
 export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: readonly EditOp[]): OpsResult {
   const byId: UnitsById = unitsById(state.units);
-  let plan = dropStale(state.plan, byId);
+  const start = dropStale(state.plan, byId);
+  let plan = start;
   const done: unknown[] = [];
   const lines: string[] = [];
   const nameOf = (id: string) => byId.get(id)?.name ?? id;
-  const names = (ids: string[]) =>
-    ids.map(nameOf).slice(0, 6).join(', ') + (ids.length > 6 ? ` +${ids.length - 6}` : '');
+  const names = (ids: string[]) => someNames(ids.map(nameOf));
 
-  const seat = (ids: string[], table: SeatingTable, i: number) => {
-    for (const uid of ids) {
+  /** Seats them there; the ones who weren't there before. */
+  const seat = (ids: string[], table: SeatingTable, i: number): string[] => {
+    const coming = ids.filter((uid) => plan.assignments[uid]?.tableId !== table.id);
+    for (const uid of coming) {
       const r = assign(plan, byId, uid, table.id);
       if (!r.check.ok) {
         if (r.check.reason === 'full')
@@ -448,6 +577,17 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
       }
       plan = r.plan;
     }
+    return coming;
+  };
+  /** A table that got another size, clear of its neighbours; where it still stands on one, it is said. */
+  const settle = (before: Plan, t: SeatingTable): 'fine' | 'shifted' | 'crowded' => {
+    const settled = settleTable(before, plan, t.id);
+    plan = settled.plan;
+    if (settled.state === 'shifted')
+      lines.push(`שולחן ${tableName(t)} זז קצת הצידה כדי לפנות מקום לגודל החדש`);
+    if (settled.state === 'crowded')
+      lines.push(`שולחן ${tableName(t)} גדול מהמקום שיש לו ועולה על מה שלידו: כדאי לגרור אותו במפה`);
+    return settled.state;
   };
 
   ops.forEach((op, i) => {
@@ -467,12 +607,24 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
           }
           added.push({ id: res.id, number: plan.tables.find((t) => t.id === res.id)!.number });
         }
-        done.push({ op: op.op, tables: added });
+        const crowded = added
+          .filter((x) => {
+            const t = plan.tables.find((y) => y.id === x.id)!;
+            return others(plan, t.id).some((o) => clash(t, o));
+          })
+          .map((x) => x.number);
+        done.push({
+          op: op.op,
+          tables: added,
+          ...(crowded.length ? { noFreeSpotInTheHall: crowded } : {}),
+        });
         lines.push(
           count === 1
             ? `נוסף שולחן ${added[0]!.number} (${op.capacity} מקומות)`
             : `נוספו ${count} שולחנות (${added.map((t) => t.number).join(', ')}), ${op.capacity} מקומות כל אחד`,
         );
+        if (crowded.length)
+          lines.push(`אין מספיק מקום פנוי באולם: ${crowded.join(', ')} עומדים צמוד לאחרים או עליהם`);
         break;
       }
       case 'remove_table': {
@@ -485,17 +637,20 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
       }
       case 'rename_table': {
         const t = resolveTable(plan, op.table);
-        const up = updateTable(plan, byId, t.id, { label: op.name.trim() || null });
-        if (up.ok) plan = up.plan;
-        done.push({ op: op.op, table: t.number, name: op.name.trim() || null });
-        lines.push(
-          op.name.trim() ? `שולחן ${t.number} נקרא "${op.name.trim()}"` : `הוסר השם של שולחן ${t.number}`,
-        );
+        const name = op.name.trim() || null;
+        const same = (t.label || null) === name;
+        const up = same ? null : updateTable(plan, byId, t.id, { label: name });
+        if (up?.ok) plan = up.plan;
+        done.push({ op: op.op, table: t.number, name, ...(same ? { unchanged: true } : {}) });
+        if (!same) lines.push(name ? `שולחן ${t.number} נקרא "${name}"` : `הוסר השם של שולחן ${t.number}`);
         break;
       }
       case 'set_capacity': {
         if (!op.all && !op.table) refuse('invalid', 'set_capacity needs a table or all: true.', { op: i });
-        const targets = op.all ? plan.tables : [resolveTable(plan, op.table!)];
+        const asked = op.all ? plan.tables : [resolveTable(plan, op.table!)];
+        // (a table that has them already keeps the size it was given)
+        const targets = asked.filter((t) => t.capacity !== op.capacity);
+        const before = plan;
         for (const t of targets) {
           const up = updateTable(plan, byId, t.id, { capacity: op.capacity });
           if (!up.ok)
@@ -506,20 +661,83 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
             );
           else plan = up.plan;
         }
-        done.push({ op: op.op, tables: targets.map((t) => t.number), capacity: op.capacity });
-        lines.push(
-          op.all
-            ? `לכל השולחנות ${op.capacity} מקומות`
-            : `לשולחן ${tableName(targets[0]!)} ${op.capacity} מקומות`,
-        );
+        if (targets.length)
+          lines.push(
+            op.all
+              ? `לכל השולחנות ${op.capacity} מקומות`
+              : `לשולחן ${tableName(targets[0]!)} ${op.capacity} מקומות`,
+          );
+        const crowded = targets.filter((t) => settle(before, t) === 'crowded').map((t) => t.number);
+        done.push({
+          op: op.op,
+          tables: targets.map((t) => t.number),
+          capacity: op.capacity,
+          ...(targets.length ? {} : { unchanged: true }),
+          ...(crowded.length ? { standOnTheirNeighbours: crowded } : {}),
+        });
+        break;
+      }
+      case 'move_table': {
+        const t = resolveTable(plan, op.table);
+        const given = [op.nearTable, op.nearLandmark, op.swapWith].filter((x) => x !== undefined);
+        if (given.length !== 1)
+          refuse('invalid', 'move_table needs exactly one of nearTable, nearLandmark and swapWith.', {
+            op: i,
+          });
+        const other = op.nearTable ?? op.swapWith;
+        const near = other === undefined ? null : resolveTable(plan, other);
+        if (near?.id === t.id)
+          refuse('invalid', 'move_table needs another table.', { op: i, table: t.number });
+        const side = op.side ?? null;
+        const to: MoveTo = op.nearLandmark
+          ? { landmark: op.nearLandmark, side }
+          : op.swapWith !== undefined
+            ? { swap: near!.id }
+            : { table: near!.id, side };
+        const place = op.nearLandmark ? MARK_HE[op.nearLandmark] : `שולחן ${tableName(near!)}`;
+        const res = moveTable(plan, t.id, to);
+        if (!res.ok && res.reason === 'no_landmark')
+          refuse('no_landmark', `There is no ${op.nearLandmark} drawn on the map. Nothing was saved.`, {
+            op: i,
+          });
+        if (!res.ok && res.reason === 'no_room')
+          refuse(
+            'no_room',
+            op.swapWith !== undefined
+              ? `Tables ${t.number} and ${near!.number} can't change places: one doesn't fit where the other stands. Nothing was saved.`
+              : `There is no free spot there for table ${t.number}. Nothing was saved; the host can make room, or drag it on the seating screen.`,
+            { op: i, table: t.number },
+          );
+        if (res.ok) {
+          plan = res.plan;
+          lines.push(
+            op.swapWith !== undefined
+              ? `שולחן ${tableName(t)} ו${place} התחלפו במקום`
+              : `שולחן ${tableName(t)} עבר ${side ? SIDE_HE[side] : 'ליד'} ${place}`,
+          );
+        }
+        done.push({
+          op: op.op,
+          table: t.number,
+          ...(op.nearLandmark ? { nearLandmark: op.nearLandmark } : {}),
+          ...(near ? { [op.swapWith !== undefined ? 'swapWith' : 'nearTable']: near.number } : {}),
+          ...(res.ok ? {} : { unchanged: true }),
+        });
         break;
       }
       case 'seat_guests': {
         const ids = resolveGuests(plan, state.units, op.guests);
         const t = resolveTable(plan, op.table);
-        seat(ids, t, i);
-        done.push({ op: op.op, table: t.number, guests: ids.map(nameOf) });
-        lines.push(`${names(ids)} ← שולחן ${tableName(t)}`);
+        const coming = seat(ids, t, i);
+        done.push({
+          op: op.op,
+          table: t.number,
+          guests: coming.map(nameOf),
+          ...(coming.length < ids.length
+            ? { alreadyThere: ids.filter((uid) => !coming.includes(uid)).map(nameOf) }
+            : {}),
+        });
+        if (coming.length) lines.push(`${names(coming)} ← שולחן ${tableName(t)}`);
         break;
       }
       case 'unseat_guests': {
@@ -545,9 +763,16 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
           ids = unitsAt(plan, from.id);
           if (!ids.length) refuse('empty_table', `Nobody sits at table ${from.number}.`, { op: i });
         }
-        seat(ids, to, i);
-        done.push({ op: op.op, table: to.number, guests: ids.map(nameOf) });
-        lines.push(`${names(ids)} עברו לשולחן ${tableName(to)}`);
+        const coming = seat(ids, to, i);
+        done.push({
+          op: op.op,
+          table: to.number,
+          guests: coming.map(nameOf),
+          ...(coming.length < ids.length
+            ? { alreadyThere: ids.filter((uid) => !coming.includes(uid)).map(nameOf) }
+            : {}),
+        });
+        if (coming.length) lines.push(`${names(coming)} עברו לשולחן ${tableName(to)}`);
         break;
       }
       case 'keep_together':
@@ -556,13 +781,21 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
         if (ids.length < 2) refuse('invalid', 'A rule needs two different guests.', { op: i });
         const kind = op.op === 'keep_together' ? 'together' : 'apart';
         const hard = op.hard ?? true;
-        const pairs = rulePairs({ kind, hard, units: ids });
-        const fresh = pairs.filter(([a, b]) => !plan.rules.some((r) => samePair(r, { a, b })));
-        if (plan.rules.length + fresh.length > LIMITS.constraints)
-          refuse('limit', `A plan holds at most ${LIMITS.constraints} rules.`, { op: i });
-        for (const [a, b] of pairs) plan = addRule(plan, { kind, a, b, hard });
-        done.push({ op: op.op, guests: ids.map(nameOf), hard });
-        lines.push(`${names(ids)}: ${kind === 'together' ? 'יחד' : 'בנפרד'}${hard ? '' : ' (רצוי)'}`);
+        const made = wordsChange(
+          plan,
+          { rules: [{ kind, hard, units: ids }], zones: [], accessible: [] },
+          newId,
+        );
+        if (made.overRules) refuse('limit', `A plan holds at most ${LIMITS.constraints} rules.`, { op: i });
+        plan = made.plan;
+        done.push({
+          op: op.op,
+          guests: ids.map(nameOf),
+          hard,
+          ...(made.rules ? {} : { unchanged: true }),
+        });
+        if (made.rules)
+          lines.push(`${names(ids)}: ${kind === 'together' ? 'יחד' : 'בנפרד'}${hard ? '' : ' (רצוי)'}`);
         break;
       }
       case 'remove_rule': {
@@ -602,20 +835,35 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
         break;
       }
       case 'prefer_zone': {
-        const ids = resolveGuests(plan, state.units, op.guests);
         const pref = op.near === null ? 0 : op.near ? 1 : -1;
-        for (const id of ids) plan = setUnitSettings(plan, id, { prefs: { [op.zone]: pref } as never });
-        done.push({ op: op.op, guests: ids.map(nameOf), zone: op.zone, near: op.near });
-        lines.push(
-          `${names(ids)}: ${op.near === null ? 'בלי העדפה לגבי' : op.near ? 'קרוב ל' : 'רחוק מ'}${ZONE_HE[op.zone]}`,
-        );
+        const ids = resolveGuests(plan, state.units, op.guests);
+        const fresh = ids.filter((id) => unitSettings(plan, id).prefs[op.zone] !== pref);
+        for (const id of fresh) plan = setUnitSettings(plan, id, { prefs: { [op.zone]: pref } as never });
+        done.push({
+          op: op.op,
+          guests: ids.map(nameOf),
+          zone: op.zone,
+          near: op.near,
+          ...(fresh.length ? {} : { unchanged: true }),
+        });
+        if (fresh.length)
+          lines.push(
+            `${names(fresh)}: ${op.near === null ? 'בלי העדפה לגבי ' : op.near ? 'קרוב ל' : 'רחוק מ'}${ZONE_HE[op.zone]}`,
+          );
         break;
       }
       case 'set_accessible': {
         const ids = resolveGuests(plan, state.units, op.guests);
-        for (const id of ids) plan = setUnitSettings(plan, id, { accessible: op.accessible });
-        done.push({ op: op.op, guests: ids.map(nameOf), accessible: op.accessible });
-        lines.push(`${names(ids)}: ${op.accessible ? 'צריכים שולחן נגיש' : 'לא צריכים שולחן נגיש'}`);
+        const fresh = ids.filter((id) => unitSettings(plan, id).accessible !== op.accessible);
+        for (const id of fresh) plan = setUnitSettings(plan, id, { accessible: op.accessible });
+        done.push({
+          op: op.op,
+          guests: ids.map(nameOf),
+          accessible: op.accessible,
+          ...(fresh.length ? {} : { unchanged: true }),
+        });
+        if (fresh.length)
+          lines.push(`${names(fresh)}: ${op.accessible ? 'צריכים שולחן נגיש' : 'לא צריכים שולחן נגיש'}`);
         break;
       }
       case 'seating_options': {
@@ -624,14 +872,18 @@ export function applyOps(state: Pick<SeatingState, 'plan' | 'units'>, ops: reado
           ...(op.minFill !== undefined ? { minFill: op.minFill } : {}),
           ...(op.includePending !== undefined ? { includePending: op.includePending } : {}),
         };
-        plan = { ...plan, layout: { ...plan.layout, settings: { ...plan.layout.settings, ...patch } } };
-        done.push({ op: op.op, settings: plan.layout.settings });
-        lines.push('הגדרות ההושבה האוטומטית עודכנו');
+        const settings = { ...plan.layout.settings, ...patch };
+        const same = sameJson(settings, plan.layout.settings);
+        if (!same) plan = { ...plan, layout: { ...plan.layout, settings } };
+        done.push({ op: op.op, settings, ...(same ? { unchanged: true } : {}) });
+        if (!same) lines.push('הגדרות ההושבה האוטומטית עודכנו');
         break;
       }
     }
   });
-  return { plan, done, lines };
+  // ops that take each other back come to nothing: nothing is said to have changed
+  const changed = !samePlan(start, plan);
+  return { plan: changed ? plan : start, done, lines: changed ? lines : [], changed };
 }
 
 // ─── the automatic seating ───────────────────────────────────────────────────────────────────────
@@ -648,39 +900,19 @@ function toPlace(plan: Plan, units: readonly UnitInfo[], keepExisting: boolean):
 
 /**
  * Runs the solver on the server (AUTO_MAX_MS, AUTO_SEED). With keepExisting, everyone already seated
- * stays where they are: the solver only places the rest, in the seats left at each table (rules with
- * someone already seated aren't weighed then); without it, everyone but those at locked tables may move
- * (the screen's own run — applySolution).
+ * stays where they are and only the rest are placed, by the rules with those seated too; without it,
+ * everyone but those at locked tables may move. The same as the seating screen's own run (auto.ts).
  */
 export function autoSeat(
   plan: Plan,
   units: readonly UnitInfo[],
   keepExisting: boolean,
 ): { plan: Plan; result: SolverResult } {
-  const input = solverInput(plan, units, AUTO_SEED);
+  const keep = keptUnits(plan, keepExisting);
+  const input = solverInput(plan, units, AUTO_SEED, keep);
   input.options.maxMs = AUTO_MAX_MS;
-  if (!keepExisting) {
-    const result = solve(input);
-    return { plan: applySolution(plan, units, result), result };
-  }
-  const byId = unitsById(units);
-  const locked = new Set(plan.tables.filter((t) => t.locked).map((t) => t.id));
-  const kept = new Set(Object.keys(plan.assignments).filter((uid) => !input.fixed[uid]));
-  const taken = new Map<string, number>();
-  for (const uid of kept) {
-    const tableId = plan.assignments[uid]!.tableId;
-    taken.set(tableId, (taken.get(tableId) ?? 0) + seatsOf(byId.get(uid)));
-  }
-  input.units = input.units.filter((u) => !kept.has(u.id));
-  input.tables = input.tables.map((t) =>
-    t.locked ? t : { ...t, capacity: Math.max(0, t.capacity - (taken.get(t.id) ?? 0)) },
-  );
   const result = solve(input);
-  const assignments = { ...plan.assignments };
-  for (const [uid, tableId] of Object.entries(result.assignment))
-    if (tableId && !assignments[uid] && !locked.has(tableId))
-      assignments[uid] = { tableId, source: 'solver' };
-  return { plan: { ...plan, assignments }, result };
+  return { plan: applySolution(plan, units, result, keep), result };
 }
 
 /** The solver's issues in short (for the model to explain in words). */
@@ -780,27 +1012,86 @@ const getSeating = defineTool({
   },
 });
 
+const NOTHING_CHANGED = 'The plan is already like that: nothing was changed and nothing was saved.';
+
+/** The ops on the plan as it is stored now, saving nothing: what the host is asked about. */
+async function tryOps(
+  ctx: ToolContext,
+  input: { invitationId: string; ops: EditOp[] },
+): Promise<{ state: SeatingState; made: OpsResult } | { fail: ToolOutcome }> {
+  const off = await featureOff(ctx, input.invitationId, ['seating']);
+  if (off) return { fail: off };
+  const loaded = await load(ctx, input.invitationId);
+  if ('fail' in loaded) return loaded;
+  try {
+    return { state: loaded.state, made: applyOps(loaded.state, input.ops) };
+  } catch (err) {
+    if (err instanceof Refusal) return { fail: err.outcome };
+    throw err;
+  }
+}
+
 const editSeating = defineTool({
   name: 'edit_seating',
   group: 'seating',
   label: 'מעדכן את סידור השולחנות',
   description:
-    'Changes the seating plan with a list of ops, applied in order and saved once (all or nothing): add_table, remove_table, rename_table, set_capacity (one table or all), seat_guests, unseat_guests, move_guests (guests or a whole table), keep_together / keep_apart (rules for the automatic seating), remove_rule, hall_template (a ready-made hall with its tables), prefer_zone (near or far from the stage, the dance floor, the exit), set_accessible and seating_options (the settings of the automatic seating). Guests are units (a whole family/party, never split) named by id or by name; a name that matches several guests returns the candidates — ask the host. Tables are named by id, number or name. A table never gets more people than seats. Undoable.',
+    'Changes the seating plan with a list of ops, applied in order and saved once (all or nothing): add_table, remove_table, rename_table, set_capacity (one table or all), seat_guests, unseat_guests, move_table (a table to another place on the map: next to a table or a landmark, or swapped with another table), move_guests (guests, or everyone at a table, to sit at another table), keep_together / keep_apart (rules for the automatic seating), remove_rule, hall_template (a ready-made hall with its tables), prefer_zone (near or far from the stage, the dance floor, the exit), set_accessible and seating_options (the settings of the automatic seating). Guests are units (a whole family/party, never split) named by id or by name; a name that matches several guests returns the candidates — ask the host. Tables are named by id, number or name. A table never gets more people than seats. Families who were already told their table number are moved only after the host confirms on a card. The result has `unchanged` for an op that was so already, and changed: false when nothing was saved: then tell the host nothing changed. Undoable.',
   risk: 'R1',
   event: true,
   input: z.strictObject({
     invitationId: InvitationIdSchema,
     ops: z.array(EditOp).min(1).max(50).describe('The changes, applied in this order'),
   }),
+  // done at once, unless it moves families who were already told their table: then the host confirms
+  riskFor: async (ctx, input) => {
+    const tried = await tryOps(ctx, input);
+    // (what can't be done is refused by the run itself; a failure to read who was told waits for the host)
+    if ('fail' in tried) return 'R1';
+    const { state, made } = tried;
+    return (await toldFamilies(ctx, input.invitationId, state.plan, made.plan, state.units)).length
+      ? 'R2'
+      : 'R1';
+  },
+  preview: async (ctx, input) => {
+    const tried = await tryOps(ctx, input);
+    if ('fail' in tried) return previewError(tried.fail);
+    const { state, made } = tried;
+    if (!made.changed) return { error: 'nothing_changed', message: NOTHING_CHANGED };
+    const told = await toldFamilies(ctx, input.invitationId, state.plan, made.plan, state.units);
+    return {
+      title: 'שינוי בסידור השולחנות',
+      ...(told.length
+        ? {
+            lines: [
+              { label: 'כבר קיבלו מספר שולחן', value: `${told.length} משפחות: ${someNames(told)}` },
+              { label: 'אחרי השינוי', value: 'צריך לשלוח להן את המספר החדש, ממסך הסידור' },
+            ],
+          }
+        : {}),
+      items: made.lines.slice(0, 20),
+      link: { href: seatingHref(input.invitationId), label: 'לסידור השולחנות' },
+    };
+  },
   run: async (ctx, input) => {
     const off = await featureOff(ctx, input.invitationId, ['seating']);
     if (off) return off;
     const res = await loadChangeSave(ctx, input.invitationId, (state) => {
       const r = applyOps(state, input.ops);
-      return { plan: r.plan, result: r };
+      return { plan: r.plan, result: r, same: !r.changed };
     });
     if (!res.ok) return res.outcome;
+    if (!res.saved)
+      return {
+        ok: true,
+        data: { changed: false, version: res.version, done: res.result.done, note: NOTHING_CHANGED },
+        card: {
+          title: 'שום דבר לא השתנה: הסידור כבר כזה',
+          link: { href: seatingHref(input.invitationId), label: 'לסידור השולחנות' },
+        },
+      };
     const after = res.after;
+    const told = await toldAfter(ctx, input.invitationId, res.before, after, res.state.units);
     const byId = unitsById(res.state.units);
     const unseated = res.state.units.filter(
       (u) => u.status === 'confirmed' && u.seats > 0 && !after.assignments[u.id],
@@ -808,12 +1099,14 @@ const editSeating = defineTool({
     return {
       ok: true,
       data: {
+        changed: true,
         version: res.version,
         done: res.result.done,
         tables: after.tables.length,
         seats: after.tables.reduce((n, t) => n + t.capacity, 0),
         seatedPeople: [...occupancy(after, byId).values()].reduce((a, b) => a + b, 0),
         unseatedConfirmedUnits: unseated,
+        ...toldData(told),
       },
       card: {
         title: 'סידור השולחנות עודכן',
@@ -967,6 +1260,11 @@ const autoSeatTool = defineTool({
     const free = plan.tables.reduce((n, t) => n + Math.max(0, t.capacity - (taken.get(t.id) ?? 0)), 0);
     const people = list.reduce((n, u) => n + u.seats, 0);
     const seatedNow = Object.keys(plan.assignments).filter((id) => byId.has(id)).length;
+    // who may move, of those who were told their table: the host decides knowing it
+    const mayMove = new Set(list.map((u) => u.id));
+    const told = ((await eventDayDb.notices(input.invitationId, ctx.userId))?.rows ?? [])
+      .filter((n) => n.told && mayMove.has(n.unitId))
+      .flatMap((n) => byId.get(n.unitId)?.name ?? []);
     return {
       title: 'הושבה אוטומטית',
       lines: [
@@ -980,6 +1278,14 @@ const autoSeatTool = defineTool({
               ? `${seatedNow} משפחות יישארו במקומן`
               : 'עשויים לזוז (חוץ משולחנות נעולים)',
         },
+        ...(told.length
+          ? [
+              {
+                label: 'כבר קיבלו מספר שולחן',
+                value: `${told.length} משפחות, והמספר שלהן עשוי להשתנות: ${someNames(told)}`,
+              },
+            ]
+          : []),
         { label: 'כללים', value: plan.rules.length ? `${plan.rules.length} כללי יחד/בנפרד` : 'אין' },
         ...(people > (keep ? free : seats)
           ? [{ label: 'שימו לב', value: 'אין מספיק מקומות לכולם; מי שלא ייכנס יישאר ברשימה' }]
@@ -996,7 +1302,9 @@ const autoSeatTool = defineTool({
       if (!plan.tables.length) refuse('no_tables', 'Add tables first (edit_seating add_table).');
       if (!toPlace(plan, units, keep).length)
         refuse('nothing_to_seat', 'Everyone coming already has a seat.');
-      return autoSeat(dropStale(plan, unitsById(units)), units, keep);
+      const start = dropStale(plan, unitsById(units));
+      const made = autoSeat(start, units, keep);
+      return { ...made, same: samePlan(start, made.plan) };
     });
     if (!res.ok) return res.outcome;
     const { units } = res.state;
@@ -1005,10 +1313,18 @@ const autoSeatTool = defineTool({
     const seatable = seatableUnits(res.after, units);
     const newly = seatable.filter((u) => !res.before.assignments[u.id] && res.after.assignments[u.id]);
     const left = seatable.filter((u) => !res.after.assignments[u.id]);
+    // those who sat somewhere already: at another table now, or without one
+    const moved = units.filter((u) => {
+      const from = res.before.assignments[u.id]?.tableId;
+      return !!from && u.status !== 'declined' && from !== res.after.assignments[u.id]?.tableId;
+    });
+    const told = res.saved ? await toldAfter(ctx, input.invitationId, res.before, res.after, units) : [];
     const issues = issuesSummary(res.result, nameOf);
     return {
       ok: true,
       data: {
+        changed: res.saved,
+        ...(res.saved ? {} : { note: 'Nobody could be placed or moved: nothing was changed or saved.' }),
         version: res.version,
         newlySeated: { units: newly.length, people: newly.reduce((n, u) => n + u.seats, 0) },
         withoutSeat: {
@@ -1016,17 +1332,23 @@ const autoSeatTool = defineTool({
           people: left.reduce((n, u) => n + u.seats, 0),
           guests: left.slice(0, 20).map((u) => u.name),
         },
+        moved: { units: moved.length, guests: moved.slice(0, 20).map((u) => u.name) },
+        ...toldData(told),
         keptExisting: keep,
         score: res.result.score,
         issues,
       },
       card: {
-        title: 'ההושבה האוטומטית הסתיימה',
+        title: res.saved ? 'ההושבה האוטומטית הסתיימה' : 'ההושבה האוטומטית לא שינתה כלום',
         lines: [
           {
             label: 'הושבו עכשיו',
             value: `${newly.length} משפחות (${newly.reduce((n, u) => n + u.seats, 0)} אנשים)`,
           },
+          ...(moved.length ? [{ label: 'עברו ממקומם', value: `${moved.length} משפחות` }] : []),
+          ...(told.length
+            ? [{ label: 'קיבלו קודם מספר שולחן אחר', value: `${told.length} משפחות: ${someNames(told)}` }]
+            : []),
           { label: 'נשארו בלי מקום', value: left.length ? `${left.length} משפחות` : 'אף אחד' },
           ...(issues.brokenHardRules.length
             ? [{ label: 'כללי חובה שלא נשמרו', value: String(issues.brokenHardRules.length) }]
@@ -1035,8 +1357,12 @@ const autoSeatTool = defineTool({
         items: left.slice(0, 10).map((u) => `${u.name} (${u.seats})`),
         link: { href: seatingHref(input.invitationId), label: 'לסידור השולחנות' },
       },
-      undo: restoreStep(input.invitationId, res.before, res.version, 'ביטול ההושבה האוטומטית'),
-      changed: ['seating'],
+      ...(res.saved
+        ? {
+            undo: restoreStep(input.invitationId, res.before, res.version, 'ביטול ההושבה האוטומטית'),
+            changed: ['seating' as const],
+          }
+        : {}),
     };
   },
 });

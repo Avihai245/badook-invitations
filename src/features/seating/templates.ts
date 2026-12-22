@@ -1,4 +1,4 @@
-import { DEFAULT_CAPACITY, bounds, defaultTableSize, type Rect } from './geometry';
+import { DEFAULT_CAPACITY, bounds, defaultTableSize, isInside, placeArea, type Rect } from './geometry';
 import {
   LIMITS,
   newId,
@@ -8,7 +8,7 @@ import {
   type SeatingTable,
   type TableShape,
 } from './model';
-import { nextTableNumber } from './plan';
+import { nextTableNumber, putTable } from './plan';
 
 /**
  * Ready-made halls, for a host who has no picture of their venue (or not yet): a 30×20 m room — the
@@ -192,8 +192,26 @@ export function templateItems(
 }
 
 /**
+ * How many tables this hall really gets for this many guests (a full room holds fewer than they need),
+ * and how many of them come after the head table, for the words that count those alone.
+ */
+export function templateCount(
+  template: HallTemplate,
+  guests: number,
+): { tables: number; besideHead: number; needed: number } {
+  const tables = templateItems(template, guests).tables.length;
+  return {
+    tables,
+    besideHead: SPECS[template].headTable ? Math.max(0, tables - 1) : tables,
+    needed: tablesFor(template, guests),
+  };
+}
+
+/**
  * The template applied to the plan: its landmarks (instead of any there were) and its tables, numbered
- * after the ones already there — the people already seated stay where they are. One step to undo.
+ * after the ones already there — the people already seated stay where they are. A place that is taken
+ * already (or is outside a smaller hall) gives way to the free spot nearest to it, and the plan never
+ * holds more tables than can be saved. One step to undo.
  */
 export function applyTemplate(plan: Plan, template: HallTemplate, guests: number): Plan {
   const items = templateItems(template, guests);
@@ -204,24 +222,19 @@ export function applyTemplate(plan: Plan, template: HallTemplate, guests: number
       landmarks: items.landmarks.map((m) => ({ ...m, id: newId(), label: null })),
     },
   };
-  for (const t of items.tables) {
-    const table: SeatingTable = {
-      id: newId(),
-      number: nextTableNumber(next),
-      label: null,
-      shape: t.shape,
-      capacity: t.capacity,
-      x: t.x,
-      y: t.y,
-      w: t.w,
-      h: t.h,
-      rotation: t.rotation,
-      zones: [],
-      locked: false,
-    };
-    next = { ...next, tables: [...next.tables, table] };
+  const made: SeatingTable[] = [];
+  for (const t of items.tables.slice(0, Math.max(0, LIMITS.tables - plan.tables.length))) {
+    const number = nextTableNumber({ tables: [...plan.tables, ...made] });
+    made.push({ id: newId(), number, label: null, ...t, zones: [], locked: false });
   }
-  return next;
+  const here = plan.tables.map((t) => bounds(t));
+  const area = placeArea({ ...next, tables: [...plan.tables, ...made] });
+  const ready = made.filter((t) => isInside(t, area) && !here.some((r) => overlaps(bounds(t), r)));
+  // the ready places first, so a table that has to look for a spot doesn't take one of them
+  next = { ...next, tables: [...plan.tables, ...ready] };
+  for (const t of made) if (!ready.includes(t)) next = putTable(next, t);
+  const placed = new Map(next.tables.map((t) => [t.id, t]));
+  return { ...next, tables: [...plan.tables, ...made.map((t) => placed.get(t.id)!)] };
 }
 
 /** A template's default seats per table (for its card: "16 round tables of 10"). */

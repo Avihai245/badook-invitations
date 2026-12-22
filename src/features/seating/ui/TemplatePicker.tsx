@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { Button, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { LIMITS } from '../model';
-import { HALL_TEMPLATES, tablesFor, templateItems, type HallTemplate } from '../templates';
+import { HALL_TEMPLATES, templateCount, templateItems, type HallTemplate } from '../templates';
 import { LANDMARK_COLORS } from './glyphs';
 
 /**
@@ -70,7 +70,8 @@ export function TemplatePicker({
               <span className="px-0.5">
                 <span className="block text-[14px] font-bold">{T.items[key].title}</span>
                 <span className="block text-[12px] leading-snug text-muted">
-                  {fmt(T.items[key].body, { n: number(tablesFor(key, guests)) })}
+                  {/* what is really drawn above it: a full room holds fewer than the guests need */}
+                  {fmt(T.items[key].body, { n: number(templateCount(key, guests).besideHead) })}
                 </span>
               </span>
             </button>

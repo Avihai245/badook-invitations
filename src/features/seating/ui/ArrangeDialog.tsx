@@ -36,8 +36,8 @@ export function ArrangeDialog({
   onText(text: string): void;
   /** the model reads the stored plan: the last change is saved first (false: it couldn't be) */
   whenSaved(): Promise<boolean>;
-  /** the host approved: make these changes (`done` of them) — the screen closes the dialog once made */
-  onApply(answer: ArrangeAnswer, done: number): void;
+  /** the host approved: make these changes — the screen closes the dialog once they are made */
+  onApply(answer: ArrangeAnswer): void;
   /** the host asked to seat everyone: the automatic seating */
   onAuto(): void;
   onClose(): void;
@@ -143,11 +143,7 @@ export function ArrangeDialog({
               {A.back}
             </Button>
             {will.length ? (
-              <Button
-                icon={<CircleCheck />}
-                onClick={() => onApply(answer, will.length)}
-                data-testid="arrange-apply"
-              >
+              <Button icon={<CircleCheck />} onClick={() => onApply(answer)} data-testid="arrange-apply">
                 {plural(A.apply, will.length)}
               </Button>
             ) : null}
@@ -178,7 +174,8 @@ export function ArrangeDialog({
               <p className="rounded-btn bg-subtle px-3 py-2 text-[13px] text-muted">
                 <bdi>{text}</bdi>
               </p>
-              {answer.reply ? <p className="text-[14px]">{answer.reply}</p> : null}
+              {/* only the screen's own lines say what will happen: the model's sentence about it
+                  (answer.reply) once said "done" for a change that wasn't there, so it isn't shown */}
               {will.length ? (
                 <div className="flex flex-col gap-1.5">
                   <p id={willId} className="text-[13px] font-bold">

@@ -1178,6 +1178,8 @@ function Chat({ mode = 'bubble', invitationId: studioEvent = null, eventName, as
         data-testid="agent-launcher"
         className={cn(
           'fixed z-[55] flex items-center rounded-full bg-linear-to-br from-brand to-brand-strong text-white shadow-[0_14px_34px_-10px_rgba(122,82,48,0.75)] transition-transform hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus print:hidden',
+          // not over the seating map in full screen: it sat on the tables in the corner
+          '[:root:has([data-fullscreen=seating])_&]:hidden',
           inEditor
             ? 'end-3 bottom-[68px] size-11 justify-center lg:end-5 lg:bottom-5'
             : 'end-4 bottom-4 h-13 gap-2.5 ps-1.5 pe-5 max-sm:w-13 max-sm:justify-center max-sm:p-0 sm:end-6 sm:bottom-6',

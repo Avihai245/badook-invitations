@@ -13,6 +13,7 @@ import {
   type UnitInfo,
   type Zone,
 } from '../model';
+import type { PanelPlace } from '../panel';
 import type { TablePatch } from '../plan';
 
 /**
@@ -149,27 +150,58 @@ function LabelField({
   );
 }
 
+/** How a panel lies over the map (panel.ts chooses it, SeatingScreen measures). */
+export interface PanelDock {
+  place: PanelPlace;
+  /** something on the map is being pressed: the panel steps aside, with what is typed in it */
+  away: boolean;
+  /** room kept above it (the notice along the map's top), px */
+  top: number;
+  /** the assistant's button floats over the map's bottom corner (not in full screen) */
+  launcher: boolean;
+}
+
 function Panel({
   title,
   onClose,
   children,
   testId,
+  dock: { place, away, top, launcher },
 }: {
   title: ReactNode;
   onClose(): void;
   children: ReactNode;
   testId: string;
+  dock: PanelDock;
 }) {
-  const { t } = useUi();
-  // The site's accessibility button floats at the middle of the screen's left edge: on a phone the panel
-  // stays in the lower half (its close button would land right under that button), and on a tablet in
-  // English (the panel on the left) it starts to the button's right. On a phone the support button
-  // floats over the panel's bottom corner: the panel's end scrolls clear of it.
+  const { t, dir } = useUi();
+  const atEnd = (place.side === 'left') === (dir === 'rtl');
+  // The site's accessibility button floats at the middle of the screen's end edge: on a phone the panel
+  // stays in the lower half (its close button would land right under that button), and down the side it
+  // keeps clear of it (place.inset). The support button floats over the end's bottom corner: a panel
+  // there scrolls clear of it.
   return (
     <section
       aria-label={typeof title === 'string' ? title : undefined}
       data-testid={testId}
-      className="absolute inset-x-2 bottom-2 z-10 max-h-[min(58%,calc(50dvh-40px))] overflow-y-auto overscroll-contain rounded-card border border-line bg-surface p-3 shadow-lg max-sm:pb-16 sm:inset-x-auto sm:start-3 sm:bottom-3 sm:max-h-[calc(100%-24px)] sm:w-[330px] sm:max-lg:ltr:start-[76px]"
+      data-side={place.sheet ? 'bottom' : place.side}
+      className={cn(
+        'absolute z-10 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface p-3 shadow-lg',
+        place.sheet ? 'inset-x-2 bottom-2 max-h-[min(58%,calc(50dvh-40px))]' : 'bottom-3',
+        launcher && (place.sheet || atEnd) && 'pb-16',
+        away && 'pointer-events-none invisible',
+      )}
+      // the side was chosen on the screen's own left and right
+      style={
+        place.sheet
+          ? undefined
+          : {
+              left: place.side === 'left' ? place.inset.left : undefined,
+              right: place.side === 'right' ? place.inset.right : undefined,
+              width: place.width,
+              maxHeight: `calc(100% - ${24 + top}px)`,
+            }
+      }
     >
       <div className="mb-2 flex items-center gap-2">
         <h3 className="min-w-0 flex-1 truncate text-[15px] font-bold">{title}</h3>
@@ -194,6 +226,7 @@ export function TableInspector({
   onAddGuests,
   onUnseat,
   onClose,
+  dock,
 }: {
   table: SeatingTable;
   seated: number;
@@ -206,6 +239,7 @@ export function TableInspector({
   onAddGuests(): void;
   onUnseat(unitId: string): void;
   onClose(): void;
+  dock: PanelDock;
 }) {
   const { t, fmt, plural } = useUi();
   const s = t.seating;
@@ -213,7 +247,12 @@ export function TableInspector({
   const toggleZone = (z: Zone) =>
     onPatch({ zones: table.zones.includes(z) ? table.zones.filter((x) => x !== z) : [...table.zones, z] });
   return (
-    <Panel title={fmt(i.tableTitle, { number: table.number })} onClose={onClose} testId="table-inspector">
+    <Panel
+      title={fmt(i.tableTitle, { number: table.number })}
+      onClose={onClose}
+      testId="table-inspector"
+      dock={dock}
+    >
       <div className="grid grid-cols-[88px_1fr] gap-2">
         <NumberField
           label={i.number}
@@ -432,18 +471,25 @@ export function LandmarkInspector({
   onPatch,
   onRemove,
   onClose,
+  dock,
 }: {
   landmark: Landmark;
   onPatch(patch: Partial<Omit<Landmark, 'id'>>): void;
   onRemove(): void;
   onClose(): void;
+  dock: PanelDock;
 }) {
   const { t, fmt } = useUi();
   const s = t.seating;
   const i = s.inspector;
   const name = landmark.label || s.landmarks[landmark.kind];
   return (
-    <Panel title={fmt(i.landmarkTitle, { label: name })} onClose={onClose} testId="landmark-inspector">
+    <Panel
+      title={fmt(i.landmarkTitle, { label: name })}
+      onClose={onClose}
+      testId="landmark-inspector"
+      dock={dock}
+    >
       <LabelField
         label={i.landmarkLabel}
         value={landmark.label}
