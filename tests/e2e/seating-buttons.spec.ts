@@ -124,7 +124,7 @@ const closePanel = async (page: Page) => {
   const open = panel(page).or(markPanel(page));
   if (!(await open.count())) return;
   if (page.viewportSize()!.width < 640) {
-    await open.getByRole('button', { name: I.close, exact: true }).tap();
+    await open.getByRole('button', { name: new RegExp(`^(${I.close}|${EN.inspector.close})$`) }).tap();
   } else {
     // (typed in a field, Esc is the field's; a button's explanation under the mouse takes the first one)
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -420,6 +420,15 @@ test.describe('seating: every control', () => {
       await menu('משפחת פרג', S.guests.unseat);
       await expect(family(page, 'משפחת פרג').getByTestId('unit-seat')).toBeVisible();
       await untilStored(async () => (await storedSeats(id))['משפחת פרג'], 'no seat').toBeUndefined();
+    });
+
+    await p.step(area, 'the tables to choose from: X closes', async () => {
+      await p.press(family(page, 'משפחת פרג').getByTestId('unit-seat'));
+      await expect(picker).toBeVisible();
+      await p.press(
+        dialog(page, fill(S.picker.seatTitle, { name: 'משפחת פרג' })).getByRole('button', { name: 'סגירה' }),
+      );
+      await expect(picker).toHaveCount(0);
     });
 
     // a family's settings
@@ -795,6 +804,29 @@ test.describe('seating: every control', () => {
       await page.keyboard.press('Escape');
       await expect(page.getByText(S.canvas.calibrating)).toHaveCount(0);
     });
+    await p.step(area, 'draw a line, X on "how long is it": another line can be drawn', async () => {
+      await open();
+      await p.press(d.getByTestId('draw-line'));
+      await mapInSight(page);
+      const [a, b] = [await onScreen(page, { x: 8, y: 11 }), await onScreen(page, { x: 20, y: 11 })];
+      if (phone) await (await fingers(page)).slide([a], [b]);
+      else {
+        await page.mouse.move(a.x, a.y);
+        await page.mouse.down();
+        await page.mouse.move(b.x, b.y, { steps: 6 });
+        await page.mouse.up();
+      }
+      const line = dialog(page, P.scaleTitle);
+      await p.press(line.getByRole('button', { name: 'סגירה' }));
+      await expect(line).toHaveCount(0);
+      await expect(page.getByText(S.canvas.calibrating)).toBeVisible();
+      await p.press(button(page, S.canvas.calibrateCancel));
+    });
+    await p.step(area, 'its X closes it', async () => {
+      await open();
+      await p.press(d.getByRole('button', { name: 'סגירה' }));
+      await expect(d).toHaveCount(0);
+    });
     await p.step(area, 'draw a line and say how long it is', async () => {
       await open();
       await p.press(d.getByTestId('draw-line'));
@@ -909,6 +941,7 @@ test.describe('seating: every control', () => {
       await p.press(page.getByTestId('add-table'));
       await p.press(page.getByRole('menuitem', { name: new RegExp(`^${T.shapes.round}`) }));
       await expect(tables(page)).toHaveCount(1);
+      await mapInSight(page);
       await expectReachable(page, 1);
     });
     await p.step('guests notice', 'nobody answered yet: "seat by the list"', async () => {
@@ -1164,7 +1197,7 @@ test.describe('seating: every control', () => {
   });
 
   test('the automatic seating: its choices, the result beside the map', async ({ page }, testInfo) => {
-    const { id, p, phone, pick, show } = await start(page, testInfo);
+    const { id, p, phone, pick, reload, show } = await start(page, testInfo);
     const A = S.auto;
     const area = 'auto seating';
     const d = dialog(page, A.title);
@@ -1297,6 +1330,28 @@ test.describe('seating: every control', () => {
       await open();
       await expect(d).toContainText(A.lockedTables.one);
       await page.keyboard.press('Escape');
+    });
+    await p.step(area, '"stop" while it is working: nothing changes', async () => {
+      // (it takes a moment here; a real one is over before a finger gets to the button)
+      await page.addInitScript(() => {
+        const Real = window.Worker;
+        window.Worker = class extends Real {
+          override postMessage(message: unknown) {
+            setTimeout(() => super.postMessage(message), 6000);
+          }
+        } as typeof Worker;
+      });
+      await reload();
+      const before = await storedSeats(id);
+      await open();
+      await p.press(d.getByTestId('auto-keep').getByRole('switch'));
+      await p.press(d.getByTestId('run-auto'));
+      await expect(d.getByRole('status').filter({ hasText: A.running })).toBeVisible();
+      await p.press(d.getByRole('button', { name: A.cancel, exact: true }));
+      await expect(d.getByTestId('run-auto')).toBeVisible();
+      await p.press(d.getByRole('button', { name: A.close }).last());
+      await expect(d).toHaveCount(0);
+      expect(await storedSeats(id)).toEqual(before);
     });
   });
 
@@ -1647,6 +1702,23 @@ test.describe('seating: every control', () => {
       await expect(canvas(page)).toBeVisible();
       await shot(page, testInfo, 'phone-map');
     });
+    await p.step(area, 'two fingers zoom in and out in the page too, and the page stays', async () => {
+      const m = middle(await box(canvas(page)));
+      const [before, top] = [(await view(page)).scale, await page.evaluate(() => window.scrollY)];
+      const [near, wide] = [40, 120].map((by) => [
+        { x: m.x - by, y: m.y },
+        { x: m.x + by, y: m.y },
+      ]) as [{ x: number; y: number }[], { x: number; y: number }[]];
+      const starts = [await under(page, wide[0]!), await under(page, wide[1]!)];
+      await hand.slide(near, wide);
+      expect((await view(page)).scale / before).toBeCloseTo(3, 0);
+      const between = [await under(page, wide[0]!), await under(page, wide[1]!)];
+      await hand.slide(wide, near);
+      expect((await view(page)).scale / before, `on ${starts}, then ${between}`).toBeCloseTo(1, 0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(top);
+      await letGo();
+      await page.getByRole('toolbar').getByRole('button', { name: T.fit }).tap();
+    });
     await p.step(area, 'full screen', async () => {
       await page.getByTestId('full-screen-phone').tap();
       const b = await box(page.getByTestId('seating-editor'));
@@ -1949,11 +2021,23 @@ test.describe('seating: every control', () => {
       const notify = d.getByRole('checkbox');
       if ((await notify.count()) && (await notify.isChecked())) await notify.uncheck();
       await p.press(d.getByTestId('undo-confirm'));
+      await expect(d).toHaveCount(0);
       await untilStored(async () => (await storedSeats(id))['משפחת סביון'], 'back').toBe(8);
-      await page.keyboard.press('Escape');
-      await expect(dialog(page, D.history.title)).toHaveCount(0);
+      const history = dialog(page, D.history.title);
+      await p.press(history.getByRole('button', { name: 'סגירה' }).first());
+      await expect(history).toHaveCount(0);
       await show('guests');
       await expect(family(page, 'משפחת סביון').getByTestId('unit-table')).toHaveText('שולחן 8');
+    });
+    await p.step(area, '"mark that everyone got it" (nothing is sent)', async () => {
+      await p.press(page.getByTestId('seating-notices'));
+      const d = dialog(page, D.notices.title);
+      await p.press(d.getByTestId('notices-mark-all'));
+      await expect(d.getByTestId('notices-mark-all')).toBeDisabled();
+      const told = d.getByRole('radio', { name: new RegExp(`^${D.notices.tabs.told}`) });
+      await expect(told).toContainText('16');
+      await p.press(d.getByRole('button', { name: D.notices.close }).first());
+      await expect(d).toHaveCount(0);
     });
     await p.step(area, 'a seated family said it isn’t coming: "free their seats"', async () => {
       await sql(

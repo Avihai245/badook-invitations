@@ -461,6 +461,24 @@ export const blocked = (scope: Locator): Promise<string[]> =>
     return out;
   });
 
+/** What doesn't fit: buttons whose words are cut, and a page (or `scope`) wider than its place. */
+export const cut = (scope: Locator): Promise<string[]> =>
+  scope.evaluate((root) => {
+    const out: string[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>(
+      'button, a[href], [role=radio], h1, h2, h3, legend',
+    )) {
+      if (!el.offsetWidth || el.offsetWidth < 2 || getComputedStyle(el).textOverflow === 'ellipsis') continue;
+      if (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX !== 'visible')
+        out.push(`${el.textContent?.trim().slice(0, 40)}: its words are cut`);
+    }
+    if (root.scrollWidth > root.clientWidth + 1 && getComputedStyle(root).overflowX !== 'auto')
+      out.push(`wider than its place: ${root.scrollWidth} in ${root.clientWidth}`);
+    const page = document.documentElement;
+    if (page.scrollWidth > window.innerWidth + 1) out.push(`the page scrolls sideways: ${page.scrollWidth}`);
+    return out;
+  });
+
 export async function shot(page: Page, testInfo: TestInfo, name: string) {
   mkdirSync(OUT, { recursive: true });
   await page.screenshot({ path: `${OUT}/${testInfo.project.name}-${name}.png` });

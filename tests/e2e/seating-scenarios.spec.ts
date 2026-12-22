@@ -10,6 +10,7 @@ import {
   canvas,
   centre,
   crosses,
+  cut,
   drag,
   expectInHall,
   expectReachable,
@@ -505,7 +506,6 @@ test.describe('seating: a table is never lost', () => {
     async ({ page, id, testInfo }) => {
       await page.getByTestId('arrange-open').first().click();
       const d = page.getByRole('dialog', { name: S.arrange.title });
-      await d.getByTestId('arrange-text').fill('קח את שולחן 10 ושים אותו ליד שולחן מספר 11, להזיז');
       await d.getByTestId('arrange-text').fill('להזיז את שולחן 10 ליד שולחן מספר 11');
       await d.getByTestId('arrange-ask').click();
       await expect(d.getByTestId('arrange-preview')).toBeVisible({ timeout: 20_000 });
@@ -624,6 +624,7 @@ test.describe('seating: ordinary windows, nothing over a button or a table', () 
       await p.step(area, 'in the page: every toolbar button can be pressed', async () => {
         await bar.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
         await shot(p2, testInfo, `window-${tidy}-page`);
+        expect(await cut(p2.getByTestId('seating-editor'))).toEqual([]);
         const here = await blocked(bar);
         if (!here.length) return;
         // under the accessibility button, which floats halfway down every page: clear once it scrolls on
@@ -657,6 +658,7 @@ test.describe('seating: ordinary windows, nothing over a button or a table', () 
         await p2.getByTestId('full-screen').click();
         await expect(p2.getByRole('button', { name: S.actions.exitFullScreen }).first()).toBeVisible();
         await shot(p2, testInfo, `window-${tidy}-full`);
+        expect(await cut(p2.getByTestId('seating-editor'))).toEqual([]);
         expect(await blocked(p2.getByTestId('seating-editor'))).toEqual([]);
         expect(await blocked(bar)).toEqual([]);
       });
@@ -676,6 +678,8 @@ test.describe('seating: ordinary windows, nothing over a button or a table', () 
             await panel(p2).evaluate((el) => el.scrollTo(0, 0));
             const top = await panel(p2).getByRole('button', { name: S.inspector.close }).boundingBox();
             expect(await under(p2, middle(top!)), 'its X').toBe(S.inspector.close);
+            expect(await blocked(panel(p2))).toEqual([]);
+            expect(await cut(panel(p2))).toEqual([]);
           }
           await shot(p2, testInfo, `window-${tidy}-full-picked`);
         },
