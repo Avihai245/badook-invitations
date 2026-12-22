@@ -12,7 +12,12 @@ begin
   if not exists (select 1 from public.invitations where id = p_id and owner_id = p_owner_id) then
     return null;
   end if;
-  -- first, while they still point at the guests
+  -- the guests first, as everything that saves an answer does (submit_rsvp, owner_set_response, the
+  -- WhatsApp buttons): an answer sent at this very moment waits, and never meets this in a deadlock or
+  -- stays behind with no guest
+  perform 1 from public.invitation_guests
+    where invitation_id = p_id and id = any(p_guest_ids) order by id for update;
+  -- their replies before them, while they still point at the guests
   if p_replies then
     delete from public.rsvp_responses where invitation_id = p_id and guest_id = any(p_guest_ids);
   end if;
