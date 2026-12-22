@@ -1712,6 +1712,8 @@ test.describe('seating: every control', () => {
       const starts = [await under(page, wide[0]!), await under(page, wide[1]!)];
       await hand.slide(near, wide);
       expect((await view(page)).scale / before).toBeCloseTo(3, 0);
+      // (the first finger landed on a table, which picked it: its panel is where the fingers go next)
+      await letGo();
       const between = [await under(page, wide[0]!), await under(page, wide[1]!)];
       await hand.slide(wide, near);
       expect((await view(page)).scale / before, `on ${starts}, then ${between}`).toBeCloseTo(1, 0);
@@ -2047,6 +2049,10 @@ test.describe('seating: every control', () => {
       await reload();
       await expect(page.getByText(S.warnings.declined.one)).toBeVisible();
       await p.press(button(page, S.warnings.declinedFix));
+      // (everyone was marked as told their table a moment ago: it asks first)
+      const notify = freeze.getByRole('checkbox');
+      if ((await notify.count()) && (await notify.isChecked())) await notify.uncheck();
+      await p.press(freeze.getByTestId('freeze-confirm'));
       await expect(page.getByText(S.warnings.declined.one)).toHaveCount(0);
       await untilStored(async () => (await storedSeats(id))['משפחת ערבה'], 'freed').toBeUndefined();
     });
