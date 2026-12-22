@@ -164,6 +164,54 @@ describe('the selection is of the guests the list shows', () => {
   });
 });
 
+describe('deleting guests who already answered', () => {
+  const askDelete = () => {
+    show(page(LIST));
+    fireEvent.click(phoneSelectAll());
+    fireEvent.click(within(toolbar()!).getByRole('button', { name: g.actions.delete }));
+    return within(screen.getByRole('dialog'));
+  };
+  const sent = () => {
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect([url, init.method]).toEqual(['/api/invitations/inv-1/guests', 'DELETE']);
+    return JSON.parse(String(init.body));
+  };
+
+  it('the answers go too, and the dialog says how many', async () => {
+    const dialog = askDelete();
+    const box = dialog.getByRole('checkbox', { name: g.confirmDelete.replies.one }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(dialog.queryByRole('status')).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: g.confirmDelete.confirm }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(sent()).toEqual({ ids: ['a', 'b', 'c'], replies: true });
+  });
+
+  it('the host can keep them, and is told that those people are still counted', async () => {
+    const dialog = askDelete();
+    fireEvent.click(dialog.getByRole('checkbox'));
+    const r = LIST[2]!.response!;
+    expect(dialog.getByRole('status').textContent).toBe(
+      fmt(g.confirmDelete.repliesKept.other, { n: String(r.adults + r.children) }),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: g.confirmDelete.confirm }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(sent()).toEqual({ ids: ['a', 'b', 'c'] });
+  });
+
+  it('nobody answered: nothing to choose', async () => {
+    show(page(LIST));
+    fireEvent.click(chip('noReply'));
+    fireEvent.click(phoneSelectAll());
+    fireEvent.click(within(toolbar()!).getByRole('button', { name: g.actions.delete }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: g.confirmDelete.confirm }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(sent()).toEqual({ ids: ['a', 'b'] });
+  });
+});
+
 describe('phones: selecting everyone shown, and the bar', () => {
   it('the card list has its own "select all": it selects every guest shown, and again clears them', () => {
     show(page(LIST));

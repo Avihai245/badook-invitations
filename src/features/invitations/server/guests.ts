@@ -119,8 +119,14 @@ export const guestsDb = {
       p_guest_id: guestId,
       p_approve: approve,
     }),
-  remove: (id: string, ownerId: string, ids: string[]) =>
-    rpc<number | null>('delete_guests', { p_id: id, p_owner_id: ownerId, p_guest_ids: ids }),
+  /** `replies`: their replies go too; otherwise they stay, unlinked, and are still counted as coming */
+  remove: (id: string, ownerId: string, ids: string[], replies: boolean) =>
+    rpc<number | null>('delete_guests', {
+      p_id: id,
+      p_owner_id: ownerId,
+      p_guest_ids: ids,
+      ...(replies ? { p_replies: true } : {}),
+    }),
   markSent: (id: string, ownerId: string, ids: string[], sent: boolean) =>
     rpc<number | null>('mark_guests_sent', { p_id: id, p_owner_id: ownerId, p_guest_ids: ids, p_sent: sent }),
   setLanguage: (id: string, ownerId: string, ids: string[], language: Locale | null) =>
@@ -175,7 +181,11 @@ export const ImportGuestsSchema = z.strictObject({
   guests: z.array(GuestInputSchema).min(1).max(MAX_IMPORT_ROWS),
 });
 const AddGuestSchema = z.strictObject({ guest: GuestInputSchema });
-const IdsSchema = z.strictObject({ ids: z.array(z.string().refine(isUuid)).min(1).max(MAX_IMPORT_ROWS) });
+/** `replies`: delete their replies too (an open page from before it keeps them) */
+const DeleteSchema = z.strictObject({
+  ids: z.array(z.string().refine(isUuid)).min(1).max(MAX_IMPORT_ROWS),
+  replies: z.boolean().optional(),
+});
 const MarkSchema = z.strictObject({
   ids: z.array(z.string().refine(isUuid)).min(1).max(MAX_IMPORT_ROWS),
   sent: z.boolean(),
@@ -419,9 +429,9 @@ export async function setGuestsLanguage(userId: string, id: string, raw: unknown
 
 export async function deleteGuests(userId: string, id: string, raw: unknown): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
-  const parsed = IdsSchema.safeParse(raw);
+  const parsed = DeleteSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
-  const n = await guestsDb.remove(id, userId, parsed.data.ids);
+  const n = await guestsDb.remove(id, userId, parsed.data.ids, parsed.data.replies ?? false);
   if (n === null) return fail(404, 'not_found');
   return ok({ ok: true, deleted: n });
 }

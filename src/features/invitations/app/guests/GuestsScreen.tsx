@@ -35,7 +35,6 @@ import {
   Button,
   Card,
   DataTable,
-  Dialog,
   Hint,
   InfoTip,
   IconButton,
@@ -58,6 +57,7 @@ import { hostApi, loginUrl } from '../api';
 import { seatingInUse, useEventInfo } from '../workspace/context';
 import { GUEST_MESSAGE } from '../../lib/event-phrases';
 import { whatsappCapable } from '../../lib/guest-import';
+import { DeleteGuestsDialog } from './DeleteGuestsDialog';
 import { nativeName } from '../../lib/locales';
 import {
   ATTENTION_FILTERS,
@@ -294,10 +294,10 @@ export function GuestsScreen({
     refresh();
   };
 
-  const remove = async (ids: string[]) => {
+  const remove = async (ids: string[], replies: boolean) => {
     const res = await hostApi<{ deleted: number }>(`/api/invitations/${data.id}/guests`, {
       method: 'DELETE',
-      body: { ids },
+      body: replies ? { ids, replies } : { ids },
     });
     if (res.status === 401) return window.location.assign(loginUrl());
     if (!res.ok) return toast({ title: g.toast.error, variant: 'danger' });
@@ -950,22 +950,10 @@ export function GuestsScreen({
         <UpgradeDialog reason={dialog.reason} onClose={() => setDialog(null)} />
       ) : null}
       {dialog?.kind === 'delete' ? (
-        <Dialog
-          open
-          onOpenChange={(open) => !open && setDialog(null)}
-          title={plural(g.confirmDelete.title, dialog.ids.length, { n: number(dialog.ids.length) })}
-          description={plural(g.confirmDelete.body, dialog.ids.length)}
-          closeLabel={t.common.close}
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setDialog(null)}>
-                {t.common.cancel}
-              </Button>
-              <Button variant="danger" onClick={() => void remove(dialog.ids)}>
-                {g.confirmDelete.confirm}
-              </Button>
-            </>
-          }
+        <DeleteGuestsDialog
+          guests={guests.filter((x) => dialog.ids.includes(x.id))}
+          onClose={() => setDialog(null)}
+          onDelete={(replies) => void remove(dialog.ids, replies)}
         />
       ) : null}
       {dialog?.kind === 'whatsapp' ? (
