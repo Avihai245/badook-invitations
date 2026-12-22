@@ -130,35 +130,3 @@ jobs:
             test-results/
             playwright-report/
           include-hidden-files: true
-
-  # TEMPORARY: what else this change touches, once
-  extras:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    services: *postgres
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/cache@v4
-        with:
-          path: .next/cache
-          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}-x
-          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      - run: npm ci
-      - run: npm run test:db || npm run test:db
-      - run: npx playwright install --with-deps chromium
-        if: always()
-      - run: npm run build
-        if: always()
-      - run: npx playwright test tests/e2e/event-day
-        if: always()
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: extras
-          path: |
-            test-results/
-            playwright-report/

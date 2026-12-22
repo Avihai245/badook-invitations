@@ -47,8 +47,10 @@ export interface CanvasControls {
   reveal(p: Point): void;
   /** where a table (with its chairs) or a landmark is on the map (pixels from its top left corner) */
   boxOf(item: SeatingTable | Landmark): Rect;
-  /** moves the map by so many pixels */
+  /** moves the map by so many pixels, to show something beside its panel (`settle` takes it back) */
   panBy(dx: number, dy: number): void;
+  /** nothing is picked any more: the map goes back to the whole hall, if that is where it moved from */
+  settle(): void;
   /** a finger or the mouse is down on the map */
   busy(): boolean;
 }
@@ -136,6 +138,9 @@ export function SeatingCanvas({
   // true while the view is the fitted one: a new size fits again; once the host zooms or pans, a new
   // size keeps what they were looking at in the middle
   const asFitted = useRef(true);
+  // …and it moved a little by itself since, so that a picked table shows beside its panel: still the
+  // fitted one as far as the host is concerned, and it goes back once the panel is gone (settle)
+  const aside = useRef(false);
   const gesture = useRef<Gesture | null>(null);
   const pointers = useRef(new Map<number, Point>());
   const onPressRef = useRef(onPress);
@@ -244,11 +249,19 @@ export function SeatingCanvas({
     asFitted.current = false;
     setViewState((v) => holdView(next(v), boundsRef.current, dims.current.w, dims.current.h));
   };
+  /** The map moves by itself: the host didn't ask for another view of the hall. */
+  const stepAside = (by: Point) => {
+    aside.current = asFitted.current;
+    setViewState((v) =>
+      holdView({ ...v, tx: v.tx + by.x, ty: v.ty + by.y }, boundsRef.current, dims.current.w, dims.current.h),
+    );
+  };
   const outMost = () => furthest(boundsRef.current, dims.current.w, dims.current.h);
   const fit = useCallback(() => {
     const { w, h } = dims.current;
     if (w <= 0 || h <= 0) return;
     asFitted.current = true;
+    aside.current = false;
     setViewState(fitView(bounds, w, h, w < 500 ? 12 : 32));
   }, [bounds]);
   const fitRef = useRef(fit);
@@ -313,7 +326,10 @@ export function SeatingCanvas({
           ty: dims.current.h / 2 - p.y * v.scale,
         })),
       boxOf: (item) => boxOnScreen(viewRef.current, boundsOf(item)),
-      panBy: (dx, dy) => setView((v) => ({ ...v, tx: v.tx + dx, ty: v.ty + dy })),
+      panBy: (dx, dy) => stepAside({ x: dx, y: dy }),
+      settle: () => {
+        if (asFitted.current && aside.current) fit();
+      },
       busy: () => pointers.current.size > 0,
     }),
     [fit],
@@ -490,7 +506,7 @@ export function SeatingCanvas({
     if (!item || w <= 0 || h <= 0) return;
     const room = { x: VIEW_GAP, y: VIEW_GAP, w: w - 2 * VIEW_GAP, h: h - 2 * VIEW_GAP };
     const by = moveInto(boxOnScreen(viewRef.current, boundsOf(item)), room);
-    if (by.x || by.y) setView((v) => ({ ...v, tx: v.tx + by.x, ty: v.ty + by.y }));
+    if (by.x || by.y) stepAside(by);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a key press, on the plan it made
   }, [nudged]);
 

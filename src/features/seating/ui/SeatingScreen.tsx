@@ -680,7 +680,8 @@ export function SeatingScreen({
   // The picked table's (or landmark's) panel opens beside it, so the map stays still: on the side of the
   // map that doesn't cover it, once the finger or the mouse is up. It is looked at again after each move
   // of the item (a drag, the arrow keys, an undo) and each new size of the map. Only when no side leaves
-  // it in sight does the map move, just enough to show it (panel.ts).
+  // it in sight does the map move, just enough to show it (panel.ts) — and it goes back when the panel
+  // closes, or a small screen's map would creep away under one table after the other.
   const [pressing, setPressing] = useState(false);
   const [measured, setMeasured] = useState(0);
   const [place, setPlace] = useState<PanelPlace>({
@@ -700,6 +701,7 @@ export function SeatingScreen({
     const panel = area?.querySelector<HTMLElement>(
       '[data-testid="table-inspector"], [data-testid="landmark-inspector"]',
     );
+    if (!item && !pressing) c?.settle();
     // (a phone showing the guest list: the map has no size)
     if (!item || pressing || !c || !panel || !area?.clientWidth) return;
     const map = { w: area.clientWidth, h: area.clientHeight };
@@ -1172,7 +1174,9 @@ export function SeatingScreen({
               {calibrating ? (
                 <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-center gap-2 rounded-card border border-info-line bg-info-bg px-3 py-2 text-[13px] shadow-sm sm:inset-x-auto sm:start-3">
                   {s.canvas.calibrating}
-                  <Button size="sm" variant="secondary" onClick={() => setCalibrating(false)}>
+                  {/* (it takes the focus: back on the toolbar's button, its explanation opened, and the
+                      first Esc closed that instead of this) */}
+                  <Button size="sm" variant="secondary" autoFocus onClick={() => setCalibrating(false)}>
                     {s.canvas.calibrateCancel}
                   </Button>
                 </div>
