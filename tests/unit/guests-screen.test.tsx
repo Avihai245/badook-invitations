@@ -199,6 +199,23 @@ describe('deleting guests who already answered', () => {
     expect(sent()).toEqual({ ids: ['a', 'b', 'c'] });
   });
 
+  it('a slow connection: a second press asks nothing more, and after a failure it can be tried again', async () => {
+    let answer!: (r: Response) => void;
+    fetch.mockImplementationOnce(() => new Promise<Response>((r) => (answer = r)));
+    const dialog = askDelete();
+    const button = () => dialog.getByRole('button', { name: g.confirmDelete.confirm }) as HTMLButtonElement;
+    fireEvent.click(button());
+    fireEvent.click(button());
+    await settle();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async () => answer({ ok: false, status: 503, json: async () => ({}) } as Response));
+    // still open, with the same choice
+    await waitFor(() => expect(button().disabled).toBe(false));
+    expect((dialog.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(button());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  });
+
   it('nobody answered: nothing to choose', async () => {
     show(page(LIST));
     fireEvent.click(chip('noReply'));

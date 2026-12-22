@@ -16,12 +16,19 @@ export function DeleteGuestsDialog({
 }: {
   guests: GuestRecord[];
   onClose: () => void;
-  onDelete: (replies: boolean) => void;
+  onDelete: (replies: boolean) => Promise<unknown>;
 }) {
   const { t, plural, number } = useUi();
   const c = t.guests.confirmDelete;
-  const [replies, setReplies] = useState(true);
   const answers = guests.flatMap((x) => (x.response ? [x.response] : []));
+  const [replies, setReplies] = useState(true);
+  // on a slow connection a second press would ask again, and say that nobody was deleted
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    await onDelete(answers.length > 0 && replies);
+    setBusy(false);
+  };
   const coming = answers.reduce((n, r) => n + (r.attending ? r.adults + r.children : 0), 0);
   return (
     <Dialog
@@ -35,7 +42,7 @@ export function DeleteGuestsDialog({
           <Button variant="ghost" onClick={onClose}>
             {t.common.cancel}
           </Button>
-          <Button variant="danger" onClick={() => onDelete(answers.length > 0 && replies)}>
+          <Button variant="danger" loading={busy} onClick={() => void confirm()}>
             {c.confirm}
           </Button>
         </>
@@ -45,6 +52,7 @@ export function DeleteGuestsDialog({
         <>
           <Checkbox
             checked={replies}
+            disabled={busy}
             onCheckedChange={setReplies}
             label={plural(c.replies, answers.length, { n: number(answers.length) })}
           />

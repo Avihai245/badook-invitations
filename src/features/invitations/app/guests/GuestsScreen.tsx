@@ -953,7 +953,7 @@ export function GuestsScreen({
         <DeleteGuestsDialog
           guests={guests.filter((x) => dialog.ids.includes(x.id))}
           onClose={() => setDialog(null)}
-          onDelete={(replies) => void remove(dialog.ids, replies)}
+          onDelete={(replies) => remove(dialog.ids, replies)}
         />
       ) : null}
       {dialog?.kind === 'whatsapp' ? (
