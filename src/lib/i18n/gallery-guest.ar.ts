@@ -227,6 +227,11 @@ export const galleryGuestAr: GalleryGuestDict = {
     previous: 'الصورة السابقة',
     doubleTap: 'انقر مرتين على الصورة للإعجاب بها',
   },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'تشغيل الفيديو',
+    open: 'الفيديو لا يعمل؟ افتحوه في Google Drive',
+  },
   view: {
     label: 'العرض',
     feed: 'المنشورات',

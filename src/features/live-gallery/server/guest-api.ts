@@ -5,6 +5,7 @@ import type { Feature } from '@/features/flags/features';
 import { GALLERY_RULES_VERSION } from '@/features/legal/versions';
 import { GALLERY, ORIGINAL_TYPES, PREVIEW_TYPES, isOriginalType } from '../config';
 import { decide, type AiResult } from '../moderation';
+import type { PinnedVideo } from '../pinned';
 import { galleryState } from '../state';
 import type {
   FeedItem,
@@ -75,6 +76,8 @@ export interface GuestDeps {
    */
   rethumb?(displayPath: string, thumbPath: string): Promise<Uint8Array | null>;
   realtime(channel: string): RealtimeInfo | null;
+  /** the hosts' videos that play from Google Drive (absent: none) */
+  pinned?(invitationId: string): Promise<PinnedVideo[]>;
   /** version 2 of the legal documents is in force (absent: it is not) */
   legalActive?(): boolean;
   /** stores a device's acknowledgement of the gallery notice (gallery_acknowledge) */
@@ -260,7 +263,16 @@ export async function guestFeed(raw: unknown, ip: string | null, deps: GuestDeps
         q.uploader ? uploaderHash(r.invitationId, q.uploader) : null,
       )
     : {};
+  // the hosts' own videos come with the first page only; without them the feed is still the feed
+  const pinned =
+    q.since || q.before || !deps.pinned
+      ? undefined
+      : await deps.pinned(r.invitationId).catch((err) => {
+          console.error('[gallery] the pinned videos', err);
+          return [];
+        });
   const body: Omit<FeedResponse, 'ok'> = {
+    ...(pinned?.length ? { pinned } : {}),
     likes,
     state: r.state,
     mode: g.mode,
