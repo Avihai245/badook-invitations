@@ -9,7 +9,7 @@ import { POSTER_FONT_CSS } from '@/features/invitations/app/poster-fonts';
 import { ownerInvitation, ownerInvitationZone } from '@/features/invitations/app/workspace/data';
 import { InvitationWorkspace } from '@/features/invitations/app/workspace/InvitationWorkspace';
 import { toolsView } from '@/features/invitations/server/tools';
-import { planningTab } from '@/features/planning/server/badge';
+import { planningTab, readPlanOverviewOnce } from '@/features/planning/server/badge';
 import { ticketsDb } from '@/features/support/tickets/server/db';
 import { getUiLocale } from '@/lib/i18n/server';
 import { requireUser } from '@/lib/supabase/session';
@@ -32,6 +32,8 @@ export default async function InvitationLayout({
 }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}`);
+  // the plan's numbers for the navigation, read beside the event (used only when the event plans)
+  const planRead = readPlanOverviewOnce(user.id, id);
   const [item, input, admin, unread, uiLocale, timeZone] = await Promise.all([
     ownerInvitation(user.id, id),
     featureInput(id).catch(() => null),
@@ -60,6 +62,7 @@ export default async function InvitationLayout({
       responses: item.responses,
     },
     input,
+    planRead,
   );
   const features = deploymentFeatures();
   const gallery = features.has('live_gallery');
