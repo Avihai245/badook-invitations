@@ -60,6 +60,7 @@ import { ConfirmSheet } from './ConfirmSheet';
 import { FeedGrid } from './FeedGrid';
 import { FeedPost } from './FeedPost';
 import { groupPosts, isStory, mergeLikes, toggled, type Post } from './posts';
+import { PinnedVideo } from './PinnedVideo';
 import { QueuePanel } from './QueuePanel';
 import { NameSheet } from './NameSheet';
 import { UploadNotice } from './UploadNotice';
@@ -137,6 +138,7 @@ function GalleryBody({
   const [opensAt, setOpensAt] = useState(data.opensAt);
   const [items, setItems] = useState<FeedItem[]>(data.initial?.items ?? []);
   const [next, setNext] = useState<FeedResponse['next']>(data.initial?.next ?? null);
+  const [pinned, setPinned] = useState(data.initial?.pinned ?? []);
   const [realtime, setRealtime] = useState<RealtimeInfo | null>(data.initial?.realtime ?? null);
   const [mine, setMine] = useState<MineItem[]>([]);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -231,6 +233,7 @@ function GalleryBody({
       expires.current = body.expiresAt;
       setItems(body.items);
       setNext(body.next);
+      setPinned(body.pinned ?? []);
     } else if (how === 'append') {
       setItems((cur) => [...cur, ...body.items.filter((i) => !cur.some((c) => c.id === i.id))]);
       setNext(body.next);
@@ -924,6 +927,13 @@ function GalleryBody({
                 ))}
               </div>
               <div id="gallery-view" role="tabpanel" className="pt-4">
+                {view === 'feed' && pinned.length ? (
+                  <div className="mb-5 flex flex-col gap-5 sm:mb-6 sm:gap-6" data-testid="gallery-pinned">
+                    {pinned.map((v) => (
+                      <PinnedVideo key={v.id} video={v} />
+                    ))}
+                  </div>
+                ) : null}
                 {view === 'grid' ? (
                   items.length ? (
                     <div className="-mx-4 sm:mx-0">

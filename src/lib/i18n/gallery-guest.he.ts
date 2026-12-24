@@ -194,6 +194,11 @@ export const galleryGuestHe = {
     previous: 'התמונה הקודמת',
     doubleTap: 'הקשה כפולה על תמונה = לייק',
   },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'ניגון הסרטון',
+    open: 'הסרטון לא מתנגן? לפתיחה ב-Google Drive',
+  },
   /** the feed, or every photo in a grid */
   view: {
     label: 'תצוגה',

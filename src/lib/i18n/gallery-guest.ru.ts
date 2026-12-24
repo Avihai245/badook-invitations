@@ -202,6 +202,11 @@ export const galleryGuestRu: GalleryGuestDict = {
     previous: 'Предыдущее фото',
     doubleTap: 'Двойное касание фото — лайк',
   },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'Воспроизвести видео',
+    open: 'Видео не воспроизводится? Откройте его в Google Drive',
+  },
   view: {
     label: 'Вид',
     feed: 'Лента',

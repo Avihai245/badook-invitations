@@ -187,6 +187,11 @@ export const galleryGuestEn: GalleryGuestDict = {
     previous: 'Previous photo',
     doubleTap: 'Double-tap a photo to like it',
   },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'Play the video',
+    open: 'Video not playing? Open it in Google Drive',
+  },
   view: {
     label: 'View',
     feed: 'Feed',

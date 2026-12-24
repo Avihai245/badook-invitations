@@ -2,6 +2,7 @@ import type { Locale } from '@/features/invitations/contracts/types';
 import type { RealtimeInfo } from '@/lib/live/types';
 import type { MediaKind } from './config';
 import type { ItemStatus, Reason } from './moderation';
+import type { PinnedVideo } from './pinned';
 
 /** What the gallery's pages and API exchange (isomorphic). */
 
@@ -90,6 +91,8 @@ export interface FeedResponse {
   expiresAt: number;
   /** the likes of the posts asked about and of the posts in this answer (absent: nobody liked it) */
   likes?: Record<string, Likes>;
+  /** the hosts' videos from Google Drive, above the posts (only with the feed's first page) */
+  pinned?: PinnedVideo[];
 }
 
 export interface PartTicket {

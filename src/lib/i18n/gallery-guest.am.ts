@@ -185,6 +185,11 @@ export const galleryGuestAm: GalleryGuestDict = {
     previous: 'ቀዳሚ ፎቶ',
     doubleTap: 'ለመውደድ ፎቶውን ሁለት ጊዜ ይንኩ',
   },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'ቪዲዮውን ያጫውቱ',
+    open: 'ቪዲዮው አይጫወትም? በGoogle Drive ይክፈቱት',
+  },
   view: {
     label: 'እይታ',
     feed: 'ልጥፎች',

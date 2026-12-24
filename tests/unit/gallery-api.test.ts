@@ -373,6 +373,43 @@ describe('the link and the gallery’s state', () => {
     }
   });
 
+  it('the hosts’ Drive videos come with the first page only, behind the code, and never break the feed', async () => {
+    const VIDEO = { id: randomUUID(), file: 'A'.repeat(33), title: 'הסרטון' };
+    const w = guestWorld();
+    const pinned = vi.fn(async () => [VIDEO]);
+    w.deps.pinned = pinned;
+    expect((await guest.guestFeed({ t: w.token }, IP, w.deps)).body.pinned).toEqual([VIDEO]);
+    expect(pinned).toHaveBeenCalledWith(INV);
+    const later = await guest.guestFeed({ t: w.token, since: new Date(NOW).toISOString() }, IP, w.deps);
+    const older = await guest.guestFeed(
+      { t: w.token, before: { at: new Date(NOW).toISOString(), id: randomUUID() } },
+      IP,
+      w.deps,
+    );
+    expect([later.status, older.status]).toEqual([200, 200]);
+    expect('pinned' in later.body || 'pinned' in older.body).toBe(false);
+    expect(pinned).toHaveBeenCalledTimes(1);
+
+    // an event with none, and a database that doesn't answer: the feed as always
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const none of [async () => [], async () => Promise.reject(new Error('no table'))]) {
+      w.deps.pinned = none;
+      const res = await guest.guestFeed({ t: w.token }, IP, w.deps);
+      expect(res.status).toBe(200);
+      expect('pinned' in res.body).toBe(false);
+    }
+    log.mockRestore();
+
+    const salt = tokens.randomId();
+    const locked = guestWorld({
+      gallery: { accessCodeSalt: salt, accessCodeHash: sha(`${salt}:x`), hasCode: true },
+    });
+    const hidden = vi.fn(async () => [VIDEO]);
+    locked.deps.pinned = hidden;
+    expect((await guest.guestFeed({ t: locked.token }, IP, locked.deps)).status).toBe(401);
+    expect(hidden).not.toHaveBeenCalled();
+  });
+
   it('the access code: asked for, wrong (rate-limited per address), or right in any spelling', async () => {
     const salt = tokens.randomId();
     const w = guestWorld({

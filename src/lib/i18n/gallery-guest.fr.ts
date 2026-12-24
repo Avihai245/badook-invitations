@@ -205,6 +205,11 @@ export const galleryGuestFr: GalleryGuestDict = {
     previous: 'Photo précédente',
     doubleTap: 'Touchez deux fois une photo pour l’aimer',
   },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'Lire la vidéo',
+    open: 'La vidéo ne démarre pas ? Ouvrez-la dans Google Drive',
+  },
   view: {
     label: 'Affichage',
     feed: 'Fil',
