@@ -1070,7 +1070,7 @@ function GalleryBody({
       {/* sharing, always at hand: the story, or a post (one tap to the phone's picker). On a phone it keeps
           clear of the accessibility button in the bottom left corner */}
       {canUpload ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] max-[419px]:pr-3 max-[419px]:pl-[62px]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] max-[419px]:pr-3 max-[419px]:pl-[66px]">
           <nav
             aria-label={t.share.dock}
             data-testid="gallery-dock"
