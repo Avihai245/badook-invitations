@@ -4,6 +4,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { trapTab } from './focus-trap';
+import { GalleryVideo } from './GalleryVideo';
 
 /**
  * The full-screen story view of the gallery (guests' feed and the host's tab): one photo or video at a
@@ -174,13 +175,10 @@ export function MediaViewer<T extends ViewerItem>({
           }
         >
           {item.kind === 'video' && item.video ? (
-            <video
+            <GalleryVideo
               key={item.id}
-              src={item.video}
-              poster={item.display ?? item.thumb ?? undefined}
-              controls
-              playsInline
-              preload="metadata"
+              video={item.video}
+              poster={item.display ?? item.thumb}
               className="max-h-[calc(100svh-150px)] max-w-full rounded-[6px] bg-black"
             />
           ) : src ? (

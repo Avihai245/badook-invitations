@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Heart, Maximize2, Sparkles, User } from 'luc
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { AI_PHOTOS_GUEST } from '@/lib/i18n/ai-photos-guest';
 import type { FeedItem, Likes } from '../../types';
+import { GalleryVideo } from '../GalleryVideo';
 import { fmt, useGuestText } from '../guest-text';
 import { ReportLink } from '../ReportLink';
 import { hueOf } from './StoriesTray';
@@ -180,14 +181,11 @@ export function FeedPost({
               aria-label={count > 1 ? fmt(P.slide, { i: number(i + 1), n: number(count) }) : undefined}
             >
               {item.kind === 'video' && item.video ? (
-                <video
-                  src={item.video}
-                  poster={item.display ?? item.thumb ?? undefined}
-                  controls
-                  playsInline
-                  preload="metadata"
+                <GalleryVideo
+                  video={item.video}
+                  poster={item.display ?? item.thumb}
                   className="size-full bg-black object-contain"
-                  data-item={item.id}
+                  item={item.id}
                 />
               ) : (
                 <div
