@@ -182,9 +182,9 @@ export const galleryGuestAr: GalleryGuestDict = {
   share: {
     open: 'مشاركة',
     story: 'قصة',
-    post: 'منشور',
+    post: 'رفع صورة',
     storyLabel: 'المشاركة في قصتك',
-    postLabel: 'نشر منشور في الصفحة',
+    postLabel: 'رفع صورة أو فيديو',
     dock: 'مشاركة',
   },
   name: {

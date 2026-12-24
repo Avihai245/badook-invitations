@@ -1067,9 +1067,10 @@ function GalleryBody({
         </footer>
       </div>
 
-      {/* sharing, always at hand: the story, or a post (one tap to the phone's picker) */}
+      {/* sharing, always at hand: the story, or a post (one tap to the phone's picker). On a phone it keeps
+          clear of the accessibility button in the bottom left corner */}
       {canUpload ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] max-[419px]:pr-3 max-[419px]:pl-[62px]">
           <nav
             aria-label={t.share.dock}
             data-testid="gallery-dock"
@@ -1081,7 +1082,7 @@ function GalleryBody({
               disabled={!snapshot}
               aria-label={t.share.storyLabel}
               data-testid="share-story"
-              className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-full px-3 text-[14.5px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50"
             >
               <span
                 aria-hidden
@@ -1099,9 +1100,9 @@ function GalleryBody({
               disabled={!snapshot}
               aria-label={t.share.postLabel}
               data-testid="gallery-share"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--gallery-accent)] px-5 text-[14.5px] font-bold text-[var(--gallery-accent-ink)] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50 motion-reduce:transition-none"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--gallery-accent)] px-4 text-[14.5px] font-bold whitespace-nowrap text-[var(--gallery-accent-ink)] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50 motion-reduce:transition-none"
             >
-              <ImagePlus aria-hidden className="size-[18px]" />
+              <ImagePlus aria-hidden className="size-[18px] max-[345px]:hidden" />
               {t.share.post}
             </button>
           </nav>

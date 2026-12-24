@@ -164,9 +164,9 @@ export const galleryGuestRu: GalleryGuestDict = {
   share: {
     open: 'Поделиться',
     story: 'История',
-    post: 'Пост',
+    post: 'Загрузить фото',
     storyLabel: 'Поделиться в истории',
-    postLabel: 'Опубликовать пост в ленте',
+    postLabel: 'Загрузить фото или видео',
     dock: 'Поделиться',
   },
   name: {

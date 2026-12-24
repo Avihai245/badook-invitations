@@ -147,9 +147,9 @@ export const galleryGuestAm: GalleryGuestDict = {
   share: {
     open: 'አጋራ',
     story: 'ታሪክ',
-    post: 'ልጥፍ',
+    post: 'ፎቶ ይስቀሉ',
     storyLabel: 'ወደ ታሪክዎ ያጋሩ',
-    postLabel: 'ልጥፍ ወደ ገጹ ያጋሩ',
+    postLabel: 'ፎቶ ወይም ቪዲዮ ይስቀሉ',
     dock: 'አጋራ',
   },
   name: {
