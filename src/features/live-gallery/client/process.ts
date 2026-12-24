@@ -285,6 +285,25 @@ function once(target: EventTarget, event: string, ms: number): Promise<void> {
   });
 }
 
+/** the least readyState with a picture to draw (HAVE_CURRENT_DATA) */
+const HAS_FRAME = 2;
+
+/** Starts a muted video for a moment so its first frames are read. True when there is one to draw. */
+async function wake(video: HTMLVideoElement): Promise<boolean> {
+  try {
+    if (video.readyState < HAS_FRAME) {
+      const frame = once(video, 'loadeddata', 3_000);
+      // some phones refuse to play on their own (Low Power Mode): the wait above still ends by itself
+      void Promise.resolve(video.play()).catch(() => undefined);
+      await frame;
+    }
+    video.pause();
+  } catch {
+    return false;
+  }
+  return video.readyState >= HAS_FRAME;
+}
+
 async function prepareVideo(file: File, type: string): Promise<Prepared | PrepareError> {
   const base: Prepared = {
     kind: 'video',
@@ -326,9 +345,11 @@ async function prepareVideo(file: File, type: string): Promise<Prepared | Prepar
     if (!video.videoWidth || !video.videoHeight) return base;
     try {
       video.currentTime = Math.min(GALLERY.video.posterAtSeconds, seconds / 2);
-      await once(video, 'seeked', 6_000);
+      await once(video, 'seeked', 4_000);
     } catch {
-      return base;
+      // an iPhone often reads no more than the header of a video that never played, and the seek waits
+      // for ever: a silent start brings the picture, and whatever frame is there is the still
+      if (!(await wake(video))) return base;
     }
     const size = fitWithin(video.videoWidth, video.videoHeight, GALLERY.video.posterMaxEdge);
     poster = canvas(size.width, size.height);
