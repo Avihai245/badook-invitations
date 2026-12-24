@@ -153,9 +153,9 @@ export const galleryGuestHe = {
   share: {
     open: 'שיתוף',
     story: 'סטורי',
-    post: 'פוסט',
+    post: 'העלאת תמונה',
     storyLabel: 'שיתוף לסטורי',
-    postLabel: 'שיתוף פוסט לפיד',
+    postLabel: 'העלאת תמונה או סרטון',
     dock: 'מה משתפים',
   },
   /** the name on what a guest shares: asked once, then a small button to change it */

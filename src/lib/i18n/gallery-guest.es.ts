@@ -164,9 +164,9 @@ export const galleryGuestEs: GalleryGuestDict = {
   share: {
     open: 'Compartir',
     story: 'Historia',
-    post: 'Publicación',
+    post: 'Subir foto',
     storyLabel: 'Compartir en tu historia',
-    postLabel: 'Publicar en el muro',
+    postLabel: 'Subir foto o vídeo',
     dock: 'Compartir',
   },
   name: {
