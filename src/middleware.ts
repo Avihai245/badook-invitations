@@ -66,10 +66,21 @@ export async function middleware(request: NextRequest) {
       },
     },
   });
-  // getUser() verifies the token with Supabase Auth and refreshes an expired session.
-  const {
-    data: { user: found },
-  } = await supabase.auth.getUser();
+  // The app's screens (/app/…): getClaims() refreshes an expired session and verifies the token's
+  // signature locally (the project's keys are asymmetric; their public half is fetched once and cached),
+  // so a move between screens no longer waits on a round trip to Supabase Auth here: the app's server
+  // and the database are an ocean apart, and every screen and every prefetch came through this line.
+  // The screens' own layout still asks Supabase Auth (getRealUser): a suspended user is sent to /login
+  // there, and /login (below) asks Auth, signs them out and keeps them there. A claim that can't be
+  // checked here (the keys out of reach) falls back to asking Auth.
+  // Sign-in and sign-up pages and the auth answers: getUser() verifies the token with Supabase Auth.
+  const found = await (async (): Promise<{ id: string; banned_until?: string | null } | null> => {
+    if (pathname.startsWith('/app')) {
+      const { data, error } = await supabase.auth.getClaims();
+      if (!error) return data?.claims?.sub ? { id: data.claims.sub } : null;
+    }
+    return (await supabase.auth.getUser()).data.user;
+  })();
   // a user whose sign-in the team suspended (the admin console) is signed out now — Supabase Auth
   // refuses them a new session, but the one they hold would last until its token expires
   const suspended = isSuspended(found);

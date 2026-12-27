@@ -14,7 +14,7 @@ import { dueWithin } from '@/features/planning/model/week';
 import { DEFAULT_ZONE } from '@/features/planning/server/view';
 import { whyOff } from '@/features/flags/features';
 import { featureInput } from '@/features/flags/server';
-import { planningOverview } from '@/features/planning/server/badge';
+import { planningOverview, readPlanOverview } from '@/features/planning/server/badge';
 import { POSTER_FONT_CSS } from '@/features/invitations/app/poster-fonts';
 import { ItemPoster } from '@/features/invitations/app/ItemPoster';
 import { ownerInvitations } from '@/features/invitations/app/workspace/data';
@@ -52,20 +52,28 @@ async function cardFacts(ownerId: string, items: InvitationSummary[]) {
   const active = items.filter((i) => i.status !== 'archived').slice(0, 12);
   const rows = await Promise.all(
     active.map(async (item) => {
+      // the plan's reads start beside the event's features (used only when the event plans)
+      const planRead = item.eventType !== 'save_the_date' ? readPlanOverview(ownerId, item.id) : undefined;
       const input = await featureInput(item.id).catch(() => null);
       const planningOn = !!input && item.eventType !== 'save_the_date' && whyOff('planning', input) === null;
       // a host who chose their tools without planning: no plan to read
       const wantsPlan = !input?.tools || input.tools.includes('plan');
       const o =
         planningOn && wantsPlan
-          ? await planningOverview(ownerId, item.id, {
-              eventType: item.eventType,
-              status: item.status,
-              unpublishedChanges: item.unpublishedChanges,
-              guests: item.guests,
-              sent: item.sent,
-              responses: item.responses,
-            }).catch(() => null)
+          ? await planningOverview(
+              ownerId,
+              item.id,
+              {
+                eventType: item.eventType,
+                status: item.status,
+                unpublishedChanges: item.unpublishedChanges,
+                guests: item.guests,
+                sent: item.sent,
+                responses: item.responses,
+              },
+              Date.now(),
+              planRead,
+            ).catch(() => null)
           : null;
       const planned = !!o?.raw.settings;
       const planning: CardPlanning | null = o
