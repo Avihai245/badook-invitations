@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: Params) {
   return hostRoute(request, (userId, body) => saveGuests(userId, id, body));
 }
 
-/** DELETE /api/invitations/:id/guests — { ids } (their replies stay, unlinked). */
+/** DELETE /api/invitations/:id/guests — { ids, replies? } (their replies stay, unlinked, unless `replies`). */
 export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
   return hostRoute(request, (userId, body) => deleteGuests(userId, id, body));

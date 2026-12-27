@@ -503,6 +503,93 @@ describe('support chat and partners', () => {
     expect(await call('user_self_managed', [OWNER_B])).toBe(false);
   });
 
+  it('an answer sent while its guest is deleted, either way round: nobody is refused, and no answer is left without its guest', async () => {
+    const other = new Client({ connectionString: db.url });
+    const c2 = new Client({ connectionString: db.url });
+    await other.connect();
+    await c2.connect();
+    try {
+      const setAnswer = (client: Client, guestId: string, count: number) =>
+        client.query(`select public.owner_set_response($1, $2, $3, true, $4) as r`, [
+          inv,
+          OWNER_A,
+          guestId,
+          count,
+        ]);
+      const submit = (client: Client, guestId: string, hash: string) =>
+        client.query(`select public.submit_rsvp($1, $2, '[]', null, $3) as r`, [
+          inv,
+          reply('Race', true, guestId),
+          hash,
+        ]);
+      const remove = (client: Client, guestId: string) =>
+        client.query(`select public.delete_guests($1, $2, $3, true) as r`, [inv, OWNER_A, [guestId]]);
+      const answers = async () =>
+        (
+          await c.query(
+            `select count(*)::int as n from public.rsvp_responses where invitation_id = $1 and primary_name like 'Race%'`,
+            [inv],
+          )
+        ).rows[0].n as number;
+      /** the second call has to be waiting for the first one's transaction before that ends */
+      const waiting = async () => {
+        for (let i = 0; i < 100; i++) {
+          const { rows } = await c.query(
+            `select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+          );
+          if (rows.length) return;
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        throw new Error('nobody waited');
+      };
+
+      const saves = [
+        (client: Client, guestId: string) => submit(client, guestId, `race-${guestId}`),
+        (client: Client, guestId: string) => setAnswer(client, guestId, 3),
+      ];
+      for (const [i, save] of saves.entries())
+        for (const answered of [false, true]) {
+          const guestId = (
+            await c.query(
+              `insert into public.invitation_guests (invitation_id, name, token) values ($1, 'Race', $2) returning id`,
+              [inv, token(700 + i * 2 + Number(answered))],
+            )
+          ).rows[0].id as string;
+          if (answered) await setAnswer(c, guestId, 2);
+
+          // the answer first, the deletion right behind it: both go through, and nothing is left
+          await other.query('begin');
+          await save(other, guestId);
+          const removed = remove(c2, guestId);
+          await waiting();
+          await other.query('commit');
+          expect((await removed).rows[0].r).toBe(1);
+          expect(await answers()).toBe(0);
+        }
+
+      // the deletion first: the host's change finds nobody to answer for
+      const guestId = (
+        await c.query(
+          `insert into public.invitation_guests (invitation_id, name, token) values ($1, 'Race', $2) returning id`,
+          [inv, token(710)],
+        )
+      ).rows[0].id as string;
+      await setAnswer(c, guestId, 2);
+      await other.query('begin');
+      await remove(other, guestId);
+      const late = setAnswer(c2, guestId, 4);
+      await waiting();
+      await other.query('commit');
+      expect((await late).rows[0].r).toBeNull();
+      expect(await answers()).toBe(0);
+      // pressed twice, or sent again after a lost connection: nothing more to delete, and no error
+      expect((await remove(c, guestId)).rows[0].r).toBe(0);
+    } finally {
+      await other.end();
+      await c2.end();
+    }
+  });
+
   it('none of it is reachable with the public keys', async () => {
     for (const role of ['anon', 'authenticated'] as const) {
       await expect(

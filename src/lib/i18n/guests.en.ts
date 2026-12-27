@@ -201,7 +201,8 @@ export const guestsEn: typeof guestsHe = {
     edit: "Change a guest's name, phone, email, party size, group or language.",
     language:
       "Each guest's language: their personal link opens in it, and the WhatsApp invitation is written in it. Choose it here, in the guest's details, or with a “Language” column in the file.",
-    delete: "Removes the guest from the list; their personal link stops working. A reply they've sent stays.",
+    delete:
+      "Removes the guest from the list; their personal link stops working. If they've replied, you choose whether the reply goes too.",
     greeting:
       "Opens the editor at the opening section, where you write the personal greeting — the line with the guest's name shown when they open their personal link.",
     status:
@@ -366,9 +367,14 @@ export const guestsEn: typeof guestsHe = {
   confirmDelete: {
     title: { one: 'Delete this guest?', other: 'Delete {n} guests?' },
     body: {
-      one: "They're removed from the list and their personal link stops working. A reply already received stays.",
+      one: "They're removed from the list and their personal link stops working.",
+      other: "They're removed from the list and their personal links stop working.",
+    },
+    replies: { one: 'Delete the reply received too', other: 'Delete the {n} replies received too' },
+    repliesKept: {
+      one: 'The reply stays on the RSVPs screen, and 1 person still counts as coming, in the seating too.',
       other:
-        "They're removed from the list and their personal links stop working. Replies already received stay.",
+        'The replies stay on the RSVPs screen, and {n} people still count as coming, in the seating too.',
     },
     confirm: 'Delete',
   },
