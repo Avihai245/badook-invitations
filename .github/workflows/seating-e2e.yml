@@ -58,7 +58,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: Every seating check
-        run: npx playwright test tests/e2e/guests.spec.ts tests/e2e/seating.spec.ts --project=${{ matrix.project }}
+        run: npx playwright test tests/e2e/guests.spec.ts tests/e2e/seating.spec.ts tests/e2e/auth.spec.ts tests/e2e/p4-dashboard.spec.ts tests/e2e/event-stages.spec.ts tests/e2e/stale-build.spec.ts tests/e2e/archive-confirm.spec.ts --project=${{ matrix.project }}
         env:
           SEATING_SCREENS: '1'
       - name: What was pressed, and what came of it
