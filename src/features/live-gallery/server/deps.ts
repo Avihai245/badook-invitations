@@ -18,6 +18,7 @@ import type { HostGalleryDeps } from './host-api';
 import type { GalleryNotifyDeps } from './notices-api';
 import { galleryNoticesDb } from './notices-db';
 import { galleryTemplateReady, processGalleryNoticeQueue } from './notify';
+import { pinnedVideos } from './pinned';
 import { broadcastRefresh } from './realtime';
 import { BUCKETS, galleryStorage } from './storage';
 import { sweepNow } from './sweep';
@@ -57,6 +58,7 @@ export function guestDeps(): GuestDeps {
     checkImage: aiCheck(),
     rethumb,
     realtime,
+    pinned: pinnedVideos,
     swept: sweepNow,
     now: () => Date.now(),
   };

@@ -3,7 +3,7 @@ import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { readIntegrations } from '@/features/planning/model/integrations';
 import { galleryDb } from '@/features/live-gallery/server/db';
-import { planningOverview } from '@/features/planning/server/badge';
+import { planningOverview, readPlanOverviewOnce } from '@/features/planning/server/badge';
 import { DEFAULT_ZONE } from '@/features/planning/server/view';
 import { daysBetween, todayIn } from '@/features/planning/model/schedule';
 import { dueWithin, nextTask } from '@/features/planning/model/week';
@@ -118,6 +118,8 @@ export async function loadEventHome(
         responses: item.responses,
       },
       now,
+      // the same reads as the event's frame (its navigation's numbers): one round trip for both
+      readPlanOverviewOnce(ownerId, item.id),
     ).catch((err) => (console.error('[event home] planning', err), null));
     if (o) {
       const totals = o.raw.totals;

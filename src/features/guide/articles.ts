@@ -1050,8 +1050,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     ],
     tips: [
       {
-        he: 'אצל האורחים הגלריה היא רשת חברתית של האירוע: סטורי בעיגולים, פיד עם לייקים, ופס שיתוף בתחתית ("סטורי" או "פוסט"). אורח יכול לבקש שתתייגו אותו — תראו ליד התמונה שלו את שם המשתמש שלו באינסטגרם.',
-        en: 'For guests the gallery is the event’s own social network: stories in circles, a feed with likes, and a share bar at the bottom (“Story” or “Post”). A guest can ask to be tagged — you’ll see their Instagram username by their photos.',
+        he: 'אצל האורחים הגלריה היא רשת חברתית של האירוע: סטורי בעיגולים, פיד עם לייקים, ופס שיתוף בתחתית ("סטורי" או "העלאת תמונה"). אורח יכול לבקש שתתייגו אותו — תראו ליד התמונה שלו את שם המשתמש שלו באינסטגרם.',
+        en: 'For guests the gallery is the event’s own social network: stories in circles, a feed with likes, and a share bar at the bottom (“Story” or “Upload a photo”). A guest can ask to be tagged — you’ll see their Instagram username by their photos.',
       },
       {
         he: 'הגלריה החיה כלולה בתוכנית Pro ומעלה.',
