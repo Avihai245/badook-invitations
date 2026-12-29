@@ -90,6 +90,8 @@ export const usersEn: typeof usersHe = {
     price: 'Monthly price',
     provider: 'Charged by',
     providers2: {
+      stripe: 'Stripe',
+      stripe_test: 'Stripe (test)',
       tranzila: 'Tranzila',
       payplus: 'PayPlus',
       test: 'Test payment',

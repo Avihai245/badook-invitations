@@ -105,6 +105,8 @@ const FUNCTIONS = new Set([
   'billing_card_save',
   'billing_renewals_due',
   'billing_secrets',
+  'stripe_customer_get',
+  'stripe_customer_save',
   'account_note_limit',
   'app_job_claim',
   'app_job_done',

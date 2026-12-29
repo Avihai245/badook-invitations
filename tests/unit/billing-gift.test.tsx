@@ -50,6 +50,7 @@ function page(
     packs: [],
     messagePrice: 0.16,
     mode: 'test',
+    stripeTest: false,
     history: { checkouts: [], renewals: [], credits: [] },
     returned: null,
     ...more,

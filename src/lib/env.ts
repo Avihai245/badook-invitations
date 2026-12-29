@@ -265,6 +265,17 @@ const ServerEnvSchema = z.object({
   INVITES_TRANZILA_APPLE_PAY_FILE_URL: z
     .url()
     .default('https://api.tranzila.com/assets/apple_pay/merchant_authentication_file.zip'),
+  // ── payments: Stripe (docs/stripe-setup.md): Badook's one account, where this system is "rsvp". The two
+  // secrets are set here or in the Supabase Vault, under the same names.
+  INVITES_STRIPE_SECRET_KEY: z.string().trim().default(''),
+  INVITES_STRIPE_WEBHOOK_SECRET: z.string().trim().default(''),
+  // whose new purchases go through Stripe: off, the platform's admins (to try it), or all. A test key on a
+  // public address is for admins only, even with "all"
+  INVITES_STRIPE: z.preprocess((v) => v || undefined, z.enum(['off', 'admins', 'all']).default('admins')),
+  INVITES_STRIPE_API_BASE: z
+    .url()
+    .default('https://api.stripe.com')
+    .transform((u) => u.replace(/\/+$/, '')),
   // local / end-to-end tests only: a fake checkout page instead of PayPlus
   INVITES_BILLING_TEST_MODE: flag(false),
   // monthly plan prices in shekels, VAT included
