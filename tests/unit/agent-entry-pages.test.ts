@@ -69,6 +69,7 @@ describe('the smart agent pages', () => {
       locales: ['he'],
       defaultLocale: 'he',
       hosts: { primary: { he: 'דנה' }, secondary: null },
+      event: { date: '2027-06-17' },
     };
     get.mockResolvedValue({ id: 'ev-1', status: 'draft', templateId: 't', eventType: 'wedding', draft });
     on.mockResolvedValue('on');
@@ -76,7 +77,9 @@ describe('the smart agent pages', () => {
     on.mockResolvedValue('off');
     expect(await where(Page({ params }))).toBe('/app/invitations/ev-1');
     on.mockResolvedValue('plan');
-    expect(await Page({ params })).toMatchObject({ props: { tool: 'agent', back: '/app/invitations/ev-1' } });
+    expect(await Page({ params })).toMatchObject({
+      props: { tool: 'agent', back: '/app/invitations/ev-1', event: { name: 'דנה', date: '2027-06-17' } },
+    });
     get.mockResolvedValue({ id: 'ev-1', status: 'archived', draft });
     on.mockResolvedValue('on');
     expect(await where(Page({ params }))).toBe('/app/invitations/ev-1');

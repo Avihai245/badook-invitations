@@ -393,3 +393,43 @@
     --app-toast-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
 }
+
+/* The locked tools' demos (features/billing/demos): a seat taken, a line landing, and the demo button's
+   quiet call. All of it only animates in: with less motion everything is simply there. */
+@keyframes upsell-pop {
+  from {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.25);
+  }
+}
+@keyframes upsell-land {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes upsell-call {
+  from {
+    box-shadow: 0 0 0 0 rgba(160, 112, 63, 0.45);
+  }
+  60%,
+  to {
+    box-shadow: 0 0 0 12px rgba(160, 112, 63, 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .upsell-pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: upsell-pop 0.32s ease-out backwards;
+  }
+  .upsell-land {
+    animation: upsell-land 0.4s ease-out backwards;
+  }
+  /* three times, then still */
+  .upsell-call {
+    animation: upsell-call 1.8s ease-out 0.8s 3;
+  }
+}

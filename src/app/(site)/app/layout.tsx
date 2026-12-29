@@ -11,6 +11,8 @@ import { getUiLocale } from '@/lib/i18n/server';
 import { getActingAs, requireUser } from '@/lib/supabase/session';
 import { SupportChat } from '@/features/support/SupportChat.client';
 import { AgentChat } from '@/features/agent-exec/client/AgentChat.client';
+import { planPrices } from '@/features/billing/server/account';
+import { UpsellPrice } from '@/features/billing/upsell-context';
 import { agentHere } from '@/features/agent-exec/server/access';
 import { NavEffects } from '@/components/app/NavEffects.client';
 import { AppToasts } from '../AppProviders';
@@ -38,7 +40,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <LegalNoticesProvider active={legalStatus().active}>
         <AppToasts>
           {acting ? <ActingAsBar who={acting.target.email ?? acting.target.id} /> : null}
-          {children}
+          <UpsellPrice price={planPrices().pro}>{children}</UpsellPrice>
           {agent ? <AgentChat /> : <SupportChat />}
           <Suspense>
             <NavEffects />

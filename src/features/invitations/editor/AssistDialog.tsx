@@ -4,6 +4,7 @@ import { CircleCheck, LoaderCircle, WandSparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog } from '@/components/app';
 import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
+import { hostsLine } from '@/features/invitations/lib/text';
 import { planRefusal } from '@/features/flags/features';
 import { useUi } from '@/lib/i18n/client';
 import { hostApi } from '../app/api';
@@ -131,7 +132,15 @@ export function AssistDialog({
     onApplied(preview, names);
   };
 
-  if (locked) return <AiUpsellDialog tool="edit" newTab onClose={onClose} />;
+  if (locked)
+    return (
+      <AiUpsellDialog
+        tool="edit"
+        newTab
+        onClose={onClose}
+        event={{ name: hostsLine(doc.hosts, locale), date: doc.event.date }}
+      />
+    );
   return (
     <Dialog
       open
