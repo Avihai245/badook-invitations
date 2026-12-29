@@ -19,6 +19,7 @@ import type {
   TemplateDefaults,
   TemplateManifest,
 } from '../../contracts/types';
+import { withoutRsvp } from '../../lib/rsvp-access';
 import { validateDocument, type ValidationResult } from '../../contracts/validate';
 import { resolveAsset, type AssetBases } from '../../renderer/assets';
 import { getTemplate } from '../../templates/registry';
@@ -113,6 +114,8 @@ export interface EditorFeatures {
    * answer (useTranslations().available)
    */
   translate?: StudioAccess;
+  /** the guests' replies (feature `rsvp`; absent: on): 'plan' — the section is shown locked */
+  rsvp?: StudioAccess;
   /** the event has the `live_gallery` feature: the gallery section can be added */
   liveGallery?: boolean;
   /** the event's live gallery is on (the gallery section's form says when it isn't) */
@@ -132,6 +135,8 @@ const ALL_FEATURES: EditorFeatures = { removeBranding: true, premiumTemplates: t
 
 export interface EditorContextValue {
   doc: InvitationDocument;
+  /** the document as guests get it: without the RSVP form when the plan doesn't include it */
+  guestDoc: InvitationDocument;
   template: TemplateManifest;
   defaults: TemplateDefaults;
   bases: AssetBases;
@@ -265,7 +270,9 @@ export function EditorProvider({
   // The editing language must stay one of the invitation's languages.
   const activeLocale = doc.locales.includes(locale) ? locale : doc.defaultLocale;
 
-  const deferred = useDeferredValue(doc);
+  const rsvpLocked = features.rsvp === 'plan';
+  const guestDoc = useMemo(() => (rsvpLocked ? withoutRsvp(doc) : doc), [rsvpLocked, doc]);
+  const deferred = useDeferredValue(guestDoc);
   const issues = useMemo(() => validateDocument(deferred, template, { mode: 'edit' }), [deferred, template]);
 
   const select = useCallback((next: Selection, focusPath?: string, caret?: PreviewCaret) => {
@@ -279,6 +286,7 @@ export function EditorProvider({
   const value = useMemo<EditorContextValue>(
     () => ({
       doc,
+      guestDoc,
       template,
       defaults,
       bases,
@@ -307,6 +315,7 @@ export function EditorProvider({
     }),
     [
       doc,
+      guestDoc,
       template,
       defaults,
       bases,

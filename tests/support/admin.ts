@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { hydrated, sql } from './phase5b';
+import { hydrated, sql, takesReplies } from './phase5b';
 
 /**
  * What the admin console's end-to-end specs share (tests/e2e/admin-*.spec.ts): staff members of each
@@ -109,7 +109,9 @@ export async function createInvitation(page: Page, primary: string, secondary: s
     },
   });
   expect(res.ok(), await res.text()).toBe(true);
-  return (await res.json()) as { id: string; slug: string };
+  const made = (await res.json()) as { id: string; slug: string };
+  await takesReplies(made.id);
+  return made;
 }
 
 /** Published as the database's own publish does (the draft as it is, its first version). */

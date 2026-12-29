@@ -74,10 +74,10 @@ describe('what the gift adds to its event', () => {
     available: new Set(FEATURES),
   };
 
-  it('seating by hand and planning, and none of the tools that cost on every use', () => {
+  it('the replies, seating by hand and planning, and none of the tools that cost on every use', () => {
     const before = effectiveFeatures(input);
     const added = [...effectiveFeatures({ ...input, gift: true })].filter((f) => !before.has(f));
-    expect(added.sort()).toEqual(['planning', 'seating']);
+    expect(added.sort()).toEqual(['planning', 'rsvp', 'seating']);
     expect(whyOff('seating', { ...input, gift: true })).toBeNull();
     expect(whyOff('seating', input)).toBe('plan');
     expect(whyOff('seating_auto', { ...input, gift: true })).toBe('plan');

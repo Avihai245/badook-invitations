@@ -96,7 +96,8 @@ export function EventHome({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
   }, [id]);
-  const rsvp = tools.includes('invite') && (data.item.sent > 0 || data.item.responses > 0);
+  const replies = data.caps.rsvp !== 'plan' || data.item.responses > 0;
+  const rsvp = replies && tools.includes('invite') && (data.item.sent > 0 || data.item.responses > 0);
   // the plan's settings can keep the budget off the overview (standalone, or the switch turned off)
   const budget =
     tools.includes('plan') &&
@@ -113,7 +114,7 @@ export function EventHome({
       {archived ? (
         <ArchivedCard id={id} />
       ) : path.total ? (
-        <JourneyCard id={id} path={path} past={daysLeft < 0} />
+        <JourneyCard id={id} path={path} past={daysLeft < 0} replies={replies} />
       ) : null}
       {widgets ? (
         <section aria-labelledby="home-progress">
@@ -350,7 +351,18 @@ function ArchivedCard({ id }: { id: string }) {
 }
 
 /** "Your path": the steps, the current one open with its one button. */
-function JourneyCard({ id, path, past }: { id: string; path: Journey; past: boolean }) {
+function JourneyCard({
+  id,
+  path,
+  past,
+  replies,
+}: {
+  id: string;
+  path: Journey;
+  past: boolean;
+  /** the event has replies to look at */
+  replies: boolean;
+}) {
   const { t, fmt, number } = useUi();
   const J = t.eventHome.journey;
   const pct = path.total ? Math.round((path.done / path.total) * 100) : 0;
@@ -381,7 +393,7 @@ function JourneyCard({ id, path, past }: { id: string; path: Journey; past: bool
           style={{ width: `${pct}%` }}
         />
       </div>
-      {path.current ? null : <AllDone id={id} past={past} />}
+      {path.current ? null : <AllDone id={id} past={past} replies={replies} />}
       <ol className="mt-4 flex flex-col gap-2" aria-label={J.label}>
         {path.steps.map((s, i) => (
           <li key={s.key}>
@@ -397,7 +409,7 @@ function JourneyCard({ id, path, past }: { id: string; path: Journey; past: bool
   );
 }
 
-function AllDone({ id, past }: { id: string; past: boolean }) {
+function AllDone({ id, past, replies }: { id: string; past: boolean; replies: boolean }) {
   const { t } = useUi();
   const J = t.eventHome.journey;
   const words: { title: string; body: string; cta?: string } = past ? J.past : J.allDone;
@@ -412,7 +424,7 @@ function AllDone({ id, past }: { id: string; past: boolean }) {
       <div className="min-w-0">
         <p className="text-[16px] font-bold">{words.title}</p>
         <p className="mt-0.5 text-[13.5px] text-muted">{words.body}</p>
-        {words.cta ? (
+        {words.cta && replies ? (
           <Link
             href={`/app/invitations/${id}/responses`}
             className="mt-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand-deep hover:underline"

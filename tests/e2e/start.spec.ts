@@ -30,7 +30,7 @@ test('a new host: the three-screen start, only planning, the tour, and a budget 
 
   // 2 — what the host needs: the invitation is ticked; this host only plans
   await expect(wizard.getByRole('heading', { name: 'מה אתם צריכים לאירוע?' })).toBeVisible();
-  const invite = wizard.getByRole('checkbox', { name: /הזמנה דיגיטלית ואישורי הגעה/ });
+  const invite = wizard.getByRole('checkbox', { name: /הזמנה דיגיטלית ומוזמנים/ });
   await expect(invite).toHaveAttribute('aria-checked', 'true');
   await invite.click();
   await expect(wizard.getByText('בחרו לפחות כלי אחד')).toBeVisible();
@@ -130,7 +130,7 @@ test('a new host: the three-screen start, only planning, the tour, and a budget 
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.getByTestId('home-add-tools').filter({ visible: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'הכלים של האירוע' });
-  await dialog.getByRole('checkbox', { name: /הזמנה דיגיטלית ואישורי הגעה/ }).click();
+  await dialog.getByRole('checkbox', { name: /הזמנה דיגיטלית ומוזמנים/ }).click();
   await dialog.getByTestId('tools-save').click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('home-journey').locator('[data-step="invitation"]')).toBeVisible();

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/app/Button';
 import { cn } from '@/components/app/utils';
 import { PLAN_IDS, PLAN_LIMITS, type PlanId } from '@/features/billing/plans';
+import { PACKAGE_FEATURES, PACKAGE_OF_PLAN, type Feature } from '@/features/flags/features';
 import { fmt, plural, type AppDict, type UiLocale } from '@/lib/i18n/app';
 import { addedBy, money, pricingDict } from './pricing';
 
@@ -12,12 +13,14 @@ export function planLines(t: AppDict, locale: UiLocale, plan: PlanId): string[] 
   const p = t.site.plans.limits;
   const l = PLAN_LIMITS[plan];
   const n = (v: number) => new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-GB').format(v);
+  const has = (f: Feature) => PACKAGE_FEATURES[PACKAGE_OF_PLAN[plan]].includes(f);
   return [
     l.activeInvitations === null
       ? p.unlimited
       : plural(locale, p.invitations, l.activeInvitations, { n: n(l.activeInvitations) }),
     fmt(p.guests, { n: n(l.guestsPerInvitation) }),
-    p.rsvp,
+    p.links,
+    ...(has('rsvp') ? [p.rsvp] : []),
     l.monthlyCredits ? fmt(p.credits, { n: n(l.monthlyCredits) }) : p.noCredits,
     l.premiumTemplates ? p.premium : p.basic,
     ...(plan === 'free' ? [p.photos] : []),

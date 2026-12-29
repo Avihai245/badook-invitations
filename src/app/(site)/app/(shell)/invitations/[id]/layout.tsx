@@ -8,6 +8,7 @@ import { ItemPoster } from '@/features/invitations/app/ItemPoster';
 import { POSTER_FONT_CSS } from '@/features/invitations/app/poster-fonts';
 import { ownerInvitation, ownerInvitationZone } from '@/features/invitations/app/workspace/data';
 import { InvitationWorkspace } from '@/features/invitations/app/workspace/InvitationWorkspace';
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import { insightsOffer, toolsView } from '@/features/invitations/server/tools';
 import { planningTab } from '@/features/planning/server/badge';
 import { ticketsDb } from '@/features/support/tickets/server/db';
@@ -84,6 +85,7 @@ export default async function InvitationLayout({
           eventDay,
           gallery,
           insights: insightsOffer(input),
+          rsvp: rsvpOffer(input),
           tools,
         }}
         plan={

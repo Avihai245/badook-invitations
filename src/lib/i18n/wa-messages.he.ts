@@ -49,6 +49,7 @@ export const waMessagesHe = {
     pending: 'ממתינה לאישור של וואטסאפ',
     albumPlan: 'בחבילה עם האלבום',
     albumOff: 'כשהאלבום פעיל',
+    rsvpPlan: 'בחבילה עם אישורי הגעה',
     preview: 'תצוגה',
     chosen: 'נבחרה',
     fixed:
@@ -56,6 +57,7 @@ export const waMessagesHe = {
     unavailable: 'עוד לא אפשר לשלוח את ההודעה הזו מהמספר הרשמי.',
     /** why the album's thank-you can't be sent: the plan hasn't the album, or the album is off */
     albumPlanBlocked: 'התודה עם קישור לאלבום כלולה בחבילת {plan}, יחד עם האלבום.',
+    rsvpPlanBlocked: 'ההודעה הזו מבקשת לאשר הגעה, ואישורי הגעה כלולים בחבילת {plan}.',
     albumOffBlocked: 'האלבום כבוי. פתחו אותו בלשונית הגלריה כדי לשלוח את ההודעה הזו.',
   },
   preview: {

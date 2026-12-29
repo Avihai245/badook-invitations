@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { revalidateInvitationPageById } from '@/features/invitations/server/revalidate';
 import { isAdminEmail, loadAccount } from '@/features/billing/server/account';
 import { effectivePlan, isPlanId, type AccountPlanState, type PlanId } from '@/features/billing/plans';
+import { DEMO_OWNER_ID } from '@/features/invitations/templates/demo-owner';
 import { readTools, type ToolKey } from '@/features/invitations/lib/tools';
 import { serverEnv, type ServerEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
@@ -75,6 +76,9 @@ export async function featureInput(
   if (!data) return null;
   const r = data as Row;
   const admin = isAdminEmail(r.ownerEmail);
+  const overrides = readOverrides(r.overrides);
+  // the site's sample invitations show the whole product, the RSVP form too
+  if (r.ownerId === DEMO_OWNER_ID) overrides.grant = [...new Set([...overrides.grant, 'rsvp' as const])];
   const plan = effectivePlan(
     { plan: isPlanId(r.plan) ? r.plan : 'free', planStatus: r.planStatus, planRenewsAt: r.planRenewsAt },
     Date.now(),
@@ -84,7 +88,7 @@ export async function featureInput(
     ownerId: r.ownerId,
     plan,
     admin,
-    overrides: readOverrides(r.overrides),
+    overrides,
     gift: !!r.gift,
     eventGift: r.gift ?? null,
     available: deploymentFeatures(),

@@ -11,8 +11,8 @@ import { useProPrice, type UpsellEvent } from './upsell-context';
 
 /** The AI a paid plan includes (plans.ts aiTools): the smart agent, quick create, "write what to change". */
 export type AiTool = 'agent' | 'create' | 'edit';
-/** An event's screens a paid plan includes (flags/features: planning, seating, analytics). */
-export type ScreenTool = 'planning' | 'seating' | 'insights';
+/** An event's screens a paid plan includes (flags/features: rsvp, planning, seating, analytics). */
+export type ScreenTool = 'rsvp' | 'planning' | 'seating' | 'insights';
 
 /** The cheapest plan that has them. */
 const PLAN = 'pro';

@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe('a locked screen', () => {
-  for (const tool of ['seating', 'planning', 'insights'] as const)
+  for (const tool of ['rsvp', 'seating', 'planning', 'insights'] as const)
     it(`${tool}: the demo runs on the host's event, and the upgrade is then named after it`, async () => {
       ui(<ToolUpsell tool={tool} />);
       const demo = await screen.findByTestId('upsell-demo');

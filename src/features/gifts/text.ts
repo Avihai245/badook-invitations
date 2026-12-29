@@ -35,7 +35,7 @@ const he = {
     bad_event: 'אי אפשר לפתוח את המתנה באירוע הזה. בחרו אירוע אחר.',
     other: 'משהו השתבש והמתנה לא נפתחה. נסו שוב.',
   },
-  event: 'מתנה מ{venue}: סידור שולחנות, תכנון האירוע, כל העיצובים ועד 300 מוזמנים. פתוח עד {date}.',
+  event: 'מתנה מ{venue}: אישורי הגעה, סידור שולחנות, תכנון האירוע, כל העיצובים ועד 300 מוזמנים. פתוח עד {date}.',
 };
 export type GiftText = typeof he;
 
@@ -74,7 +74,7 @@ const en: GiftText = {
     other: 'Something went wrong and the gift wasn’t opened. Try again.',
   },
   event:
-    'A gift from {venue}: table seating, event planning, every design and up to 300 guests. Open until {date}.',
+    'A gift from {venue}: RSVPs, table seating, event planning, every design and up to 300 guests. Open until {date}.',
 };
 
 export const giftText = (locale: UiLocale): GiftText => (locale === 'en' ? en : he);

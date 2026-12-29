@@ -13,6 +13,7 @@ const wait = () => (
   <div aria-hidden className="h-[430px] rounded-[20px] border border-brand-line bg-subtle" />
 );
 const DEMOS: Record<AiTool | ScreenTool, ComponentType<DemoProps>> = {
+  rsvp: dynamic(() => import('./RsvpDemo').then((m) => m.RsvpDemo), { ssr: false, loading: wait }),
   seating: dynamic(() => import('./SeatingDemo').then((m) => m.SeatingDemo), { ssr: false, loading: wait }),
   planning: dynamic(() => import('./PlanningDemo').then((m) => m.PlanningDemo), {
     ssr: false,

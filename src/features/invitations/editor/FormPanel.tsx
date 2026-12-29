@@ -1,7 +1,9 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Copy, EyeOff, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { ArrowDown, ArrowUp, Copy, EyeOff, Lock, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
+import { packageFor, planForPackage } from '@/features/flags/features';
 import { Button, Card, cn, IconButton, Menu, Switch, useMedia, useToast } from '@/components/app';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
@@ -52,6 +54,9 @@ export function FormPanel({ className }: { className?: string }) {
     ref.current?.scrollTo({ top: 0 });
   }, [key]);
 
+  // the guests' replies aren't in the plan: what they do is shown in place of the form's settings
+  const locked = section?.type === 'rsvp' && features.rsvp === 'plan';
+
   let title: string;
   let sub: string;
   let body: React.ReactNode;
@@ -63,7 +68,7 @@ export function FormPanel({ className }: { className?: string }) {
   } else if (section) {
     title = sectionName(section, e, locale);
     sub = e.panels[section.type === 'text' ? 'text' : section.type];
-    body = <SectionForm section={section} index={index} />;
+    body = locked ? <RsvpLocked /> : <SectionForm section={section} index={index} />;
     if (!LOCKED_TYPES.includes(section.type)) {
       const middle = doc.sections.filter((s) => !LOCKED_TYPES.includes(s.type));
       const pos = middle.indexOf(section);
@@ -188,7 +193,7 @@ export function FormPanel({ className }: { className?: string }) {
           <p className="mt-0.5 text-[13px] text-muted">{sub}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {section && !LOCKED_TYPES.includes(section.type) ? (
+          {section && !locked && !LOCKED_TYPES.includes(section.type) ? (
             // The compact tablet rail has no switches: the section's visibility is here instead.
             <span className="hidden lg:max-xl:inline-flex">
               <Switch
@@ -201,7 +206,7 @@ export function FormPanel({ className }: { className?: string }) {
           {menu}
         </div>
       </div>
-      {section && !section.enabled ? (
+      {section && !locked && !section.enabled ? (
         // hidden: nothing below shows on the invitation or blocks publishing (validateDocument skips it)
         <Card padding="sm" className="mt-4" data-testid="hidden-section-note">
           <div className="flex items-start gap-3">
@@ -224,5 +229,30 @@ export function FormPanel({ className }: { className?: string }) {
         </div>
       </Card>
     </main>
+  );
+}
+
+/** The RSVP section where the event's plan doesn't include the replies: why it isn't shown, and its demo. */
+function RsvpLocked() {
+  const { t } = useUi();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const L = t.editor.rsvpLocked;
+  const plan = t.billing.upgrade.planNames[planForPackage(packageFor('rsvp'))];
+  return (
+    <Card padding="sm" className="mt-4" data-testid="rsvp-locked">
+      <div className="flex items-start gap-3">
+        <Lock aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-brand-deep" />
+        <div className="flex-1">
+          <p className="text-[14px]">{fmt(L.text, { plan })}</p>
+          <Button ref={button} size="sm" icon={<Sparkles />} className="mt-3" onClick={() => setOpen(true)}>
+            {L.cta}
+          </Button>
+        </div>
+      </div>
+      {open ? (
+        <AiUpsellDialog tool="rsvp" newTab returnFocus={button} onClose={() => setOpen(false)} />
+      ) : null}
+    </Card>
   );
 }

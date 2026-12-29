@@ -47,6 +47,18 @@ export const upsellEn: typeof upsellHe = {
     after: 'Your next change starts with one sentence, in your own words.',
     cta: 'Edit in words with {plan}',
   },
+  rsvp: {
+    title: 'Know who’s coming, without chasing anyone',
+    body: 'Guests answer on the invitation itself, and your numbers update.',
+    points: [
+      'Each guest replies from their own link, with how many are coming and their meals',
+      'See who answered, who can’t come and who hasn’t replied yet',
+      'Every reply goes into your guest list, ready to export to Excel',
+    ],
+    run: 'Show me replies',
+    after: 'Now picture your own guests here, with one clear number.',
+    cta: 'Collect RSVPs with {plan}',
+  },
   planning: {
     title: 'Know what to do this week, and what’s left in the budget',
     body: 'Tasks by your date, beside your budget.',
@@ -84,6 +96,23 @@ export const upsellEn: typeof upsellHe = {
     cta: 'Start counting with {plan}',
   },
   demo: {
+    rsvp: {
+      guests: {
+        levi: 'The Levi family',
+        dana: 'Dana & Yoav',
+        amit: 'Amit',
+        cohen: 'The Cohen family',
+        yael: 'Yael & Ron',
+      },
+      coming: 'Coming, {n}',
+      notComing: 'Can’t come',
+      noReply: 'No reply yet',
+      answer: 'See the reply from {name}',
+      waiting: { one: 'One more reply on its way', other: '{n} more replies on their way' },
+      total: 'coming to the event',
+      meals: 'Special meals: {n}',
+      done: 'Everyone replied: 13 coming, 4 special meals',
+    },
     seating: {
       stage: 'Stage',
       floor: 'Dance floor',
