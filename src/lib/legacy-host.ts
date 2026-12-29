@@ -17,6 +17,7 @@ const MACHINE_PATHS = [
   /^\/api\/cron\//,
   /^\/api\/whatsapp\/webhook\/?$/,
   /^\/api\/billing\/payplus\/callback\/?$/,
+  /^\/api\/billing\/stripe\/webhook\/?$/,
   /^\/api\/billing\/tranzila\/notify\/?$/,
   /^\/api\/partner\//,
 ];

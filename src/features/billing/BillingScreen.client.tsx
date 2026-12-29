@@ -63,6 +63,7 @@ function PurchaseReview({
   product,
   price,
   plan,
+  vat,
   busy,
   returnFocus,
   onConfirm,
@@ -72,6 +73,8 @@ function PurchaseReview({
   /** shown price, shekels incl. VAT: monthly for a plan, once for a pack */
   price: string;
   plan: boolean;
+  /** the price includes VAT (not through Stripe) */
+  vat: boolean;
   busy: boolean;
   /** the button the purchase started from: the focus goes back to it when this closes */
   returnFocus?: RefObject<HTMLElement | null>;
@@ -104,7 +107,10 @@ function PurchaseReview({
     }
     onConfirm();
   };
-  const line = fmt(plan ? r.price : r.pack, { product: b.products[product], price });
+  const line = fmt(vat ? (plan ? r.price : r.pack) : plan ? r.priceNoVat : r.packNoVat, {
+    product: b.products[product],
+    price,
+  });
   return (
     <Dialog
       open
@@ -186,7 +192,7 @@ export function BillingScreen({
   const b = t.billing;
   const router = useRouter();
   const { toast } = useToast();
-  const [busy, setBusy] = useState<Product | 'cancel' | null>(null);
+  const [busy, setBusy] = useState<Product | 'cancel' | 'card' | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   // the purchase whose terms the buyer is reading (legal)
   const [review, setReview] = useState<Product | null>(null);
@@ -381,6 +387,16 @@ export function BillingScreen({
     router.refresh();
   };
 
+  // Stripe's own page: another card for the monthly charge, and the past invoices
+  const byStripe = a.billingProvider === 'stripe' || a.billingProvider === 'stripe_test';
+  const changeCard = async () => {
+    setBusy('card');
+    const res = await post('/api/billing/portal', {});
+    if (res.ok && res.body?.url) return window.location.assign(res.body.url);
+    setBusy(null);
+    toast({ title: b.errors.server, variant: 'danger' });
+  };
+
   const statusLine = a.admin
     ? b.status.admin
     : a.plan === 'free' || lapsed
@@ -534,6 +550,15 @@ export function BillingScreen({
         </p>
       ) : null}
 
+      {data.stripeTest ? (
+        <p
+          className="mt-5 rounded-card border border-warning-line bg-warning-bg px-4 py-3 text-[14px] text-warning"
+          data-testid="stripe-test"
+        >
+          {b.stripe.test}
+        </p>
+      ) : null}
+
       <Card padding="lg" className="mt-6" data-testid="current-plan">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -556,18 +581,38 @@ export function BillingScreen({
               </p>
             ) : null}
           </div>
-          {a.plan !== 'free' && a.planStatus !== 'canceled' && !a.admin && !gift && !lapsed ? (
-            <Hint text={b.help.cancel}>
-              <Button
-                variant="ghost"
-                icon={<XCircle />}
-                data-opener="cancel"
-                onClick={() => askCancel('cancel')}
-              >
-                {b.cancel.button}
-              </Button>
-            </Hint>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {byStripe ? (
+              <Hint text={b.stripe.cardHelp}>
+                <Button
+                  variant="ghost"
+                  icon={<CreditCard />}
+                  disabled={busy !== null}
+                  loading={busy === 'card'}
+                  onClick={() => void changeCard()}
+                >
+                  {b.stripe.card}
+                </Button>
+              </Hint>
+            ) : null}
+            {a.plan !== 'free' &&
+            a.planStatus !== 'canceled' &&
+            // an admin's plan is the top one anyway: only a Stripe subscription they tried is theirs to stop
+            (!a.admin || byStripe) &&
+            !gift &&
+            !lapsed ? (
+              <Hint text={b.help.cancel}>
+                <Button
+                  variant="ghost"
+                  icon={<XCircle />}
+                  data-opener="cancel"
+                  onClick={() => askCancel('cancel')}
+                >
+                  {b.cancel.button}
+                </Button>
+              </Hint>
+            ) : null}
+          </div>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <KpiCard
@@ -627,7 +672,9 @@ export function BillingScreen({
       ) : (
         <p className="mt-3 flex items-center gap-2 text-[13px] text-muted">
           <ShieldCheck aria-hidden className="size-4 text-success" />
-          {data.mode === 'tranzila' ? b.pay.secure : b.secure} {t.site.plans.vat}
+          {data.mode === 'stripe'
+            ? b.stripe.secure
+            : `${data.mode === 'tranzila' ? b.pay.secure : b.secure} ${t.site.plans.vat}`}
         </p>
       )}
 
@@ -794,6 +841,7 @@ export function BillingScreen({
         <PurchaseReview
           product={review}
           plan={review === 'pro' || review === 'business'}
+          vat={data.mode !== 'stripe'}
           price={shown(priceOf(review))}
           busy={busy === review}
           returnFocus={opener}

@@ -120,6 +120,12 @@ export function SystemScreen({ state, deployment: dep }: { state: SystemState; d
     [S.services.names.templateAlbum, dep.services.templates.album],
     [S.services.names.templateHostAlert, dep.services.templates.hostAlert],
     [
+      dep.services.stripe
+        ? `${S.services.names.stripe} · ${S.services.stripeState[dep.services.stripe.provider]} · ${S.services.keySource[dep.services.stripe.source]}`
+        : S.services.names.stripe,
+      !!dep.services.stripe,
+    ],
+    [
       dep.services.tranzila
         ? `${S.services.names.tranzila} · ${S.services.keySource[dep.services.tranzila]}`
         : S.services.names.tranzila,

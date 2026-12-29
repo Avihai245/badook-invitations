@@ -158,6 +158,7 @@ function page(
     packs: [{ count: 100, product: 'credits_100', price: 15.84 }],
     messagePrice: 0.1584,
     mode: 'tranzila',
+    stripeTest: false,
     history: { checkouts: [], renewals: [], credits: [] },
     returned: null,
     ...more,

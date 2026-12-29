@@ -49,6 +49,7 @@ export const systemEn: typeof systemHe = {
       templateThanks: 'WhatsApp: the thank-you template',
       templateAlbum: 'WhatsApp: the thank-you with the album template',
       templateHostAlert: 'WhatsApp: the alert to hosts when a send didn’t go out template',
+      stripe: 'Payments (Stripe)',
       tranzila: 'Payments (Tranzila)',
       applePay: 'Wallet: Apple Pay in the payment form',
       googlePay: 'Wallet: Google Pay in the payment form',
@@ -68,7 +69,14 @@ export const systemEn: typeof systemHe = {
     billing: 'Payments mode',
     // where Tranzila's API keys were found
     keySource: { env: 'keys in Amplify', vault: 'keys in the Vault' },
-    billingModes: { tranzila: 'Tranzila', payplus: 'PayPlus', test: 'Test payment page', off: 'Off' },
+    stripeState: { stripe: 'real charges', stripe_test: 'test environment' },
+    billingModes: {
+      stripe: 'Stripe',
+      tranzila: 'Tranzila',
+      payplus: 'PayPlus',
+      test: 'Test payment page',
+      off: 'Off',
+    },
     langs: 'WhatsApp template languages',
     langsHelp: 'INVITES_WHATSAPP_TEMPLATE_LANGS: the languages Meta approved the templates in.',
   },
