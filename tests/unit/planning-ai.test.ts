@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FEATURES, NO_OVERRIDES, type Feature, type FeatureInput } from '@/features/flags/features';
+import { FEATURES, type Feature, type FeatureInput } from '@/features/flags/features';
 import { aiOperation } from '@/features/planning/server/ai-api';
 import {
   ask,
@@ -302,7 +302,8 @@ describe('the AI route', () => {
     ownerId: OWNER,
     plan,
     admin: false,
-    overrides: NO_OVERRIDES,
+    // a free event keeps the planning it already used; its AI is still Pro's
+    overrides: { off: [], grant: ['planning'], on: [] },
     available: ALL,
   });
   const state = {

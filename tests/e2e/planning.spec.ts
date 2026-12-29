@@ -1,6 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { navItem, navTo } from '../support/event-nav';
-import { LOCAL, api, hydrated, newHost, open, publish, setPlan, sql, type Host } from '../support/phase5b';
+import {
+  LOCAL,
+  api,
+  hydrated,
+  keepsTool,
+  newHost,
+  open,
+  publish,
+  setPlan,
+  sql,
+  type Host,
+} from '../support/phase5b';
 
 // Event planning (feature planning): the tab and its first-run, the tasks (add, tick with undo, hide,
 // the details), a system task that ticks itself, the event's date moving the tasks' dates, the plan's
@@ -27,7 +38,8 @@ async function planned(
     budget?: number | null;
   } = {},
 ) {
-  const host = await newHost(page, prefix, opts.plan ?? 'free', { date: day(opts.days ?? 120) });
+  const host = await newHost(page, prefix, opts.plan ?? 'pro', { date: day(opts.days ?? 120) });
+  if (opts.plan === 'free') await keepsTool(host.id, 'planning');
   const res = await api(page, `/api/invitations/${host.id}/planning`, 'POST', {
     op: 'init',
     template: 'wedding',
@@ -48,7 +60,7 @@ const content = (page: Page) =>
 test('a new host sets the plan up in three short steps and lands on the event home, the stage shows what is open', async ({
   page,
 }) => {
-  const host = await newHost(page, 'plan-first', 'free', { date: day(150) });
+  const host = await newHost(page, 'plan-first', 'pro', { date: day(150) });
   await open(page, `/app/invitations/${host.id}`);
   // planning is a tool the host adds when they want it: not in the way before there is a plan, offered
   // under "need something else?" — and the plan's own page still opens straight away
@@ -332,7 +344,7 @@ test('every tool’s page opens from the navigation, with its title and the save
 });
 
 test('a past event’s plan is a summary: what was spent, paid, and no more tasks', async ({ page }) => {
-  const host = await newHost(page, 'plan-past', 'free', { date: day(-5) });
+  const host = await newHost(page, 'plan-past', 'pro', { date: day(-5) });
   const res = await api(page, `/api/invitations/${host.id}/planning`, 'POST', {
     op: 'init',
     template: 'wedding',
@@ -496,7 +508,7 @@ test.describe('in English', () => {
   test.use({ locale: 'en-GB' });
   test('the tab, the first run and the tasks read in English', async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'ui_lang', value: 'en', url: baseURL! }]);
-    const host = await newHost(page, 'plan-en', 'free', { date: day(150) });
+    const host = await newHost(page, 'plan-en', 'pro', { date: day(150) });
     await open(page, plan(host));
     await expect(
       page.getByText("Let's start planning").or(page.getByText('Let’s start planning')),

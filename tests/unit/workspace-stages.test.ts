@@ -35,11 +35,11 @@ describe('navKeyOf / stageOf — the event space grouped by stages (UX report §
   });
   it('leaves out what the event does not offer', () => {
     const caps = {
-      planning: false,
+      planning: null,
       seating: null,
       eventDay: 'plan' as const,
       gallery: false,
-      insights: false,
+      insights: null,
       tools: ['invite', 'plan', 'seating', 'day'] as const,
     };
     expect(stageItems('plan', caps)).toEqual([]);

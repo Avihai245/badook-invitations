@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { navItem, navTo } from '../support/event-nav';
-import { open, sql } from '../support/phase5b';
+import { open, setPlan, sql } from '../support/phase5b';
 
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -16,6 +16,8 @@ test('a new host: the three-screen start, only planning, the tour, and a budget 
   await page.fill('input[name=password]', 'a-good-password');
   await page.click('form:has(input[name=password]) button[type=submit]');
   await page.waitForURL(/\/app\/invitations$/);
+  // planning is part of Pro
+  await setPlan(email, 'pro');
 
   // no events yet: the empty list leads to "new event", which opens on the start, not the gallery
   await open(page, '/app/invitations/new');
@@ -171,6 +173,30 @@ test('a new host: the three-screen start, only planning, the tour, and a budget 
       return `${row!.template_id}|${row!.primary}`;
     })
     .toBe(`${next}|נועה`);
+});
+
+test('on the free plan the start offers planning and seating with an upgrade', async ({ page }) => {
+  const email = `start-free-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  await page.goto('/signup');
+  await page.fill('input[name=email]', email);
+  await page.fill('input[name=password]', 'a-good-password');
+  await page.click('form:has(input[name=password]) button[type=submit]');
+  await page.waitForURL(/\/app\/invitations$/);
+  await open(page, '/app/invitations/new');
+  const wizard = page.getByTestId('start-wizard');
+  await wizard.locator('[data-type="wedding"]').click();
+  for (const [name, tool] of [
+    [/תכנון האירוע/, 'planning'],
+    [/סידור שולחנות/, 'seating'],
+  ] as const) {
+    const card = wizard.getByRole('checkbox', { name });
+    await card.click();
+    await expect(page.getByTestId(`ai-upsell-${tool}`)).toContainText('יש לשדרג את המסלול');
+    await page.screenshot({ path: test.info().outputPath(`start-${tool}.png`) });
+    await page.getByRole('button', { name: 'לא עכשיו' }).click();
+    await expect(card).toHaveAttribute('aria-checked', 'false');
+  }
+  await expect(wizard.getByRole('button', { name: 'המשך' })).toBeEnabled();
 });
 
 test('a new host who wants a digital invitation goes on to the designs, with only the invitation', async ({

@@ -4,7 +4,6 @@ import {
   CalendarPlus,
   ChartColumn,
   Clock,
-  Crown,
   Eye,
   Globe,
   Images,
@@ -14,7 +13,6 @@ import {
   Navigation,
   ScrollText,
   ShieldCheck,
-  Sparkles,
   Table2,
   Users,
   type LucideIcon,
@@ -37,6 +35,7 @@ import {
 } from '@/components/app';
 import type { PlanId } from '@/features/billing/plans';
 import type { Package } from '@/features/flags/features';
+import { ToolUpsell } from '@/features/billing/AiUpsell.client';
 import { hostApi, loginUrl } from '@/features/invitations/app/api';
 import { useUi } from '@/lib/i18n/client';
 import { INSIGHTS } from '../config';
@@ -145,38 +144,23 @@ export function InsightsScreen({ initial }: { initial: InsightsPageData }) {
 
   // ── off: switched off by the host (a way back), or not in the plan ──
   if (!view) {
-    const off = initial.off;
+    if (initial.off?.why === 'plan') return <ToolUpsell tool="insights" />;
     return (
       <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6" data-testid="insights-off">
         {header}
-        {off?.why === 'plan' ? (
-          <Card padding="lg" className="mt-6 flex flex-col items-start gap-3 border-brand-line bg-brand-soft">
-            <span
-              aria-hidden
-              className="grid size-10 place-items-center rounded-full bg-surface text-brand-deep"
-            >
-              <Crown className="size-5" />
-            </span>
-            <p className="max-w-[60ch] text-[14px] text-muted">{I.off.body}</p>
-            <Button icon={<Sparkles />} asChild>
-              <Link href={`/app/billing?plan=${off.plan}`}>{t.liveGallery.plans[off.plan]}</Link>
-            </Button>
-          </Card>
-        ) : (
-          <EmptyState
-            className="mt-6 py-14"
-            illustration={<InsightsArt />}
-            title={I.off.title}
-            description={I.off.body}
-            action={
-              <Hint text={I.hints.switchOn}>
-                <Button icon={<ChartColumn />} loading={busy} onClick={() => void switchFeature(false)}>
-                  {I.off.cta}
-                </Button>
-              </Hint>
-            }
-          />
-        )}
+        <EmptyState
+          className="mt-6 py-14"
+          illustration={<InsightsArt />}
+          title={I.off.title}
+          description={I.off.body}
+          action={
+            <Hint text={I.hints.switchOn}>
+              <Button icon={<ChartColumn />} loading={busy} onClick={() => void switchFeature(false)}>
+                {I.off.cta}
+              </Button>
+            </Hint>
+          }
+        />
       </div>
     );
   }

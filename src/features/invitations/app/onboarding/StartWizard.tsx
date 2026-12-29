@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Field, IconButton, Input, cn, rovingKeyDown } from '@/components/app';
+import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { templateKeyFor } from '@/features/planning/templates';
 import { useUi } from '@/lib/i18n/client';
@@ -35,6 +36,8 @@ import {
 } from './answers';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { openHelp } from '@/features/support/open';
+
+const NONE_LOCKED: readonly ToolKey[] = [];
 
 /** The kinds of events a host starts from here (a save-the-date starts from the gallery). */
 export const START_TYPES: EventType[] = [
@@ -73,8 +76,11 @@ export function defaultTemplate(type: EventType, locale: Locale): { id: string; 
  */
 export function StartWizard({
   agent = false,
+  locked = NONE_LOCKED,
 }: {
   /** the smart agent is offered (feature agent) */ agent?: boolean;
+  /** the tools the host's plan doesn't include: they open the upgrade pitch instead of being ticked */
+  locked?: readonly ToolKey[];
 }) {
   const { t, locale, number, fmt } = useUi();
   const S = t.start;
@@ -88,6 +94,7 @@ export function StartWizard({
   const [budget, setBudget] = useState('');
   const [names, setNames] = useState<Record<NameKey, string>>({ primary: '', secondary: '', parents: '' });
   const [tools, setTools] = useState<ToolKey[]>(['invite']);
+  const [pitch, setPitch] = useState<ToolKey | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +118,7 @@ export function StartWizard({
     const kept = type ? null : readDraft();
     if (kept) {
       setType(kept.eventType);
-      setTools(kept.tools);
+      setTools(kept.tools.filter((k) => !locked.includes(k)));
       setNames(kept.names);
       setDate(kept.date);
       setGuests(kept.guests);
@@ -119,7 +126,7 @@ export function StartWizard({
       return;
     }
     window.history.replaceState(null, '', stepHref(window.location.href, step));
-  }, [asked, step, type]);
+  }, [asked, step, type, locked]);
   useEffect(() => {
     if (type) saveDraft({ eventType: type, tools, names, date, guests, budget });
   }, [type, tools, names, date, guests, budget]);
@@ -397,7 +404,19 @@ export function StartWizard({
             </Screen>
           ) : step === 2 ? (
             <Screen headingRef={heading} title={S.needs.title} body={S.needs.body}>
-              <ToolsPicker value={tools} onChange={setTools} popular="invite" />
+              <ToolsPicker
+                value={tools}
+                onChange={setTools}
+                popular="invite"
+                locked={locked}
+                onLocked={setPitch}
+              />
+              {pitch === 'plan' || pitch === 'seating' ? (
+                <AiUpsellDialog
+                  tool={pitch === 'plan' ? 'planning' : 'seating'}
+                  onClose={() => setPitch(null)}
+                />
+              ) : null}
               {tools.length ? null : (
                 <p role="alert" className="mt-4 text-[13.5px] font-semibold text-danger">
                   {t.eventHome.tools.pickOne}

@@ -50,7 +50,7 @@ test('a guest’s visit is counted once in the funnel, without cookies; a “do 
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the host on a computer, the guest on a phone');
   test.setTimeout(120_000);
-  const host = await newHost(page, 'insights', 'free');
+  const host = await newHost(page, 'insights', 'pro');
   await publish(host.id);
   const token = `in${randomUUID().replace(/-/g, '').slice(0, 20)}`;
   await sql(
@@ -162,7 +162,7 @@ test('an Arabic visit and a Russian one are counted apart, by language, on the I
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the host on a computer, the guests on phones');
   test.setTimeout(120_000);
-  const host = await newHost(page, 'insights-lang', 'free', { locales: ['he', 'en', 'ru', 'ar'] });
+  const host = await newHost(page, 'insights-lang', 'pro', { locales: ['he', 'en', 'ru', 'ar'] });
   await publish(host.id);
 
   // two guests, each on their own phone (and address), reading the invitation in their language

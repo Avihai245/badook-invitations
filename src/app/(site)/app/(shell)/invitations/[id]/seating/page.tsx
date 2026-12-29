@@ -35,11 +35,10 @@ export default async function SeatingPage({ params }: { params: Params }) {
   const [input, { t }] = await Promise.all([seatingDeps.access(id), getUi()]);
   if (!input || input.ownerId !== user.id) notFound();
   /** the plan that has a feature, by the name the billing page shows */
-  const planName = (feature: 'seating' | 'seating_auto') =>
-    t.seating.plans[planForPackage(packageFor(feature))];
+  const planName = (feature: 'seating_auto') => t.seating.plans[planForPackage(packageFor(feature))];
   const why = whyOff('seating', input);
   if (why === 'unavailable') notFound();
-  if (why) return <SeatingOff id={id} reason={why} planName={planName('seating')} />;
+  if (why) return <SeatingOff id={id} reason={why} />;
   const [raw, day] = await Promise.all([seatingDeps.state(id, user.id), seatingDayInfo(user.id, id)]);
   if (!raw) notFound();
   const autoWhy = whyOff('seating_auto', input);

@@ -301,7 +301,7 @@ describe('attachments', () => {
   const own = `${OWNER}/${ID}/0b5e7a40-0000-4000-8000-000000000001.pdf`;
 
   it('need the Pro tool: another plan answers feature_off, and nothing is saved', async () => {
-    const d = deps({ input: input({ plan: 'free' }) });
+    const d = deps({ input: input({ plan: 'free', overrides: { off: [], grant: ['planning'], on: [] } }) });
     d.results.planning_vendor_save = vendor();
     const res = await op(d, { op: 'save', vendor: { id: V1, attachments: [file(own)] } });
     expect(res).toMatchObject({
@@ -338,7 +338,7 @@ describe('attachments', () => {
     const held = file(own);
     const fresh = file(`${OWNER}/${ID}/0b5e7a40-0000-4000-8000-000000000002.pdf`, 'new.pdf');
     const d = deps({
-      input: input({ plan: 'free' }),
+      input: input({ plan: 'free', overrides: { off: [], grant: ['planning'], on: [] } }),
       state: raw({ vendors: [vendor({ attachments: [held] })] }),
     });
     d.results.planning_vendor_save = vendor({ attachments: [held] });

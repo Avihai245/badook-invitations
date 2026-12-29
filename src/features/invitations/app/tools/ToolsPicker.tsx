@@ -22,6 +22,7 @@ export function ToolsPicker({
   onChange,
   offered = TOOLS,
   locked = [],
+  onLocked,
   popular = null,
   columns = 2,
 }: {
@@ -30,6 +31,8 @@ export function ToolsPicker({
   offered?: readonly ToolKey[];
   /** offered with an upgrade */
   locked?: readonly ToolKey[];
+  /** a locked card opens this instead of being ticked (without it, it is ticked like the others) */
+  onLocked?: (tool: ToolKey) => void;
   /** a "most popular" mark on one card */
   popular?: ToolKey | null;
   columns?: 2 | 4;
@@ -55,7 +58,7 @@ export function ToolsPicker({
             role="checkbox"
             aria-checked={on}
             data-tool={k}
-            onClick={() => toggle(k)}
+            onClick={() => (onLocked && locked.includes(k) ? onLocked(k) : toggle(k))}
             className={cn(
               'relative flex items-start gap-3 rounded-[20px] border-2 bg-surface p-4 text-start shadow-sm transition-[box-shadow,border-color] hover:shadow-md motion-reduce:transition-none sm:p-5',
               on ? 'border-brand bg-brand-soft/40' : 'border-transparent ring-1 ring-line',
