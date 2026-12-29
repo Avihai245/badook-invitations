@@ -20,6 +20,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { Button } from '@/components/app/Button';
+import { CREDIT_PACKS } from '@/features/billing/plans';
 import { planPrices } from '@/features/billing/server/account';
 import { designsMoreUrl, posterFontsUrl } from '@/features/invitations/app/poster-art';
 import { PosterArtLoader } from '@/features/invitations/app/PosterArtLoader.client';
@@ -39,6 +40,8 @@ import { Journey } from '@/features/site/home/Journey';
 import type { FeatureKey, MomentKey } from '@/features/site/home/scenes';
 import { Petals } from '@/features/site/Petals';
 import { PlanCards } from '@/features/site/PlanCards';
+import { PriceCompare } from '@/features/site/PriceCompare';
+import { money, packPrices, pricingDict } from '@/features/site/pricing';
 import { Reveal } from '@/features/site/Reveal';
 import { RevealWatcher } from '@/features/site/RevealWatcher.client';
 import { SectionJump } from '@/features/site/home/SectionJump.client';
@@ -136,6 +139,9 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
   const t = dictFor(locale);
   const h = t.home;
   const s = t.site;
+  const pricing = pricingDict(locale);
+  const env = serverEnv();
+  const packs = packPrices(env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS);
   if (!invitationsEnabled()) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 px-6 text-center">
@@ -439,7 +445,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
         <Suspense fallback={null}>
           <section
             id="pricing"
-            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:1600px] sm:px-6 md:[--cv-size:780px] lg:py-24 lg:[--cv-size:710px]"
+            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:4000px] sm:px-6 md:[--cv-size:2680px] lg:py-24 lg:[--cv-size:2380px]"
           >
             <SectionTitle
               title={s.plans.title}
@@ -450,8 +456,24 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               <PlanCards t={t} locale={locale} prices={planPrices()} />
             </Reveal>
             <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] text-muted">
-              {s.plans.extra} {s.plans.vat}
+              {fmt(pricing.packs, {
+                packs: CREDIT_PACKS.map((n) =>
+                  fmt(pricing.packItem, {
+                    n: number(n),
+                    price: money(locale, packs[n]),
+                  }),
+                ).join(' · '),
+              })}{' '}
+              {s.plans.vat}
             </p>
+            <SectionTitle
+              title={pricing.compare.title}
+              subtitle={pricing.compare.subtitle}
+              className="mx-auto mt-20 max-w-2xl text-center"
+            />
+            <Reveal className="mx-auto mt-10 max-w-[900px]" delay={100}>
+              <PriceCompare t={t} locale={locale} prices={planPrices()} packs={packs} />
+            </Reveal>
           </section>
         </Suspense>
 
