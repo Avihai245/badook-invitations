@@ -4,10 +4,10 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/app/Button';
 import { cn } from '@/components/app/utils';
 import { PLAN_IDS, PLAN_LIMITS, type PlanId } from '@/features/billing/plans';
-import { PACKAGE_FEATURES, PACKAGE_OF_PLAN } from '@/features/flags/features';
 import { fmt, plural, type AppDict, type UiLocale } from '@/lib/i18n/app';
+import { addedBy, money, pricingDict } from './pricing';
 
-/** What a plan includes, in words, from PLAN_LIMITS (the same table every server check reads). */
+/** A plan's sizes and basics, in words, from PLAN_LIMITS (the same table every server check reads). */
 export function planLines(t: AppDict, locale: UiLocale, plan: PlanId): string[] {
   const p = t.site.plans.limits;
   const l = PLAN_LIMITS[plan];
@@ -20,8 +20,7 @@ export function planLines(t: AppDict, locale: UiLocale, plan: PlanId): string[] 
     p.rsvp,
     l.monthlyCredits ? fmt(p.credits, { n: n(l.monthlyCredits) }) : p.noCredits,
     l.premiumTemplates ? p.premium : p.basic,
-    ...(PACKAGE_FEATURES[PACKAGE_OF_PLAN[plan]].includes('planning') ? [p.tools] : []),
-    ...(l.aiTools ? [p.ai] : [p.photos]),
+    ...(plan === 'free' ? [p.photos] : []),
     ...(l.removeBranding ? [p.branding] : []),
     ...(l.prioritySupport ? [p.priority] : []),
   ];
@@ -29,7 +28,8 @@ export function planLines(t: AppDict, locale: UiLocale, plan: PlanId): string[] 
 
 /**
  * The three plans side by side (home page, billing screen): price a month, who it is for, what it
- * includes, and an action — `action(plan)` decides what the button does where the cards are shown.
+ * includes — a paid plan says what it adds to the one before it, each capability with a plain line on
+ * what it does — and an action — `action(plan)` decides what the button does where the cards are shown.
  * `listPrices`: the prices before the account's discount, shown struck through where they differ.
  */
 export function PlanCards({
@@ -48,18 +48,14 @@ export function PlanCards({
   action?: (plan: PlanId) => ReactNode;
 }) {
   const p = t.site.plans;
-  // agorot only when there are any (a discounted price)
-  const money = (v: number) =>
-    new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-GB', {
-      style: 'currency',
-      currency: 'ILS',
-      minimumFractionDigits: Number.isInteger(v) ? 0 : 2,
-      maximumFractionDigits: Number.isInteger(v) ? 0 : 2,
-    }).format(v);
+  const x = pricingDict(locale);
   return (
     <ul className="grid gap-5 md:grid-cols-3">
       {PLAN_IDS.map((plan) => {
         const popular = plan === 'pro';
+        const before = PLAN_IDS[PLAN_IDS.indexOf(plan) - 1];
+        const had = before ? planLines(t, locale, before) : [];
+        const lines = planLines(t, locale, plan).filter((line) => !had.includes(line));
         return (
           <li
             key={plan}
@@ -79,23 +75,33 @@ export function PlanCards({
             <p className="mt-1 text-[14px] text-muted">{p.blurbs[plan]}</p>
             <p className="mt-5 flex items-baseline gap-1.5">
               <span className="font-display text-[40px] leading-none font-bold tracking-tight">
-                {prices[plan] ? money(prices[plan]) : p.freePrice}
+                {prices[plan] ? money(locale, prices[plan]) : p.freePrice}
               </span>
               {prices[plan] ? <span className="text-[14px] text-muted">{p.perMonth}</span> : null}
             </p>
             {listPrices && listPrices[plan] > prices[plan] ? (
               <p className="mt-1.5 text-[14px] text-muted" data-testid="list-price">
-                <s aria-hidden>{money(listPrices[plan])}</s>
+                <s aria-hidden>{money(locale, listPrices[plan])}</s>
                 <span className="sr-only">
-                  {fmt(t.billing.discount.listPrice, { price: money(listPrices[plan]) })}
+                  {fmt(t.billing.discount.listPrice, { price: money(locale, listPrices[plan]) })}
                 </span>
               </p>
             ) : null}
-            <ul className="mt-6 flex flex-1 flex-col gap-2.5">
-              {planLines(t, locale, plan).map((line) => (
+            {plan === 'free' ? null : <p className="mt-6 text-[14px] font-bold">{x.plus[plan]}</p>}
+            <ul className={cn('flex flex-1 flex-col gap-2.5', plan === 'free' ? 'mt-6' : 'mt-3')}>
+              {lines.map((line) => (
                 <li key={line} className="flex items-start gap-2.5 text-[14px]">
                   <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={2.5} />
                   {line}
+                </li>
+              ))}
+              {addedBy(plan).map((f) => (
+                <li key={f} className="flex items-start gap-2.5 text-[14px]">
+                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={2.5} />
+                  <span>
+                    <span className="block font-semibold">{x.features[f].title}</span>
+                    <span className="block text-[13px] text-pretty text-muted">{x.features[f].body}</span>
+                  </span>
                 </li>
               ))}
             </ul>
