@@ -9,7 +9,7 @@
     "he": "הזמנה שהיא משימה: שער חניון נפתח, ומכונית יוצאת לנסיעה בעיר מוארת בניאון. היא מתקדמת עם הגלילה בשדרה, במנהרת אורות, על הגשר ולאורך הטיילת, ובסוף נכנסת בשער המסיבה. ההזמנה עצמה היא כרטיס משימה: תדריך, נקודת מפגש ושלבים.",
     "en": "An invitation that is a mission: a garage door slides open and a car sets out through a neon city. It drives on as your guests scroll, down the boulevard, through a tunnel of light, over the bridge and along the seafront, and at the end it rolls through the gate of the party. The invitation itself is a mission card: a briefing, a meeting point and stages."
   },
-  "tier": "premium",
+  "tier": "standard",
   "listed": true,
   "categories": [
     "birthday",
@@ -291,7 +291,8 @@
     "particles": "none",
     "prop": "car",
     "shade": "#080617",
-    "tracking": 0.06
+    "tracking": 0.06,
+    "free": true
   },
   "assets": {
     "scene-boulevard": "/templates/night-mission/scene-boulevard.webp",

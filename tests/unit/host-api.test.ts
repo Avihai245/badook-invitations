@@ -13,7 +13,7 @@ import {
   type HostDeps,
 } from '@/features/invitations/server/host-api';
 import type { HostDb, OwnerInvitation } from '@/features/invitations/server/host-db';
-import { FIXTURES } from '@/features/invitations/templates/demo';
+import { FIXTURES, demoDocument } from '@/features/invitations/templates/demo';
 import { getTemplate } from '@/features/invitations/templates/registry';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -684,6 +684,23 @@ describe('the plan’s limits', () => {
     expect((await publish(USER, ID, {}, { ...still, entitlements: free.entitlements })).status).toBe(200);
     const pro = { ...free, entitlements: limits({ premiumTemplates: true }) };
     expect((await publish(USER, ID, {}, pro)).status).toBe(200);
+  });
+
+  it('a design whose own scene is free is published animated on the free plan', async () => {
+    const night = getTemplate('night-mission')!;
+    const free = (entry: typeof night) => ({
+      ...deps({ get: vi.fn(async () => invitation({ draft: demoDocument('night-mission') })) }),
+      template: () => entry,
+      entitlements: limits({ premiumTemplates: false }),
+    });
+    expect((await publish(USER, ID, {}, free(night))).status).toBe(200);
+    // only the design's own mark frees it: the same scene without it is refused
+    const { free: _, ...scene } = night.manifest.scene!;
+    const paid = { ...night, manifest: { ...night.manifest, scene } };
+    expect(await publish(USER, ID, {}, free(paid))).toEqual({
+      status: 402,
+      body: { ok: false, code: 'premium_scene' },
+    });
   });
 
   it('the "made with" credit comes off only on a plan that includes it', async () => {

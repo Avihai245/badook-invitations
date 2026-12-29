@@ -113,7 +113,6 @@ describe('template pack', () => {
       'gala-night',
       'spotlight-stage',
       'first-tefillin',
-      'night-mission',
       'midnight-bloom',
       'klaf',
       'neon-night',

@@ -403,6 +403,8 @@ export interface TemplateScene {
   shade: string | null;
   /** extra letter spacing of the section titles in the scene, em (0: the design's own) */
   tracking: number;
+  /** the design's own scene is published on every plan (left out: a scene needs a paid plan) */
+  free?: boolean;
 }
 
 interface Base<T extends string, D, M extends SectionMedia | null = SectionMedia | null, L = SectionLayout> {
