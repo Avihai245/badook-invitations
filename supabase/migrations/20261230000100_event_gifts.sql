@@ -35,6 +35,15 @@ create index event_gifts_venue_id on public.event_gifts (venue_id);
 alter table public.event_gifts enable row level security;
 revoke all on public.event_gifts from anon, authenticated;
 
+-- The date of the event: the later of what guests see and what the host is editing, null when neither has
+-- a proper date. The same rule as free_media_event_date, but its own: that file (*_free_plan_media.sql)
+-- also turns the deletion of old uploads on, so this one must not wait for it.
+create function public.event_gift_event_date(i public.invitations) returns date
+language sql stable set search_path = '' as $$
+  select max(d::date) from (values (i.draft#>>'{event,date}'), (i.published#>>'{event,date}')) v(d)
+  where d ~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$'
+$$;
+
 -- When an event's gift ends: midnight (Israel) after the 30th day past the event; an event with no
 -- proper date, 18 months after it was taken. Never more than three years after it was taken, whatever
 -- date the event is given.
@@ -42,7 +51,7 @@ create function public.event_gift_until(g public.event_gifts, i public.invitatio
 language sql stable set search_path = '' as $$
   select least(
     coalesce(
-      (public.free_media_event_date(i) + 31)::timestamp at time zone 'Asia/Jerusalem',
+      (public.event_gift_event_date(i) + 31)::timestamp at time zone 'Asia/Jerusalem',
       g.claimed_at + interval '18 months'
     ),
     g.claimed_at + interval '3 years'
@@ -187,6 +196,7 @@ declare
   f text;
 begin
   foreach f in array array[
+    'public.event_gift_event_date(public.invitations)',
     'public.event_gift_until(public.event_gifts, public.invitations)',
     'public.event_gift_open(text, text, text, text, date, jsonb)',
     'public.event_gift_view(text, uuid)',
