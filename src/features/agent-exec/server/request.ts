@@ -7,7 +7,7 @@ import { serviceDb } from '@/lib/supabase/server';
 import { getActingAs, getSessionUser } from '@/lib/supabase/session';
 import { allTools } from '../tools';
 import type { ActionDeps } from './actions';
-import { agentAllowed } from './access';
+import { agentAccess } from './access';
 import { inputSchemaOf } from './registry';
 import { agentSystemPrompt, modelTools } from './prompt';
 import { dbStore } from './store';
@@ -26,7 +26,9 @@ export async function agentRequest(): Promise<AgentRequest | { status: number; c
   if (!user) return { status: 401, code: 'unauthorized' };
   const acting = await getActingAs();
   const real = acting?.staff ?? user;
-  if (!(await agentAllowed(real))) return { status: 404, code: 'not_found' };
+  const access = await agentAccess(real);
+  if (access === 'plan') return { status: 402, code: 'plan' };
+  if (access !== 'on') return { status: 404, code: 'not_found' };
   return {
     userId: user.id,
     deps: {

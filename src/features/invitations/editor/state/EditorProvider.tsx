@@ -119,6 +119,8 @@ export interface EditorFeatures {
   galleryOn?: boolean;
   /** "change it in words" (features/invitations/assist): this deployment has the model */
   assist?: boolean;
+  /** …and the host's plan doesn't include it: its line opens the upgrade pitch */
+  assistLocked?: boolean;
 }
 
 /**

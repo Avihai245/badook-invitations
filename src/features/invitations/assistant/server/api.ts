@@ -15,7 +15,7 @@ import type { AskInput, AskResult } from './ai';
  * POST /api/invitations/assistant — one turn of the AI questionnaire, as a plain function over injected
  * dependencies (tests/unit/assistant.test.ts). It always answers: without the AI (not set up), past the
  * host's limit or the site's, or when the AI fails, it says so (`source: 'script'`) and the device asks
- * the next question itself. Nothing is stored.
+ * the next question itself. A plan without the AI tools: 402 `plan`. Nothing is stored.
  */
 
 export type ApiResult = { status: number; body: Record<string, unknown> };
@@ -25,6 +25,8 @@ export interface AssistantDeps {
   template(id: string): TemplateEntry | undefined;
   /** platform admins may use the unlisted designs */
   admin: boolean;
+  /** the host's plan includes the AI tools (billing/plans aiTools) */
+  allowed(): Promise<boolean>;
   /** a hit on a limit (true: within it) — keyed by a hash, in the database */
   rateHit(key: string, limit: number, windowSeconds: number): Promise<boolean>;
   rateKey(scope: string, value: string): string;
@@ -54,6 +56,7 @@ export async function assistantTurn(
   if (!entry || (!entry.manifest.listed && !deps.admin)) return fail(400, 'invalid');
   const { manifest } = entry;
   if (!manifest.supportsLocales.includes(req.locale)) return fail(400, 'invalid');
+  if (!(await deps.allowed())) return fail(402, 'plan');
   const draft = sanitizeDraft(req.draft, manifest);
   const skipped = [...new Set(req.skipped)].filter((f) => !isRequired(f));
 

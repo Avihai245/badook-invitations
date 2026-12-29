@@ -1,4 +1,5 @@
 import 'server-only';
+import { aiToolsAllowed } from '@/features/billing/server/account';
 import { featuresFor } from '@/features/flags/server';
 import { ask, wordsAiConfig } from '@/features/planning/server/ai';
 import { serverEnv } from '@/lib/env';
@@ -11,11 +12,15 @@ import { EDIT_PROMPT, EDIT_SCHEMA } from './edits';
 import { assistAi, type AssistDeps } from './server';
 
 /** The real dependencies of "change the invitation in words" (tests pass their own). */
-export function assistDeps(host: Pick<HostDeps, 'features'>): AssistDeps {
+export function assistDeps(
+  host: Pick<HostDeps, 'features'>,
+  user: { id: string; email: string | null },
+): AssistDeps {
   const env = serverEnv();
   return {
     draft: async (id, ownerId) => (await hostDb.get(id, ownerId))?.draft ?? null,
     template: getTemplate,
+    allowed: () => aiToolsAllowed({ id: user.id, email: user.email ?? undefined }),
     features: async (id) => {
       const has = await (host.features ? host.features(id) : featuresFor(id));
       return { liveGallery: has.has('live_gallery'), cinematic: has.has('cinematic') };

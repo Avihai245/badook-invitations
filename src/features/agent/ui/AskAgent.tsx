@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowUp } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { openAgent } from '@/features/agent-exec/client/events';
 import { useUi } from '@/lib/i18n/client';
@@ -10,9 +11,11 @@ import { AgentMark } from './AgentMark';
 /**
  * The agent, from the event's home: one line to write what to do. Sending opens the agent chat right
  * here with the words sent as the host's message (features/agent-exec, OPEN_AGENT); an empty line just
- * opens the chat. Shown only where that chat is on (agentOnHere).
+ * opens the chat. Where the plan doesn't include the agent (`lockedHref`), sending opens the
+ * upgrade pitch.
  */
-export function AskAgent() {
+export function AskAgent({ lockedHref }: { lockedHref?: string }) {
+  const router = useRouter();
   const { t } = useUi();
   const E = t.agent.entry;
   const [text, setText] = useState('');
@@ -22,6 +25,7 @@ export function AskAgent() {
       className="rounded-card border border-brand-line bg-linear-to-br from-brand-soft/70 via-surface to-surface p-3 shadow-xs sm:p-4"
       onSubmit={(e) => {
         e.preventDefault();
+        if (lockedHref) return router.push(lockedHref);
         const q = text.trim();
         openAgent(q);
         setText('');

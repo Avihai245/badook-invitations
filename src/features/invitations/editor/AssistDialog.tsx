@@ -3,6 +3,8 @@
 import { CircleCheck, LoaderCircle, WandSparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog } from '@/components/app';
+import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
+import { planRefusal } from '@/features/flags/features';
 import { useUi } from '@/lib/i18n/client';
 import { hostApi } from '../app/api';
 import { applyEdits, type EditAnswer, type EditContext, type EditResult } from '../assist/edits';
@@ -37,6 +39,7 @@ export function AssistDialog({
   const e = t.editor;
   const A = e.assist;
   const [busy, setBusy] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{ answer: EditAnswer; locale: Locale } | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -87,6 +90,8 @@ export function AssistDialog({
         setAnswer({ answer: res.body.answer, locale: res.body.locale ?? locale });
         return;
       }
+      // the plan ended while the editor was open
+      if (planRefusal(res.status, res.body, 'pro')) return setLocked(true);
       const code = res.body?.code;
       setError(
         code === 'not_understood' || code === 'refused'
@@ -126,6 +131,7 @@ export function AssistDialog({
     onApplied(preview, names);
   };
 
+  if (locked) return <AiUpsellDialog tool="edit" newTab onClose={onClose} />;
   return (
     <Dialog
       open

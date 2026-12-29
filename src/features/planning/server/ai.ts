@@ -329,7 +329,7 @@ async function askOpenAi(
 ): Promise<Called> {
   let lastError = 'no answer';
   const deadline = opts.budgetMs ? Date.now() + opts.budgetMs : null;
-  const reasoning = /^(gpt-5|o\d)/i.test(config.model);
+  const reasoning = /^(gpt-[5-9]|o\d)/i.test(config.model);
   for (let attempt = 0; attempt < 3; attempt++) {
     const left = deadline === null ? TIMEOUT_MS : deadline - Date.now();
     if (left < 2_000) {

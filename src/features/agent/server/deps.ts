@@ -108,7 +108,7 @@ export function agentDeps(ui: 'he' | 'en' = 'he'): AgentDeps {
         catalog: agentCatalog(ui),
       };
     },
-    paid: async (user) => (await accountOf(user)).effective !== 'free',
+    paid: async (user) => (await accountOf(user)).limits.aiTools,
     actingStaff: async () => (await getActingAs())?.staff.id ?? null,
     async rateHit(key, limit, windowSeconds) {
       const { data, error } = await serviceDb().rpc('gallery_rate_hit', {
@@ -123,7 +123,6 @@ export function agentDeps(ui: 'he' | 'en' = 'he'): AgentDeps {
     limits: {
       perMinute: 12,
       perDay: env.INVITES_AGENT_DAILY_LIMIT,
-      perDayFree: env.INVITES_AGENT_FREE_DAILY_LIMIT,
     },
   };
 }
