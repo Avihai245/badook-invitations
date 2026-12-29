@@ -117,7 +117,7 @@ export function EditorShell({
   // one gives the focus back to the button it came from (a pin's: the preview it was in).
   const drawerOpener = useRef<HTMLElement | null>(null);
   const channel = usePreviewChannel(frame, {
-    doc,
+    doc: editor.guestDoc,
     locale,
     cinematic: editor.features.cinematic ?? true,
     // the family's comments as numbered pins; a click on one opens it in the comments drawer

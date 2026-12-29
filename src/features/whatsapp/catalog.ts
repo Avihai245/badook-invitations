@@ -30,6 +30,9 @@ export const MESSAGE_KINDS = [
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 export const isMessageKind = (v: unknown): v is MessageKind => MESSAGE_KINDS.includes(v as MessageKind);
 
+/** The messages whose approved words ask the guest to answer: only for an event that takes replies. */
+export const asksReply = (kind: MessageKind) => kind === 'invitation' || kind === 'reminder';
+
 /** What a message is for: how the template picker groups them. */
 export type MessageCategory = 'invitations' | 'followups' | 'reminders' | 'updates' | 'thanks' | 'album';
 export const MESSAGE_CATEGORY: Record<MessageKind, MessageCategory> = {

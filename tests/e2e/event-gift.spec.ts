@@ -87,6 +87,11 @@ test('a new customer: the link, signing up, and the next event has the gift', as
   const over = await add(1, 300);
   expect(over.status()).toBe(402);
   expect(await over.json()).toMatchObject({ code: 'guest_limit', max: 300 });
+  // the replies come with it (free events have none)
+  await page.goto(`/app/invitations/${id}/guests`);
+  await hydrated(page);
+  await expect(page.getByText('אורח 0', { exact: true }).first()).toBeAttached();
+  await expect(page.getByTestId('guests-rsvp-locked')).toHaveCount(0);
   // seating and planning open as tools, not as an offer
   await page.goto(`/app/invitations/${id}/seating`);
   await hydrated(page);

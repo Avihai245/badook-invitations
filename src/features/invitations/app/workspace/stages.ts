@@ -92,6 +92,8 @@ export interface WorkspaceCaps {
   eventDay: 'on' | 'plan' | null;
   gallery: boolean;
   insights: 'on' | 'plan' | null;
+  /** the guests' replies (absent: on) */
+  rsvp?: 'on' | 'plan';
   /** the tools the host asked for (lib/tools eventTools): the stages of the others are not shown */
   tools: readonly ToolKey[];
 }

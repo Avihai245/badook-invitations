@@ -1,3 +1,4 @@
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadAccount } from '@/features/billing/server/account';
@@ -102,6 +103,7 @@ export default async function EditInvitationPage({ params }: { params: Params })
           galleryOn: !!gallery?.enabled,
           assist: assistAvailable(),
           assistLocked: !account.limits.aiTools,
+          rsvp: rsvpOffer(input),
           draftReview: studio('draft_review'),
           artDirection: studio('art_direction'),
           // the voice card carries the event's own switch: shown also while the host has it off

@@ -101,7 +101,8 @@ export function PriceCompare({
                   ) : others === 'none' ? (
                     <Minus aria-hidden className="size-4 shrink-0" />
                   ) : null}
-                  {c.has[others]}
+                  {/* a dash on screen; in words for a screen reader */}
+                  <span className={others === 'none' ? 'sr-only' : undefined}>{c.has[others]}</span>
                 </span>
               </td>
             </tr>

@@ -133,7 +133,7 @@ export const siteEn: typeof siteHe = {
     current: 'Your plan',
     names: { free: 'Free', pro: 'Pro', business: 'Business' },
     blurbs: {
-      free: 'A digital invitation and RSVPs for one event',
+      free: 'A digital invitation for one event',
       pro: 'For couples and families who want it all',
       business: 'For planners, venues and businesses',
     },
@@ -149,7 +149,8 @@ export const siteEn: typeof siteHe = {
       branding: 'No “Made with Badook” at the bottom',
       priority: 'Priority support',
       photos: 'Photos are kept for two months after the event',
-      rsvp: 'RSVPs, personal links and Excel export',
+      links: 'A guest list, with a personal link for each guest',
+      rsvp: 'RSVPs, with Excel export',
     },
   },
   faq: {
@@ -157,7 +158,7 @@ export const siteEn: typeof siteHe = {
     items: [
       {
         q: 'How much does it cost?',
-        a: 'You can start for free: one active invitation, up to 150 guests and unlimited RSVPs. Pro and Business add more invitations, premium designs, planning, seating and WhatsApp messages, billed monthly, cancel any time.',
+        a: 'You can start for free: one active invitation, up to 150 guests, each with a personal link. Pro and Business add RSVPs, more invitations, premium designs, planning, seating and WhatsApp messages, billed monthly, cancel any time.',
       },
       {
         q: 'Do guests need an app?',

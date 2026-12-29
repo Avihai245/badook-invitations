@@ -11,9 +11,10 @@ import { createHash } from 'node:crypto';
 import { InvitationDocumentSchema } from '../contracts/schemas';
 import type { EventType, InvitationDocument, TemplateManifest } from '../contracts/types';
 import { FIXTURES, SAMPLES, demoDocument, classicSampleDocument, videoSampleDocument } from './demo';
+import { DEMO_OWNER_ID } from './demo-owner';
 import { TEMPLATES } from './registry';
 
-export const DEMO_OWNER_ID = '00000000-0000-4000-8000-00000000d3e0';
+export { DEMO_OWNER_ID };
 
 /** Stable id per slug, so re-seeding updates rows in place. */
 export function idFor(slug: string): string {

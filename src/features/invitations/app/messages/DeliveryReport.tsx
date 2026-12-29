@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { Badge, Card } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import type { Locale } from '@/features/invitations/contracts/types';
-import { renderMessage, type EventValues, type MessageKind } from '@/features/whatsapp/catalog';
+import { asksReply, renderMessage, type EventValues, type MessageKind } from '@/features/whatsapp/catalog';
 import type { HistoryRow, ReplyRow } from '@/features/whatsapp/hub';
 
 export type MissReason = 'retry' | 'notOnWhatsApp' | 'held' | 'optedOut' | 'late' | 'unknown' | 'other';
@@ -91,6 +91,7 @@ export function DeliveryReport({
   values,
   slug,
   locale,
+  noRsvp = false,
 }: {
   history: readonly HistoryRow[];
   replies: readonly ReplyRow[];
@@ -100,6 +101,8 @@ export function DeliveryReport({
   values: Partial<Record<Locale, EventValues>>;
   slug: string;
   locale: Locale;
+  /** the plan has no replies: no message that asks for one */
+  noRsvp?: boolean;
 }) {
   const { t, fmt, number, date, plural } = useUi();
   const w = t.waMessages.report;
@@ -125,7 +128,9 @@ export function DeliveryReport({
           <ul className="divide-y divide-line">
             {rows.map((r) => {
               const text =
-                v && r.phone && r.reason !== 'optedOut' ? ownMessage(r, locale, v, origin, slug) : null;
+                v && r.phone && r.reason !== 'optedOut' && !(noRsvp && asksReply(r.kind))
+                  ? ownMessage(r, locale, v, origin, slug)
+                  : null;
               return (
                 <li
                   key={`${r.kind}-${r.id}`}

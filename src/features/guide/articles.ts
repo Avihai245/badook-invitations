@@ -17,7 +17,7 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
       en: 'A short three-screen wizard: what you’re celebrating, what you need for it, and a few details. Pick only what’s relevant — a digital invitation, planning, seating or the event day.',
     },
     why: {
-      he: 'לא כל אירוע צריך הכול. מי שרוצה רק הזמנה דיגיטלית ואישורי הגעה רואה רק את זה — בלי משימות ותקציב. אפשר להוסיף כלי בכל רגע.',
+      he: 'לא כל אירוע צריך הכול. מי שרוצה רק הזמנה דיגיטלית ומוזמנים רואה רק את זה — בלי משימות ותקציב. אפשר להוסיף כלי בכל רגע.',
       en: 'Not every event needs everything. If you only want a digital invitation and RSVPs, that’s all you see — no tasks or budget. Add a tool any time.',
     },
     steps: [
@@ -30,8 +30,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'In “What are you celebrating?” pick the kind of event — a wedding, a bar mitzvah, a birthday and more.',
       },
       {
-        he: 'ב"מה אתם צריכים לאירוע?" מסמנים את מה שצריך: "הזמנה דיגיטלית ואישורי הגעה", "תכנון האירוע", "סידור שולחנות", "יום האירוע" — אחד או כמה — ולוחצים "המשך".',
-        en: 'In “What do you need for your event?” tick what you need: “Digital invitation & RSVPs”, “Event planning”, “Seating”, “The event day” — one or more — and click “Next”.',
+        he: 'ב"מה אתם צריכים לאירוע?" מסמנים את מה שצריך: "הזמנה דיגיטלית ומוזמנים", "תכנון האירוע", "סידור שולחנות", "יום האירוע" — אחד או כמה — ולוחצים "המשך".',
+        en: 'In “What do you need for your event?” tick what you need: “Digital invitation & guests”, “Event planning”, “Seating”, “The event day” — one or more — and click “Next”.',
       },
       {
         he: 'ב"ספרו לנו קצת" ממלאים שמות, תאריך וכמה אורחים בערך (ותקציב משוער — רק אם בחרתם בתכנון), ולוחצים "יוצאים לדרך".',
@@ -200,8 +200,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     },
     steps: [
       {
-        he: 'מגיעים לגלריית העיצובים מהאשף "אירוע חדש" (בוחרים "הזמנה דיגיטלית ואישורי הגעה"), או מ"דילוג לגלריית העיצובים".',
-        en: 'Reach the design gallery from the “New event” wizard (choose “Digital invitation & RSVPs”), or via “Skip to the design gallery”.',
+        he: 'מגיעים לגלריית העיצובים מהאשף "אירוע חדש" (בוחרים "הזמנה דיגיטלית ומוזמנים"), או מ"דילוג לגלריית העיצובים".',
+        en: 'Reach the design gallery from the “New event” wizard (choose “Digital invitation & guests”), or via “Skip to the design gallery”.',
       },
       {
         he: 'מסננים לפי סוג האירוע או "מונפשים", ולוחצים על עיצוב לתצוגה חיה עם "צבעים" ו"גופנים".',
@@ -427,8 +427,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     section: 'invite',
     title: { he: 'קישור אישי לכל מוזמן', en: 'A personal link for each guest' },
     what: {
-      he: 'כל מוזמן ברשימה מקבל קישור משלו: ההזמנה נפתחת עם השם שלו, בשפה שלו, וטופס אישור ההגעה כבר ממולא בשם ובטלפון.',
-      en: 'Each guest on the list gets their own link: the invitation opens with their name, in their language, and the RSVP form is already filled with their name and phone.',
+      he: 'כל מוזמן ברשימה מקבל קישור משלו: ההזמנה נפתחת עם השם שלו, בשפה שלו, וטופס אישור ההגעה (בחבילת Pro) כבר ממולא בשם ובטלפון.',
+      en: 'Each guest on the list gets their own link: the invitation opens with their name, in their language, and the RSVP form (on Pro) is already filled with their name and phone.',
     },
     why: {
       he: 'התשובה מתחברת לבד למוזמן הנכון, ורואים ברשימה מי פתח ומי אישר — בלי לנחש מי זה.',
@@ -579,6 +579,10 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
       },
     ],
     tips: [
+      {
+        he: 'אישורי הגעה כלולים בחבילות Pro ו-Business. בחינם ההזמנה מוצגת בלי הטופס, ואחרי שדרוג הוא מופיע בה מעצמו.',
+        en: 'RSVPs come with Pro and Business. On the free plan the invitation shows without the form, and after an upgrade it appears by itself.',
+      },
       {
         he: 'תשובה מהקישור הכללי כבר נספרת במגיעים, למשל "מגיעים: 40 (3 מהקישור הכללי)". עם טלפון שנמצא ברשימה היא משויכת לבד.',
         en: 'A reply through the general link already counts as coming, for example “Coming: 40 (3 from the general link)”. With a phone that’s on the list, it’s matched by itself.',
@@ -1249,8 +1253,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
       en: 'Three plans — Free, Pro and Business — each opening more. “Plan & billing” shows your plan, usage, WhatsApp credits and payment history.',
     },
     why: {
-      he: 'מתחילים בחינם, ומשדרגים רק כשצריכים עוד הזמנות, עוד מוזמנים או כלים כמו תכנון, סידור שולחנות וגלריה חיה.',
-      en: 'Start free, and upgrade only when you need more invitations, more guests, or tools like planning, seating and the live gallery.',
+      he: 'מתחילים בחינם, ומשדרגים רק כשצריכים עוד הזמנות, עוד מוזמנים או כלים כמו אישורי הגעה, תכנון, סידור שולחנות וגלריה חיה.',
+      en: 'Start free, and upgrade only when you need more invitations, more guests, or tools like RSVPs, planning, seating and the live gallery.',
     },
     steps: [
       {
@@ -1417,8 +1421,8 @@ export const GUIDE_FAQ: GuideFaq[] = [
       en: 'Can I plan without choosing an invitation design?',
     },
     a: {
-      he: 'כן. ב"אירוע חדש", ב"מה אתם צריכים לאירוע?", מסמנים רק "תכנון האירוע" — האירוע נפתח ישר בבית האירוע עם משימות ותקציב. רוצים הזמנה אחר כך? "הוספה או הסרה של כלים" ← "הזמנה דיגיטלית ואישורי הגעה".',
-      en: 'Yes. In “New event”, under “What do you need for your event?”, tick only “Event planning” — the event opens straight on the event home with tasks and a budget. Want an invitation later? “Add or remove tools” → “Digital invitation & RSVPs”.',
+      he: 'כן. ב"אירוע חדש", ב"מה אתם צריכים לאירוע?", מסמנים רק "תכנון האירוע" — האירוע נפתח ישר בבית האירוע עם משימות ותקציב. רוצים הזמנה אחר כך? "הוספה או הסרה של כלים" ← "הזמנה דיגיטלית ומוזמנים".',
+      en: 'Yes. In “New event”, under “What do you need for your event?”, tick only “Event planning” — the event opens straight on the event home with tasks and a budget. Want an invitation later? “Add or remove tools” → “Digital invitation & guests”.',
     },
     more: 'quick-start',
   },
@@ -1461,8 +1465,8 @@ export const GUIDE_FAQ: GuideFaq[] = [
       en: 'Is it free?',
     },
     a: {
-      he: 'כן, יש תוכנית חינם: הזמנה פעילה אחת, עד 150 מוזמנים, אישורי הגעה ושליחה מהוואטסאפ שלכם. Pro ו-Business פותחות עוד, כמו תכנון האירוע וסידור שולחנות; המחירים העדכניים מופיעים ב"חבילה וחיובים".',
-      en: 'Yes, there’s a free plan: one active invitation, up to 150 guests, RSVPs, and sending from your own WhatsApp. Pro and Business open more, like event planning and seating; current prices are on “Plan & billing”.',
+      he: 'כן, יש תוכנית חינם: הזמנה פעילה אחת, עד 150 מוזמנים, קישור אישי לכל מוזמן ושליחה מהוואטסאפ שלכם. Pro ו-Business פותחות עוד, כמו אישורי הגעה, תכנון האירוע וסידור שולחנות; המחירים העדכניים מופיעים ב"חבילה וחיובים".',
+      en: 'Yes, there’s a free plan: one active invitation, up to 150 guests, a personal link for each of them, and sending from your own WhatsApp. Pro and Business open more, like RSVPs, event planning and seating; current prices are on “Plan & billing”.',
     },
     more: 'plans-billing',
   },

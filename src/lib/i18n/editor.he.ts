@@ -97,6 +97,7 @@ export const editorHe = {
     locked: 'במקום קבוע',
     drag: 'גרירה לשינוי הסדר: {name}',
     toggle: 'הצגת {name}',
+    upgrade: 'נדרש שדרוג',
     addSection: 'הוספת סקשן',
     addSectionTitle: 'איזה סקשן להוסיף?',
     /** the dots next to a section (their tooltips) */
@@ -541,6 +542,11 @@ export const editorHe = {
   tip: 'טיפ: לחיצה על כל טקסט בתצוגה המקדימה קופצת לשדה שלו.',
   reviewTexts:
     'לסוג האירוע הזה אין טקסטים מוכנים בעיצוב, אז התחלנו מטקסטים של אירוע דומה — כדאי לעבור עליהם.',
+  /** the RSVP section, where the plan doesn't include the replies */
+  rsvpLocked: {
+    text: 'אישורי הגעה כלולים בחבילת {plan}. האורחים רואים את ההזמנה בלי הטופס, והוא חוזר מעצמו אחרי השדרוג.',
+    cta: 'לראות איך זה עובד',
+  },
   hiddenSection: {
     text: 'הסקשן מוסתר: הוא לא מופיע בהזמנה, ומה שממולא בו לא נבדק — אפשר להשאיר בו טיוטה ולהציג אותו כשיהיה מוכן.',
     show: 'הצגה בהזמנה',

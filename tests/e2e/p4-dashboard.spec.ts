@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { takesReplies } from '../support/phase5b';
 
 // P4 done-when: "Host sees live stats; all section types editable". Automated here: the responses
 // dashboard (KPIs, search, filter, details, delete, CSV with BOM, notification setting), the daily
@@ -131,6 +132,7 @@ test.describe('responses dashboard', () => {
     const desktop = testInfo.project.name === 'desktop';
     await signUp(page);
     const { id } = await createInvitation(page);
+    await takesReplies(id);
     // a card per guest in the reply (a new invitation starts without: the host turns it on), so each
     // guest's name is kept and shown
     await page.evaluate(async (invitationId) => {
@@ -427,6 +429,7 @@ test.describe('save-the-date', () => {
     await page.waitForURL(/\/app\/invitations\/[0-9a-f-]{36}\/edit$/);
     const fullId = new URL(page.url()).pathname.split('/')[3]!;
     expect(fullId).not.toBe(id);
+    await takesReplies(fullId);
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     await expect(page.getByText('נועה & איתי · חתונה')).toBeVisible();
     await open(page, '/app/invitations');
