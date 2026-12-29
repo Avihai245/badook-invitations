@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { Client } from 'pg';
+import { takesReplies } from '../support/phase5b';
 
 // Two gaps the button-by-button walk found: archiving a live invitation took it offline in one tap
 // (now it asks first, from the settings and from the list's menu; restoring stays one tap), and the
@@ -104,6 +105,7 @@ test.describe('the guests count explanation', () => {
 
   test('opens on a tap', async ({ page }) => {
     const id = await signUpWithInvitation(page);
+    await takesReplies(id);
     const added = await page.evaluate(async (invitationId) => {
       const res = await fetch(`/api/invitations/${invitationId}/guests`, {
         method: 'POST',
