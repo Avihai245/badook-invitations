@@ -1,6 +1,15 @@
 'use client';
 
-import { ArrowRight, Check, Crown, Sparkles } from 'lucide-react';
+import {
+  Armchair,
+  ArrowRight,
+  ChartColumn,
+  Check,
+  ClipboardList,
+  Crown,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode, RefObject } from 'react';
 import { Button, Dialog } from '@/components/app';
@@ -9,12 +18,14 @@ import { useUi } from '@/lib/i18n/client';
 
 /** The AI a paid plan includes (plans.ts aiTools): the smart agent, quick create, "write what to change". */
 export type AiTool = 'agent' | 'create' | 'edit';
+/** An event's screens a paid plan includes (flags/features: planning, seating, analytics). */
+export type ScreenTool = 'planning' | 'seating' | 'insights';
 
 /** The cheapest plan that has them. */
 const PLAN = 'pro';
 
 /** What the tool does for the host, and that their plan doesn't include it. */
-function Pitch({ tool }: { tool: AiTool }) {
+function Pitch({ tool }: { tool: AiTool | ScreenTool }) {
   const { t, fmt } = useUi();
   const U = t.billing.aiUpsell;
   return (
@@ -64,7 +75,7 @@ export function AiUpsellDialog({
   newTab,
   returnFocus,
 }: {
-  tool: AiTool;
+  tool: AiTool | ScreenTool;
   onClose: () => void;
   other?: ReactNode;
   newTab?: boolean;
@@ -126,5 +137,45 @@ export function AiUpsellPage({ tool, back }: { tool: AiTool; back: string }) {
         </div>
       </section>
     </main>
+  );
+}
+
+const SCREEN_ICONS: Record<ScreenTool, LucideIcon> = {
+  planning: ClipboardList,
+  seating: Armchair,
+  insights: ChartColumn,
+};
+
+/** In place of an event's screen the plan doesn't include, inside the event's own frame. */
+export function ToolUpsell({ tool }: { tool: ScreenTool }) {
+  const { t } = useUi();
+  const U = t.billing.aiUpsell[tool];
+  const Icon = SCREEN_ICONS[tool];
+  return (
+    <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16 sm:px-6 sm:pt-12">
+      <section
+        aria-labelledby="tool-upsell-title"
+        data-testid={`tool-upsell-${tool}`}
+        className="rounded-[24px] border border-brand-line bg-linear-to-br from-brand-soft/70 via-surface to-surface p-6 shadow-sm sm:p-8"
+      >
+        <span
+          aria-hidden
+          className="grid size-13 place-items-center rounded-[16px] bg-brand text-white [&_svg]:size-6"
+        >
+          <Icon strokeWidth={1.7} />
+        </span>
+        <h1
+          id="tool-upsell-title"
+          className="mt-4 font-display text-[27px] leading-tight font-bold text-balance sm:text-[32px]"
+        >
+          {U.title}
+        </h1>
+        <p className="mt-2 mb-5 text-[15.5px] text-pretty text-muted">{U.body}</p>
+        <Pitch tool={tool} />
+        <div className="mt-6">
+          <UpgradeButton />
+        </div>
+      </section>
+    </div>
   );
 }

@@ -363,6 +363,8 @@ test.describe('seating screens', () => {
       `update accounts set plan = 'free' where user_id = (select id from auth.users where email = $1)`,
       [email],
     );
+    // the seating itself stays open on this event: the prompt is the automatic seating's
+    await sql(`select public.invitation_feature_grant($1, 'seating', true)`, [id]);
     await setLang('he');
     await open(page, `/app/invitations/${id}/seating`);
     await page.getByTestId('auto-seat').click();

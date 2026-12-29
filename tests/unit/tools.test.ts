@@ -1,15 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanTools, eventTools, readTools } from '@/features/invitations/lib/tools';
+import {
+  cleanTools,
+  eventTools,
+  lockedTools,
+  offeredTools,
+  readTools,
+  usableTools,
+} from '@/features/invitations/lib/tools';
 import { setEventTools } from '@/features/invitations/server/tools-api';
 import { stageItems, stageOf, type WorkspaceCaps } from '@/features/invitations/app/workspace/stages';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const caps = (tools: WorkspaceCaps['tools']): WorkspaceCaps => ({
-  planning: true,
+  planning: 'on' as const,
   seating: 'on',
   eventDay: 'on',
   gallery: true,
-  insights: true,
+  insights: 'on' as const,
   tools,
 });
 
@@ -34,6 +41,15 @@ describe('the event’s tools', () => {
     expect(stageItems('arrange', caps(['seating']))).toEqual(['guests', 'seating']);
     expect(stageOf('guests', caps(['seating']))).toBe('arrange');
     expect(stageOf('guests', caps(['invite', 'seating']))).toBe('invite');
+  });
+
+  it('a tool only the plan keeps off is shown with a lock, and is no step of the path', () => {
+    const free: WorkspaceCaps = { ...caps(['invite', 'plan', 'seating']), planning: 'plan', seating: 'plan' };
+    expect(offeredTools(free)).toEqual(['invite', 'plan', 'seating', 'day']);
+    expect(lockedTools(free)).toEqual(['plan', 'seating']);
+    expect([...usableTools(free.tools, lockedTools(free))]).toEqual(['invite']);
+    expect(stageItems('plan', free)).toEqual(['tasks', 'budget', 'vendors', 'ideas']);
+    expect(stageItems('plan', { ...free, planning: null })).toEqual([]);
   });
 
   it('PUT stores a clean list for the host’s own event only', async () => {

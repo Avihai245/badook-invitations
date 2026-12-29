@@ -13,7 +13,7 @@ export const generateMetadata = ({ params }: { params: Params }): Promise<Metada
 export default async function Page({ params }: { params: Params }) {
   const { id } = await params;
   const data = await planPageData(id, '/ideas');
-  if (data.off) return <PlanOff id={id} />;
+  if (data.off) return <PlanOff id={id} why={data.why} />;
   return (
     <PlanProvider id={id} initial={data.view}>
       <IdeasScreen />

@@ -485,7 +485,9 @@ describe('re-seating live', () => {
   });
 
   it('undo, and the history (seating is enough)', async () => {
-    const w = hostWorld({ input: input('free') });
+    const w = hostWorld({
+      input: { ...input('free'), overrides: { off: [], grant: ['seating'], on: [] } },
+    });
     const id = randomUUID();
     expect((await host.undoChange(OWNER, INV, { changeId: id }, w.deps)).status).toBe(200);
     expect(w.calls.find((c) => c.fn === 'undoChange')!.args).toEqual([INV, OWNER, id, true, false]);
@@ -572,7 +574,10 @@ describe('telling guests their table', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const unreadable = await host.noticesState(OWNER, INV, 'https://site', w.deps);
     expect(unreadable.status).toBe(200);
-    expect((unreadable.body.rows as { failed?: unknown }[]).map((r) => r.failed ?? null)).toEqual([null, null]);
+    expect((unreadable.body.rows as { failed?: unknown }[]).map((r) => r.failed ?? null)).toEqual([
+      null,
+      null,
+    ]);
     expect(logged).toHaveBeenCalledWith('[seating notices] failed messages', expect.any(Error));
     logged.mockRestore();
     const notReady = hostWorld({ ready: false });

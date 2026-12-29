@@ -43,11 +43,14 @@ describe('the packages', () => {
     expect(planForPackage('basic')).toBe('free');
     expect(planForPackage('premium')).toBe('pro');
     expect(planForPackage('vip')).toBe('business');
-    expect(packageFor('seating')).toBe('basic');
+    expect(packageFor('seating')).toBe('premium');
     expect(packageFor('live_gallery')).toBe('premium');
     expect(packageFor('checkin')).toBe('vip');
-    // planning: the section for everyone; AI and export in Pro; private templates in Business
-    expect(packageFor('planning')).toBe('basic');
+    // the free plan is the invitation itself: seating, planning and insights need an upgrade
+    expect(PACKAGE_FEATURES.basic).toEqual(['cinematic', 'languages', 'draft_review']);
+    expect(packageFor('analytics')).toBe('premium');
+    // planning: the section, AI and export in Pro; private templates in Business
+    expect(packageFor('planning')).toBe('premium');
     expect(packageFor('planning_ai')).toBe('premium');
     expect(packageFor('planning_export')).toBe('premium');
     expect(packageFor('planning_templates')).toBe('vip');
@@ -56,7 +59,13 @@ describe('the packages', () => {
 
 describe('what an event may use', () => {
   it('its owner’s plan decides', () => {
-    expect(effectiveFeatures(input()).has('seating')).toBe(true);
+    for (const f of ['seating', 'planning', 'analytics'] as const) {
+      expect(whyOff(f, input())).toBe('plan');
+      expect(whyOff(f, input({ plan: 'pro' }))).toBeNull();
+      // a free event that already used it keeps it (a grant)
+      expect(whyOff(f, input({ overrides: { off: [], grant: [f] } }))).toBeNull();
+    }
+    expect(effectiveFeatures(input()).has('draft_review')).toBe(true);
     expect(effectiveFeatures(input()).has('live_gallery')).toBe(false);
     expect(effectiveFeatures(input({ plan: 'pro' })).has('live_gallery')).toBe(true);
     expect(effectiveFeatures(input({ plan: 'pro' })).has('projector')).toBe(false);
@@ -103,7 +112,7 @@ describe('what an event may use', () => {
       effectiveFeatures(input({ overrides: { off: ['projector'], grant: ['projector'] } })).has('projector'),
     ).toBe(false);
     expect(whyOff('projector', input())).toBe('plan');
-    expect(whyOff('seating', input())).toBeNull();
+    expect(whyOff('draft_review', input())).toBeNull();
   });
 
   it('admins have everything this deployment offers, and nothing it doesn’t', () => {

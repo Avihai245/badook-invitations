@@ -8,7 +8,7 @@ import { ItemPoster } from '@/features/invitations/app/ItemPoster';
 import { POSTER_FONT_CSS } from '@/features/invitations/app/poster-fonts';
 import { ownerInvitation, ownerInvitationZone } from '@/features/invitations/app/workspace/data';
 import { InvitationWorkspace } from '@/features/invitations/app/workspace/InvitationWorkspace';
-import { toolsView } from '@/features/invitations/server/tools';
+import { insightsOffer, toolsView } from '@/features/invitations/server/tools';
 import { planningTab, readPlanOverviewOnce } from '@/features/planning/server/badge';
 import { ticketsDb } from '@/features/support/tickets/server/db';
 import { getUiLocale } from '@/lib/i18n/server';
@@ -77,11 +77,16 @@ export default async function InvitationLayout({
         item={item}
         timeZone={timeZone}
         caps={{
-          planning: planning !== null,
+          planning:
+            planning !== null
+              ? 'on'
+              : input && item.eventType !== 'save_the_date' && whyOff('planning', input) === 'plan'
+                ? 'plan'
+                : null,
           seating,
           eventDay,
           gallery,
-          insights: features.has('analytics'),
+          insights: insightsOffer(input),
           tools,
         }}
         plan={

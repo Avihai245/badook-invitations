@@ -220,5 +220,32 @@ export const billingEn: typeof billingHe = {
         'Don’t like it? One undo brings everything back',
       ],
     },
+    planning: {
+      title: 'All your event planning in one place',
+      body: 'Tasks, budget, vendors and ideas, arranged by your event’s date.',
+      points: [
+        'A ready task list for your type of event, with due dates',
+        'A budget that shows what you committed, what you paid and what’s left',
+        'Compare vendors’ quotes, and get a weekly email reminder',
+      ],
+    },
+    seating: {
+      title: 'Seat your guests without the headache',
+      body: 'The hall map beside your guest list, so you see at once who has no seat yet.',
+      points: [
+        'Ready-made halls, with tables for your number of guests',
+        'Drag guests to a table, or let auto-seating place everyone',
+        'Print, export to Excel and send each guest their table number',
+      ],
+    },
+    insights: {
+      title: 'See how guests use your invitation',
+      body: 'How many opened it, read to the end and replied.',
+      points: [
+        'Where they came from: a personal link, the shared link or a QR code',
+        'A chart by day, language and device',
+        'Counting starts after you upgrade',
+      ],
+    },
   },
 };

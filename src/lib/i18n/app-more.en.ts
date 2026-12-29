@@ -378,6 +378,11 @@ export const enMore: Pick<AppDict, MoreKey> = {
             body: 'Look back at the replies and the event’s numbers.',
             cta: 'Insights',
           },
+          overReplies: {
+            title: 'The event took place',
+            body: 'Look back at the replies and good wishes.',
+            cta: 'RSVPs',
+          },
         },
       },
     },

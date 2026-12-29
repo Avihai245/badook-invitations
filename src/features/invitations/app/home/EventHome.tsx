@@ -29,7 +29,7 @@ import { BudgetGauge } from '@/features/planning/ui/BudgetGauge';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
-import { offeredTools, type ToolKey } from '../../lib/tools';
+import { lockedTools, offeredTools, usableTools, type ToolKey } from '../../lib/tools';
 import { hostsLine } from '../../lib/text';
 import type { EventHomeData } from '../../server/event-home';
 import { hostApi, loginUrl } from '../api';
@@ -66,7 +66,7 @@ export function EventHome({
   // strip count them too — kept up to date in the open page (the server's count until it mounts)
   const today = useToday();
   const daysLeft = today ? daysUntilEvent(data.item.date, today, data.timeZone) : data.daysLeft;
-  const path = journey(id, { ...data.facts, daysLeft }, new Set(tools));
+  const path = journey(id, { ...data.facts, daysLeft }, usableTools(tools, lockedTools(data.caps)));
   // in the archive there is no path to walk: the home says so and offers to bring it back
   const archived = data.item.status === 'archived';
   const missing = offeredTools(data.caps).filter((k) => !tools.includes(k));
@@ -110,7 +110,11 @@ export function EventHome({
       <Tour seenOnAccount={tourDone} />
       <Hero data={data} poster={poster} daysLeft={daysLeft} />
       {agent ? <AskAgent lockedHref={info?.agentLocked ? eventAgentHref(id) : undefined} /> : null}
-      {archived ? <ArchivedCard id={id} /> : <JourneyCard id={id} path={path} past={daysLeft < 0} />}
+      {archived ? (
+        <ArchivedCard id={id} />
+      ) : path.total ? (
+        <JourneyCard id={id} path={path} past={daysLeft < 0} />
+      ) : null}
       {widgets ? (
         <section aria-labelledby="home-progress">
           <h2 id="home-progress" className="text-[16px] font-bold">

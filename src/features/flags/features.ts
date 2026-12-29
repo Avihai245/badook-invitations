@@ -62,16 +62,14 @@ export type Package = (typeof PACKAGES)[number];
 /** The plans as packages: Free = Basic, Pro = Premium, Business = VIP. */
 export const PACKAGE_OF_PLAN: Record<PlanId, Package> = { free: 'basic', pro: 'premium', business: 'vip' };
 
-const BASIC: readonly Feature[] = [
-  'cinematic',
-  'seating',
-  'languages',
-  'draft_review',
-  'analytics',
-  'planning',
-];
+// the free plan is the digital invitation itself: seating, planning and insights need an upgrade (a free
+// event that already used seating or planning keeps it: *_free_plan_tools.sql)
+const BASIC: readonly Feature[] = ['cinematic', 'languages', 'draft_review'];
 const PREMIUM: readonly Feature[] = [
   ...BASIC,
+  'seating',
+  'analytics',
+  'planning',
   'seating_auto',
   'seating_guide',
   'live_gallery',

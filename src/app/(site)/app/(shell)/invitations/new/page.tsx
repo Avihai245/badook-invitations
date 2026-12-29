@@ -48,9 +48,15 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
   const { previews, template, type } = params;
   // "New event" starts with three questions (the start wizard); the gallery is the next screen, or
   // straight away for a link to a design (?template=), a type (?type=) or "skip" (?gallery=1)
-  if (opensStartWizard(params)) return <StartWizard agent={(await agentHere()) !== 'off'} />;
   // the host's plan in force and this deployment (before signing in: only what this deployment offers)
   const account = user ? await accountFeatures(user).catch(() => null) : null;
+  if (opensStartWizard(params)) {
+    const offered = deploymentFeatures();
+    const locked = (['planning', 'seating'] as const)
+      .filter((f) => account && offered.has(f) && !account.features.has(f))
+      .map((f) => (f === 'planning' ? ('plan' as const) : f));
+    return <StartWizard agent={(await agentHere()) !== 'off'} locked={locked} />;
+  }
   // languages beyond Hebrew and English (feature `languages`)
   const moreLanguages = (account ? account.features : deploymentFeatures()).has('languages');
   // "quick create with AI" is part of the paid plans

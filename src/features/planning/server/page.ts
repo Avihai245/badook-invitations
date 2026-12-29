@@ -13,11 +13,11 @@ import { loadPlanView } from './api';
 import { planningDeps } from './deps';
 import { isUuid } from './types';
 
-export type PlanPageData = { off: true } | { off: false; view: PlanView };
+export type PlanPageData = { off: true; why: 'switched_off' | 'plan' } | { off: false; view: PlanView };
 
 /**
  * What a planning page needs: the signed-in host's plan (a 404 for anything that isn't theirs, a
- * save-the-date, or a deployment without planning), or "switched off" with a way to turn it back on.
+ * save-the-date, or a deployment without planning), or why it is off: switched off by the host, or not in their plan.
  */
 export async function planPageData(id: string, path: string): Promise<PlanPageData> {
   const user = await requireUser(`/app/invitations/${id}/plan${path}`);
@@ -25,8 +25,8 @@ export async function planPageData(id: string, path: string): Promise<PlanPageDa
   const input = await featureInput(id);
   if (!input || input.ownerId !== user.id) notFound();
   const why = whyOff('planning', input);
-  if (why === 'unavailable' || why === 'plan') notFound();
-  if (why) return { off: true };
+  if (why === 'unavailable') notFound();
+  if (why) return { off: true, why };
   const loaded = await loadPlanView(user.id, id, planningDeps, input);
   if (!loaded) notFound();
   return { off: false, view: loaded.view };

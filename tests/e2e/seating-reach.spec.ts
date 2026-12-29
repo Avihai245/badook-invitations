@@ -59,6 +59,8 @@ async function setup(page: Page, spots: { n: number; x: number; y: number }[]): 
     });
     return ((await res.json()) as { id: string }).id;
   });
+  // the seating is part of Pro: open on this free event, as on one that used it before
+  await sql(`select public.invitation_feature_grant($1, 'seating', true)`, [id]);
   for (const [name, coming] of [
     ['משפחת אלון', 4],
     ['משפחת ברוש', 3],

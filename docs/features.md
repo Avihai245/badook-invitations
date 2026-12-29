@@ -24,8 +24,8 @@ before it.
 
 | Package | Adds |
 |---|---|
-| Basic | `cinematic`, `seating`, `languages`, `draft_review`, `analytics`, `planning` |
-| Premium | `seating_auto`, `seating_guide`, `live_gallery`, `gallery_ai`, `album`, `translate_ai`, `voice`, `planning_ai`, `planning_export` |
+| Basic | `cinematic`, `languages`, `draft_review` |
+| Premium | `seating`, `planning`, `analytics`, `seating_auto`, `seating_guide`, `live_gallery`, `gallery_ai`, `album`, `translate_ai`, `voice`, `planning_ai`, `planning_export` |
 | VIP | `checkin`, `projector`, `auto_reel`, `face_albums`, `ai_photos`, `art_direction`, `planning_templates` |
 
 Changing a package is one line in `PACKAGE_FEATURES` (`src/features/flags/features.ts`).
@@ -58,8 +58,8 @@ until their database has the migrations. `INVITES_FEATURES_OFF=planning` switche
 whole deployment; the host can switch it off for one event (nothing is deleted), and an admin can grant a
 paid tool to one event.
 
-**What each package gets.** Basic (Free): the section — tasks, budget, vendors, ideas, the weekly email
-and the calendar export. Premium (Pro): `planning_ai` (a plan drafted from a description of the event, and
+**What each package gets.** Premium (Pro): the section — tasks, budget, vendors, ideas, the weekly
+email and the calendar export — with `planning_ai` (a plan drafted from a description of the event, and
 an idea card's "summarize and suggest steps" — needs `ANTHROPIC_API_KEY` + `INVITES_AI_MODEL`, capped per
 account by `INVITES_PLANNING_AI_DAILY_LIMIT` and site-wide by `INVITES_AI_DAILY_LIMIT`) and
 `planning_export` (the budget as an Excel file, and files attached to vendors and costs). VIP (Business):
@@ -260,7 +260,7 @@ beacon isn't mounted, and both APIs refuse (403 `feature_off`).
 - `checkin` (VIP): the entrance stations (`/e/<slug>/station?t=…`), the entrance QR on the guide and the
   cards, the "Event day" tab (live hall, re-seating live). Off: the stations' link opens nothing, the
   check-in and live APIs refuse, the tab is gone (or offers the package).
-- The seating's history of changes (and undo) belongs to `seating`, which every package has.
+- The seating's history of changes (and undo) belongs to `seating` (Premium).
 
 ## Design it for me (`art_direction`, VIP)
 
@@ -322,6 +322,18 @@ it fails on anything new). Every invitation with
 motion has a "pause the animations" button (the corner opposite the music; in the review page's toolbar),
 which stops its endless loops and background videos for the visit; with reduced motion nothing loops and
 the button isn't there. While the cover is up only it takes the keyboard's focus.
+
+## The free plan is the invitation
+
+Creating the digital invitation, its guest list and its RSVPs are free. `seating`, `planning` and
+`analytics` need Premium: on the free plan their entries stay with a lock and open the upgrade pitch
+(`ToolUpsell` in `billing/AiUpsell.client.tsx`), the start wizard offers them the same way, and their APIs
+refuse (403 `feature_off`). Nothing the host made is deleted, and visits are not counted without
+`analytics`.
+
+`20261229000200_free_plan_tools.sql` keeps `seating` or `planning` open for the free events that already
+used them (a grant on the event). Apply it *before* the code that locks them is deployed: until then the
+grant changes nothing, and after a deploy without it those events are locked.
 
 ## The free plan's costs (every package)
 
