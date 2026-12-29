@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { BrandLogo } from '@/components/app/BrandLogo';
 import { legalStatus } from '@/features/legal/status';
+import { marketingConfig } from '@/features/marketing/config';
 import { fmt, type AppDict } from '@/lib/i18n/app';
 import { CookieConsent, CookieSettingsButton } from './CookieConsent.client';
 
@@ -15,8 +16,8 @@ export function SiteFooter({ t, onHome = false }: { t: AppDict; onHome?: boolean
   const v2 = legalStatus().active;
   return (
     <footer className="border-t border-line bg-surface">
-      {/* the public site's pages ask for consent; the app itself sets essential cookies only */}
-      <CookieConsent />
+      {/* the public site's pages ask for consent; the app itself only follows the choice */}
+      <CookieConsent marketing={!!marketingConfig()} />
       <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <BrandLogo label={t.brand} className="text-[18px]" lazy />

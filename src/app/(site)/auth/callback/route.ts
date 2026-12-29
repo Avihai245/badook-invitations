@@ -1,6 +1,8 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { nudgeAfter } from '@/features/admin/server/nudge';
+import { isNewGoogleAccount } from '@/features/marketing/signup';
+import { leaveSignup } from '@/features/marketing/signup-cookie';
 import { requestBaseUrl } from '@/lib/request-url';
 import { callbackError, failedLinkPath, loginPath, RESET_PATH } from '@/lib/supabase/auth-paths';
 import { safeNext, sessionDb } from '@/lib/supabase/session';
@@ -42,6 +44,7 @@ export async function GET(request: NextRequest) {
       // a sign-in through Google (maybe a new account) or a confirmed email: the admin console's
       // numbers and feed
       nudgeAfter('user');
+      if (isNewGoogleAccount(data.user, Date.now())) await leaveSignup('google');
       // a recovery code says so even when `next` was lost on the way (Supabase's Site URL fallback)
       const recovery = (data as { redirectType?: string | null }).redirectType === 'recovery';
       return go(recovery ? RESET_PATH : next);

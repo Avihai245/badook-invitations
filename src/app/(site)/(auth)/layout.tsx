@@ -4,6 +4,8 @@ import { BrandLogo } from '@/components/app/BrandLogo';
 import { posterFontsUrl } from '@/features/invitations/app/poster-art';
 import { PosterArtLoader } from '@/features/invitations/app/PosterArtLoader.client';
 import { LazyTemplatePoster } from '@/features/invitations/app/LazyTemplatePoster';
+import { marketingConfig } from '@/features/marketing/config';
+import { CookieConsent } from '@/features/site/CookieConsent.client';
 import { requireTemplate } from '@/features/invitations/templates/registry';
 import { assertInvitationsEnabled } from '@/lib/feature';
 import { getUi } from '@/lib/i18n/server';
@@ -49,6 +51,8 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
         <footer className="px-5 pb-6 sm:px-8">
+          {/* a campaign can land straight here: with marketing measurement on, the notice asks here too */}
+          {marketingConfig() ? <CookieConsent marketing /> : null}
           <nav
             aria-label={t.site.footer.legal}
             className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-muted"

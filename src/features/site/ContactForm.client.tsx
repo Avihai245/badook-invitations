@@ -3,6 +3,7 @@
 import { CheckCircle2, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { marketing } from '@/features/marketing/events';
 import { Button } from '@/components/app/Button';
 import { Field } from '@/components/app/Field';
 import { Input, Select, Textarea } from '@/components/app/Input';
@@ -75,6 +76,7 @@ export function ContactForm({
     } | null;
     if (res?.ok) {
       setTicket(body?.ticket ?? null);
+      marketing('inv_contact');
       return setState('sent');
     }
     setState('idle');

@@ -1,0 +1,101 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { privacySignal } from '@/features/insights/client/beacon';
+import { useConsent } from '@/features/site/consent';
+import { marketing, startMarketing, stopMarketing } from './events';
+import { trackedPath } from './paths';
+import { SIGNUP_COOKIE } from './signup';
+
+type LayerWindow = Window & { dataLayer?: unknown[] };
+
+let loaded = false;
+
+/** Google Tag Manager's own snippet, with the consent the visitor gave stated for Google's tags. */
+function loadTagManager(id: string) {
+  if (loaded) return;
+  loaded = true;
+  const w = window as LayerWindow;
+  const layer = (w.dataLayer ??= []);
+  // gtag() pushes its `arguments` object: Tag Manager reads commands only in that form
+  function gtag(..._args: unknown[]) {
+    // eslint-disable-next-line prefer-rest-params
+    layer.push(arguments);
+  }
+  gtag('consent', 'default', {
+    ad_storage: 'granted',
+    ad_user_data: 'granted',
+    ad_personalization: 'granted',
+    analytics_storage: 'granted',
+  });
+  layer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
+  document.head.append(script);
+}
+
+/** A sign-up the server left to count (signup.ts): read once and removed. */
+function takeSignup(): string | null {
+  const value = document.cookie
+    .split('; ')
+    .find((c) => c.startsWith(`${SIGNUP_COOKIE}=`))
+    ?.slice(SIGNUP_COOKIE.length + 1);
+  if (!value) return null;
+  document.cookie = `${SIGNUP_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax`;
+  return value === 'google' ? 'google' : 'email';
+}
+
+/**
+ * Marketing measurement (docs/marketing-tracking.md): once the visitor allowed it in the cookie notice,
+ * and only on the pages of paths.ts, loads Tag Manager and counts the page views; the other steps come
+ * from where they happen (events.ts). Nothing at all is loaded, stored or sent before that, or under
+ * Global Privacy Control or Do Not Track. Taking the permission back reloads the page without it.
+ */
+export function Marketing({ gtmId }: { gtmId: string }) {
+  const pathname = usePathname();
+  const consent = useConsent();
+  const [mounted, setMounted] = useState(false);
+  const counted = useRef<string | null>(null);
+  useEffect(() => setMounted(true), []);
+
+  const refused = mounted && (consent?.marketing === false || privacySignal());
+  const allowed = mounted && !refused && consent?.marketing === true;
+  const tracked = trackedPath(pathname);
+
+  useEffect(() => {
+    if (!refused) return;
+    stopMarketing();
+    if (loaded) window.location.reload();
+  }, [refused]);
+
+  useEffect(() => {
+    if (!allowed || !tracked) return;
+    loadTagManager(gtmId);
+    const pageView = counted.current !== pathname;
+    counted.current = pathname;
+    startMarketing({ pageView });
+    const method = takeSignup();
+    if (method) marketing('inv_sign_up', { method });
+  }, [allowed, tracked, pathname, gtmId]);
+
+  // the home page's prices, once a visit to the page
+  useEffect(() => {
+    if (!mounted || refused || (pathname !== '/' && pathname !== '/en')) return;
+    const prices = document.getElementById('pricing');
+    if (!prices) return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        seen.disconnect();
+        marketing('inv_view_pricing', { content_name: 'pricing' });
+      },
+      { rootMargin: '-25% 0px' },
+    );
+    seen.observe(prices);
+    return () => seen.disconnect();
+  }, [mounted, refused, pathname]);
+
+  return null;
+}

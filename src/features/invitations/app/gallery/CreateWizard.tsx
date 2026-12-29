@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { marketing } from '@/features/marketing/events';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { Button, Dialog, Field, Input, Select, Skeleton, cn, rovingKeyDown } from '@/components/app';
 import type { AppDict } from '@/lib/i18n/app.he';
@@ -205,6 +206,7 @@ export function CreateWizard({
         return;
       }
       if (res.ok && body?.ok && body.id) {
+        marketing('inv_create_invitation');
         // what the host said they need (the start wizard; straight from the gallery: the invitation), and
         // the plan when they asked for one — set up with the budget and guest count they gave (a convenience)
         const fromStart = answers && answers.eventType === eventType ? answers : null;

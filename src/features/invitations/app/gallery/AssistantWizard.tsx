@@ -3,6 +3,7 @@
 import { ArrowUp, Pencil, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { marketing } from '@/features/marketing/events';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { Button, Dialog, Input, Skeleton, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -372,6 +373,7 @@ export function AssistantWizard({
         return;
       }
       if (res.ok && body?.ok && body.id) {
+        marketing('inv_create_invitation');
         // what the host said they need in the start wizard (lib/tools), else the invitation they came for
         await saveEventTools(body.id, readAnswers()?.tools ?? DEFAULT_TOOLS);
         // The skeleton stays up until the editor replaces this page. The editor takes the wizard's

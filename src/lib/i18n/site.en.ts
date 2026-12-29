@@ -193,6 +193,8 @@ export const siteEn: typeof siteHe = {
     label: 'Cookie notice',
     title: 'We use cookies',
     body: 'Essential cookies run the site (sign-in, language and security). The site’s videos play from YouTube in its privacy-enhanced mode, and you can turn external content off at any time.',
+    bodyMarketing:
+      'Essential cookies run the site (sign-in, language and security). With your permission we also use marketing cookies, to measure our advertising and make it more relevant. Videos play from YouTube in its privacy-enhanced mode, and you can change your choice at any time.',
     policy: 'Cookie policy',
     acceptAll: 'Accept all',
     necessaryOnly: 'Essential only',
@@ -208,6 +210,10 @@ export const siteEn: typeof siteHe = {
       media: {
         title: 'External content',
         body: 'YouTube (privacy-enhanced mode) and Vimeo videos and Google Maps on the site. On by default; when it’s off, a still image shows instead of the video. These providers may set cookies of their own.',
+      },
+      marketing: {
+        title: 'Measurement and advertising',
+        body: 'Google Tag Manager and Meta (Facebook and Instagram) measure which ads led to a visit, a sign-up or a purchase, and help show you relevant ads of ours. Off until you allow it. Never used on the invitation pages guests see.',
       },
     },
     blocked: 'You turned external content off, so this YouTube video isn’t shown here.',

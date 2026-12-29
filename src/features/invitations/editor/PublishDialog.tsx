@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { marketing } from '@/features/marketing/events';
 import { Button, Dialog, Field, Hint, Input, cn, useDir, useToast } from '@/components/app';
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
@@ -140,6 +141,7 @@ export function PublishDialog({
     });
     const body = res.body;
     if (res.ok && body?.ok) {
+      if (body.version === 1) marketing('inv_publish_invitation');
       onPublished?.(body.updatedAt);
       setMeta({
         slug: body.slug,
