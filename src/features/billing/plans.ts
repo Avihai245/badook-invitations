@@ -55,6 +55,23 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   },
 };
 
+/** Guests in one event with a venue's gift in force (a plan that allows more keeps its own number). */
+export const GIFT_GUESTS = 300;
+
+/**
+ * An event's limits: its owner's plan, raised by the gift from a venue in Badook Events while it is in
+ * force (flags/features.ts GIFT_FEATURES) — 300 guests and every design. The "made with Badook" line,
+ * messages and the AI tools stay the plan's.
+ */
+export const eventLimits = (limits: PlanLimits, gift: boolean): PlanLimits =>
+  gift
+    ? {
+        ...limits,
+        guestsPerInvitation: Math.max(limits.guestsPerInvitation, GIFT_GUESTS),
+        premiumTemplates: true,
+      }
+    : limits;
+
 export const planRank = (p: PlanId) => PLAN_IDS.indexOf(p);
 export const isPlanId = (v: unknown): v is PlanId => PLAN_IDS.includes(v as PlanId);
 

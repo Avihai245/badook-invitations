@@ -62,6 +62,8 @@ export interface HostDeps {
   now(): number;
   /** the host's plan limits (absent: nothing is limited) */
   entitlements?(): Promise<Entitlements>;
+  /** the event has a venue's gift in force: every design is its to publish. Absent: it hasn't */
+  gift?(invitationId: string): Promise<boolean>;
   /**
    * What an event may use (features/flags) — or, with null, a new event of this host. Absent:
    * everything (tests, scripts).
@@ -445,9 +447,12 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
   }
   if (deps.entitlements) {
     const e = await deps.entitlements();
-    if (isPremiumTemplate(entry.manifest) && !e.premiumTemplates) return fail(402, 'premium_template');
+    const needsPremium = isPremiumTemplate(entry.manifest);
+    const animated = sceneOn(draft, entry.manifest, true);
+    const premium = e.premiumTemplates || ((needsPremium || animated) && ((await deps.gift?.(id)) ?? false));
+    if (needsPremium && !premium) return fail(402, 'premium_template');
     // an animated invitation (the scroll scene) is part of the paid plans too, on any design
-    if (sceneOn(draft, entry.manifest, true) && !e.premiumTemplates) return fail(402, 'premium_scene');
+    if (animated && !premium) return fail(402, 'premium_scene');
     // the credit is the footer's: a footer turned off (the editor never does that — an API call can)
     // takes the credit with it, which is the paid plans' too
     const creditOff = draft.sections.some((s) => s.type === 'footer' && (!s.enabled || !s.data.showCredit));
