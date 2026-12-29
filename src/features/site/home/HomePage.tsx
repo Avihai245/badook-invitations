@@ -445,7 +445,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
         <Suspense fallback={null}>
           <section
             id="pricing"
-            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:4000px] sm:px-6 md:[--cv-size:2680px] lg:py-24 lg:[--cv-size:2380px]"
+            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:4330px] sm:px-6 md:[--cv-size:2950px] lg:py-24 lg:[--cv-size:2570px]"
           >
             <SectionTitle
               title={s.plans.title}
