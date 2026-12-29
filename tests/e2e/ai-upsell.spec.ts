@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { api, keepsTool, newHost, open } from '../support/phase5b';
 
 // The free plan and the AI that costs us on every use (billing/plans aiTools): the entries are there,
 // each opens what the tool does and the way to upgrade, and the endpoints behind them refuse (402).
@@ -86,4 +87,47 @@ test('on the free plan the AI tools open the upgrade pitch', async ({ page }) =>
     await page.screenshot({ path: test.info().outputPath('agent.png') });
     expect(await post(page, '/api/agent-exec/turn', { text: 'שלום' })).toMatchObject({ status: 402 });
   }
+});
+
+test('on the free plan seating, planning and insights are locked, and an event that used them keeps them', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const host = await newHost(page, 'free-tools', 'free');
+  const base = `/app/invitations/${host.id}`;
+  await api(page, `/api/invitations/${host.id}/tools`, 'PUT', { tools: ['invite', 'plan', 'seating'] });
+
+  // the event's home: its path is only what the event can work with; the locked screens are in the menu
+  await open(page, base);
+  await expect(page.getByTestId('home-journey').locator('[data-step="invitation"]')).toBeVisible();
+  await expect(page.getByTestId('home-journey').locator('[data-step="seating"]')).toHaveCount(0);
+  await expect(page.getByTestId('home-journey').locator('[data-step="plan"]')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('home.png') });
+
+  for (const [path, tool, call] of [
+    ['/seating', 'seating', '/seating'],
+    ['/plan', 'planning', '/planning'],
+    ['/plan/budget', 'planning', '/planning'],
+    ['/insights', 'insights', '/insights?range=30'],
+  ] as const) {
+    await open(page, `${base}${path}`);
+    await expect(page.getByTestId(`tool-upsell-${tool}`)).toContainText('יש לשדרג את המסלול');
+    await expect(page.getByTestId('ai-upsell-link')).toHaveAttribute('href', '/app/billing?plan=pro');
+    await page.screenshot({ path: test.info().outputPath(`${path.slice(1).replace('/', '-')}.png`) });
+    expect(await api(page, `/api/invitations/${host.id}${call}`)).toMatchObject({
+      status: 403,
+      body: { code: 'feature_off', reason: 'plan', package: 'premium' },
+    });
+  }
+  // the guest list and the replies stay free
+  for (const path of ['/guests', '/responses']) {
+    await open(page, `${base}${path}`);
+    await expect(page.getByTestId('ai-upsell-link')).toHaveCount(0);
+  }
+
+  // an event that already used a tool keeps it
+  await keepsTool(host.id, 'seating');
+  await open(page, `${base}/seating`);
+  await expect(page.getByTestId('tool-upsell-seating')).toHaveCount(0);
+  expect((await api(page, `/api/invitations/${host.id}/seating`)).status).toBe(200);
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { eventDigest } from '@/features/agent/model/digest';
 import { loadSnapshot } from '@/features/agent/server/snapshot';
-import { FEATURES, NO_OVERRIDES, type FeatureInput } from '@/features/flags/features';
+import { FEATURES, type FeatureInput } from '@/features/flags/features';
 import { featureInput } from '@/features/flags/server';
 import { guestsDb, type GuestRecord } from '@/features/invitations/server/guests';
 import type { OwnerInvitation } from '@/features/invitations/server/host-db';
@@ -111,7 +111,8 @@ const input = (over: Partial<FeatureInput> = {}): Input => ({
   tools: null,
   plan: 'free',
   admin: false,
-  overrides: NO_OVERRIDES,
+  // a free event that used the seating before it moved to Pro
+  overrides: { off: [], grant: ['seating'], on: [] },
   available: new Set(FEATURES),
   ...over,
 });
@@ -282,7 +283,7 @@ describe('loadSnapshot', () => {
     expect((await loadSnapshot(event, OWNER)).snapshot.event.names).toBe('(no names yet)');
   });
 
-  it('the free plan: the seating screen, not the automatic seating', async () => {
+  it('a free event that kept its seating: the seating screen, not the automatic seating', async () => {
     const { snapshot } = await loadSnapshot(invitation(), OWNER);
     expect(snapshot.plan).toMatchObject({
       name: 'free',

@@ -632,9 +632,6 @@ export const seatingEn: SeatingDict = {
     title: 'Seating is switched off for this invitation',
     body: 'Switch it on to seat your guests at tables, print a map and export to Excel.',
     turnOn: 'Switch seating on',
-    planTitle: 'Seating',
-    planBody: 'Seating is included from the {plan} plan.',
-    planCta: 'See the plans',
   },
   print: {
     title: 'Seating',

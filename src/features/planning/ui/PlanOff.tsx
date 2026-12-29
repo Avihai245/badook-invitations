@@ -4,11 +4,15 @@ import { ClipboardList } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button, EmptyState, useToast } from '@/components/app';
+import { ToolUpsell } from '@/features/billing/AiUpsell.client';
 import { hostApi, loginUrl } from '@/features/invitations/app/api';
 import { useUi } from '@/lib/i18n/client';
 
-/** Planning is switched off for the event: a way to switch it back on (nothing was deleted). */
-export function PlanOff({ id }: { id: string }) {
+/**
+ * Planning is off for the event: not in the host's plan (what it does, and the way to upgrade), or
+ * switched off by them, with a way to switch it back on (nothing was deleted).
+ */
+export function PlanOff({ id, why }: { id: string; why: 'switched_off' | 'plan' }) {
   const { t } = useUi();
   const O = t.planning.off;
   const { toast } = useToast();
@@ -26,6 +30,7 @@ export function PlanOff({ id }: { id: string }) {
     toast({ title: O.switchedOn, variant: 'success' });
     router.refresh();
   };
+  if (why === 'plan') return <ToolUpsell tool="planning" />;
   return (
     <div className="mx-auto max-w-[1760px] px-4 pt-10 pb-16 sm:px-6">
       <EmptyState

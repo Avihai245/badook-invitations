@@ -17,7 +17,7 @@ export const generateMetadata = ({ params }: { params: Params }): Promise<Metada
 export default async function Page({ params }: { params: Params }) {
   const { id } = await params;
   const data = await planPageData(id, '');
-  if (data.off) return <PlanOff id={id} />;
+  if (data.off) return <PlanOff id={id} why={data.why} />;
   if (data.view.settings) redirect(`/app/invitations/${id}`);
   return (
     <PlanProvider id={id} initial={data.view}>

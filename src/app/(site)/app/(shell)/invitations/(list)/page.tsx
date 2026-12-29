@@ -7,7 +7,7 @@ import {
   type CardBudget,
   type CardPlanning,
 } from '@/features/invitations/app/list/InvitationsList';
-import type { ToolKey } from '@/features/invitations/lib/tools';
+import { usableTools, type ToolKey } from '@/features/invitations/lib/tools';
 import { toolsView } from '@/features/invitations/server/tools';
 import { daysBetween, todayIn } from '@/features/planning/model/schedule';
 import { dueWithin } from '@/features/planning/model/week';
@@ -76,7 +76,9 @@ async function cardFacts(ownerId: string, items: InvitationSummary[]) {
             open: planned ? o.progress.total - o.progress.done : 0,
           }
         : null;
-      const { tools } = toolsView(item, input, planned);
+      const view = toolsView(item, input, planned);
+      // the card's path: only what the event can work with now
+      const tools = [...usableTools(view.tools, view.locked)];
       const t = o?.raw.totals;
       const budget: CardBudget | null =
         tools.includes('plan') && t && t.totalBudget

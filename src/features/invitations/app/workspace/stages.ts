@@ -86,13 +86,12 @@ export function stageOf(key: NavKey | null, caps?: WorkspaceCaps): StageKey | nu
 
 /** What the event offers (features and the deployment): a stage's screens that aren't there aren't shown. */
 export interface WorkspaceCaps {
-  /** the planning tools (tasks, budget, vendors, ideas) */
-  planning: boolean;
-  /** seating / the event day: on, or only the package keeps them off ('plan': offered with an upgrade) */
+  /** each: on, or only the package keeps it off ('plan': offered with an upgrade) */
+  planning: 'on' | 'plan' | null;
   seating: 'on' | 'plan' | null;
   eventDay: 'on' | 'plan' | null;
   gallery: boolean;
-  insights: boolean;
+  insights: 'on' | 'plan' | null;
   /** the tools the host asked for (lib/tools eventTools): the stages of the others are not shown */
   tools: readonly ToolKey[];
 }
@@ -105,7 +104,7 @@ export function stageItems(stage: StageKey, caps: WorkspaceCaps): NavKey[] {
       ? (['guests', 'seating'] as NavKey[])
       : STAGE_ITEMS[stage];
   return items.filter((k) => {
-    if (stage === 'plan') return caps.planning;
+    if (stage === 'plan') return caps.planning !== null;
     if (k === 'seating') return caps.seating !== null;
     if (k === 'live') return caps.eventDay !== null;
     if (k === 'gallery' || k === 'film') return caps.gallery;

@@ -266,7 +266,7 @@ describe('making the plan', () => {
     expect((await planOperation(OWNER, ID, { ...body, template: 'nonsense_key' }, deps())).status).toBe(400);
     expect((await planOperation(OWNER, ID, { ...body, extra: 1 }, deps())).status).toBe(400);
     const draft = { tasks: [], categories: [], requiredVendors: [] };
-    const free = input({ plan: 'free' });
+    const free = input({ plan: 'free', overrides: { off: [], grant: ['planning'], on: [] } });
     expect(
       (await planOperation(OWNER, ID, { ...body, template: 'draft', draft }, deps({ input: free }))).body,
     ).toMatchObject({ code: 'feature_off', feature: 'planning_ai' });

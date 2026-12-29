@@ -37,6 +37,8 @@ export interface HomeFacts {
    * once the event's gallery has photos to make it from (server/event-home.ts)
    */
   film?: boolean;
+  /** false: the insights aren't in the plan (after the event the replies are looked back at instead) */
+  insights?: boolean;
 }
 
 export type StepKey = 'invitation' | 'guests' | 'send' | 'rsvp' | 'plan' | 'seating' | 'day';
@@ -49,7 +51,7 @@ export interface StepVariants {
   rsvp: 'waiting' | 'follow' | 'remind' | 'match' | 'closed' | 'done';
   plan: 'setup' | 'budget' | 'tasks' | 'onTrack' | 'done';
   seating: 'waiting' | 'start' | 'open' | 'done';
-  day: 'soon' | 'prepare' | 'today' | 'after' | 'over';
+  day: 'soon' | 'prepare' | 'today' | 'after' | 'over' | 'overReplies';
 }
 
 /**
@@ -347,8 +349,8 @@ function dayStep(base: string, f: HomeFacts): Draft {
       : {
           key: 'day',
           tool: 'day',
-          variant: 'over',
-          href: `${base}/insights`,
+          variant: f.insights === false ? 'overReplies' : 'over',
+          href: f.insights === false ? `${base}/responses` : `${base}/insights`,
           complete: true,
           ready: true,
         };

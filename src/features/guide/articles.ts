@@ -1249,8 +1249,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
       en: 'Three plans — Free, Pro and Business — each opening more. “Plan & billing” shows your plan, usage, WhatsApp credits and payment history.',
     },
     why: {
-      he: 'מתחילים בחינם, ומשדרגים רק כשצריכים עוד הזמנות, עוד מוזמנים או כלים כמו גלריה חיה ויום האירוע.',
-      en: 'Start free, and upgrade only when you need more invitations, more guests, or tools like the live gallery and the event day.',
+      he: 'מתחילים בחינם, ומשדרגים רק כשצריכים עוד הזמנות, עוד מוזמנים או כלים כמו תכנון, סידור שולחנות וגלריה חיה.',
+      en: 'Start free, and upgrade only when you need more invitations, more guests, or tools like planning, seating and the live gallery.',
     },
     steps: [
       {
@@ -1284,8 +1284,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'Upgrade offers also name the plans as packages: Free = Basic, Pro = Premium, Business = VIP. Each includes the one before it.',
       },
       {
-        he: 'Pro פותחת עיצובי פרימיום, גלריה חיה, סידור אוטומטי ושליחת שולחנות. Business מוסיפה רישום בכניסה, מסך באולם, סרט הרגעים ו"עצבו לי".',
-        en: 'Pro opens premium designs, the live gallery, auto-seating and sending tables. Business adds entrance check-in, the hall screen, the moments film and “Design it for me”.',
+        he: 'Pro פותחת עיצובי פרימיום, תכנון, סידור שולחנות, תובנות, גלריה חיה, סידור אוטומטי ושליחת שולחנות. Business מוסיפה רישום בכניסה, מסך באולם, סרט הרגעים ו"עצבו לי".',
+        en: 'Pro opens premium designs, planning, seating, insights, the live gallery, auto-seating and sending tables. Business adds entrance check-in, the hall screen, the moments film and “Design it for me”.',
       },
     ],
     next: ['whatsapp-sending', 'event-settings', 'insights-privacy'],
@@ -1461,8 +1461,8 @@ export const GUIDE_FAQ: GuideFaq[] = [
       en: 'Is it free?',
     },
     a: {
-      he: 'כן, יש תוכנית חינם: הזמנה פעילה אחת, עד 150 מוזמנים, שליחה מהוואטסאפ שלכם, וכלי התכנון. Pro ו-Business פותחות עוד; המחירים העדכניים מופיעים ב"חבילה וחיובים".',
-      en: 'Yes, there’s a free plan: one active invitation, up to 150 guests, sending from your own WhatsApp, and the planning tools. Pro and Business open more; current prices are on “Plan & billing”.',
+      he: 'כן, יש תוכנית חינם: הזמנה פעילה אחת, עד 150 מוזמנים, אישורי הגעה ושליחה מהוואטסאפ שלכם. Pro ו-Business פותחות עוד, כמו תכנון האירוע וסידור שולחנות; המחירים העדכניים מופיעים ב"חבילה וחיובים".',
+      en: 'Yes, there’s a free plan: one active invitation, up to 150 guests, RSVPs, and sending from your own WhatsApp. Pro and Business open more, like event planning and seating; current prices are on “Plan & billing”.',
     },
     more: 'plans-billing',
   },

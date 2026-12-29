@@ -1,46 +1,22 @@
 'use client';
 
-import { Armchair, Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import { Armchair } from 'lucide-react';
 import { useState } from 'react';
 import { Button, EmptyState, useToast } from '@/components/app';
+import { ToolUpsell } from '@/features/billing/AiUpsell.client';
 import { hostApi } from '@/features/invitations/app/api';
 import { useUi } from '@/lib/i18n/client';
 
 /**
  * Seating isn't on for this event: the host switched it off (a button switches it back on), or the
- * owner's plan doesn't include it (the plan that does, and the way to the plans).
+ * owner's plan doesn't include it (what it does, and the way to upgrade).
  */
-export function SeatingOff({
-  id,
-  reason,
-  planName,
-}: {
-  id: string;
-  reason: 'switched_off' | 'plan';
-  planName: string;
-}) {
-  const { t, fmt } = useUi();
+export function SeatingOff({ id, reason }: { id: string; reason: 'switched_off' | 'plan' }) {
+  const { t } = useUi();
   const o = t.seating.off;
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
-  if (reason === 'plan')
-    return (
-      <EmptyState
-        className="py-16"
-        titleAs="h1"
-        illustration={<Armchair aria-hidden className="size-14 text-brand" strokeWidth={1.4} />}
-        title={o.planTitle}
-        description={fmt(o.planBody, { plan: planName })}
-        action={
-          <Button icon={<Sparkles />} asChild>
-            <Link href="/app/billing" data-testid="upgrade-link">
-              {o.planCta}
-            </Link>
-          </Button>
-        }
-      />
-    );
+  if (reason === 'plan') return <ToolUpsell tool="seating" />;
   return (
     <EmptyState
       className="py-16"

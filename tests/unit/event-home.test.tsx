@@ -96,11 +96,11 @@ function data(
       notAnswered: 0,
     },
     caps: {
-      planning: false,
+      planning: null,
       seating: null,
       eventDay: null,
       gallery: false,
-      insights: false,
+      insights: null,
       tools: ['invite'],
     },
     chosenTools: ['invite'],
