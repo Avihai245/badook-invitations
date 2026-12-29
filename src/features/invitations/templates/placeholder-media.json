@@ -342,6 +342,32 @@
         "hash": "3c4341e062",
         "bytes": 86228
       }
+    },
+    "night-mission": {
+      "scene-boulevard.webp": {
+        "hash": "d8cb597a15",
+        "bytes": 99834
+      },
+      "scene-tunnel.webp": {
+        "hash": "181e3b2333",
+        "bytes": 96090
+      },
+      "scene-bridge.webp": {
+        "hash": "dcf093ed15",
+        "bytes": 147566
+      },
+      "scene-seafront.webp": {
+        "hash": "0cc4f1ece9",
+        "bytes": 111644
+      },
+      "scene-party.webp": {
+        "hash": "e97544c5b0",
+        "bytes": 97712
+      },
+      "preview.webp": {
+        "hash": "b990e99e88",
+        "bytes": 52666
+      }
     }
   }
 }

@@ -15,7 +15,7 @@ import { PropFinale } from './PropFinale.client';
 
 /**
  * The scene's prop (renderer/scene/props.ts), drawn: the mover (a basketball, a football, a rocket, a
- * hot-air balloon, the head tefillin) between the two halves of its target — the part behind it (a
+ * hot-air balloon, the head tefillin, a car) between the two halves of its target — the part behind it (a
  * backboard, the net's far side, the moon, the bar mitzvah boy) and the part in front of it (the hoop's
  * near rim and net, the goal's frame) — so it really goes in; and, where it starts in something (the
  * tefillin's velvet bag), between that one's halves too. The scroll plays its flight (the keyframes
@@ -755,12 +755,147 @@ const tefillinBag: [ReactNode, ReactNode] = [
   </svg>,
 ];
 
+/**
+ * A night drive: a low coupé seen from behind — an invented one, no maker's shape or badge — with a bar of
+ * light across its tail and a glow under it in the design's accent, its headlights on the road ahead; and
+ * the gate of the party: a double neon arch with an equalizer on its keystone, a curtain of light in it.
+ */
+const EQ = [14, 26, 38, 22, 44, 30, 40, 20, 32, 16];
+const car: [ReactNode, ReactNode, ReactNode] = [
+  // the light in the gate, behind the car
+  <svg key="back" viewBox="0 0 400 360">
+    <defs>
+      <radialGradient id="scp-gate-glow" gradientUnits="userSpaceOnUse" cx="200" cy="350" r="250">
+        <stop offset="0" stopColor="#FFE9C2" stopOpacity=".95" />
+        <stop offset=".35" stopColor="#FFB51F" stopOpacity=".42" />
+        <stop offset="1" stopColor="#FF3D81" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient
+        id="scp-gate-spill"
+        gradientUnits="userSpaceOnUse"
+        cx="200"
+        cy="350"
+        r="250"
+        gradientTransform="translate(0 227.5) scale(1 .35)"
+      >
+        <stop offset="0" stopColor="#FFE9C2" stopOpacity=".95" />
+        <stop offset=".35" stopColor="#FFB51F" stopOpacity=".42" />
+        <stop offset="1" stopColor="#FF3D81" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <path d="M52 350V190A148 148 0 0 1 348 190V350Z" fill="url(#scp-gate-glow)" />
+    {/* and spilling out over the road */}
+    <path d="M52 350H348L420 440H-20Z" fill="url(#scp-gate-spill)" />
+  </svg>,
+  <svg key="car" viewBox="0 0 200 112">
+    <defs>
+      <linearGradient id="scp-car-body" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#5B4A9C" />
+        <stop offset=".45" stopColor="#2C2160" />
+        <stop offset="1" stopColor="#120C2C" />
+      </linearGradient>
+      <linearGradient id="scp-car-glass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#FF9FC4" stopOpacity=".75" />
+        <stop offset=".5" stopColor="#3A2A72" />
+        <stop offset="1" stopColor="#0E0A22" />
+      </linearGradient>
+      <linearGradient id="scp-car-beam" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stopColor="#FFF1CF" stopOpacity=".34" />
+        <stop offset="1" stopColor="#FFF1CF" stopOpacity="0" />
+      </linearGradient>
+      <radialGradient id="scp-car-under">
+        <stop offset="0" stopColor="var(--inv-accent)" stopOpacity=".85" />
+        <stop offset="1" stopColor="var(--inv-accent)" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id="scp-car-tail">
+        <stop offset="0" stopColor="#FF2A45" stopOpacity=".75" />
+        <stop offset="1" stopColor="#FF2A45" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    {/* the headlights on the road ahead, the glow and the shadow under it */}
+    <path d="M36 60L58 -34H92L88 60ZM112 60L108 -34H142L164 60Z" fill="url(#scp-car-beam)" />
+    <ellipse cx="100" cy="101" rx="116" ry="17" fill="url(#scp-car-under)" />
+    <ellipse cx="100" cy="102" rx="84" ry="6" fill="#05030F" opacity=".85" />
+    {/* the wheels */}
+    <rect x="20" y="70" width="31" height="33" rx="8" fill="#07050F" />
+    <rect x="149" y="70" width="31" height="33" rx="8" fill="#07050F" />
+    {/* the cabin and its glass */}
+    <path d="M47 44C53 27 60 15 68 11C88 7 112 7 132 11C140 15 147 27 153 44Z" fill="#1B1440" />
+    <path d="M57 41C62 28 67 19 72 16C90 13 110 13 128 16C133 19 138 28 143 41Z" fill="url(#scp-car-glass)" />
+    <path d="M69 12.4C88 8.6 112 8.6 131 12.4" fill="none" stroke="#FFC2DA" strokeWidth="1.3" opacity=".8" />
+    {/* the body: wide hips, the light along its shoulders */}
+    <path
+      d="M16 62C18 50 30 43 48 41H152C170 43 182 50 184 62L186 82C186 90 181 94 174 94H26C19 94 14 90 14 82Z"
+      fill="url(#scp-car-body)"
+    />
+    <path
+      d="M18 60C21 50 32 44.4 48 42.6H152C168 44.4 179 50 182 60"
+      fill="none"
+      stroke="#F3C6FF"
+      strokeWidth="1.5"
+      opacity=".7"
+    />
+    {/* the wing */}
+    <path d="M58 41V35M142 41V35" stroke="#1B1440" strokeWidth="5" />
+    <path d="M30 37C52 31 148 31 170 37L168 41C146 36 54 36 32 41Z" fill="#2C2160" />
+    <path d="M31 36.8C53 31 147 31 169 36.8" fill="none" stroke="#F3C6FF" strokeWidth="1" opacity=".65" />
+    {/* the tail: the bar of light, the bumper, the diffuser and its pipes */}
+    <rect x="20" y="55" width="160" height="17" rx="7" fill="#0A0618" />
+    <g className="sc-tail">
+      <ellipse cx="42" cy="63" rx="46" ry="24" fill="url(#scp-car-tail)" />
+      <ellipse cx="158" cy="63" rx="46" ry="24" fill="url(#scp-car-tail)" />
+      <path d="M27 63.5H173" stroke="#FF2A45" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M28 63.5H64M136 63.5H172" stroke="#FFD0D2" strokeWidth="2.2" strokeLinecap="round" />
+    </g>
+    <rect x="82" y="75" width="36" height="10" rx="2" fill="#FFE9B8" />
+    <path d="M89 80H111" stroke="#2C2160" strokeWidth="2.6" strokeDasharray="4 2.4" />
+    <path d="M56 94L62 86H138L144 94Z" fill="#07050F" />
+    <g fill="#120C2C" stroke="#A99BD8" strokeWidth="1.5">
+      <circle cx="68" cy="91" r="4" />
+      <circle cx="132" cy="91" r="4" />
+    </g>
+  </svg>,
+  // the gate itself, over the car
+  <svg key="front" viewBox="0 0 400 360">
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M34 356V188A166 166 0 0 1 366 188V356" stroke="#0E0926" strokeWidth="30" />
+      <g stroke="var(--inv-accent)">
+        <path d="M22 356V188A178 178 0 0 1 378 188V356" strokeWidth="16" opacity=".25" />
+        <path d="M22 356V188A178 178 0 0 1 378 188V356" strokeWidth="6" />
+      </g>
+      <path d="M22 356V188A178 178 0 0 1 378 188V356" stroke="#FFFFFF" strokeWidth="1.8" opacity=".85" />
+      <path d="M47 356V188A153 153 0 0 1 353 188V356" stroke="#29E0F0" strokeWidth="12" opacity=".22" />
+      <path d="M47 356V188A153 153 0 0 1 353 188V356" stroke="#29E0F0" strokeWidth="4.4" />
+      <path d="M47 356V188A153 153 0 0 1 353 188V356" stroke="#E9FDFF" strokeWidth="1.4" opacity=".9" />
+    </g>
+    <rect x="124" y="0" width="152" height="70" rx="12" fill="#0E0926" />
+    <rect
+      x="124"
+      y="0"
+      width="152"
+      height="70"
+      rx="12"
+      fill="none"
+      stroke="#FFB51F"
+      strokeWidth="9"
+      opacity=".25"
+    />
+    <rect x="124" y="0" width="152" height="70" rx="12" fill="none" stroke="#FFB51F" strokeWidth="3.6" />
+    <g className="sc-eq" stroke="#FFE3A3" strokeWidth="6" strokeLinecap="round">
+      {EQ.map((h, i) => (
+        <path key={i} d={`M${146 + i * 12} ${35 - h / 2}V${35 + h / 2}`} />
+      ))}
+    </g>
+  </svg>,
+];
+
 const ART: Record<Kind, [ReactNode, ReactNode, ReactNode]> = {
   basketball,
   football,
   rocket,
   balloon,
   tefillin,
+  car,
 };
 
 /** What a prop starts in, behind it and in front of it. */

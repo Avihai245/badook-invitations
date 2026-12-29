@@ -27,7 +27,7 @@ import { followUpDocument, followUpSlug, saveTheDateSlug } from '../templates/fo
 import { COUPLE_EVENTS } from '../templates/seed-copy';
 import type { TemplateEntry } from '../templates/registry';
 import { seedDocument } from '../templates/seed-document';
-import { sceneOn } from '../renderer/scene/model';
+import { sceneNeedsPlan } from '../renderer/scene/model';
 import { isPremiumTemplate } from '../templates/tier';
 import { blockedLocales, type TranslationRow } from '../translate/fields';
 
@@ -447,7 +447,8 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
     const e = await deps.entitlements();
     if (isPremiumTemplate(entry.manifest) && !e.premiumTemplates) return fail(402, 'premium_template');
     // an animated invitation (the scroll scene) is part of the paid plans too, on any design
-    if (sceneOn(draft, entry.manifest, true) && !e.premiumTemplates) return fail(402, 'premium_scene');
+    // but those whose own scene is free (manifest `scene.free`)
+    if (sceneNeedsPlan(draft, entry.manifest) && !e.premiumTemplates) return fail(402, 'premium_scene');
     // the credit is the footer's: a footer turned off (the editor never does that — an API call can)
     // takes the credit with it, which is the paid plans' too
     const creditOff = draft.sections.some((s) => s.type === 'footer' && (!s.enabled || !s.data.showCredit));

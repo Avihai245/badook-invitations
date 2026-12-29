@@ -31,7 +31,7 @@ import { useReview } from '@/features/review/ui/host/ReviewProvider';
 import { openSupport } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import type { InvitationDocument, Locale, TemplateManifest } from '../contracts/types';
-import { sceneOn } from '../renderer/scene/model';
+import { sceneNeedsPlan } from '../renderer/scene/model';
 import { isPremiumTemplate } from '../templates/tier';
 import type { Device } from './Canvas';
 import { hostsText } from './fields/fields';
@@ -274,7 +274,7 @@ export function titleNames(doc: InvitationDocument, ui: Locale): { names: string
 
 /**
  * Publishing needs a paid plan: a premium design (manifest tier) — `design` — or an animated invitation
- * (the scroll scene, on any design) — `scene`; null when the plan has them (the 402s of the publish route).
+ * (the scroll scene, on any design whose scene isn't free) — `scene`; null when the plan has them (the 402s of the publish route).
  */
 export const premiumLocked = (
   template: TemplateManifest,
@@ -285,7 +285,7 @@ export const premiumLocked = (
     ? null
     : isPremiumTemplate(template)
       ? 'design'
-      : sceneOn(doc, template, true)
+      : sceneNeedsPlan(doc, template)
         ? 'scene'
         : null;
 

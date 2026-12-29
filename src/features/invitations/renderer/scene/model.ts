@@ -120,6 +120,16 @@ export function sceneOn(
   return doc.theme.scene?.enabled ?? template.scene?.enabled ?? false;
 }
 
+/**
+ * Whether publishing the invitation needs a plan with animated invitations: it plays as a scene, on a
+ * design whose scene isn't free (manifest `scene.free`). The publish check and the editor's notices
+ * share it.
+ */
+export const sceneNeedsPlan = (
+  doc: Pick<InvitationDocument, 'theme'>,
+  template: Pick<TemplateManifest, 'scene'>,
+): boolean => sceneOn(doc, template, true) && !template.scene?.free;
+
 /** Colors the particles take: the design's scene tone (light, with its accent's gold), per kind. */
 function particleColors(kind: SceneParticles, palette: Palette, ambientColors: string[]): string[] {
   switch (kind) {

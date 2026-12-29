@@ -346,6 +346,33 @@ test.describe('a prop that travels the whole film', () => {
   });
 });
 
+test.describe('the car', () => {
+  test('keeps to the road under the first screen, and on the last one drives through the party’s gate', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await open(page, demo('night-mission', 'open=1'));
+    const prop = page.locator('.sc-prop[data-prop="car"]');
+    await expect(page.locator('.sc-frame')).toHaveAttribute('data-scene-css', '');
+    // the start: low in the middle of the road, no gate yet
+    let g = await propGeometry(page);
+    expect(g.shown).toBe(0);
+    expect(g.mover.x).toBeCloseTo(0.5, 1);
+    expect(g.mover.y).toBeGreaterThan(0.7);
+    // the end: between the gate's posts, over the last picture (still there on the finale's stage)
+    await scrollTo(page, await scrollMax(page));
+    await expect.poll(async () => (await propGeometry(page)).shown).toBe(1);
+    g = await propGeometry(page);
+    expect(g.mover.x).toBeGreaterThan(g.target.left);
+    expect(g.mover.x).toBeLessThan(g.target.right);
+    expect(g.mover.y).toBeGreaterThan(g.target.top);
+    expect(g.mover.y).toBeLessThan(g.target.bottom);
+    await expect(page.locator('.sc-layer').last()).toBeVisible();
+    await expect(prop).toHaveAttribute('data-scored', '');
+    expect(errors).toEqual([]);
+  });
+});
+
 /** The tefillin's parts: where each is (shares of the backdrop's box) and how far it shows. */
 const tefillin = (page: Page) =>
   page.evaluate(() => {

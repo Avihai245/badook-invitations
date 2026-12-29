@@ -19,7 +19,7 @@ import generatedFaces from '../../fonts/font-faces.generated.json';
 import { fontFor } from '../../fonts';
 import { suggestFontPairs } from '../../lib/font-suggest';
 import { extractSwatches, photoPalettes, pixelsOf, type PhotoPalette } from '../../lib/photo-palette';
-import { templateScene } from '../../renderer/scene/model';
+import { sceneNeedsPlan, templateScene } from '../../renderer/scene/model';
 import { docScale, resolvePalette } from '../../renderer/theme';
 import { HelpFor } from '../../app/HelpFor';
 import {
@@ -177,7 +177,7 @@ export function ScenePanel() {
             {pictures > 1 ? fmt(s.pictures, { n: pictures }) : s.onePicture}
           </p>
           <p className="text-[12px] text-muted">{s.desktop}</p>
-          {features.premiumTemplates ? null : (
+          {features.premiumTemplates || !sceneNeedsPlan(doc, template) ? null : (
             <p data-testid="scene-plan" className="text-[12px] font-semibold text-brand-deep">
               {s.plan}
             </p>

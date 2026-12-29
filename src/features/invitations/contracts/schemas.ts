@@ -591,6 +591,7 @@ export const TemplateSceneSchema = z.strictObject({
   prop: z.enum(SCENE_PROPS).nullable().default(null),
   shade: HexColorSchema.nullable(),
   tracking: z.number().min(0).max(0.4),
+  free: z.boolean().optional(),
 });
 
 export const TemplateManifestSchema = z.strictObject({

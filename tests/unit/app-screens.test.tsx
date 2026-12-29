@@ -100,6 +100,10 @@ describe('the editor', () => {
     // a page made a film by its host: the plan must have it too
     expect(premiumLocked(t({ tier: 'standard' }), film, { premiumTemplates: false })).toBe('scene');
     expect(premiumLocked(t({ tier: 'standard' }), film, { premiumTemplates: true })).toBeNull();
+    // the one animated design every plan publishes
+    expect(
+      premiumLocked(requireTemplate('night-mission').manifest, page, { premiumTemplates: false }),
+    ).toBeNull();
     // a design made as a film is a premium design
     expect(premiumLocked(requireTemplate('celestial').manifest, page, { premiumTemplates: false })).toBe(
       'design',

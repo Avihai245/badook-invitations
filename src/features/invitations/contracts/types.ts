@@ -380,15 +380,17 @@ export const SCENE_DRIFTS = ['up', 'down'] as const satisfies readonly SceneDrif
  * guest scrolls — pinned to the screen with the backdrop — and arrives at its target at the very end:
  * a basketball thrown in one long arc that drops through the hoop, a football curled into the top
  * corner of the net, a rocket that lands on the moon, a hot-air balloon that rises to the moon, the
- * head tefillin lifted out of their bag that come to rest on the bar mitzvah boy's head.
+ * head tefillin lifted out of their bag that come to rest on the bar mitzvah boy's head,
+ * a car that drives down the road and through the party's gate.
  */
-export type SceneProp = 'basketball' | 'football' | 'rocket' | 'balloon' | 'tefillin';
+export type SceneProp = 'basketball' | 'football' | 'rocket' | 'balloon' | 'tefillin' | 'car';
 export const SCENE_PROPS = [
   'basketball',
   'football',
   'rocket',
   'balloon',
   'tefillin',
+  'car',
 ] as const satisfies readonly SceneProp[];
 /** A template made as a scroll scene (manifest `scene`). */
 export interface TemplateScene {
@@ -401,6 +403,8 @@ export interface TemplateScene {
   shade: string | null;
   /** extra letter spacing of the section titles in the scene, em (0: the design's own) */
   tracking: number;
+  /** the design's own scene is published on every plan (left out: a scene needs a paid plan) */
+  free?: boolean;
 }
 
 interface Base<T extends string, D, M extends SectionMedia | null = SectionMedia | null, L = SectionLayout> {

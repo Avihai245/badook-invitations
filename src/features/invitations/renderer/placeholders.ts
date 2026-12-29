@@ -354,6 +354,14 @@ const PLACEHOLDERS: Record<string, PlaceholderArt> = {
     panorama: 'swags',
     ornament: 'star',
   }),
+  'night-mission': film(['#2A1660', '#A03A8C', '#0B0820'], {
+    shade: null,
+    paper: ['#FFF4FA', '#F1E2F2', '#DCCAE6'],
+    bg: ['#251650', '#1A1240', '#0B0820'],
+    hint: DARK_HINT,
+    panorama: 'skyline',
+    ornament: 'zap',
+  }),
   'first-tefillin': film(['#9DB7D1', '#EFE6D4', '#8A7350'], {
     shade: '#8A7350',
     paper: ['#F8F2E6', '#EFE6D4', '#E2D5BC'],

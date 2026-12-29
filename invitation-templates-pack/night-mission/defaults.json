@@ -1,0 +1,461 @@
+{
+  "templateId": "night-mission",
+  "defaults": {
+    "birthday": {
+      "coverHint": {
+        "he": "הקישו להתחלת המשימה",
+        "en": "Tap to start the mission"
+      },
+      "eyebrow": {
+        "he": "משימה חדשה: לחגוג עם",
+        "en": "New mission: celebrate with"
+      },
+      "heroTitle": {
+        "mode": "hosts"
+      },
+      "countdown": {
+        "title": {
+          "he": "הזמן שנותר",
+          "en": "Time remaining"
+        },
+        "subtitle": {
+          "he": "עד תחילת המשימה",
+          "en": "Until the mission begins"
+        },
+        "afterEvent": {
+          "he": "המשימה הצליחה! תודה שבאתם",
+          "en": "Mission accomplished! Thanks for coming"
+        }
+      },
+      "story": {
+        "title": {
+          "he": "הלילה העיר שלנו",
+          "en": "Tonight the city is ours"
+        },
+        "body": {
+          "he": "ב־{date} יוצאים לדרך.\nאוספים את החבורה, מדליקים אורות וחוגגים את {primary}!",
+          "en": "On {date} we hit the road.\nWe pick up the crew, switch on the lights and celebrate {primary}!"
+        }
+      },
+      "venueLabels": [
+        {
+          "he": "נקודת המפגש",
+          "en": "Meeting point"
+        }
+      ],
+      "timeline": [
+        {
+          "time": "20:00",
+          "label": {
+            "he": "החבורה מתאספת",
+            "en": "The crew gathers"
+          },
+          "icon": "walk"
+        },
+        {
+          "time": "20:30",
+          "label": {
+            "he": "עצירת תדלוק: אוכל",
+            "en": "Refuel stop: food"
+          },
+          "icon": "dinner"
+        },
+        {
+          "time": "21:15",
+          "label": {
+            "he": "עוגה ושירה",
+            "en": "Cake & singing"
+          },
+          "icon": "cake"
+        },
+        {
+          "time": "21:45",
+          "label": {
+            "he": "הרחבה נפתחת",
+            "en": "Dance floor opens"
+          },
+          "icon": "music"
+        }
+      ],
+      "extraSections": [],
+      "rsvp": {
+        "title": {
+          "he": "מצטרפים למשימה?",
+          "en": "Joining the mission?"
+        },
+        "subtitle": {
+          "he": "עדכנו אותנו עד {deadline}",
+          "en": "Let us know by {deadline}"
+        },
+        "messageLabel": {
+          "he": "ברכה ליום ההולדת",
+          "en": "Birthday wishes"
+        },
+        "successMessage": {
+          "he": "אתם בפנים! נתראה בנקודת המפגש",
+          "en": "You’re in! See you at the meeting point"
+        },
+        "declineMessage": {
+          "he": "חבל! נשמור לכם מקום במשימה הבאה",
+          "en": "Too bad! We’ll save you a seat on the next mission"
+        },
+        "closedMessage": {
+          "he": "אישורי ההגעה נסגרו. לכל שאלה — דברו איתנו ישירות.",
+          "en": "RSVPs are now closed. For anything at all, please reach out to us directly."
+        },
+        "dietaryOptions": [
+          "none",
+          "vegetarian",
+          "vegan",
+          "gluten_free",
+          "dairy_free",
+          "nut_allergy",
+          "other_allergy",
+          "kids_meal"
+        ],
+        "dietaryNote": null
+      },
+      "closingLine": {
+        "he": "נתראה על הכביש!",
+        "en": "See you on the road!"
+      },
+      "custom": [
+        {
+          "title": {
+            "he": "תדריך משימה",
+            "en": "Mission briefing",
+            "ru": "Брифинг миссии",
+            "ar": "تفاصيل المهمة",
+            "fr": "Briefing de mission",
+            "es": "Informe de la misión",
+            "am": "የተልዕኮ መግለጫ"
+          },
+          "subtitle": {
+            "he": "המטרה: לחגוג",
+            "en": "Objective: celebrate",
+            "ru": "Цель: праздновать",
+            "ar": "الهدف: الاحتفال",
+            "fr": "Objectif : faire la fête",
+            "es": "Objetivo: celebrar",
+            "am": "ዓላማ፦ ማክበር"
+          },
+          "body": {
+            "he": "העיר נדלקת ונשאר מקום אחד פנוי.\nבשמחה גדולה אנו מזמינים אתכם\nלחגוג איתנו את יום ההולדת.",
+            "en": "The city lights up, and there is one seat left.\nWith great joy we invite you\nto celebrate the birthday with us.",
+            "ru": "Город зажигает огни, мотор заведён, и одно место ещё свободно.\nС большой радостью мы приглашаем вас\nотпраздновать с нами день рождения.",
+            "ar": "المدينة تضيء، والمحرّك يعمل، وبقي مقعد واحد.\nبفرح كبير ندعوكم\nلتحتفلوا معنا بعيد الميلاد.",
+            "fr": "La ville s’allume, le moteur tourne et il reste une place.\nC’est avec une grande joie que nous vous invitons\nà fêter l’anniversaire avec nous.",
+            "es": "La ciudad se enciende, el motor está en marcha y queda un asiento.\nCon gran alegría los invitamos\na celebrar con nosotros el cumpleaños.",
+            "am": "ከተማዋ በብርሃን ደምቃለች፣ ሞተሩ ተነስቷል፣ አንድ ቦታ ቀርቷል።\nበታላቅ ደስታ እንጋብዛችኋለን፤\nየልደት በዓሉን ከእኛ ጋር ለማክበር።"
+          }
+        }
+      ]
+    },
+    "bar_mitzvah": {
+      "coverHint": {
+        "he": "הקישו להתחלת המשימה",
+        "en": "Tap to start the mission"
+      },
+      "eyebrow": {
+        "he": "משימה חדשה: בר המצווה של",
+        "en": "New mission: the bar mitzvah of"
+      },
+      "heroTitle": {
+        "mode": "hosts"
+      },
+      "countdown": {
+        "title": {
+          "he": "הזמן שנותר",
+          "en": "Time remaining"
+        },
+        "subtitle": {
+          "he": "עד תחילת המשימה",
+          "en": "Until the mission begins"
+        },
+        "afterEvent": {
+          "he": "המשימה הצליחה! מזל טוב ותודה שבאתם",
+          "en": "Mission accomplished! Mazal tov and thank you for coming"
+        }
+      },
+      "story": {
+        "title": {
+          "he": "שלוש עשרה: המשימה מתחילה",
+          "en": "Thirteen: the mission begins"
+        },
+        "body": {
+          "he": "ב־{date} {primary} עולה לתורה, ואחר כך כל העיר חוגגת.\nבלעדיכם זו לא אותה חבורה.",
+          "en": "On {date}, {primary} is called to the Torah, and then the whole city celebrates.\nThe crew isn’t complete without you."
+        }
+      },
+      "venueLabels": [
+        {
+          "he": "נקודת המפגש",
+          "en": "Meeting point"
+        }
+      ],
+      "timeline": [
+        {
+          "time": "19:00",
+          "label": {
+            "he": "החבורה מתאספת",
+            "en": "The crew gathers"
+          },
+          "icon": "glass"
+        },
+        {
+          "time": "19:45",
+          "label": {
+            "he": "ברכות",
+            "en": "Blessings"
+          },
+          "icon": "torah"
+        },
+        {
+          "time": "20:15",
+          "label": {
+            "he": "עצירת תדלוק: אוכל",
+            "en": "Refuel stop: food"
+          },
+          "icon": "dinner"
+        },
+        {
+          "time": "21:00",
+          "label": {
+            "he": "הרחבה נפתחת",
+            "en": "Dance floor opens"
+          },
+          "icon": "music"
+        }
+      ],
+      "extraSections": [],
+      "rsvp": {
+        "title": {
+          "he": "מצטרפים למשימה?",
+          "en": "Joining the mission?"
+        },
+        "subtitle": {
+          "he": "עדכנו אותנו עד {deadline}",
+          "en": "Let us know by {deadline}"
+        },
+        "messageLabel": {
+          "he": "ברכה לחתן בר המצווה",
+          "en": "A blessing for the bar mitzvah boy"
+        },
+        "successMessage": {
+          "he": "אתם בפנים! נתראה בנקודת המפגש",
+          "en": "You’re in! See you at the meeting point"
+        },
+        "declineMessage": {
+          "he": "חבל! נשמור לכם מקום במשימה הבאה",
+          "en": "Too bad! We’ll save you a seat on the next mission"
+        },
+        "closedMessage": {
+          "he": "אישורי ההגעה נסגרו. לכל שאלה — דברו איתנו ישירות.",
+          "en": "RSVPs are now closed. For anything at all, please reach out to us directly."
+        },
+        "dietaryOptions": [
+          "none",
+          "vegetarian",
+          "vegan",
+          "gluten_free",
+          "kosher_mehadrin",
+          "nut_allergy",
+          "other_allergy",
+          "kids_meal"
+        ],
+        "dietaryNote": {
+          "he": "כל האוכל באירוע כשר. מי שצריך כשר למהדרין — סמנו כאן.",
+          "en": "All food at the event is kosher. If you need a Mehadrin meal, please tick it."
+        }
+      },
+      "closingLine": {
+        "he": "מזל טוב, ונתראה על הכביש!",
+        "en": "Mazal tov, see you on the road!"
+      },
+      "custom": [
+        {
+          "title": {
+            "he": "תדריך משימה",
+            "en": "Mission briefing",
+            "ru": "Брифинг миссии",
+            "ar": "تفاصيل المهمة",
+            "fr": "Briefing de mission",
+            "es": "Informe de la misión",
+            "am": "የተልዕኮ መግለጫ"
+          },
+          "subtitle": {
+            "he": "המטרה: לחגוג",
+            "en": "Objective: celebrate",
+            "ru": "Цель: праздновать",
+            "ar": "الهدف: الاحتفال",
+            "fr": "Objectif : faire la fête",
+            "es": "Objetivo: celebrar",
+            "am": "ዓላማ፦ ማክበር"
+          },
+          "body": {
+            "he": "העיר נדלקת ונשאר מקום אחד פנוי.\nבשמחה גדולה אנו מזמינים אתכם\nלחגוג איתנו את בר המצווה.",
+            "en": "The city lights up, and there is one seat left.\nWith great joy we invite you\nto celebrate the bar mitzvah with us.",
+            "ru": "Город зажигает огни, мотор заведён, и одно место ещё свободно.\nС большой радостью мы приглашаем вас\nотпраздновать с нами бар-мицву.",
+            "ar": "المدينة تضيء، والمحرّك يعمل، وبقي مقعد واحد.\nبفرح كبير ندعوكم\nلتحتفلوا معنا بالبار متسفا.",
+            "fr": "La ville s’allume, le moteur tourne et il reste une place.\nC’est avec une grande joie que nous vous invitons\nà fêter la bar-mitsva avec nous.",
+            "es": "La ciudad se enciende, el motor está en marcha y queda un asiento.\nCon gran alegría los invitamos\na celebrar con nosotros el bar mitzvá.",
+            "am": "ከተማዋ በብርሃን ደምቃለች፣ ሞተሩ ተነስቷል፣ አንድ ቦታ ቀርቷል።\nበታላቅ ደስታ እንጋብዛችኋለን፤\nባር ሚትስቫውን ከእኛ ጋር ለማክበር።"
+          }
+        }
+      ]
+    },
+    "bat_mitzvah": {
+      "coverHint": {
+        "he": "הקישו להתחלת המשימה",
+        "en": "Tap to start the mission"
+      },
+      "eyebrow": {
+        "he": "משימה חדשה: בת המצווה של",
+        "en": "New mission: the bat mitzvah of"
+      },
+      "heroTitle": {
+        "mode": "hosts"
+      },
+      "countdown": {
+        "title": {
+          "he": "הזמן שנותר",
+          "en": "Time remaining"
+        },
+        "subtitle": {
+          "he": "עד תחילת המשימה",
+          "en": "Until the mission begins"
+        },
+        "afterEvent": {
+          "he": "המשימה הצליחה! מזל טוב ותודה שבאתם",
+          "en": "Mission accomplished! Mazal tov and thank you for coming"
+        }
+      },
+      "story": {
+        "title": {
+          "he": "שתים עשרה: המשימה מתחילה",
+          "en": "Twelve: the mission begins"
+        },
+        "body": {
+          "he": "ב־{date} חוגגים את {primary}, וכל העיר נדלקת.\nבלעדיכם זו לא אותה חבורה.",
+          "en": "On {date} we celebrate {primary}, and the whole city lights up.\nThe crew isn’t complete without you."
+        }
+      },
+      "venueLabels": [
+        {
+          "he": "נקודת המפגש",
+          "en": "Meeting point"
+        }
+      ],
+      "timeline": [
+        {
+          "time": "19:00",
+          "label": {
+            "he": "החבורה מתאספת",
+            "en": "The crew gathers"
+          },
+          "icon": "glass"
+        },
+        {
+          "time": "19:45",
+          "label": {
+            "he": "ברכות",
+            "en": "Blessings"
+          },
+          "icon": "star"
+        },
+        {
+          "time": "20:15",
+          "label": {
+            "he": "עצירת תדלוק: אוכל",
+            "en": "Refuel stop: food"
+          },
+          "icon": "dinner"
+        },
+        {
+          "time": "21:00",
+          "label": {
+            "he": "הרחבה נפתחת",
+            "en": "Dance floor opens"
+          },
+          "icon": "music"
+        }
+      ],
+      "extraSections": [],
+      "rsvp": {
+        "title": {
+          "he": "מצטרפים למשימה?",
+          "en": "Joining the mission?"
+        },
+        "subtitle": {
+          "he": "עדכנו אותנו עד {deadline}",
+          "en": "Let us know by {deadline}"
+        },
+        "messageLabel": {
+          "he": "ברכה לבת המצווה",
+          "en": "A wish for the bat mitzvah girl"
+        },
+        "successMessage": {
+          "he": "אתם בפנים! נתראה בנקודת המפגש",
+          "en": "You’re in! See you at the meeting point"
+        },
+        "declineMessage": {
+          "he": "חבל! נשמור לכם מקום במשימה הבאה",
+          "en": "Too bad! We’ll save you a seat on the next mission"
+        },
+        "closedMessage": {
+          "he": "אישורי ההגעה נסגרו. לכל שאלה — דברו איתנו ישירות.",
+          "en": "RSVPs are now closed. For anything at all, please reach out to us directly."
+        },
+        "dietaryOptions": [
+          "none",
+          "vegetarian",
+          "vegan",
+          "gluten_free",
+          "kosher_mehadrin",
+          "nut_allergy",
+          "other_allergy",
+          "kids_meal"
+        ],
+        "dietaryNote": {
+          "he": "כל האוכל באירוע כשר. מי שצריך כשר למהדרין — סמנו כאן.",
+          "en": "All food at the event is kosher. If you need a Mehadrin meal, please tick it."
+        }
+      },
+      "closingLine": {
+        "he": "מזל טוב, ונתראה על הכביש!",
+        "en": "Mazal tov, see you on the road!"
+      },
+      "custom": [
+        {
+          "title": {
+            "he": "תדריך משימה",
+            "en": "Mission briefing",
+            "ru": "Брифинг миссии",
+            "ar": "تفاصيل المهمة",
+            "fr": "Briefing de mission",
+            "es": "Informe de la misión",
+            "am": "የተልዕኮ መግለጫ"
+          },
+          "subtitle": {
+            "he": "המטרה: לחגוג",
+            "en": "Objective: celebrate",
+            "ru": "Цель: праздновать",
+            "ar": "الهدف: الاحتفال",
+            "fr": "Objectif : faire la fête",
+            "es": "Objetivo: celebrar",
+            "am": "ዓላማ፦ ማክበር"
+          },
+          "body": {
+            "he": "העיר נדלקת ונשאר מקום אחד פנוי.\nבשמחה גדולה אנו מזמינים אתכם\nלחגוג איתנו את בת המצווה.",
+            "en": "The city lights up, and there is one seat left.\nWith great joy we invite you\nto celebrate the bat mitzvah with us.",
+            "ru": "Город зажигает огни, мотор заведён, и одно место ещё свободно.\nС большой радостью мы приглашаем вас\nотпраздновать с нами бат-мицву.",
+            "ar": "المدينة تضيء، والمحرّك يعمل، وبقي مقعد واحد.\nبفرح كبير ندعوكم\nلتحتفلوا معنا بالبات متسفا.",
+            "fr": "La ville s’allume, le moteur tourne et il reste une place.\nC’est avec une grande joie que nous vous invitons\nà fêter la bat-mitsva avec nous.",
+            "es": "La ciudad se enciende, el motor está en marcha y queda un asiento.\nCon gran alegría los invitamos\na celebrar con nosotros el bat mitzvá.",
+            "am": "ከተማዋ በብርሃን ደምቃለች፣ ሞተሩ ተነስቷል፣ አንድ ቦታ ቀርቷል።\nበታላቅ ደስታ እንጋብዛችኋለን፤\nባት ሚትስቫውን ከእኛ ጋር ለማክበር።"
+          }
+        }
+      ]
+    }
+  }
+}
