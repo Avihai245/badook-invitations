@@ -424,7 +424,7 @@ export function GuestsScreen({
   const actionsOf = (x: GuestRecord) => (
     <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
       {/* named after the guest: a screen reader's list of buttons tells the rows apart; a thumb's size on phones */}
-      <Hint text={g.help.copyLink}>
+      <Hint text={noRsvp ? g.noRsvp.copyLink : g.help.copyLink}>
         <IconButton
           label={fmt(g.actions.copyLinkOf, { name: x.name })}
           size="sm"
@@ -537,10 +537,10 @@ export function GuestsScreen({
     { icon: <UserPlus />, label: g.actions.addManual, text: h.add },
     ...(own ? [] : [{ icon: <Send />, label: g.actions.whatsappAll, text: h.whatsapp }]),
     { icon: <Search />, label: g.search, text: h.search },
-    { icon: <Filter />, label: g.filters.label, text: h.filters },
+    { icon: <Filter />, label: g.filters.label, text: showReplies ? h.filters : g.noRsvp.filters },
     ...(noRsvp ? [] : [{ icon: <CheckCheck />, label: g.answer.column, text: h.answer }]),
     { icon: <CheckSquare />, label: h.selectLabel, text: h.select },
-    { icon: <Link2 />, label: g.actions.copyLink, text: h.copyLink },
+    { icon: <Link2 />, label: g.actions.copyLink, text: noRsvp ? g.noRsvp.copyLink : h.copyLink },
     { icon: <MessageCircle />, label: g.actions.sendOwn, text: h.sendOwn },
     { icon: <MailCheck />, label: g.actions.markSent, text: h.markSent },
     { icon: <X />, label: g.actions.unmarkSent, text: h.unmarkSent },
@@ -553,7 +553,7 @@ export function GuestsScreen({
     ...(tables
       ? [{ icon: <Armchair />, label: t.eventDay.notices.button, text: t.eventDay.notices.buttonHint }]
       : []),
-    { icon: <Send />, label: g.columns.status, text: h.status },
+    { icon: <Send />, label: g.columns.status, text: showReplies ? h.status : g.noRsvp.status },
   ];
 
   const openImport = () => setDialog({ kind: 'import' });
@@ -922,7 +922,7 @@ export function GuestsScreen({
             ) : null}
           </>
         ) : (
-          <GuestsGuide onImport={openImport} onAdd={openAdd} onSample={sample} />
+          <GuestsGuide noRsvp={noRsvp} onImport={openImport} onAdd={openAdd} onSample={sample} />
         )}
       </div>
 

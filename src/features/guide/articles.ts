@@ -427,8 +427,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     section: 'invite',
     title: { he: 'קישור אישי לכל מוזמן', en: 'A personal link for each guest' },
     what: {
-      he: 'כל מוזמן ברשימה מקבל קישור משלו: ההזמנה נפתחת עם השם שלו, בשפה שלו, וטופס אישור ההגעה כבר ממולא בשם ובטלפון.',
-      en: 'Each guest on the list gets their own link: the invitation opens with their name, in their language, and the RSVP form is already filled with their name and phone.',
+      he: 'כל מוזמן ברשימה מקבל קישור משלו: ההזמנה נפתחת עם השם שלו, בשפה שלו, וטופס אישור ההגעה (בחבילת Pro) כבר ממולא בשם ובטלפון.',
+      en: 'Each guest on the list gets their own link: the invitation opens with their name, in their language, and the RSVP form (on Pro) is already filled with their name and phone.',
     },
     why: {
       he: 'התשובה מתחברת לבד למוזמן הנכון, ורואים ברשימה מי פתח ומי אישר — בלי לנחש מי זה.',

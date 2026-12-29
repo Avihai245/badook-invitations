@@ -184,6 +184,10 @@ test('on the free plan the invitation goes out without the RSVP form, and an upg
   await guest.goto('about:blank');
 
   // the guest list: names and links, no answers to follow; a click shows what is missing
+  await open(page, `${base}/guests`);
+  await expect(page.getByTestId('guests-guide')).toBeVisible();
+  await expect(page.getByTestId('guests-guide')).not.toContainText(/אישור|אישר|מגיע/);
+  await page.screenshot({ path: test.info().outputPath('guests-empty.png') });
   expect(
     (
       await api(page, `/api/invitations/${host.id}/guests`, 'POST', {
