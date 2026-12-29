@@ -360,6 +360,7 @@ describe('scene props — drawn', () => {
       ['moonshot', 'rocket'],
       ['lullaby-sky', 'balloon'],
       ['first-tefillin', 'tefillin'],
+      ['night-mission', 'car'],
     ]);
     for (const [id, prop] of withProp) {
       const m = sceneModel({ doc: demoDocument(id!), template: requireTemplate(id!).manifest, bases });

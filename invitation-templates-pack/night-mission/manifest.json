@@ -1,0 +1,507 @@
+{
+  "id": "night-mission",
+  "version": 1,
+  "name": {
+    "he": "משימת לילה",
+    "en": "Night Mission"
+  },
+  "description": {
+    "he": "הזמנה שהיא משימה: שער חניון נפתח, ומכונית יוצאת לנסיעה בעיר מוארת בניאון. היא מתקדמת עם הגלילה בשדרה, במנהרת אורות, על הגשר ולאורך הטיילת, ובסוף נכנסת בשער המסיבה. ההזמנה עצמה היא כרטיס משימה: תדריך, נקודת מפגש ושלבים.",
+    "en": "An invitation that is a mission: a garage door slides open and a car sets out through a neon city. It drives on as your guests scroll, down the boulevard, through a tunnel of light, over the bridge and along the seafront, and at the end it rolls through the gate of the party. The invitation itself is a mission card: a briefing, a meeting point and stages."
+  },
+  "tier": "premium",
+  "listed": true,
+  "categories": [
+    "birthday",
+    "bar_mitzvah",
+    "bat_mitzvah"
+  ],
+  "supportsLocales": [
+    "he",
+    "en",
+    "ru",
+    "ar",
+    "fr",
+    "es",
+    "am"
+  ],
+  "previewImage": "/templates/night-mission/preview.webp",
+  "previewVideo": null,
+  "tokens": {
+    "palette": {
+      "bg": "#0B0820",
+      "surface": "#1A1240",
+      "ink": "#FFF4FA",
+      "inkMuted": "#C3B4E6",
+      "accent": "#FF3D81",
+      "accentInk": "#14061A",
+      "line": "#3A2A72",
+      "heroText": "#FFFFFF"
+    },
+    "editablePaletteKeys": [
+      "bg",
+      "surface",
+      "ink",
+      "inkMuted",
+      "accent",
+      "accentInk",
+      "line",
+      "heroText"
+    ],
+    "radius": {
+      "card": 10,
+      "button": 10,
+      "media": 0
+    },
+    "divider": "gradient_line",
+    "typography": {
+      "display": {
+        "size": 1.02,
+        "lineHeight": 1.05,
+        "letterSpacing": 0
+      },
+      "heading": {
+        "size": 1,
+        "lineHeight": 1,
+        "letterSpacing": 0.08
+      },
+      "body": {
+        "size": 0.98,
+        "lineHeight": 1.04,
+        "letterSpacing": 0
+      },
+      "caption": {
+        "size": 1,
+        "lineHeight": 1,
+        "letterSpacing": 0.14
+      }
+    },
+    "spacing": {
+      "section": 1.1,
+      "gutter": 1.05,
+      "block": 1.1
+    },
+    "overlay": {
+      "color": "#080617",
+      "opacity": 0.5
+    }
+  },
+  "palettePresets": [
+    {
+      "id": "pink",
+      "name": {
+        "he": "ורוד ניאון",
+        "en": "Neon pink"
+      },
+      "palette": {
+        "bg": "#0B0820",
+        "surface": "#1A1240",
+        "ink": "#FFF4FA",
+        "inkMuted": "#C3B4E6",
+        "accent": "#FF3D81",
+        "accentInk": "#14061A",
+        "line": "#3A2A72"
+      }
+    },
+    {
+      "id": "cyan",
+      "name": {
+        "he": "תכלת חשמלי",
+        "en": "Electric cyan"
+      },
+      "palette": {
+        "bg": "#0B0820",
+        "surface": "#1A1240",
+        "ink": "#FFF4FA",
+        "inkMuted": "#C3B4E6",
+        "accent": "#29E0F0",
+        "accentInk": "#04141A",
+        "line": "#3A2A72"
+      }
+    },
+    {
+      "id": "amber",
+      "name": {
+        "he": "ענבר",
+        "en": "Street amber"
+      },
+      "palette": {
+        "bg": "#0B0820",
+        "surface": "#1A1240",
+        "ink": "#FFF4FA",
+        "inkMuted": "#C3B4E6",
+        "accent": "#FFB51F",
+        "accentInk": "#1A1002",
+        "line": "#3A2A72"
+      }
+    },
+    {
+      "id": "lime",
+      "name": {
+        "he": "ליים",
+        "en": "Lime"
+      },
+      "palette": {
+        "bg": "#0B0820",
+        "surface": "#1A1240",
+        "ink": "#FFF4FA",
+        "inkMuted": "#C3B4E6",
+        "accent": "#B8F545",
+        "accentInk": "#101A02",
+        "line": "#3A2A72"
+      }
+    }
+  ],
+  "fontPairs": [
+    {
+      "id": "street",
+      "display": {
+        "latin": "Bebas Neue",
+        "hebrew": "Karantina"
+      },
+      "heading": {
+        "latin": "Oswald",
+        "hebrew": "Rubik"
+      },
+      "body": {
+        "latin": "Inter",
+        "hebrew": "Rubik"
+      },
+      "ui": {
+        "latin": "Inter",
+        "hebrew": "Rubik"
+      }
+    },
+    {
+      "id": "drive",
+      "display": {
+        "latin": "Unbounded",
+        "hebrew": "Secular One"
+      },
+      "heading": {
+        "latin": "Syne",
+        "hebrew": "Rubik"
+      },
+      "body": {
+        "latin": "Outfit",
+        "hebrew": "Rubik"
+      },
+      "ui": {
+        "latin": "Outfit",
+        "hebrew": "Rubik"
+      }
+    }
+  ],
+  "cover": {
+    "style": "envelope_seal",
+    "renderer": "css3d",
+    "poster": "/templates/night-mission/cover-poster.webp",
+    "posterDesktop": null,
+    "openVideo": null,
+    "openVideoDesktop": null,
+    "holdMs": 0,
+    "overlay": {
+      "kind": "wax_seal",
+      "image": "/templates/night-mission/seal-blank.png",
+      "recolor": true,
+      "size": 0.3,
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "exit": "crack",
+      "text": {
+        "color": "#FFFFFF",
+        "effect": "emboss",
+        "maxGlyphs": 3
+      }
+    },
+    "sealColors": [
+      "#FF3D81",
+      "#29E0F0",
+      "#FFB51F",
+      "#B8F545"
+    ],
+    "monogramFont": {
+      "latin": "Bebas Neue",
+      "hebrew": "Karantina"
+    },
+    "opening": {
+      "preset": "gate",
+      "trigger": "tap",
+      "motion": "slide",
+      "color": "#1A1438"
+    }
+  },
+  "hero": {
+    "options": [
+      {
+        "id": "boulevard",
+        "name": {
+          "he": "השדרה",
+          "en": "The boulevard"
+        },
+        "media": {
+          "kind": "image",
+          "src": "template:scene-boulevard",
+          "poster": null,
+          "focalPoint": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        "mediaDesktop": null
+      },
+      {
+        "id": "seafront",
+        "name": {
+          "he": "הטיילת",
+          "en": "The seafront"
+        },
+        "media": {
+          "kind": "image",
+          "src": "template:scene-seafront",
+          "poster": null,
+          "focalPoint": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        },
+        "mediaDesktop": null
+      }
+    ],
+    "textColor": "#FFFFFF",
+    "overlayColor": "#080617",
+    "defaultOverlay": 0.3
+  },
+  "music": {
+    "defaultTrackId": null,
+    "tracks": []
+  },
+  "motion": {
+    "preset": "soft",
+    "revealDistance": 24,
+    "revealBlur": true,
+    "stagger": 0.09,
+    "ambient": "confetti",
+    "intensity": 1
+  },
+  "scene": {
+    "enabled": true,
+    "particles": "none",
+    "prop": "car",
+    "shade": "#080617",
+    "tracking": 0.06
+  },
+  "assets": {
+    "scene-boulevard": "/templates/night-mission/scene-boulevard.webp",
+    "scene-tunnel": "/templates/night-mission/scene-tunnel.webp",
+    "scene-bridge": "/templates/night-mission/scene-bridge.webp",
+    "scene-seafront": "/templates/night-mission/scene-seafront.webp",
+    "scene-party": "/templates/night-mission/scene-party.webp"
+  },
+  "decorations": {
+    "afterHero": null,
+    "betweenVenues": null,
+    "afterTimeline": null,
+    "beforeRsvp": null,
+    "footer": null
+  },
+  "sectionDefaults": {
+    "order": [
+      "hero",
+      "custom",
+      "parents",
+      "when",
+      "where",
+      "timeline",
+      "rsvp",
+      "gifts",
+      "footer"
+    ],
+    "variants": {
+      "timeline": "vertical"
+    },
+    "presentation": {
+      "hero": {
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 90,
+          "intensity": 1
+        }
+      },
+      "custom": {
+        "layout": "full_bleed",
+        "media": {
+          "kind": "image",
+          "src": "template:scene-tunnel",
+          "poster": null,
+          "focalPoint": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "kenBurns": "in"
+        },
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 90,
+          "intensity": 1
+        }
+      },
+      "parents": {
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 90,
+          "intensity": 1
+        }
+      },
+      "when": {
+        "layout": "full_bleed",
+        "media": {
+          "kind": "image",
+          "src": "template:scene-bridge",
+          "poster": null,
+          "focalPoint": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "kenBurns": "in"
+        },
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 90,
+          "intensity": 1
+        }
+      },
+      "where": {
+        "layout": "full_bleed",
+        "media": {
+          "kind": "image",
+          "src": "template:scene-seafront",
+          "poster": null,
+          "focalPoint": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "kenBurns": "in"
+        },
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 90,
+          "intensity": 1
+        }
+      },
+      "timeline": {
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 110,
+          "intensity": 1
+        }
+      },
+      "rsvp": {
+        "layout": "full_bleed",
+        "media": {
+          "kind": "image",
+          "src": "template:scene-party",
+          "poster": null,
+          "focalPoint": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "kenBurns": "in"
+        },
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 90,
+          "intensity": 1
+        }
+      },
+      "gifts": {
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 90,
+          "intensity": 1
+        }
+      },
+      "footer": {
+        "animation": {
+          "enter": {
+            "preset": "rise_blur",
+            "duration": 700,
+            "delay": 0,
+            "distance": 24,
+            "easing": "gentle"
+          },
+          "scroll": "ken_burns",
+          "text": "none",
+          "stagger": 120,
+          "intensity": 1
+        }
+      }
+    }
+  }
+}

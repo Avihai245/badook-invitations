@@ -134,6 +134,8 @@ import spotlightStageDefaults from '@pack/spotlight-stage/defaults.json';
 import spotlightStageManifest from '@pack/spotlight-stage/manifest.json';
 import firstTefillinDefaults from '@pack/first-tefillin/defaults.json';
 import firstTefillinManifest from '@pack/first-tefillin/manifest.json';
+import nightMissionDefaults from '@pack/night-mission/defaults.json';
+import nightMissionManifest from '@pack/night-mission/manifest.json';
 // the photographic flagship (unlisted until its real photos are in)
 import lumiereDefaults from '@pack/lumiere/defaults.json';
 import lumiereManifest from '@pack/lumiere/manifest.json';
@@ -172,6 +174,7 @@ const PACK: readonly { manifest: unknown; defaults: unknown }[] = [
   { manifest: galaNightManifest, defaults: galaNightDefaults },
   { manifest: spotlightStageManifest, defaults: spotlightStageDefaults },
   { manifest: firstTefillinManifest, defaults: firstTefillinDefaults },
+  { manifest: nightMissionManifest, defaults: nightMissionDefaults },
   { manifest: midnightManifest, defaults: midnightDefaults },
   { manifest: klafManifest, defaults: klafDefaults },
   { manifest: cocoaManifest, defaults: cocoaDefaults },

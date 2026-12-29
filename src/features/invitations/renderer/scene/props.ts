@@ -6,7 +6,8 @@ import type { BurstKind } from '../fx/theme';
  * scrolls — pinned to the screen with the backdrop, from the first screen to the last — and arrives at
  * its target at the very end, where a finale plays: a basketball thrown in one long arc drops through
  * the hoop, a football curls into the top corner of the net, a rocket lands on the moon, a hot-air
- * balloon rises to the moon, the head tefillin come to rest on the bar mitzvah boy's head.
+ * balloon rises to the moon, the head tefillin come to rest on the bar mitzvah boy's head, a car drives
+ * through the party's gate.
  *
  * Pure: the flight is a smooth curve through a few key poses (a cubic Hermite spline, Catmull-Rom
  * tangents), in lengths of the backdrop's box — hundredths of its width (cqw) plus hundredths of its
@@ -224,6 +225,46 @@ export const PROPS: Record<SceneProp, PropSpec> = {
       at: { x: 0.565, y: 0.24 },
       colors: ['#FFE7A8', '#FFFFFF', '#E2C37E', '#F7D98B'],
       scale: 0.9,
+    },
+  },
+  // down the middle of the road from the first screen, changing lanes gently — and on the film's last
+  // screen, its own stage, on toward the horizon and through the gate of the party, where it brakes. Every
+  // picture has the same road: its horizon 44% down, its vanishing point in the middle. The car (200 × 112)
+  // keeps the bottom of the screen, under the texts; the gate stands across the road, 57% down.
+  car: {
+    size: 46,
+    aspect: 112 / 200,
+    keys: [
+      { t: 0, x: [50, 0], y: [0, 79], rotate: 0, scale: 1 },
+      { t: 0.16, x: [43, 0], y: [0, 78.5], rotate: -1.6, scale: 0.95 },
+      { t: 0.36, x: [58, 0], y: [0, 78], rotate: 1.8, scale: 0.88 },
+      { t: 0.56, x: [44, 0], y: [0, 77], rotate: -1.6, scale: 0.81 },
+      { t: 0.78, x: [55, 0], y: [0, 76], rotate: 1.2, scale: 0.73 },
+      { t: 1, x: [50, 0], y: [0, 75], rotate: 0, scale: 0.66 },
+    ],
+    land: {
+      range: [{ before: 1 }, { before: 0.06 }],
+      keys: [
+        { t: 0, x: [50, 0], y: [0, 75], rotate: 0, scale: 0.66 },
+        { t: 0.5, x: [50, 0], y: [0, 64.5], rotate: 0, scale: 0.53 },
+        { t: 1, x: [50, 0], y: [0, 54], rotate: 0, scale: 0.4 },
+      ],
+    },
+    // the gate (400 × 360): its feet on the road, 57% down
+    target: {
+      x: [50, 0],
+      y: [-37.8, 57],
+      width: 84,
+      aspect: 360 / 400,
+      reveal: [{ before: 1 }, { before: 0.5 }],
+    },
+    stage: 1,
+    rest: 'end',
+    burst: {
+      kind: 'confetti',
+      at: { x: 0.5, y: 0.45 },
+      colors: ['#FF3D81', '#29E0F0', '#FFB51F', '#B8F545', '#FFFFFF'],
+      scale: 1.1,
     },
   },
 };
