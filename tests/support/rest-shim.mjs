@@ -89,6 +89,10 @@ const FUNCTIONS = new Set([
   'invitation_feature_grant',
   'seating_state',
   'seating_save',
+  // a venue's gift (supabase/migrations/*_event_gifts.sql)
+  'event_gift_open',
+  'event_gift_view',
+  'event_gift_claim',
   'partner_venue_put',
   'partner_venue_get',
   'partner_user_venue_set',

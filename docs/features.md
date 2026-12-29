@@ -28,6 +28,12 @@ before it.
 | Premium | `seating`, `planning`, `analytics`, `seating_auto`, `seating_guide`, `live_gallery`, `gallery_ai`, `album`, `translate_ai`, `voice`, `planning_ai`, `planning_export` |
 | VIP | `checkin`, `projector`, `auto_reel`, `face_albums`, `ai_photos`, `art_direction`, `planning_templates` |
 
+**A venue's gift** (`*_event_gifts.sql`, `src/features/gifts`): a customer who closed an event with a venue
+through Badook Events gets `seating` and `planning` (`GIFT_FEATURES`), every design and 300 guests
+(`eventLimits`) for one event, until 30 days after it. The venue sends a personal link (`/gift/:token`),
+opened by the partner API (`POST /api/partner/v1/gifts`). The host takes it for an event they have, or for
+the next one they create. Apply the migration *before* deploying the code.
+
 Changing a package is one line in `PACKAGE_FEATURES` (`src/features/flags/features.ts`).
 
 ## Languages (`languages`, `translate_ai`)

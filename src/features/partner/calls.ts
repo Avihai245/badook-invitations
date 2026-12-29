@@ -7,7 +7,7 @@ import type { ApiResult } from './api';
  */
 
 /** The partner API's routes as the record names them (the route, not the address: no ids). */
-export type PartnerEndpoint = '/users' | '/login-links' | '/discounts' | '/venues/{venueId}';
+export type PartnerEndpoint = '/users' | '/login-links' | '/discounts' | '/gifts' | '/venues/{venueId}';
 
 export interface PartnerCall {
   method: string;
