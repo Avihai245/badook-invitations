@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
+import { marketing } from '@/features/marketing/events';
 import { AreaHelp, Badge, Button, Card, Dialog, Hint, KpiCard, PageTitle, useToast } from '@/components/app';
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
@@ -285,12 +286,37 @@ export function BillingScreen({
     [],
   );
 
+  // what a purchase costs this account today (a plan's month, a pack)
+  const priceOf = (product: Product) =>
+    product === 'pro' || product === 'business'
+      ? (discount?.prices ?? data.prices)[product]
+      : (data.packs.find((p) => p.product === product)?.price ?? 0);
+
+  // the purchase the buyer just came back from, once it is paid (our record decides) — counted once
+  // however often this address is opened, and not when an old one is opened again
+  const paid = data.returned?.status === 'paid' && status === 'success' ? data.returned : null;
+  useEffect(() => {
+    if (!paid || Date.now() - Date.parse(paid.completedAt ?? paid.createdAt) > DAY) return;
+    marketing(
+      'inv_purchase',
+      { value: Number(paid.amount), currency: 'ILS', content_name: paid.product },
+      { once: paid.id },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per purchase, not per refresh
+  }, [paid?.id]);
+
   const buy = async (product: Product, accepted = false) => {
     setBusy(product);
     const res = await post('/api/billing/checkout', accepted ? { product, accepted: true } : { product });
     setReview(null);
     if (res.status === 401)
       return window.location.assign(`/login?next=${encodeURIComponent('/app/billing')}`);
+    if (res.ok && (res.body?.url || res.body?.iframe))
+      marketing('inv_begin_checkout', {
+        value: Number(res.body.amount ?? 0) || priceOf(product),
+        currency: 'ILS',
+        content_name: product,
+      });
     if (res.ok && res.body?.url) return window.location.assign(res.body.url);
     if (res.ok && res.body?.iframe)
       return setPayFrame({ url: res.body.iframe, product, amount: Number(res.body.amount ?? 0) });
@@ -768,11 +794,7 @@ export function BillingScreen({
         <PurchaseReview
           product={review}
           plan={review === 'pro' || review === 'business'}
-          price={shown(
-            review === 'pro' || review === 'business'
-              ? (discount?.prices ?? data.prices)[review]
-              : (data.packs.find((p) => p.product === review)?.price ?? 0),
-          )}
+          price={shown(priceOf(review))}
           busy={busy === review}
           returnFocus={opener}
           onConfirm={() => void buy(review, true)}

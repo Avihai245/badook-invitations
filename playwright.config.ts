@@ -160,6 +160,11 @@ export default defineConfig({
                   INVITES_SUPPORT_EMAIL: 'support@example.test',
                 }
               : {}),
+            // PW_MARKETING=1: marketing measurement on, with a made-up container the test answers itself
+            // (tests/e2e/marketing.spec.ts); every other run keeps it off
+            ...(process.env.PW_MARKETING
+              ? { INVITES_GTM_ID: 'GTM-TEST000', INVITES_MARKETING_EFFECTIVE: '2026-12-31' }
+              : {}),
           },
           timeout: 120_000,
         },

@@ -3,6 +3,8 @@ import { preload } from 'react-dom';
 import { appFaceUrl, appStaticFaceUrl } from '@/lib/app-fonts';
 import { uiDir, type UiLocale } from '@/lib/i18n/app';
 import { UiProvider } from '@/lib/i18n/provider-lazy';
+import { marketingConfig } from '@/features/marketing/config';
+import { Marketing } from '@/features/marketing/Marketing.client';
 import { A11Y_BOOT } from '@/features/site/a11y';
 import { AccessibilityMenu } from '@/features/site/AccessibilityMenu.client';
 import { StaleBuildGuard } from '@/features/site/StaleBuildGuard.client';
@@ -37,6 +39,7 @@ export async function SiteRoot({
         ]
       : [appFaceUrl('Inter Variable', 'latin-basic')];
   for (const href of faces) if (href) preload(href, { as: 'font', type: 'font/woff2', crossOrigin: '' });
+  const marketing = marketingConfig();
   return (
     <html lang={locale} dir={uiDir(locale)} suppressHydrationWarning>
       {/* a root layout's <head> (this is its body, shared by the layouts) */}
@@ -51,6 +54,7 @@ export async function SiteRoot({
           <AccessibilityMenu />
           <ThemeSync />
           <StaleBuildGuard />
+          {marketing ? <Marketing gtmId={marketing.gtmId} /> : null}
         </UiProvider>
       </body>
     </html>

@@ -653,6 +653,7 @@ describe('the support assistant knows every feature', () => {
       analytics: null, // the host's path through the app, measured first party (no host-facing use)
       flags: null, // covered feature by feature above
       jobs: null, // background work
+      marketing: null, // measuring our own campaigns, for visitors who allow it (no host-facing use)
       site: null, // marketing pages
       support: 'פנייה לצוות',
       partner: null, // partners' console

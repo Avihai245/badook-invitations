@@ -266,6 +266,24 @@ const ServerEnvSchema = z.object({
   // ── partners: Badook Events opens users here (server to server) ──
   INVITES_PARTNER_API_KEY: z.string().default(''),
 
+  // ── marketing measurement (features/marketing, docs/marketing-tracking.md) ──
+  // the Google Tag Manager container the public site reports to, for visitors who allow it, and the ISO
+  // date the policies that disclose it take effect; off unless both are set (a value that isn't one: off)
+  INVITES_GTM_ID: z
+    .string()
+    .trim()
+    .regex(/^GTM-[A-Z0-9]{4,12}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
+  INVITES_MARKETING_EFFECTIVE: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
+
   // ── legal pages: the operator's details (shown only when set) ──
   INVITES_LEGAL_NAME: z.string().default(''),
   INVITES_LEGAL_ID: z.string().default(''),
