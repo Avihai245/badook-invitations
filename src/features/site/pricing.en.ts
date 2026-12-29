@@ -67,7 +67,7 @@ export const pricingEn: PricingDict = {
     caption: 'What Badook has and what other RSVP services have',
     feature: 'What you get',
     othersColumn: 'Others',
-    has: { yes: 'Yes', some: 'Some', none: 'Not found' },
+    has: { yes: 'Yes', some: 'Some', none: 'Not mentioned' },
     only: 'Advanced',
     rows: {
       rsvp: 'Invitation and RSVPs',
@@ -83,7 +83,7 @@ export const pricingEn: PricingDict = {
       auto_reel: 'Moments film cut to the song',
       ai_photos: 'AI photos with the hosts',
     },
-    note: 'Based on what seven Israeli RSVP services published on their websites, {date}. “Not found” means the pages we checked didn’t mention it. Our price is for one month and {messages} messages; each further month of Pro is added to it. What is marked Business comes with the Business plan, {business} a month. The comparison leaves out phone calls to guests, which some services offer and we don’t. Prices and offers may change.',
+    note: 'Based on what seven Israeli RSVP services published on their websites, {date}. A dash means the pages we checked didn’t mention it. Our price is for one month and {messages} messages; each further month of Pro is added to it. What is marked Business comes with the Business plan, {business} a month. The comparison leaves out phone calls to guests, which some services offer and we don’t. Prices and offers may change.',
     date: 'December 2026',
   },
 };
