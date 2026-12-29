@@ -11,6 +11,7 @@ import type { InvitationDocument } from '../contracts/types';
 import { loginUrl } from '../app/api';
 import { fontFaceCss, templateFontFamilies } from '../fonts';
 import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
+import { hostsLine } from '@/features/invitations/lib/text';
 import type { EditResult } from '../assist/edits';
 import { AssistBar } from './AssistBar';
 import { AssistDialog } from './AssistDialog';
@@ -419,7 +420,12 @@ export function EditorShell({
             />
           ) : null}
           {assisting && editor.features.assistLocked ? (
-            <AiUpsellDialog tool="edit" newTab onClose={() => setAssisting(false)} />
+            <AiUpsellDialog
+              tool="edit"
+              newTab
+              onClose={() => setAssisting(false)}
+              event={{ name: hostsLine(doc.hosts, locale), date: doc.event.date }}
+            />
           ) : assisting ? (
             <AssistDialog
               text={asked}

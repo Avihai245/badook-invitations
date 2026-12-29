@@ -5,6 +5,17 @@ import { api, keepsTool, newHost, open } from '../support/phase5b';
 // each opens what the tool does and the way to upgrade, and the endpoints behind them refuse (402).
 
 const hydrated = (page: Page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+/** Plays the locked tool's demo to its result: the upgrade's button is then named after the tool. */
+async function playDemo(page: Page, shot: string) {
+  const run = page.getByTestId('upsell-demo-run');
+  await expect(run).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath(`${shot}-before.png`) });
+  await run.click();
+  await expect(page.getByTestId('ai-upsell-link')).not.toHaveText(/^שדרוג ל/);
+  // the way to upgrade is on the screen with the result, on a phone too
+  await expect(page.getByTestId('ai-upsell-link')).toBeInViewport({ ratio: 0.9 });
+  await page.screenshot({ path: test.info().outputPath(`${shot}.png`) });
+}
 const post = (page: Page, url: string, body: unknown) =>
   page.evaluate(
     async ([u, b]) => {
@@ -37,7 +48,7 @@ test('on the free plan the AI tools open the upgrade pitch', async ({ page }) =>
   const create = page.getByTestId('ai-upsell-create');
   await expect(create).toContainText('יש לשדרג את המסלול');
   await expect(page.getByTestId('ai-upsell-link')).toHaveAttribute('href', '/app/billing?plan=pro');
-  await page.screenshot({ path: test.info().outputPath('create.png') });
+  await playDemo(page, 'create');
   await page.getByRole('button', { name: 'מילוי ידני' }).click();
   await expect(create).toBeHidden();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -60,7 +71,7 @@ test('on the free plan the AI tools open the upgrade pitch', async ({ page }) =>
   await page.getByTestId('assist-bar').click();
   await expect(page.getByTestId('ai-upsell-edit')).toBeVisible();
   await expect(page.getByTestId('ai-upsell-link')).toHaveAttribute('target', '_blank');
-  await page.screenshot({ path: test.info().outputPath('edit.png') });
+  await playDemo(page, 'edit');
 
   // and the server's own word
   expect(await post(page, `/api/invitations/${id}/assist`, { text: 'לשנות את הכותרת' })).toMatchObject({
@@ -84,7 +95,7 @@ test('on the free plan the AI tools open the upgrade pitch', async ({ page }) =>
     await page.getByTestId('ask-agent-send').click();
     await expect(page).toHaveURL(new RegExp(`/app/invitations/${id}/agent$`));
     await expect(page.getByTestId('ai-upsell-agent')).toBeVisible();
-    await page.screenshot({ path: test.info().outputPath('agent.png') });
+    await playDemo(page, 'agent');
     expect(await post(page, '/api/agent-exec/turn', { text: 'שלום' })).toMatchObject({ status: 402 });
   }
 });
@@ -113,7 +124,7 @@ test('on the free plan seating, planning and insights are locked, and an event t
     await open(page, `${base}${path}`);
     await expect(page.getByTestId(`tool-upsell-${tool}`)).toContainText('יש לשדרג את המסלול');
     await expect(page.getByTestId('ai-upsell-link')).toHaveAttribute('href', '/app/billing?plan=pro');
-    await page.screenshot({ path: test.info().outputPath(`${path.slice(1).replace('/', '-')}.png`) });
+    await playDemo(page, path.slice(1).replace('/', '-'));
     expect(await api(page, `/api/invitations/${host.id}${call}`)).toMatchObject({
       status: 403,
       body: { code: 'feature_off', reason: 'plan', package: 'premium' },

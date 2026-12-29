@@ -89,6 +89,14 @@ write through owner-checked functions (service role only), money computed in the
 (`planning_totals`), files in the private `plan-files` bucket (`<owner>/<invitation>/…`). The weekly email
 is part of the daily run (`sendPlanReminders`), once in six days per plan, owner only.
 
+## The locked tools' screens
+
+A tool the free plan doesn't include opens a screen (or a dialog) that sells it (`src/features/billing/AiUpsell.client.tsx`):
+its promise, a small demo the host plays with, and the upgrade with its price, renewal and cancelling. The demos
+(`src/features/billing/demos`) are about the host's own event (its names and date), are marked as an example, and run
+in the browser alone: no AI, no request, nothing saved, so they cost nothing. Their texts are in
+`src/lib/i18n/upsell.{he,en}.ts`. Keep them true to what the tool does.
+
 ## Per event
 
 `invitations.features` keeps an event's own choices: `{ "off": [...], "grant": [...] }`. Switched off wins
