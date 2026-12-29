@@ -16,6 +16,8 @@ const flag = (fallback: boolean) =>
  */
 /** The OpenAI model used when OPENAI_API_KEY is set and INVITES_AI_MODEL_OPENAI isn't. */
 export const DEFAULT_OPENAI_MODEL = 'gpt-5-mini';
+/** The support chat's: OpenAI's cheapest text model (developers.openai.com/api/docs/pricing, 2026-12). */
+export const DEFAULT_SUPPORT_CHAT_MODEL_OPENAI = 'gpt-6-luna';
 
 const ServerEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().default(''),
@@ -102,6 +104,12 @@ const ServerEnvSchema = z.object({
     .trim()
     .default('')
     .transform((m) => m || DEFAULT_OPENAI_MODEL),
+  // the support chat's own model on that key: the cheapest GPT (questions about the product need no more)
+  INVITES_SUPPORT_CHAT_MODEL_OPENAI: z
+    .string()
+    .trim()
+    .default('')
+    .transform((m) => m || DEFAULT_SUPPORT_CHAT_MODEL_OPENAI),
   INVITES_AI_API_BASE_OPENAI: z
     .url()
     .default('https://api.openai.com')
@@ -140,7 +148,6 @@ const ServerEnvSchema = z.object({
   // the host's messages to it a day, per account (never a ceiling for the whole site): on a paid plan,
   // and on the free plan
   INVITES_AGENT_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(60),
-  INVITES_AGENT_FREE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(25),
 
   // ── the invitation read aloud (feature `voice`): Azure AI Speech, text to speech (REST) ──
   // without the key and region the guest's "listen" uses the device's own voice (when it has one)

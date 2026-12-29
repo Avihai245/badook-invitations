@@ -1,5 +1,5 @@
 import 'server-only';
-import { isAdminEmail } from '@/features/billing/server/account';
+import { aiToolsAllowed, isAdminEmail } from '@/features/billing/server/account';
 import { serverEnv } from '@/lib/env';
 import { rateKey } from '@/lib/links/tokens';
 import { serviceDb } from '@/lib/supabase/server';
@@ -9,7 +9,7 @@ import { askAssistant, askAssistantOpenAi } from './ai';
 import type { AssistantDeps } from './api';
 
 /** The real dependencies of the AI questionnaire's API (tests pass their own). */
-export function assistantDeps(user: { email: string | null }): AssistantDeps {
+export function assistantDeps(user: { id: string; email: string | null }): AssistantDeps {
   const env = serverEnv();
   // Anthropic when it's set up (like the site's other AI features), else OpenAI (its key alone is enough:
   // the model has a default — lib/env)
@@ -34,6 +34,7 @@ export function assistantDeps(user: { email: string | null }): AssistantDeps {
   return {
     template: getTemplate,
     admin: isAdminEmail(user.email),
+    allowed: () => aiToolsAllowed({ id: user.id, email: user.email ?? undefined }),
     async rateHit(key, limit, windowSeconds) {
       const { data, error } = await serviceDb().rpc('gallery_rate_hit', {
         p_key_hash: key,

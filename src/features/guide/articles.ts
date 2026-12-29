@@ -208,8 +208,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'Filter by kind of event or “Animated”, and click a design for a live preview with “Colors” and “Fonts”.',
       },
       {
-        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? "יצירה מהירה עם AI" שואל כמה שאלות קצרות ובונה את ההזמנה, ו"מילוי ידני" פותח אשף קצר.',
-        en: 'Want it full screen? “Live demo in a new tab”. Like it? “Quick create with AI” asks a few short questions and builds the invitation; “Fill in manually” opens a short wizard.',
+        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? "יצירה מהירה עם AI" (בחבילות Pro ו־Business) שואל כמה שאלות קצרות ובונה את ההזמנה, ו"מילוי ידני" פותח אשף קצר.',
+        en: 'Want it full screen? “Live demo in a new tab”. Like it? “Quick create with AI” (on Pro and Business) asks a few short questions and builds the invitation; “Fill in manually” opens a short wizard.',
       },
       {
         he: 'במילוי ידני, בחלון של שלושה שלבים: "איזה אירוע חוגגים?", "פרטי האירוע" (שמות, תאריך ושעה) ו"באיזו שפה?" — ואז "יצירת ההזמנה".',

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { setPlan } from './support/plan';
 
 // "Change it in words" in the invitation's editor (src/features/invitations/assist): the host writes
 // what to change, sees the list of changes on the invitation as it is, approves — one step that "undo"
@@ -21,13 +22,13 @@ function collectErrors(page: Page): string[] {
 
 async function signUp(page: Page) {
   await open(page, '/signup');
-  await page.fill(
-    'input[name=email]',
-    `assist-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`,
-  );
+  const email = `assist-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
+  await page.fill('input[name=email]', email);
   await page.fill('input[name=password]', 'a-good-password');
   await page.click('form:has(input[name=password]) button[type=submit]');
   await page.waitForURL(/\/app\/invitations$/);
+  // the AI tools are part of the paid plans
+  await setPlan(email, 'pro');
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 

@@ -100,6 +100,7 @@ export default async function EditInvitationPage({ params }: { params: Params })
           liveGallery: features.has('live_gallery'),
           galleryOn: !!gallery?.enabled,
           assist: assistAvailable(),
+          assistLocked: !account.limits.aiTools,
           draftReview: studio('draft_review'),
           artDirection: studio('art_direction'),
           // the voice card carries the event's own switch: shown also while the host has it off

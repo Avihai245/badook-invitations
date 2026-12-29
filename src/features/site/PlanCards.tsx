@@ -19,6 +19,7 @@ export function planLines(t: AppDict, locale: UiLocale, plan: PlanId): string[] 
     p.rsvp,
     l.monthlyCredits ? fmt(p.credits, { n: n(l.monthlyCredits) }) : p.noCredits,
     l.premiumTemplates ? p.premium : p.basic,
+    ...(l.aiTools ? [p.ai] : [p.photos]),
     ...(l.removeBranding ? [p.branding] : []),
     ...(l.prioritySupport ? [p.priority] : []),
   ];

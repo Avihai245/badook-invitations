@@ -190,4 +190,35 @@ export const billingEn: typeof billingHe = {
     planNames: { free: 'Free', pro: 'Pro', business: 'Business' },
     to: 'Upgrade to {plan}',
   },
+  aiUpsell: {
+    needs: 'This is part of the {plan} plan. Upgrade your plan to use it.',
+    back: 'Back',
+    agent: {
+      title: 'A smart agent that does the work for you',
+      body: 'Tell it what you need in plain words, and it gets it done.',
+      points: [
+        'Builds and designs your invitation from a short chat',
+        'Adds and updates guests, from a file too',
+        'Arranges tables and prepares messages. Nothing is sent without your approval',
+      ],
+    },
+    create: {
+      title: 'One click, and the AI builds your invitation',
+      body: 'Tell it about your event, and it prepares the invitation on the design you picked.',
+      points: [
+        'Write everything in one message, or answer a few short questions',
+        'The names, date, place and texts go into place by themselves',
+        'You get an invitation that’s ready to look over and publish',
+      ],
+    },
+    edit: {
+      title: 'Write what to change, and the invitation updates',
+      body: 'No looking for where each thing is changed in the editor.',
+      points: [
+        '“Make the opening more festive”, “Move the ceremony to 19:30”, “Switch to shades of green”',
+        'See what will change first, and approve it with a click',
+        'Don’t like it? One undo brings everything back',
+      ],
+    },
+  },
 };

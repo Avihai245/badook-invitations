@@ -10,6 +10,7 @@ import { useUi } from '@/lib/i18n/client';
 import type { InvitationDocument } from '../contracts/types';
 import { loginUrl } from '../app/api';
 import { fontFaceCss, templateFontFamilies } from '../fonts';
+import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
 import type { EditResult } from '../assist/edits';
 import { AssistBar } from './AssistBar';
 import { AssistDialog } from './AssistDialog';
@@ -417,7 +418,9 @@ export function EditorShell({
               onPublished={autosave.touched}
             />
           ) : null}
-          {assisting ? (
+          {assisting && editor.features.assistLocked ? (
+            <AiUpsellDialog tool="edit" newTab onClose={() => setAssisting(false)} />
+          ) : assisting ? (
             <AssistDialog
               text={asked}
               onText={setAsked}

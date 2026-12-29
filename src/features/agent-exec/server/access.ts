@@ -1,6 +1,6 @@
 import 'server-only';
 import { adminDb } from '@/features/admin/server/db';
-import { isAdminEmail } from '@/features/billing/server/account';
+import { aiToolsAllowed, isAdminEmail } from '@/features/billing/server/account';
 import { serverEnv } from '@/lib/env';
 import { cache } from 'react';
 import { invitationsEnabled } from '@/lib/feature';
@@ -11,7 +11,7 @@ import { agentModelConfigured } from './model';
  * Who may use the agent chat (INVITES_AGENT_EXEC): '' / 'off' — nobody (the migration isn't applied yet);
  * 'admins' — the platform's admins: INVITES_ADMIN_EMAILS, and the console's owners and admins (a
  * platform owner added in the console isn't in that list, and was left with the old assistant);
- * 'all' — every host. It also needs a model key: Anthropic's, or else OpenAI's (model.ts). A staff member acting as a host counts as
+ * 'all' — every host whose plan includes the AI tools (billing/plans aiTools). It also needs a model key: Anthropic's, or else OpenAI's (model.ts). A staff member acting as a host counts as
  * themself for this check.
  */
 export function agentMode(): 'off' | 'admins' | 'all' {
@@ -19,27 +19,42 @@ export function agentMode(): 'off' | 'admins' | 'all' {
   return mode === 'admins' || mode === 'all' ? mode : 'off';
 }
 
-export async function agentAllowed(user: { id: string; email?: string | null }): Promise<boolean> {
-  if (!invitationsEnabled() || !agentModelConfigured()) return false;
+/** 'on': the chat; 'plan': it is offered, and the user's plan doesn't include it; 'off': not offered. */
+export type AgentAccess = 'on' | 'plan' | 'off';
+
+export async function agentAccess(user: { id: string; email?: string | null }): Promise<AgentAccess> {
+  if (!invitationsEnabled() || !agentModelConfigured()) return 'off';
   const mode = agentMode();
-  if (mode === 'all') return true;
-  if (mode !== 'admins') return false;
-  if (isAdminEmail(user.email)) return true;
-  // the console's staff list: a lookup that fails leaves the old assistant in place
+  if (mode === 'off') return 'off';
+  if (isAdminEmail(user.email)) return 'on';
+  if (mode === 'all') {
+    // the free plan doesn't include it; a plan that can't be read opens nothing (and sells nothing)
+    const included = await aiToolsAllowed({ id: user.id, email: user.email ?? undefined }).catch(
+      (err: unknown) => (console.error('[agent-exec] plan lookup', err), null),
+    );
+    if (included) return 'on';
+    if (await isStaff(user.id)) return 'on';
+    return included === null ? 'off' : 'plan';
+  }
+  return (await isStaff(user.id)) ? 'on' : 'off';
+}
+
+/** The console's owners and admins: a lookup that fails counts as not one of them. */
+async function isStaff(userId: string): Promise<boolean> {
   const who = await adminDb
-    .whoami(user.id, serverEnv().INVITES_ADMIN_EMAILS)
+    .whoami(userId, serverEnv().INVITES_ADMIN_EMAILS)
     .catch((err: unknown) => (console.error('[agent-exec] staff lookup', err), null));
   return who?.role === 'owner' || who?.role === 'admin';
 }
 
 /**
- * Whether the agent chat is on for whoever is signed in on this request (a staff member acting as a
- * host: for themself), once per request. Every entry to "the smart agent" (the app's chat bubble, the
- * event's menu, the list's button, the start wizard, the event home's question box) shows only when it
- * is: the older assistant that only guided is not offered anywhere.
+ * The agent chat for whoever is signed in on this request (a staff member acting as a host: for
+ * themself), once per request. The entries to "the smart agent" (the event's menu, the list's button,
+ * the start wizard, the event home's question box) show unless it is 'off'; with 'plan' they lead to
+ * the upgrade pitch, and the chat bubble stays the support assistant.
  */
-export const agentOnHere = cache(async (): Promise<boolean> => {
+export const agentHere = cache(async (): Promise<AgentAccess> => {
   const acting = await getActingAs();
   const user = acting?.staff ?? (await getRealUser());
-  return user ? agentAllowed(user) : false;
+  return user ? agentAccess(user) : 'off';
 });

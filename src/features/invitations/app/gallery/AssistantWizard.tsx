@@ -4,6 +4,7 @@ import { ArrowUp, Pencil, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { marketing } from '@/features/marketing/events';
+import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { Button, Dialog, Input, Skeleton, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -90,11 +91,14 @@ export function typedName(text: string): string | null {
  */
 export function AssistantWizard({
   seed,
+  locked = false,
   onClose,
   onManual,
   returnFocus,
 }: {
   seed: WizardSeed;
+  /** the host's plan doesn't include it: the upgrade pitch, with the way to fill in by hand */
+  locked?: boolean;
   onClose: () => void;
   /** the 3-step wizard instead, on the same design */
   onManual: () => void;
@@ -119,6 +123,7 @@ export function AssistantWizard({
       ),
     [seed, manifest],
   );
+  const [refused, setRefused] = useState(false);
   const [mode, setMode] = useState<'ai' | 'script'>('ai');
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [skipped, setSkipped] = useState<AssistantField[]>([]);
@@ -301,6 +306,11 @@ export function AssistantWizard({
         router.push(`/login?next=${encodeURIComponent('/app/invitations/new')}`);
         return;
       }
+      if (res.status === 402) {
+        // the plan ended since the page opened
+        setRefused(true);
+        return;
+      }
       const body = (await res.json().catch(() => null)) as (TurnResult & { ok?: boolean }) | null;
       if (!res.ok || !body?.ok) throw new Error(`assistant: ${res.status}`);
       if (body.source === 'script' && body.reason === 'error') {
@@ -442,6 +452,19 @@ export function AssistantWizard({
     next === 'venue' ||
     next === 'story';
 
+  if (locked || refused)
+    return (
+      <AiUpsellDialog
+        tool="create"
+        onClose={onClose}
+        returnFocus={returnFocus}
+        other={
+          <Button variant="ghost" icon={<Pencil />} onClick={onManual}>
+            {a.manual}
+          </Button>
+        }
+      />
+    );
   return (
     <>
       {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}

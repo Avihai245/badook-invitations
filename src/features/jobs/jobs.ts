@@ -15,6 +15,7 @@ import { facesHousekeeping } from '@/features/faces/server/deps';
 import { insightsHousekeeping } from '@/features/insights/server/deps';
 import { sendPlanReminders } from '@/features/planning/server/reminders';
 import { sendDigests } from '@/features/invitations/server/notify';
+import { freeMediaHousekeeping } from '@/features/invitations/server/free-media';
 import { syncSeedOnce } from '@/features/invitations/server/seed-sync';
 import { translationHousekeeping } from '@/features/invitations/translate/deps';
 import { processGalleryNoticeQueue } from '@/features/live-gallery/server/notify';
@@ -127,6 +128,10 @@ export async function runDaily(now: Date) {
   const aiPhotos = await aiPhotosHousekeeping().catch(
     (err) => (console.error('ai photos housekeeping failed', err), null),
   );
+  // the free plan keeps the host's uploads for two months after the event
+  const freeMedia = await freeMediaHousekeeping().catch(
+    (err) => (console.error('free plan media housekeeping failed', err), null),
+  );
   // the hosts' path through the app (features/analytics) is kept 400 days
   const { data: hostEvents, error: hostEventsError } = await serviceDb().rpc('host_events_purge');
   if (hostEventsError) console.error('host_events_purge failed', hostEventsError.message);
@@ -135,6 +140,7 @@ export async function runDaily(now: Date) {
     planning,
     agent,
     aiPhotos,
+    freeMedia,
     hostEvents: (hostEvents as number | null) ?? null,
     purged: (purged as number | null) ?? null,
     overdue,
