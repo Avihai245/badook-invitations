@@ -13,6 +13,7 @@ import { anyMessages, MessagesTable } from '../core/MessagesTable.client';
 import { adminCall } from '../core/post';
 import { ScrollArea } from '../core/ScrollArea.client';
 import { STATUS_BADGE } from './InvitationsScreen.client';
+import { viewLink } from './view-link';
 
 export interface FeatureItem {
   feature: Feature;
@@ -58,6 +59,7 @@ export function InvitationScreen({
   const featureName = (f: string) => F.names[f] ?? f;
   const eventName = (e: string) => (app.eventTypes as Record<string, string>)[e] ?? e;
   const allowed = can('invitations.features');
+  const view = viewLink(inv, can);
 
   const columns: DataTableColumn<FeatureItem>[] = [
     {
@@ -137,16 +139,16 @@ export function InvitationScreen({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {inv.status === 'published' ? (
-            <Hint text={P.openPublicHelp}>
+          {view ? (
+            <Hint text={view.kind === 'public' ? P.openPublicHelp : P.openDraftHelp}>
               <Button asChild variant="secondary" icon={<ExternalLink />}>
                 <a
-                  href={`/i/${inv.slug}`}
+                  href={view.href}
                   target="_blank"
                   rel="noreferrer"
-                  data-testid="admin-invitation-public"
+                  data-testid={view.kind === 'public' ? 'admin-invitation-public' : 'admin-invitation-draft'}
                 >
-                  {P.openPublic}
+                  {view.kind === 'public' ? P.openPublic : P.openDraft}
                 </a>
               </Button>
             </Hint>

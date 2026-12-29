@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { draftForStaff, recordDraftView } from '@/features/admin/server/draft-view';
 import type { Locale } from '@/features/invitations/contracts/types';
 import { PreviewFrame } from '@/features/invitations/editor/preview/PreviewFrame.client';
 import { assetBasesFromEnv } from '@/features/invitations/renderer/assets';
@@ -16,7 +17,14 @@ import { requestBaseUrl } from '@/lib/request-url';
 import { getSessionUser } from '@/lib/supabase/session';
 
 type Params = Promise<{ template: string }>;
-type Search = Promise<{ invitation?: string; version?: string; entry?: string; lang?: string }>;
+type Search = Promise<{
+  invitation?: string;
+  version?: string;
+  entry?: string;
+  lang?: string;
+  /** `1`: the team's view of a customer's draft, from the admin console */
+  console?: string;
+}>;
 
 /**
  * The document `?invitation=` asks for — its draft, a published `&version=`, or an entry of its
@@ -35,6 +43,12 @@ const standaloneDoc = cache(
   },
 );
 
+/** The saved draft of a customer's invitation, for the team (null: not staff, or not their role). */
+const staffDoc = async (invitation: string) => {
+  const inv = await draftForStaff(invitation);
+  return inv && { inv, doc: inv.draft };
+};
+
 /**
  * A preview that isn't there (an unknown design, someone else's invitation, a version on another
  * design) is ./not-found.tsx: its tab is titled as the site's 404, in the visitor's language. The title
@@ -49,12 +63,16 @@ export async function generateMetadata({
   searchParams: Search;
 }): Promise<Metadata> {
   const entry = getTemplate((await params).template);
-  const { invitation, version, entry: entryId } = await searchParams;
+  const { invitation, version, entry: entryId, console: team } = await searchParams;
   let found = invitationsEnabled() && !!entry;
   if (found && invitation) {
     const user = await getSessionUser();
     // signed out: the page sends the visitor to sign in
-    const shown = user ? await standaloneDoc(invitation, user.id, version, entryId) : null;
+    const shown = !user
+      ? null
+      : team === '1'
+        ? await staffDoc(invitation)
+        : await standaloneDoc(invitation, user.id, version, entryId);
     found = !user || shown?.doc.templateId === entry!.manifest.id;
   }
   if (found) return {};
@@ -66,7 +84,9 @@ export async function generateMetadata({
  * The preview iframe's page — waits for the editor (or the gallery) to post a document.
  * With `?invitation=<id>` (the editor's "open in a new tab") it renders that invitation's saved draft,
  * a published `&version=<n>`, or any entry of its history (`&entry=<id>`: a publish or a save),
- * full-page for its owner — on the design that document is on (the path's template).
+ * full-page for its owner — on the design that document is on (the path's template). With `&console=1`
+ * it is the admin console's view of a customer's saved draft: the signed-in staff member's role decides,
+ * and the view is recorded.
  */
 export default async function PreviewFramePage({
   params,
@@ -79,21 +99,30 @@ export default async function PreviewFramePage({
   const entry = getTemplate((await params).template);
   if (!entry) notFound();
   const env = serverEnv();
-  const { invitation, version, entry: entryId, lang } = await searchParams;
+  const { invitation, version, entry: entryId, lang, console: consoleParam } = await searchParams;
+  const team = consoleParam === '1';
   let standalone = null;
   if (invitation) {
     const user = await getSessionUser();
-    if (!user) redirect(`/login?next=${encodeURIComponent(`/app/invitations/${invitation}/edit`)}`);
-    const shown = await standaloneDoc(invitation, user.id, version, entryId);
+    if (!user)
+      redirect(
+        `/login?next=${encodeURIComponent(
+          team ? `/app/admin/invitations/${invitation}` : `/app/invitations/${invitation}/edit`,
+        )}`,
+      );
+    const shown = team
+      ? await staffDoc(invitation)
+      : await standaloneDoc(invitation, user.id, version, entryId);
     if (!shown) notFound();
     const { inv, doc } = shown;
     // an older version may be on another design: the path names the one it is on
     if (doc.templateId !== entry.manifest.id) notFound();
+    if (team) await recordDraftView(inv.id);
     const locale: Locale = doc.locales.includes(lang as Locale) ? (lang as Locale) : doc.defaultLocale;
     const query = (l: Locale) =>
       `?${new URLSearchParams({
         invitation,
-        ...(entryId ? { entry: entryId } : version ? { version } : {}),
+        ...(team ? { console: '1' } : entryId ? { entry: entryId } : version ? { version } : {}),
         lang: l,
       }).toString()}`;
     standalone = {
