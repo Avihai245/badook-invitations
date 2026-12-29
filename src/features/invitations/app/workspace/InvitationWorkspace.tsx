@@ -2,6 +2,9 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { UpsellEventContext } from '@/features/billing/upsell-context';
+import { useUi } from '@/lib/i18n/client';
+import { hostsLine } from '../../lib/text';
 import { lockedTools, offeredTools } from '../../lib/tools';
 import type { InvitationSummary } from '../../server/host-db';
 import { ToolsDialog } from '../tools/ToolsDialog';
@@ -62,6 +65,12 @@ export function InvitationWorkspace({
     }),
     [item.id, item.status, caps, agent, agentLocked],
   );
+  // the locked tools' demos are about this event
+  const { t, locale } = useUi();
+  const upsellEvent = useMemo(() => {
+    const l = item.locales.includes(locale) ? locale : item.defaultLocale;
+    return { name: hostsLine(item.hosts, l) || t.eventTypes[item.eventType], date: item.date };
+  }, [item, locale, t]);
   return (
     <InWorkspace.Provider value>
       <EventInfo.Provider value={info}>
@@ -70,7 +79,7 @@ export function InvitationWorkspace({
             <EventSidebar data={data} account={account} />
             <div className="min-w-0">
               <EventBar data={data} />
-              {children}
+              <UpsellEventContext.Provider value={upsellEvent}>{children}</UpsellEventContext.Provider>
             </div>
           </div>
           <EventBottomBar data={data} />
