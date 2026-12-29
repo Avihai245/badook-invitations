@@ -159,6 +159,44 @@ test('the tour opened from the first screen gives the focus back to its button',
   await expect(watch).toBeFocused();
 });
 
+test('the designs show three rows at a time; the button opens three more, until all are open', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.getByTestId('cookie-banner').getByRole('button', { name: 'אישור הכל' }).click();
+  const grid = page.locator('#designs-grid');
+  const more = page.locator('#designs-more').getByRole('button', { name: 'לעוד דוגמאות' });
+  const cards = grid.locator(':scope > li');
+  const shown = () => cards.evaluateAll((all) => all.filter((c) => c.getClientRects().length > 0).length);
+  await more.scrollIntoViewIfNeeded();
+  const step = 3 * (page.viewportSize()!.width >= 1024 ? 4 : 2);
+  // the rest of the cards are in, hidden
+  await expect.poll(() => cards.count()).toBeGreaterThan(12);
+  const total = await cards.count();
+  expect(await shown()).toBe(step);
+  await more.click();
+  await expect.poll(shown).toBe(2 * step);
+  // a card that opened gets its poster
+  const opened = cards.nth(step);
+  await opened.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => opened.locator('[data-poster]').evaluate((p) => p.childElementCount))
+    .toBeGreaterThan(0);
+
+  // a reload keeps what was open (and the place on the page with it)
+  await page.reload();
+  await expect.poll(shown).toBe(2 * step);
+
+  // from the keyboard: the focus goes on to the first card that opened
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(cards.nth(2 * step).getByRole('link')).toBeFocused();
+  for (let n = 3 * step; n < total; n += step) await more.click();
+  expect(await shown()).toBe(total);
+  await expect(more).toBeHidden();
+});
+
 test('a reload with "how it works" on screen hydrates cleanly and draws its designs', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -208,8 +246,8 @@ test('on a phone: the menu closes on a tap outside it or a scroll; a feature pic
 
   // the features: the phone is stacked above the list, so a pick low in the list brings it into view
   const tab = page.getByRole('tab', { name: /שמרו את התאריך/ });
-  // down to it like a visitor, so the sections on the way are laid out at their real size: about 17,000px
-  // on a phone (the designs alone are some 9,000), so a step at once rather than toPass's growing waits
+  // down to it like a visitor, so the sections on the way are laid out at their real size: many
+  // screens on a phone, so a step at once rather than toPass's growing waits
   await expect(async () => {
     await page.evaluate(() => window.scrollBy(0, 500));
     await expect(tab).toBeInViewport({ timeout: 100 });
