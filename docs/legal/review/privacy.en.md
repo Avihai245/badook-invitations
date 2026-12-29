@@ -53,7 +53,7 @@ We share information only as needed to run the Service, with providers bound to 
 - Supabase — database, sign-in and file storage (servers in the European Union, Frankfurt);
 - Amazon Web Services (AWS Amplify) — hosting the website;
 - Meta (WhatsApp Business Platform) — when a host sends messages on WhatsApp: the guest’s phone number, name and the message’s link;
-- Tranzila and PayPlus — payment providers: processing payments (Tranzila for current purchases; PayPlus for subscriptions that began with it) and issuing receipts and invoices;
+- Stripe and PayPlus — payment providers: processing payments and monthly charges;
 - Resend — sending emails;
 - Anthropic — answering questions in the support assistant (the text of the question only); the smart agent and “write what to change” (what the host writes and a summary of the event, section 15); when the host’s plan includes it, the automatic check of photos uploaded to an event’s gallery (a small thumbnail of the photo only) and design suggestions from the host’s chosen photos (small copies, section 15); and, when a host asks for automatic translation or planning drafts, the texts concerned (nothing about guests is sent);
 - OpenAI — when the host’s plan includes AI photos with the people of honor: the photos of the people of honor the host uploaded, a guest’s photo and their request, with the names, roles and description the host typed for the people of honor and the event type, to create the picture (section 10); and, where the site uses it instead of Anthropic, answering in the support assistant and in the quick questionnaire for a new invitation (the text only);

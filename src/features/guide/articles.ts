@@ -1266,8 +1266,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'In the usage cards you see your active invitations, how many guests each invitation can have, and the WhatsApp credits left.',
       },
       {
-        he: 'לשדרוג לוחצים "שדרוג ל־Pro" או "שדרוג ל־Business" ומשלמים בעמוד המאובטח של PayPlus.',
-        en: 'To upgrade, click “Upgrade to Pro” or “Upgrade to Business” and pay on PayPlus’s secure page.',
+        he: 'לשדרוג לוחצים "שדרוג ל־Pro" או "שדרוג ל־Business" ומשלמים בעמוד התשלום המאובטח.',
+        en: 'To upgrade, click “Upgrade to Pro” or “Upgrade to Business” and pay on the secure payment page.',
       },
       {
         he: 'צריכים עוד הודעות? ב"קרדיטים להודעות וואטסאפ" בוחרים חבילה ולוחצים "קנייה". הקרדיטים לא פגים.',

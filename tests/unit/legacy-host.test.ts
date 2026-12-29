@@ -19,15 +19,14 @@ describe('legacyRedirect', () => {
       '/api/whatsapp/webhook',
       '/api/whatsapp/webhook?hub.mode=subscribe&hub.challenge=1',
       '/api/billing/payplus/callback',
-      '/api/billing/tranzila/notify',
       '/api/cron/whatsapp',
       '/api/cron/tick',
       '/api/partner/v1/users',
     ])
       expect(legacyRedirect('invitations.badooks.com', NEW, path), path).toBeNull();
     // a person's browser coming back from the payment page still moves
-    expect(legacyRedirect('invitations.badooks.com', NEW, '/api/billing/tranzila/return?x=1')).toBe(
-      `${NEW}/api/billing/tranzila/return?x=1`,
+    expect(legacyRedirect('invitations.badooks.com', NEW, '/api/billing/return?x=1')).toBe(
+      `${NEW}/api/billing/return?x=1`,
     );
   });
 

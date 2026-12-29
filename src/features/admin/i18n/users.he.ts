@@ -92,7 +92,6 @@ export const usersHe = {
     providers2: {
       stripe: 'Stripe',
       stripe_test: 'Stripe (בדיקה)',
-      tranzila: 'טרנזילה',
       payplus: 'PayPlus',
       test: 'תשלום בדיקה',
       gift: 'מתנה מהצוות',

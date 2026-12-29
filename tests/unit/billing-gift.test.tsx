@@ -165,7 +165,7 @@ const pro = (over: Partial<BillingPageData['account']> = {}, more: Partial<Billi
       plan: 'pro',
       planStatus: 'active',
       planRenewsAt: at(16),
-      billingProvider: 'tranzila',
+      billingProvider: 'stripe',
       hasSubscription: true,
       ...over,
     },
