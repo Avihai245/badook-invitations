@@ -10,6 +10,7 @@ import { dueWithin, nextTask } from '@/features/planning/model/week';
 import type { PlanTask } from '@/features/planning/model/plan';
 import type { HomeFacts } from '../app/home/journey';
 import type { ToolKey } from '../lib/tools';
+import { rsvpOffer } from './rsvp-access';
 import { insightsOffer, toolsView } from './tools';
 import type { WorkspaceCaps } from '../app/workspace/stages';
 import { rsvpSummary, type RsvpSummary } from '../lib/rsvp-summary';
@@ -103,6 +104,7 @@ export async function loadEventHome(
     gallery: features.has('live_gallery'),
     // switched off by the host it stays in the navigation: its page switches it back on
     insights: insightsOffer(input),
+    rsvp: rsvpOffer(input),
   };
 
   let planning: EventHomeData['planning'] = null;
@@ -199,6 +201,7 @@ export async function loadEventHome(
     rsvpClosed,
     film,
     insights: caps.insights === 'on',
+    rsvp: caps.rsvp !== 'plan',
   };
   return {
     item,

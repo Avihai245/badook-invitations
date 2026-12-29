@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { eventLimits, messagePriceIls, type PlanId, type PlanLimits } from '@/features/billing/plans';
 import { giftOn } from '@/features/flags/server';
 import { loadAccount } from '@/features/billing/server/account';
+import { featureInput } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/supabase/session';
@@ -14,6 +15,7 @@ import { MAX_IMPORT_ROWS, NAME_MAX, normalizeGuestPhone, phoneFills } from '../l
 import { hostsLine } from '../lib/text';
 import type { ApiResult } from './host-api';
 import { hostDb, isUuid } from './host-db';
+import { rsvpOffer, rsvpOpen } from './rsvp-access';
 
 /**
  * The guest list of an invitation (supabase/migrations/*_guests_accounts_messaging.sql): import from
@@ -402,6 +404,8 @@ export async function setGuestAnswer(
   const parsed = AnswerSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
   const a = parsed.data;
+  // following who is coming is the plan's, whether the guest says it or the host writes it down
+  if (!(await rsvpOpen(id))) return fail(403, 'feature_off', { feature: 'rsvp', reason: 'plan' });
   if (a.kind === 'answer' && a.attending && a.count === null) return fail(400, 'invalid');
   const result =
     a.kind === 'answer'
@@ -486,6 +490,8 @@ export interface GuestsPageData {
   locales: Locale[];
   publicBaseUrl: string;
   guests: GuestRecord[];
+  /** the event takes replies, or only its plan keeps them off (absent: on) */
+  rsvp?: 'on' | 'plan';
   /** every reply, lightly (the counts, and matching the general link's replies to guests: lib/rsvp-summary) */
   replies: GuestsPageReply[];
   /** the greeting line with {guest} as the guest will see it, or null when there is none */
@@ -523,11 +529,12 @@ export async function loadGuestsPage(
   publicBaseUrl?: string,
 ): Promise<GuestsPageData | null> {
   if (!isUuid(id)) return null;
-  const [inv, guests, account, replies] = await Promise.all([
+  const [inv, guests, account, replies, input] = await Promise.all([
     hostDb.get(id, user.id),
     guestsDb.list(id, user.id),
     loadAccount({ id: user.id, email: user.email ?? undefined }),
     hostDb.responses(id, user.id),
+    featureInput(id).catch(() => null),
   ]);
   if (!inv || !guests) return null;
   const doc = inv.published ?? inv.draft;
@@ -549,6 +556,7 @@ export async function loadGuestsPage(
     locales: [...doc.locales],
     publicBaseUrl: publicBaseUrl ?? env.INVITES_PUBLIC_BASE_URL,
     guests,
+    rsvp: rsvpOffer(input),
     replies: (replies?.responses ?? []).map((r) => ({
       id: r.id,
       name: r.name,

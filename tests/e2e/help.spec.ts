@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { takesReplies } from '../support/phase5b';
 
 // Every area of the app has a "?" that explains its buttons (lib/i18n/help.*.ts): the invitations
 // list, the design gallery with its preview and the new-invitation wizard, an invitation's overview
@@ -126,6 +127,7 @@ test('an event: its home and navigation, the RSVPs and sharing; the app’s own 
   const main = page.locator('#main');
   // a save-the-date publishes without a venue
   const { id } = await create(page, { eventType: 'save_the_date' });
+  await takesReplies(id);
   const published = await page.evaluate(async (id) => {
     const res = await fetch(`/api/invitations/${id}/publish`, {
       method: 'POST',

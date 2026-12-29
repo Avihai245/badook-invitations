@@ -4,6 +4,7 @@ import { publicDb } from '@/lib/supabase/server';
 import { migrateDocument } from '../contracts/migrate';
 import { SLUG_RE } from '../contracts/schemas';
 import { LOCALES, type InvitationDocument, type Locale } from '../contracts/types';
+import { guestDocument } from './rsvp-access';
 import { getTemplate, type TemplateEntry } from '../templates/registry';
 
 export interface PublishedInvitation {
@@ -24,7 +25,7 @@ const isLocale = (v: unknown): v is Locale => (LOCALES as readonly unknown[]).in
 
 /**
  * The published document of `slug` through the public RPC (§4: never the draft or the owner), migrated
- * to the current schema and validated. null when unknown, unpublished or unreadable. Cached per request.
+ * to the current schema and validated; without the RSVP form when the event's plan doesn't take replies. null when unknown, unpublished or unreadable. Cached per request.
  */
 export const getPublishedInvitation = cache(async (slug: string): Promise<PublishedInvitation | null> => {
   if (!SLUG_RE.test(slug)) return null;
@@ -45,7 +46,8 @@ export const getPublishedInvitation = cache(async (slug: string): Promise<Publis
     raw && typeof raw.slug === 'string' && SLUG_RE.test(raw.slug)
       ? { slug: raw.slug, locales: Array.isArray(raw.locales) ? raw.locales.filter(isLocale) : [] }
       : null;
-  return { id: (data as { id: string }).id, slug, doc, entry, followUp };
+  const id = (data as { id: string }).id;
+  return { id, slug, doc: await guestDocument(id, doc), entry, followUp };
 });
 
 /**

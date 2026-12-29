@@ -106,7 +106,7 @@ test('the funnel: each step once, and none of it on a guest’s page', async ({ 
   await ready(page);
   const wizard = page.getByTestId('start-wizard');
   await wizard.locator('[data-type="wedding"]').click();
-  await wizard.getByRole('checkbox', { name: /הזמנה דיגיטלית ואישורי הגעה/ }).click();
+  await wizard.getByRole('checkbox', { name: /הזמנה דיגיטלית ומוזמנים/ }).click();
   await wizard.getByRole('checkbox', { name: /תכנון האירוע/ }).click();
   await wizard.getByRole('button', { name: 'המשך' }).click();
   await wizard.getByLabel('שם 1').fill('נועה');

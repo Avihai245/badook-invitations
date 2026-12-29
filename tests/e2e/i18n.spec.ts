@@ -3,6 +3,7 @@ import { Client } from 'pg';
 import { stubExternalMedia } from '../support/external';
 import { TEMPLATE_IDS } from '../../src/features/invitations/templates/registry';
 import { GUIDE_TEXT } from '../../src/lib/i18n/event-day-guide';
+import { takesReplies } from '../support/phase5b';
 
 // Seven languages: a guest reads the invitation in their own language — the personal link, the cover,
 // the RSVP — in Hebrew, English and Arabic (right to left, digits never mirrored); the language menu
@@ -270,6 +271,7 @@ test.describe('seven languages', () => {
     await signUp(page);
     const created = await createInvitation(page, ['he', 'en', 'ar'], 'he');
     expect(created.status).toBe(201);
+    await takesReplies(created.id);
     const slug = await publishFilled(page, created.id);
     const add = await page.evaluate(
       async ({ invitationId, guests }) =>

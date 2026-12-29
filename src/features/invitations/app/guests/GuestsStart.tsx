@@ -6,16 +6,21 @@ import { useUi } from '@/lib/i18n/client';
 
 /** No guests yet: three steps, a big "upload an Excel file", adding by hand, and the sample file. */
 export function GuestsGuide({
+  noRsvp,
   onImport,
   onAdd,
   onSample,
 }: {
+  /** the plan has no replies: the steps don't promise them */
+  noRsvp: boolean;
   onImport: () => void;
   onAdd: () => void;
   onSample: () => void;
 }) {
   const { t, number } = useUi();
   const guide = t.guests.guide;
+  const free = t.guests.noRsvp.guide;
+  const texts = noRsvp ? [undefined, free.link, free.send] : [];
   return (
     <Card className="mt-5 overflow-hidden" data-testid="guests-guide">
       <div className="px-5 pt-8 text-center sm:px-10">
@@ -26,7 +31,7 @@ export function GuestsGuide({
           <Users className="size-7" strokeWidth={1.6} />
         </span>
         <h2 className="mt-4 text-[20px] font-bold tracking-[-0.01em] text-balance">{guide.title}</h2>
-        <p className="mt-1 text-[14px] text-muted text-balance">{guide.body}</p>
+        <p className="mt-1 text-[14px] text-muted text-balance">{noRsvp ? free.body : guide.body}</p>
       </div>
       <ol className="mt-6 grid gap-3 px-5 sm:grid-cols-3 sm:px-8">
         {guide.steps.map((step, i) => (
@@ -42,7 +47,9 @@ export function GuestsGuide({
             </span>
             <span className="min-w-0">
               <span className="block text-[14.5px] font-semibold">{step.title}</span>
-              <span className="mt-1 block text-[13px] leading-[1.55] text-muted">{step.text}</span>
+              <span className="mt-1 block text-[13px] leading-[1.55] text-muted">
+                {texts[i] ?? step.text}
+              </span>
             </span>
           </li>
         ))}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api, keepsTool, newHost, open } from '../support/phase5b';
+import { api, keepsTool, newHost, open, setPlan, sql } from '../support/phase5b';
 
 // The free plan and the AI that costs us on every use (billing/plans aiTools): the entries are there,
 // each opens what the tool does and the way to upgrade, and the endpoints behind them refuse (402).
@@ -130,15 +130,81 @@ test('on the free plan seating, planning and insights are locked, and an event t
       body: { code: 'feature_off', reason: 'plan', package: 'premium' },
     });
   }
-  // the guest list and the replies stay free
-  for (const path of ['/guests', '/responses']) {
-    await open(page, `${base}${path}`);
-    await expect(page.getByTestId('ai-upsell-link')).toHaveCount(0);
-  }
+  // the replies' own screen sells them too; the guest list stays free
+  await open(page, `${base}/responses`);
+  await expect(page.getByTestId('tool-upsell-rsvp')).toContainText('יש לשדרג את המסלול');
+  await playDemo(page, 'responses');
+  await open(page, `${base}/guests`);
+  await expect(page.getByTestId('ai-upsell-link')).toHaveCount(0);
 
   // an event that already used a tool keeps it
   await keepsTool(host.id, 'seating');
   await open(page, `${base}/seating`);
   await expect(page.getByTestId('tool-upsell-seating')).toHaveCount(0);
   expect((await api(page, `/api/invitations/${host.id}/seating`)).status).toBe(200);
+});
+
+test('on the free plan the invitation goes out without the RSVP form, and an upgrade brings it back', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const host = await newHost(page, 'free-rsvp', 'free');
+  const base = `/app/invitations/${host.id}`;
+
+  // the editor: the section is there, locked, with what it does and the way to upgrade
+  if (test.info().project.name === 'desktop') {
+    await open(page, `${base}/edit`);
+    await page.getByRole('button', { name: 'אישור הגעה', exact: true }).first().click();
+    const locked = page.getByTestId('rsvp-locked');
+    await expect(locked).toContainText('אישורי הגעה כלולים בחבילת Pro');
+    await page.screenshot({ path: test.info().outputPath('editor.png') });
+    await locked.getByRole('button').click();
+    await expect(page.getByTestId('ai-upsell-rsvp')).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+
+  // published without asking for a deadline
+  await sql(
+    `update invitations set draft = jsonb_set(jsonb_set(draft, '{event,rsvpDeadline}', 'null'), '{sections}',
+       (select jsonb_agg(case when s ->> 'type' = 'venues' then jsonb_set(s, '{enabled}', 'false') else s end)
+          from jsonb_array_elements(draft -> 'sections') s)) where id = $1`,
+    [host.id],
+  );
+  const published = await api(page, `/api/invitations/${host.id}/publish`, 'POST', {});
+  expect(published.status, JSON.stringify(published.body)).toBe(200);
+
+  const ctx = await browser.newContext({ locale: 'he-IL', reducedMotion: 'reduce' });
+  const guest = await ctx.newPage();
+  await guest.goto(`/i/${host.slug}/he?open=1`);
+  await guest.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await expect(guest.locator('.hero .names')).toBeVisible();
+  await guest.screenshot({ path: test.info().outputPath('guest.png') });
+  await expect(guest.locator('.form')).toHaveCount(0);
+  await guest.goto('about:blank');
+
+  // the guest list: names and links, no answers to follow; a click shows what is missing
+  await open(page, `${base}/guests`);
+  await expect(page.getByTestId('guests-guide')).toBeVisible();
+  await expect(page.getByTestId('guests-guide')).not.toContainText(/אישור|אישר|מגיע/);
+  await page.screenshot({ path: test.info().outputPath('guests-empty.png') });
+  expect(
+    (
+      await api(page, `/api/invitations/${host.id}/guests`, 'POST', {
+        guest: { name: 'דנה לוי', phone: '0501234567' },
+      })
+    ).status,
+  ).toBeLessThan(300);
+  await open(page, `${base}/guests`);
+  await expect(page.getByTestId('guests-rsvp-locked')).toBeVisible();
+  await expect(page.locator('[data-filter="attending"]')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('guests.png') });
+  await page.getByTestId('guests-rsvp-locked').click();
+  await expect(page.getByTestId('ai-upsell-rsvp')).toBeVisible();
+
+  // the upgrade: the form is on the invitation at once, nothing published again
+  await setPlan(host.email, 'pro');
+  await guest.goto(`/i/${host.slug}/he?open=1`);
+  await expect(guest.locator('.form').first()).toBeAttached();
+  await ctx.close();
 });

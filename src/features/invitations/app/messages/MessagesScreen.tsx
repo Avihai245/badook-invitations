@@ -162,6 +162,7 @@ export function MessagesScreen({
           values={hub.values}
           slug={hub.slug}
           locale={previewLanguages(data)[0] ?? data.locale}
+          noRsvp={hub.rsvp === 'plan'}
         />
         <MessageHistory rows={hub.history} timeZone={hub.timeZone} />
       </div>
