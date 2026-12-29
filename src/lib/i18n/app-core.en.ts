@@ -193,6 +193,7 @@ export const enCore: SiteDict = {
       title: 'Designs for every occasion',
       subtitle: 'Each comes with an animated opening, music and ready-made texts — all of it editable.',
       cta: 'See all designs',
+      more: 'Show more designs',
     },
     features: {
       title: 'Everything an invitation needs',

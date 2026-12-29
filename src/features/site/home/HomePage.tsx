@@ -169,7 +169,8 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
   // the public designs (an unlisted one — manifest `listed: false` — isn't offered here)
   const designs = listedDesigns();
   // the first designs are in the page; the rest come as a pre-rendered fragment as the section nears
-  // the screen (DesignsMore) — without a build's fragment (no `npm run poster-art`), all of them are here
+  // the screen, shown three rows at a time (DesignsMore) — without a build's fragment (no `npm run
+  // poster-art`), all of them are here
   const moreUrl = designsMoreUrl(locale);
   const inline = moreUrl ? designs.slice(0, INITIAL_DESIGNS) : designs;
   const cardLabels = { sample: h.sample, liveDemo: t.gallery.preview.liveDemo, eventTypes: t.eventTypes };
@@ -376,7 +377,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
           <PosterArtLoader fontsUrl={posterFontsUrl()} within="designs" />
           <section
             id="designs"
-            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:9000px] sm:px-6 sm:[--cv-size:5000px] lg:py-24 lg:[--cv-size:3400px]"
+            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:1540px] sm:px-6 sm:[--cv-size:1880px] lg:py-24 lg:[--cv-size:2070px]"
           >
             <div className="flex flex-wrap items-end justify-between gap-4">
               <SectionTitle title={h.designs.title} subtitle={h.designs.subtitle} />
@@ -402,7 +403,12 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
                 />
               ))}
             </ul>
-            {moreUrl && designs.length > INITIAL_DESIGNS ? <DesignsMore url={moreUrl} /> : null}
+            {/* three rows at a time; the button opens three more */}
+            <DesignsMore
+              url={designs.length > inline.length ? moreUrl : null}
+              total={designs.length}
+              label={h.designs.more}
+            />
           </section>
         </Suspense>
 
