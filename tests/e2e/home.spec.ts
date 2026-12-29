@@ -50,6 +50,12 @@ test('a visitor sees the pitch and the way in; a signed-in host goes to the invi
   await expect(pricing.locator('[data-plan="pro"]')).toContainText('49');
   await expect(pricing.locator('[data-plan="business"]')).toContainText('149');
   await expect(pricing.locator('[data-plan="free"]')).toContainText('עד 150 מוזמנים בכל הזמנה');
+  // what a capability does, in words; then the same event's price here and elsewhere, no service named
+  await expect(pricing.locator('[data-plan="pro"]')).toContainText('האורחים סורקים קוד QR');
+  await expect(pricing.locator('[data-plan="business"]')).toContainText('כל מה שב־Pro, ועוד:');
+  const compare = pricing.getByTestId('price-compare');
+  await expect(compare).toContainText('145');
+  await expect(compare.getByRole('row')).toHaveCount(13);
 
   await main.getByRole('link', { name: 'יצירת הזמנה בחינם' }).click();
   await page.waitForURL(/\/signup$/);

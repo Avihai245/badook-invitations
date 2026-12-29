@@ -148,13 +148,10 @@ export const siteEn: typeof siteHe = {
       premium: 'All designs, including premium',
       branding: 'No “Made with Badook” at the bottom',
       priority: 'Priority support',
-      ai: 'Quick create with AI, and editing in your own words',
-      tools: 'Event planning, seating and insights',
       photos: 'Photos are kept for two months after the event',
       links: 'A guest list, with a personal link for each guest',
       rsvp: 'RSVPs, with Excel export',
     },
-    extra: 'Need more messages? Packs of 100, 300 or 1,000 messages, at WhatsApp’s marketing-message rate.',
   },
   faq: {
     title: 'Questions & answers',
