@@ -99,6 +99,13 @@ export const PACKAGE_FEATURES: Record<Package, readonly Feature[]> = {
   vip: VIP,
 };
 
+/**
+ * What the gift from a venue in Badook Events adds to its one event while it is in force ("event
+ * management": *_event_gifts.sql): the replies, seating by hand and the planning section. Nothing that costs
+ * us on every use. Its other half is billing/plans.ts GIFT_LIMITS.
+ */
+export const GIFT_FEATURES: readonly Feature[] = ['rsvp', 'seating', 'planning'];
+
 /** The first package that includes a feature (what an upgrade prompt offers). */
 export function packageFor(feature: Feature): Package {
   return PACKAGES.find((p) => PACKAGE_FEATURES[p].includes(feature)) ?? 'vip';
@@ -150,6 +157,8 @@ export interface FeatureInput {
   plan: PlanId;
   admin: boolean;
   overrides: FeatureOverrides;
+  /** the event has a venue's gift in force (GIFT_FEATURES) */
+  gift?: boolean;
   /** what this deployment offers (server: deploymentFeatures) */
   available: ReadonlySet<Feature>;
 }
@@ -159,14 +168,14 @@ const switchedOff = (f: Feature, overrides: FeatureOverrides) =>
   overrides.off.includes(f) || (isOptIn(f) && !(overrides.on ?? []).includes(f));
 
 /** What the event may use now. */
-export function effectiveFeatures({ plan, admin, overrides, available }: FeatureInput): Set<Feature> {
+export function effectiveFeatures({ plan, admin, overrides, gift, available }: FeatureInput): Set<Feature> {
   const pkg = PACKAGE_FEATURES[PACKAGE_OF_PLAN[plan]];
   return new Set(
     FEATURES.filter(
       (f) =>
         available.has(f) &&
         !switchedOff(f, overrides) &&
-        (admin || overrides.grant.includes(f) || pkg.includes(f)),
+        (admin || overrides.grant.includes(f) || pkg.includes(f) || (!!gift && GIFT_FEATURES.includes(f))),
     ),
   );
 }

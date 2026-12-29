@@ -1,7 +1,8 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { messagePriceIls, type PlanId } from '@/features/billing/plans';
+import { eventLimits, messagePriceIls, type PlanId, type PlanLimits } from '@/features/billing/plans';
+import { giftOn } from '@/features/flags/server';
 import { loadAccount } from '@/features/billing/server/account';
 import { featureInput } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
@@ -218,6 +219,10 @@ async function accountOf(userId: string) {
   return loadAccount({ id: userId, email: user?.id === userId ? user.email : undefined });
 }
 
+/** The size of one event's guest list: its owner's plan, or a venue's gift that allows more. */
+const guestsMax = async (limits: PlanLimits, id: string) =>
+  eventLimits(limits, await giftOn(id).catch(() => false)).guestsPerInvitation;
+
 export async function listGuests(userId: string, id: string): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
   const guests = await guestsDb.list(id, userId);
@@ -306,9 +311,9 @@ export async function importGuests(userId: string, id: string, raw: unknown): Pr
     rows.push({ ...c, token: newGuestToken() });
   }
   const account = await accountOf(userId);
-  const max = account.limits.guestsPerInvitation;
   const filled = await fillPhones(userId, id, rows);
   if (!filled) return fail(404, 'not_found');
+  const max = await guestsMax(account.limits, id);
   // all or nothing: an import that fails (the plan's list size) rolls back its own rows, and the phones
   // written onto guests for it go back too
   let result: Awaited<ReturnType<typeof guestsDb.import>>;
@@ -337,7 +342,7 @@ export async function addGuest(userId: string, id: string, raw: unknown): Promis
   const c = clean(parsed.data.guest);
   if ('error' in c) return fail(422, c.error);
   const account = await accountOf(userId);
-  const max = account.limits.guestsPerInvitation;
+  const max = await guestsMax(account.limits, id);
   try {
     const result = await guestsDb.add(id, userId, { ...c, token: newGuestToken() }, max);
     if (!result) return fail(404, 'not_found');
@@ -568,7 +573,7 @@ export async function loadGuestsPage(
     })),
     greeting: greeting || null,
     plan: account.effective,
-    maxGuests: account.limits.guestsPerInvitation,
+    maxGuests: await guestsMax(account.limits, id),
     credits: account.credits,
     unlimited: account.admin,
     own: Object.fromEntries(doc.locales.map((l) => [l, templateValues(doc, l)])),
