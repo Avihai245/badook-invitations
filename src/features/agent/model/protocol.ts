@@ -398,6 +398,7 @@ export interface AgentAnswer {
 
 export type AgentFailure =
   | 'unauthorized'
+  | 'plan'
   | 'not_found'
   | 'invalid'
   | 'ai_unavailable'

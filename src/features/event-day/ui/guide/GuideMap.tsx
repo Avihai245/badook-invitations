@@ -10,6 +10,7 @@ import {
   LANDMARK_LOOK,
   HallTableGlyph,
   hallBox,
+  hallRoom,
   pointsBox,
   roundedPath,
   turnedView,
@@ -75,7 +76,8 @@ export function GuideMap({
     return door ? { x: door.x, y: door.y } : null;
   }, [route, door]);
   const hall = useMemo(() => hallBox(data.hall), [data.hall]);
-  const base = useMemo(() => entranceUp(entrance, hall), [entrance, hall]);
+  const room = useMemo(() => hallRoom(data.hall), [data.hall]);
+  const base = useMemo(() => entranceUp(entrance, room), [entrance, room]);
 
   // the compass: the heading when it was turned on is "forward" (the guest faces into the hall)
   const [forward, setForward] = useState<number | null>(null);
@@ -142,7 +144,18 @@ export function GuideMap({
             {size ? (
               <rect x={0} y={0} width={size.w} height={size.h} fill="#ffffff" />
             ) : (
-              <rect x={hall.x} y={hall.y} width={hall.w} height={hall.h} rx={0.4} fill="#ffffff" />
+              // the room's walls: a table that stands outside them is seen to
+              <rect
+                x={room.x}
+                y={room.y}
+                width={room.w}
+                height={room.h}
+                fill="#ffffff"
+                stroke="#d6d3d1"
+                strokeWidth={1.5}
+                vectorEffect="non-scaling-stroke"
+                data-testid="guide-room"
+              />
             )}
             {data.hall.planUrl && size ? (
               // the host's floor plan, under the tables

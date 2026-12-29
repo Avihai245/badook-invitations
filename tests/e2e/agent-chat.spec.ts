@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { setPlan } from './support/plan';
 
 // The agent's studio end to end (features/agent-exec, docs/chat-agent/ANALYSIS-3.md), on the path
 // production runs: OpenAI's key and no Anthropic key. A host signs up, opens an event's "smart agent" —
@@ -26,6 +27,8 @@ async function signUp(page: Page) {
   await page.fill('input[name=password]', 'a-good-password');
   await page.click('form:has(input[name=password]) button[type=submit]');
   await page.waitForURL(/\/app\/invitations$/);
+  // the AI tools are part of the paid plans
+  await setPlan(email, 'pro');
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 

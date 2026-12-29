@@ -361,7 +361,7 @@ describe('the support assistant', () => {
     type Hit = [string, { p_key_hash: string; p_limit: number }];
     const [[, perUser], [, perSite]] = rpc.mock.calls as [Hit, Hit];
     expect(perUser.p_key_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(perUser.p_limit).toBe(30);
+    expect(perUser).toMatchObject({ p_limit: 20, p_window_seconds: 86_400 });
     expect(perSite.p_key_hash).not.toBe(perUser.p_key_hash);
     expect(JSON.stringify(rpc.mock.calls)).not.toContain('user-1');
   });
@@ -470,7 +470,7 @@ describe('the support assistant', () => {
 
   it('prefers OpenAI for the chat when it is configured, with the same rules, manual and screen note', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'oa-test-key');
-    vi.stubEnv('INVITES_AI_MODEL_OPENAI', 'oa-test-model');
+    vi.stubEnv('INVITES_SUPPORT_CHAT_MODEL_OPENAI', 'oa-test-model');
     vi.stubEnv('INVITES_AI_API_BASE_OPENAI', 'https://oa.test');
     vi.resetModules();
     const freshRpc = vi.fn().mockResolvedValue({ data: true, error: null });
@@ -516,6 +516,25 @@ describe('the support assistant', () => {
     vi.resetModules();
   });
 
+  it('runs on the cheapest GPT unless told otherwise, whatever the site’s other AI runs on', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'oa-test-key');
+    vi.stubEnv('INVITES_AI_MODEL_OPENAI', 'some-dearer-model');
+    vi.stubEnv('INVITES_SUPPORT_CHAT_MODEL_OPENAI', '');
+    vi.resetModules();
+    vi.doMock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc }) }));
+    const { supportChat } = await import('@/features/support/chat');
+    const fetchImpl = vi.fn(async () => new Response('', { status: 500 }));
+    await supportChat(
+      { messages: [{ role: 'user', content: 'שאלה' }] },
+      { userId: 'u', ip: null },
+      fetchImpl as unknown as typeof fetch,
+    );
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ model: 'gpt-6-luna', reasoning_effort: 'none' });
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
   it('picks max_tokens vs max_completion_tokens by the OpenAI model family', async () => {
     const { openAiTokenParam } = await import('@/features/support/chat');
     for (const legacy of ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-3.5-turbo'])
@@ -526,7 +545,7 @@ describe('the support assistant', () => {
 
   it('a model that rejects the guessed token parameter: one retry with the one the API named, not a blind one', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'oa-test-key');
-    vi.stubEnv('INVITES_AI_MODEL_OPENAI', 'gpt-4o-mini'); // openAiTokenParam() guesses max_tokens here
+    vi.stubEnv('INVITES_SUPPORT_CHAT_MODEL_OPENAI', 'gpt-4o-mini'); // openAiTokenParam() guesses max_tokens here
     vi.stubEnv('INVITES_AI_API_BASE_OPENAI', 'https://oa.test');
     vi.resetModules();
     const freshRpc = vi.fn().mockResolvedValue({ data: true, error: null });
@@ -653,6 +672,7 @@ describe('the support assistant knows every feature', () => {
       analytics: null, // the host's path through the app, measured first party (no host-facing use)
       flags: null, // covered feature by feature above
       jobs: null, // background work
+      marketing: null, // measuring our own campaigns, for visitors who allow it (no host-facing use)
       site: null, // marketing pages
       support: 'פנייה לצוות',
       partner: null, // partners' console

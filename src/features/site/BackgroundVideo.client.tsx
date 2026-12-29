@@ -6,7 +6,7 @@ import { preload } from 'react-dom';
 import { cn } from '@/components/app/utils';
 import { videoEmbedUrl, type VideoLink } from '@/features/invitations/lib/video-links';
 import { imageSet } from '@/features/invitations/renderer/images';
-import { mediaAllowed, useConsent } from './CookieConsent.client';
+import { mediaAllowed, useConsent } from './consent';
 import { useFirstInteraction } from './first-interaction';
 
 const PLAYER = 'https://www.youtube-nocookie.com';

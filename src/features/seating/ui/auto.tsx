@@ -18,9 +18,9 @@ import { Button, Dialog, Hint, IconButton, InfoTip, Segmented, Switch, cn } from
 import { hostApi } from '@/features/invitations/app/api';
 import type { AppDict } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
-import { CATEGORY_MODES, type SeatingSettings } from '../model';
+import { CATEGORY_MODES, LIMITS, type SeatingSettings } from '../model';
 import type { SolverInput, SolverIssue, SolverProgress, SolverResult } from '../solver';
-import type { WordsAnswer } from '../words';
+import type { WordsAnswer, WordsChange } from '../words';
 
 /**
  * Runs the solver in a Web Worker (solver.worker.ts); where there are no workers, on the page itself.
@@ -66,10 +66,13 @@ export function runSolver(
 export function AutoDialog({
   settings,
   lockedTables,
+  seated,
+  keep,
   running,
   progress,
   error,
   onSettings,
+  onKeep,
   onRun,
   onCancel,
   onClose,
@@ -77,10 +80,15 @@ export function AutoDialog({
 }: {
   settings: SeatingSettings;
   lockedTables: number;
+  /** families who sit at tables that aren't locked */
+  seated: number;
+  /** they stay where they are, and only the others are seated */
+  keep: boolean;
   running: boolean;
   progress: SolverProgress | null;
   error: string | null;
   onSettings(patch: Partial<SeatingSettings>): void;
+  onKeep(keep: boolean): void;
   onRun(): void;
   onCancel(): void;
   onClose(): void;
@@ -151,6 +159,20 @@ export function AutoDialog({
           />
           {a.includePending}
         </label>
+        {/* work done by hand isn't undone by surprise: who may move is said, and is the host's choice */}
+        {seated ? (
+          <div
+            className="flex flex-col gap-1.5 rounded-btn border border-line bg-subtle px-3 py-2.5 text-[13px]"
+            data-testid="auto-keep"
+          >
+            <p className="font-semibold">{plural(a.seatedNow, seated)}</p>
+            <label className="flex items-center gap-2">
+              <Switch label={a.keepSeated} checked={keep} disabled={running} onCheckedChange={onKeep} />
+              <span className="min-w-0">{a.keepSeated}</span>
+            </label>
+            {keep ? null : <p className="text-warning">{plural(a.mayMove, seated)}</p>}
+          </div>
+        ) : null}
         {lockedTables ? (
           <p className="flex items-center gap-2 text-[12.5px] text-muted">
             <Lock aria-hidden className="size-4" />
@@ -307,11 +329,11 @@ export function AutoResult({
       data-testid="auto-result"
       data-run={run}
       className={cn(
-        'absolute inset-x-2 top-2 z-10 max-h-[60%] overflow-hidden rounded-card border border-line bg-surface shadow-lg sm:inset-x-auto sm:end-3 sm:top-3 sm:w-[360px]',
+        'absolute inset-x-2 top-2 z-10 flex max-h-[60%] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lg sm:inset-x-auto sm:end-3 sm:top-3 sm:w-[360px]',
         className,
       )}
     >
-      <div className="flex items-start gap-2 border-b border-line p-3">
+      <div className="flex shrink-0 items-start gap-2 border-b border-line p-3">
         {issues.some((x) => serious(x.issue)) ? (
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-warning" />
         ) : (
@@ -333,7 +355,8 @@ export function AutoResult({
           <X />
         </IconButton>
       </div>
-      <div className="max-h-[calc(60vh-120px)] overflow-y-auto p-3">
+      {/* only this part scrolls: the buttons below it are always there */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <p className="mb-2 text-[12.5px] font-semibold" data-testid="auto-summary">
           {summary.join(' · ')}
         </p>
@@ -369,7 +392,7 @@ export function AutoResult({
           {a.lockTip}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-line p-2.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line p-2.5">
         <Hint text={a.rerunHint}>
           <Button size="sm" icon={<RotateCcw className="icon-dir" />} onClick={onRerun} data-testid="rerun">
             {a.rerun}
@@ -439,7 +462,8 @@ export function WordsPanel({
 }: {
   id: string;
   names: ReadonlyMap<string, string>;
-  onApply(answer: Pick<WordsAnswer, 'rules' | 'zones' | 'accessible'>): void;
+  /** adds them to the plan, and answers what was really added */
+  onApply(answer: Pick<WordsAnswer, 'rules' | 'zones' | 'accessible'>): WordsChange;
 }) {
   const { t, fmt, plural, locale } = useUi();
   const a = t.seating.auto;
@@ -503,8 +527,16 @@ export function WordsPanel({
       zones: answer.zones.filter((_, i) => picked.has(`z${i}`)),
       accessible: answer.accessible.filter((_, i) => picked.has(`a${i}`)),
     };
-    onApply(chosen);
-    setAdded(plural(W.added, picked.size));
+    const made = onApply(chosen);
+    const count = made.rules + made.wishes;
+    setAdded(
+      [
+        count ? plural(W.added, count) : made.overRules ? null : W.addedNone,
+        made.overRules ? plural(W.addedOver, made.overRules, { max: LIMITS.constraints }) : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
     setAnswer(null);
     setText('');
   };

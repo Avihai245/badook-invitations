@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Card, CountUp, cn, useToast } from '@/components/app';
 import { AskAgent } from '@/features/agent/ui/AskAgent';
+import { eventAgentHref } from '@/features/agent-exec/client/events';
 import { track } from '@/features/analytics/track';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { taskTitle } from '@/features/planning/model/task-text';
@@ -70,7 +71,8 @@ export function EventHome({
   const archived = data.item.status === 'archived';
   const missing = offeredTools(data.caps).filter((k) => !tools.includes(k));
   const openTools = useOpenTools();
-  const agent = useEventInfo()?.agent ?? false;
+  const info = useEventInfo();
+  const agent = info?.agent ?? false;
   useEffect(() => {
     // the sidebar's "add tools" (?tools=1) opens the tools straight away
     const url = new URL(window.location.href);
@@ -107,7 +109,7 @@ export function EventHome({
     <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-4 pt-5 pb-16 sm:px-6 sm:pt-6">
       <Tour seenOnAccount={tourDone} />
       <Hero data={data} poster={poster} daysLeft={daysLeft} />
-      {agent ? <AskAgent /> : null}
+      {agent ? <AskAgent lockedHref={info?.agentLocked ? eventAgentHref(id) : undefined} /> : null}
       {archived ? <ArchivedCard id={id} /> : <JourneyCard id={id} path={path} past={daysLeft < 0} />}
       {widgets ? (
         <section aria-labelledby="home-progress">

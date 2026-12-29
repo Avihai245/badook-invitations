@@ -208,8 +208,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'Filter by kind of event or “Animated”, and click a design for a live preview with “Colors” and “Fonts”.',
       },
       {
-        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? "יצירה מהירה עם AI" שואל כמה שאלות קצרות ובונה את ההזמנה, ו"מילוי ידני" פותח אשף קצר.',
-        en: 'Want it full screen? “Live demo in a new tab”. Like it? “Quick create with AI” asks a few short questions and builds the invitation; “Fill in manually” opens a short wizard.',
+        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? "יצירה מהירה עם AI" (בחבילות Pro ו־Business) שואל כמה שאלות קצרות ובונה את ההזמנה, ו"מילוי ידני" פותח אשף קצר.',
+        en: 'Want it full screen? “Live demo in a new tab”. Like it? “Quick create with AI” (on Pro and Business) asks a few short questions and builds the invitation; “Fill in manually” opens a short wizard.',
       },
       {
         he: 'במילוי ידני, בחלון של שלושה שלבים: "איזה אירוע חוגגים?", "פרטי האירוע" (שמות, תאריך ושעה) ו"באיזו שפה?" — ואז "יצירת ההזמנה".',
@@ -1050,8 +1050,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     ],
     tips: [
       {
-        he: 'אצל האורחים הגלריה היא רשת חברתית של האירוע: סטורי בעיגולים, פיד עם לייקים, ופס שיתוף בתחתית ("סטורי" או "פוסט"). אורח יכול לבקש שתתייגו אותו — תראו ליד התמונה שלו את שם המשתמש שלו באינסטגרם.',
-        en: 'For guests the gallery is the event’s own social network: stories in circles, a feed with likes, and a share bar at the bottom (“Story” or “Post”). A guest can ask to be tagged — you’ll see their Instagram username by their photos.',
+        he: 'אצל האורחים הגלריה היא רשת חברתית של האירוע: סטורי בעיגולים, פיד עם לייקים, ופס שיתוף בתחתית ("סטורי" או "העלאת תמונה"). אורח יכול לבקש שתתייגו אותו — תראו ליד התמונה שלו את שם המשתמש שלו באינסטגרם.',
+        en: 'For guests the gallery is the event’s own social network: stories in circles, a feed with likes, and a share bar at the bottom (“Story” or “Upload a photo”). A guest can ask to be tagged — you’ll see their Instagram username by their photos.',
       },
       {
         he: 'הגלריה החיה כלולה בתוכנית Pro ומעלה.',

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bodyOf,
   bounds,
+  boxOnScreen,
   calibrate,
   chairPositions,
   contentBounds,
@@ -8,15 +10,26 @@ import {
   distanceToRect,
   fitView,
   freeSpot,
+  furthest,
+  hallArea,
+  holdView,
+  isInside,
+  keepInside,
+  landmarkArea,
+  moveInto,
+  moveTogether,
   pinch,
+  placeArea,
   planScale,
   planSize,
+  pointInView,
   proximity,
   rescalePlan,
   rotate,
   snapPoint,
   toScreen,
   toWorld,
+  wheelFactor,
   zoomAt,
 } from '@/features/seating/geometry';
 import { DEFAULT_SETTINGS, type Landmark, type Plan, type SeatingTable } from '@/features/seating/model';
@@ -170,6 +183,123 @@ describe('the floor plan and calibration', () => {
     expect(next.layout.landmarks[0]).toMatchObject({ x: 9, y: 3, w: 9, h: 3 });
     expect(rescalePlan(plan, 1)).toBe(plan);
   });
+
+  it('a much smaller scale never makes a landmark too thin to be saved', () => {
+    const plan = { tables: [], layout: layout({ landmarks: [landmark({ w: 4, h: 0.5 })] }) };
+    expect(rescalePlan(plan, 0.01).layout.landmarks[0]).toMatchObject({ w: 0.2, h: 0.2 });
+  });
+});
+
+describe('where things may stand', () => {
+  const hall = { x: 0, y: 0, w: 30, h: 20 };
+
+  it('the hall, and the landmarks on its walls — never as far as a landmark that is way out', () => {
+    expect(placeArea({ layout: layout(), tables: [] })).toEqual(hall);
+    const door = landmark({ kind: 'entrance', x: 15, y: 20.2, w: 4, h: 0.8 });
+    const withDoor = placeArea({ layout: layout({ landmarks: [door] }), tables: [] });
+    expect(withDoor).toMatchObject({ x: 0, y: 0, w: 30 });
+    expect(withDoor.h).toBeCloseTo(20.6);
+    const far = landmark({ x: 70, y: 60 });
+    expect(placeArea({ layout: layout({ landmarks: [far] }), tables: [] })).toEqual(hall);
+    expect(landmarkArea({ layout: layout({ landmarks: [far] }), tables: [] })).toEqual({
+      x: -1,
+      y: -1,
+      w: 32,
+      h: 22,
+    });
+  });
+
+  it('a table outside doesn’t widen it, and 40 tables fit the hall as it is', () => {
+    const stray = table({ id: 's', x: 59, y: 18 });
+    expect(placeArea({ layout: layout(), tables: [stray] })).toEqual(hall);
+    const forty = Array.from({ length: 40 }, (_, i) => table({ id: `t${i}` }));
+    expect(hallArea({ layout: layout(), tables: forty })).toEqual(hall);
+  });
+
+  it('grows evenly, and only so far, when the hall can’t hold its tables', () => {
+    const many = (n: number, over: Partial<SeatingTable> = {}) =>
+      hallArea({
+        layout: layout(),
+        tables: Array.from({ length: n }, (_, i) => table({ id: `t${i}`, ...over })),
+      });
+    const a = many(150);
+    expect(a.x).toBeLessThan(0);
+    expect(a.w / a.h).toBeCloseTo(1.5, 1);
+    expect(a.x + a.w / 2).toBeCloseTo(15, 1);
+    expect(a.y + a.h / 2).toBeCloseTo(10, 1);
+    expect(many(300).w).toBeGreaterThan(a.w);
+    expect(many(300, { w: 50, h: 50 }).w).toBeLessThanOrEqual(120.1);
+  });
+
+  it('keeps a table’s whole top inside; one too big for the hall stands in the middle', () => {
+    expect(keepInside(table({ x: 59, y: -4 }), hall)).toEqual({ x: 29.1, y: 0.9 });
+    expect(keepInside(table({ x: 12, y: 7 }), hall)).toEqual({ x: 12, y: 7 });
+    const long = table({ shape: 'knights', w: 6, h: 1, x: 1, y: 10 });
+    expect(keepInside(long, hall)).toEqual({ x: 3, y: 10 });
+    // turned a quarter it is narrow, and may stand closer to the side wall
+    expect(keepInside({ ...long, rotation: 90 }, hall)).toEqual({ x: 1, y: 10 });
+    expect(keepInside(table({ shape: 'rect', w: 40, h: 1, x: 3, y: 30 }), hall)).toEqual({ x: 15, y: 19.5 });
+    expect(isInside(table({ shape: 'rect', w: 40, h: 1, x: 15, y: 19.5 }), hall)).toBe(true);
+    expect(isInside(table({ x: 29.1, y: 19.1 }), hall)).toBe(true);
+    expect(isInside(table({ x: 29.3, y: 19.1 }), hall)).toBe(false);
+  });
+
+  it('a free spot is always in the hall, also for a table by its walls and in a full one', () => {
+    const size = { w: 1.8, h: 1.8 };
+    const small = { x: 0, y: 0, w: 5, h: 2 };
+    // the middle taken: the spiral's points don't fit, the ones against the walls do
+    const spot = freeSpot({ x: 2.5, y: 1 }, size, [{ x: 0, y: 0, w: 2.5, h: 2 }], 0.5, small);
+    expect(spot.x - 0.9).toBeGreaterThanOrEqual(2.5);
+    expect(spot.x + 0.9).toBeLessThanOrEqual(5);
+    const full = freeSpot({ x: 90, y: 90 }, size, [small], 0.5, small);
+    expect(isInside({ ...table(), ...full }, small)).toBe(true);
+    // a hall narrower than the table: in the middle of it
+    expect(freeSpot({ x: 0, y: 9 }, { w: 6, h: 1 }, [], 0.5, { x: 0, y: 0, w: 5, h: 20 }).x).toBe(2.5);
+  });
+});
+
+describe('a drag', () => {
+  const a = table({ id: 'a', x: 5, y: 5 });
+  const b = table({ id: 'b', number: 2, x: 9.2, y: 6 });
+  const stray = table({ id: 's', number: 3, x: 59, y: 18 });
+  const plan = { layout: layout(), tables: [a, b, stray] };
+  const from = (...list: SeatingTable[]) => new Map(list.map((t) => [t.id, { x: t.x, y: t.y }]));
+
+  it('stops at the walls', () => {
+    expect(moveTogether(plan, from(a), { x: 500, y: -500 }).get('a')).toEqual({ x: 29.1, y: 0.9 });
+    expect(moveTogether(plan, from(a), { x: -500, y: 500 }).get('a')).toEqual({ x: 0.9, y: 19.1 });
+    expect(moveTogether(plan, from(a), { x: 1.2, y: 0 }).get('a')).toEqual({ x: 6.2, y: 5 });
+  });
+
+  it('with the grid, the one under the pointer lands on it and the others keep their distance', () => {
+    const to = moveTogether(plan, from(a, b), { x: 1.2, y: 1.3 }, { grid: 0.5, lead: 'b' });
+    expect(to.get('b')).toEqual({ x: 10.5, y: 7.5 });
+    expect(to.get('a')).toEqual({ x: 6.3, y: 6.5 });
+  });
+
+  it('a group stops together when the first of them reaches a wall', () => {
+    const to = moveTogether(plan, from(a, b), { x: 500, y: 0 });
+    expect(to.get('b')).toEqual({ x: 29.1, y: 6 });
+    expect(to.get('a')!.x).toBeCloseTo(24.9);
+  });
+
+  it('one that starts outside comes in, and doesn’t hold the others back', () => {
+    expect(moveTogether(plan, from(stray), { x: -5, y: 0 }).get('s')).toEqual({ x: 29.1, y: 18 });
+    expect(moveTogether(plan, from(stray), { x: -40, y: -8 }).get('s')).toEqual({ x: 19, y: 10 });
+    const to = moveTogether(plan, from(a, stray), { x: 2, y: 0 });
+    expect(to.get('a')).toEqual({ x: 7, y: 5 });
+    expect(to.get('s')).toEqual({ x: 29.1, y: 18 });
+  });
+
+  it('a landmark reaches a little past the walls (a door), and not further with every push', () => {
+    let door = landmark({ id: 'd', kind: 'entrance', x: 15, y: 19.6, w: 4, h: 0.8 });
+    for (let i = 0; i < 20; i++) {
+      const now = { layout: layout({ landmarks: [door] }), tables: [] };
+      const to = moveTogether(now, new Map([['d', { x: door.x, y: door.y }]]), { x: 0, y: 3 });
+      door = { ...door, ...to.get('d')! };
+    }
+    expect(door.y).toBeCloseTo(20.6);
+  });
 });
 
 describe('the view', () => {
@@ -205,5 +335,52 @@ describe('the view', () => {
     expect(toWorld(z, { x: 150, y: 100 })).toEqual(toWorld(v, { x: 150, y: 100 }));
     const p = pinch(v, { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 10, y: 5 }, { x: 110, y: 5 });
     expect(p).toEqual({ scale: 10, tx: 10, ty: 5 });
+  });
+
+  it('zooms out only to about half the size at which everything fits', () => {
+    const content = { x: 0, y: 0, w: 30, h: 20 };
+    const min = furthest(content, 648, 448);
+    expect(min).toBe(10);
+    const at = { x: 324, y: 224 };
+    let v = fitView(content, 648, 448);
+    for (let i = 0; i < 50; i++) v = zoomAt(v, 0.8, at, min);
+    expect(v.scale).toBe(10);
+    // a view that is further out already isn't thrown closer
+    expect(zoomAt({ scale: 6, tx: 0, ty: 0 }, 0.9, at, min).scale).toBe(6);
+    expect(pinch(v, { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }, { x: 5, y: 0 }, min).scale).toBe(10);
+  });
+
+  it('a mouse’s notch zooms as always; one hard swipe on a touchpad no more than a little over it', () => {
+    expect(wheelFactor(100, false)).toBeCloseTo(Math.exp(-0.15));
+    expect(wheelFactor(-100, false)).toBeCloseTo(Math.exp(0.15));
+    expect(wheelFactor(5000, false)).toBeCloseTo(Math.exp(-0.2));
+    expect(wheelFactor(-5000, true)).toBeCloseTo(Math.exp(0.2));
+    expect(wheelFactor(4, true)).toBeCloseTo(Math.exp(-0.04));
+  });
+
+  it('something of the hall is always in view, and a view that shows it isn’t touched', () => {
+    const content = { x: 0, y: 0, w: 30, h: 20 };
+    const v = { scale: 20, tx: 100, ty: 50 };
+    expect(holdView(v, content, 700, 500)).toBe(v);
+    const far = holdView({ scale: 20, tx: 9000, ty: -9000 }, content, 700, 500);
+    // a fifth of the view: 140 px across, 100 px down
+    expect(far).toEqual({ scale: 20, tx: 560, ty: -300 });
+    // a map not on the screen (a phone's guest list): nothing to hold
+    expect(holdView(v, content, 0, 0)).toBe(v);
+  });
+
+  it('moves the shortest way into a part of the view; what is bigger fills it', () => {
+    const room = { x: 10, y: 10, w: 100, h: 100 };
+    expect(moveInto({ x: 20, y: 20, w: 30, h: 30 }, room)).toEqual({ x: 0, y: 0 });
+    expect(moveInto({ x: -40, y: 95, w: 30, h: 30 }, room)).toEqual({ x: 50, y: -15 });
+    expect(moveInto({ x: -50, y: 40, w: 300, h: 10 }, room)).toEqual({ x: 0, y: 0 });
+    expect(moveInto({ x: 60, y: 40, w: 300, h: 10 }, room)).toEqual({ x: -50, y: 0 });
+  });
+
+  it('a pointer past the map’s edge counts at the edge', () => {
+    expect(pointInView({ x: 900, y: -30 }, 700, 500)).toEqual({ x: 692, y: 8 });
+    expect(pointInView({ x: 90, y: 30 }, 700, 500)).toEqual({ x: 90, y: 30 });
+    expect(pointInView({ x: 90, y: 30 }, 0, 0)).toEqual({ x: 90, y: 30 });
+    expect(boxOnScreen({ scale: 10, tx: 5, ty: 5 }, bodyOf(table()))).toEqual({ x: 46, y: 46, w: 18, h: 18 });
   });
 });

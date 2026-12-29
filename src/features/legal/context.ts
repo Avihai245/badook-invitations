@@ -12,7 +12,8 @@ export { legalStatus };
 /** The date version 1 took effect — the text that was live before version 2 (registry.ts). */
 export const LEGAL_V1_EFFECTIVE = '2026-10-10';
 
-function formatDate(iso: string, locale: UiLocale): string {
+/** A date (ISO) as the legal pages show it. */
+export function formatDate(iso: string, locale: UiLocale): string {
   // a date the deployment mistyped must not take the legal pages down: show it as typed
   if (!isIsoDate(iso)) return iso;
   return new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', {

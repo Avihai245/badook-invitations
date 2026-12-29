@@ -411,6 +411,10 @@ test.describe('seating', () => {
       await expect(page.getByRole('dialog', { name: 'סידור אוטומטי' })).toContainText(
         'שולחן נעול אחד יישאר בדיוק כמו שהוא',
       );
+      // everyone sits already: they stay where they are unless the host lets them move
+      await page.getByTestId('run-auto').click();
+      await expect(page.getByRole('dialog', { name: 'סידור אוטומטי' })).toContainText('כולם כבר יושבים');
+      await page.getByTestId('auto-keep').getByRole('switch').click();
       await page.getByTestId('run-auto').click();
     } else await result.getByTestId('rerun').click();
     await expect(page.getByTestId('auto-result')).toHaveAttribute('data-run', '2', { timeout: 20_000 });
@@ -549,10 +553,11 @@ test.describe('seating', () => {
     const sent = (await (
       await fetch('http://127.0.0.1:' + (process.env.MOCK_WHATSAPP_PORT || 54340) + '/__ai/arrange')
     ).json()) as { structured: boolean; task: { units: { name: string; status: string }[] } }[];
-    expect(sent.at(-1)!.structured).toBe(true);
-    expect(sent.at(-1)!.task.units.map((u) => u.name)).toContain('משפחת כהן');
+    // (the stand-in remembers every check's requests)
+    const mine = sent.find((r) => r.task.units.some((u) => u.name === 'משפחת כהן'));
+    expect(mine?.structured).toBe(true);
     // every unit goes with its reply
-    expect(sent.at(-1)!.task.units.find((u) => u.name === 'משפחת כהן')!.status).toBe('confirmed');
+    expect(mine!.task.units.find((u) => u.name === 'משפחת כהן')!.status).toBe('confirmed');
     expect(errors).toEqual([]);
   });
 
@@ -668,11 +673,12 @@ test.describe('seating', () => {
     await expect(page.getByTestId('seating-summary')).toContainText('כל מאשרי ההגעה יושבים');
     await saved(page);
     await shot(page, 'end-to-end-he', testInfo.project.name);
-    const [ai] = await (
+    // (the stand-in remembers every check's requests: this event's has its grandmother)
+    const asked = (await (
       await fetch('http://127.0.0.1:' + (process.env.MOCK_WHATSAPP_PORT || 54340) + '/__ai/seating')
-    ).json();
-    expect(ai.structured).toBe(true);
-    expect(ai.task.units.map((u: { name: string }) => u.name)).toContain('סבתא רבקה');
+    ).json()) as { structured: boolean; task: { units: { name: string }[] } }[];
+    const ai = asked.find((r) => r.task.units.some((u) => u.name === 'סבתא רבקה'));
+    expect(ai?.structured).toBe(true);
     const rules = await sql<{ kind: string; hard: boolean }>(
       `select kind, hard from seating_constraints where invitation_id = $1`,
       [id],

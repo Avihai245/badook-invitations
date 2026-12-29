@@ -15,7 +15,18 @@ const flag = (fallback: boolean) =>
  * `^(NEXT_PUBLIC_|SUPABASE_|INVITES_|ANTHROPIC_API_KEY=|OPENAI_API_KEY=)`). Documented in .env.example.
  */
 /** The OpenAI model used when OPENAI_API_KEY is set and INVITES_AI_MODEL_OPENAI isn't. */
-export const DEFAULT_OPENAI_MODEL = 'gpt-5-mini';
+export const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
+/** OpenAI shut these down on 2026-12-11: a deployment still set to one gets the default instead. */
+const CLOSED_OPENAI_MODEL = /^gpt-5(-mini|-nano)?(-2025-08-07)?$/i;
+/** An OpenAI text model's setting: empty, or a model that is gone, is `fallback`. */
+const openAiTextModel = (fallback: string) =>
+  z
+    .string()
+    .trim()
+    .default('')
+    .transform((m) => (!m || CLOSED_OPENAI_MODEL.test(m) ? fallback : m));
+/** The support chat's: OpenAI's cheapest text model (developers.openai.com/api/docs/pricing, 2026-12). */
+export const DEFAULT_SUPPORT_CHAT_MODEL_OPENAI = 'gpt-6-luna';
 
 const ServerEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().default(''),
@@ -62,9 +73,9 @@ const ServerEnvSchema = z.object({
   // its model (Anthropic's id; empty: features/agent-exec/server/model.ts's default) and effort
   INVITES_AGENT_EXEC_MODEL: z.string().trim().default(''),
   INVITES_AGENT_EXEC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
-  // its model when it runs on OpenAI's key (no Anthropic key); empty: gpt-5, falling back to
+  // its model when it runs on OpenAI's key (no Anthropic key); empty: gpt-6-luna, falling back to
   // INVITES_AGENT_AI_MODEL_OPENAI, then INVITES_AI_MODEL_OPENAI, if the account can't use it
-  INVITES_AGENT_EXEC_MODEL_OPENAI: z.string().trim().default(''),
+  INVITES_AGENT_EXEC_MODEL_OPENAI: openAiTextModel(''),
   // and its reasoning effort there: low, as every OpenAI call here (a step has about 24 s)
   INVITES_AGENT_EXEC_EFFORT_OPENAI: z.enum(['low', 'medium', 'high']).default('low'),
   // turns a host may run in an hour, and the site's turns a day (a cost ceiling)
@@ -97,11 +108,9 @@ const ServerEnvSchema = z.object({
   // INVITES_AI_MODEL regardless. The model: INVITES_AI_MODEL_OPENAI, or DEFAULT_OPENAI_MODEL when empty.
   // The AI photos with the people of honor (ai_photos) need it: OpenAI's image model (below).
   OPENAI_API_KEY: z.string().default(''),
-  INVITES_AI_MODEL_OPENAI: z
-    .string()
-    .trim()
-    .default('')
-    .transform((m) => m || DEFAULT_OPENAI_MODEL),
+  INVITES_AI_MODEL_OPENAI: openAiTextModel(DEFAULT_OPENAI_MODEL),
+  // the support chat's own model on that key: the cheapest GPT (questions about the product need no more)
+  INVITES_SUPPORT_CHAT_MODEL_OPENAI: openAiTextModel(DEFAULT_SUPPORT_CHAT_MODEL_OPENAI),
   INVITES_AI_API_BASE_OPENAI: z
     .url()
     .default('https://api.openai.com')
@@ -118,7 +127,7 @@ const ServerEnvSchema = z.object({
   // for hosts that cut long requests, like Amplify's 30 seconds), 'auto' (background, else images)
   INVITES_AI_IMAGE_TRANSPORT: z.enum(['auto', 'images', 'background']).default('auto'),
   // the text model that runs the image tool in background mode (it only passes the request on)
-  INVITES_AI_IMAGE_MAINLINE_MODEL: z.string().trim().default('gpt-5'),
+  INVITES_AI_IMAGE_MAINLINE_MODEL: openAiTextModel(DEFAULT_OPENAI_MODEL),
   // photos a day for the whole site (a cost ceiling); past it guests are asked to try tomorrow
   INVITES_AI_IMAGE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(1000),
   // design concepts made by the AI a day per account ("design it for me"); past it they are composed
@@ -136,11 +145,10 @@ const ServerEnvSchema = z.object({
   // its own model; empty: INVITES_AI_MODEL, and without that the default (features/agent/server/deps.ts)
   INVITES_AGENT_AI_MODEL: z.string().trim().default(''),
   // its model when it runs on OpenAI's key; empty: INVITES_AI_MODEL_OPENAI
-  INVITES_AGENT_AI_MODEL_OPENAI: z.string().trim().default(''),
+  INVITES_AGENT_AI_MODEL_OPENAI: openAiTextModel(''),
   // the host's messages to it a day, per account (never a ceiling for the whole site): on a paid plan,
   // and on the free plan
   INVITES_AGENT_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(60),
-  INVITES_AGENT_FREE_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(25),
 
   // ── the invitation read aloud (feature `voice`): Azure AI Speech, text to speech (REST) ──
   // without the key and region the guest's "listen" uses the device's own voice (when it has one)
@@ -265,6 +273,24 @@ const ServerEnvSchema = z.object({
 
   // ── partners: Badook Events opens users here (server to server) ──
   INVITES_PARTNER_API_KEY: z.string().default(''),
+
+  // ── marketing measurement (features/marketing, docs/marketing-tracking.md) ──
+  // the Google Tag Manager container the public site reports to, for visitors who allow it, and the ISO
+  // date the policies that disclose it take effect; off unless both are set (a value that isn't one: off)
+  INVITES_GTM_ID: z
+    .string()
+    .trim()
+    .regex(/^GTM-[A-Z0-9]{4,12}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
+  INVITES_MARKETING_EFFECTIVE: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
 
   // ── legal pages: the operator's details (shown only when set) ──
   INVITES_LEGAL_NAME: z.string().default(''),

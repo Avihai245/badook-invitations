@@ -23,6 +23,7 @@ export function InvitationWorkspace({
   plan = null,
   seating = null,
   agent = false,
+  agentLocked = false,
   account,
   thumb,
   children,
@@ -37,6 +38,8 @@ export function InvitationWorkspace({
   seating?: { tables: number; unseated: number } | null;
   /** the smart agent is offered (feature agent): its link in the sidebar, the strip and the home */
   agent?: boolean;
+  /** offered, and not in the host's plan: its entries lead to the upgrade pitch */
+  agentLocked?: boolean;
   /** the account menu at the sidebar's foot */
   account: ReactNode;
   /** the invitation's poster, drawn on the server (app/ItemPoster) */
@@ -55,8 +58,9 @@ export function InvitationWorkspace({
         agent &&
         item.status !== 'archived' &&
         (caps.tools.includes('invite') || caps.tools.includes('seating')),
+      agentLocked,
     }),
-    [item.id, item.status, caps, agent],
+    [item.id, item.status, caps, agent, agentLocked],
   );
   return (
     <InWorkspace.Provider value>

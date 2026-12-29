@@ -153,9 +153,9 @@ export const galleryGuestHe = {
   share: {
     open: 'שיתוף',
     story: 'סטורי',
-    post: 'פוסט',
+    post: 'העלאת תמונה',
     storyLabel: 'שיתוף לסטורי',
-    postLabel: 'שיתוף פוסט לפיד',
+    postLabel: 'העלאת תמונה או סרטון',
     dock: 'מה משתפים',
   },
   /** the name on what a guest shares: asked once, then a small button to change it */
@@ -193,6 +193,11 @@ export const galleryGuestHe = {
     next: 'התמונה הבאה',
     previous: 'התמונה הקודמת',
     doubleTap: 'הקשה כפולה על תמונה = לייק',
+  },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'ניגון הסרטון',
+    open: 'הסרטון לא מתנגן? לפתיחה ב-Google Drive',
   },
   /** the feed, or every photo in a grid */
   view: {

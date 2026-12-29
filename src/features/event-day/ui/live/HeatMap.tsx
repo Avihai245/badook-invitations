@@ -5,7 +5,7 @@ import { planSize } from '@/features/seating/geometry';
 import { useUi } from '@/lib/i18n/client';
 import { HEAT, heatOf, type TableFill } from '../../live';
 import type { Hall } from '../../model';
-import { HallLandmark, HallTableGlyph, hallBox } from '../hall';
+import { HallLandmark, HallTableGlyph, hallBox, hallRoom } from '../hall';
 
 /**
  * The live hall as a heatmap: every table filled by how much of what it expects arrived — one green,
@@ -28,6 +28,7 @@ export function HeatMap({
   const h = t.eventDay.heat;
   const box = hallBox(hall);
   const size = planSize(hall);
+  const room = hallRoom(hall);
   const pad = 0.6;
   const fs = Math.min(0.9, Math.max(0.34, box.w / 34));
   const byTable = new Map(fills.map((f) => [f.table.id, f]));
@@ -69,7 +70,18 @@ export function HeatMap({
         >
           {size ? (
             <rect x={0} y={0} width={size.w} height={size.h} style={{ fill: 'var(--color-surface)' }} />
-          ) : null}
+          ) : (
+            // the room's walls: a table that stands outside them is seen to
+            <rect
+              x={room.x}
+              y={room.y}
+              width={room.w}
+              height={room.h}
+              strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke"
+              style={{ fill: 'var(--color-surface)', stroke: 'var(--color-line-strong)' }}
+            />
+          )}
           {planUrl && size ? (
             <image
               href={planUrl}

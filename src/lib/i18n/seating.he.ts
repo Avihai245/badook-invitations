@@ -14,6 +14,8 @@ export const seatingHe = {
     inDialog: 'אין תמונה? אולם מוכן',
     blank: 'או להתחיל מאולם ריק ולהוסיף שולחנות בעצמכם',
     applied: 'האולם "{name}" מוכן — עכשיו מזיזים ומושיבים',
+    /** the room is full before everyone has a table */
+    fewer: 'נכנסו {n} שולחנות מתוך {needed} שצריך לכל האורחים. עוד שולחנות מוסיפים מהכפתור "שולחן".',
     items: {
       classic: { title: 'אולם קלאסי', body: 'במה, רחבה לפניה, {n} שולחנות עגולים מסביב' },
       wide: { title: 'אולם רחב', body: 'במה ורחבה לאורך האולם, {n} שולחנות בשורות' },
@@ -50,7 +52,7 @@ export const seatingHe = {
     autoLockedHint: 'כלול בחבילת {plan}. לחצו כדי לראות את החבילות.',
     arrange: 'כתבו מה לשנות',
     arrangeHint:
-      'כתבו מה לשנות: להוסיף שולחנות, לתת שם, להושיב משפחה או לפנות שולחן. תראו מה ישתנה לפני שמשהו קורה.',
+      'כתבו מה לשנות: להוסיף שולחנות, לתת שם, להזיז שולחן, להושיב משפחה או לפנות שולחן. תראו מה ישתנה לפני שמשהו קורה.',
     print: 'הדפסה',
     printHint: 'מפה ורשימה לפי א״ב עם מספר השולחן של כל אורח. אפשר גם לשמור כ־PDF.',
     excel: 'Excel',
@@ -67,6 +69,7 @@ export const seatingHe = {
     examples: [
       'להוסיף 2 שולחנות עגולים של 12',
       'לקרוא לשולחן 1 "משפחה קרובה"',
+      'להזיז את שולחן 2 ליד שולחן 1',
       'להושיב את החברים מהעבודה בשולחן 5',
       'לפנות את שולחן 3',
     ],
@@ -84,6 +87,8 @@ export const seatingHe = {
     back: 'לנסח מחדש',
     apply: { one: 'לאשר', other: 'לאשר {n} שינויים' },
     done: { one: 'השינוי בוצע', other: '{n} שינויים בוצעו' },
+    /** approved, and the plan was so already by then */
+    doneNothing: 'שום דבר לא השתנה: הסידור כבר כזה.',
     upgradeBody:
       'האפשרות לכתוב מה לשנות כלולה בחבילת {plan} ומעלה, יחד עם הסידור האוטומטי. בכל חבילה אפשר לסדר בגרירה ובלחיצה, להדפיס ולייצא.',
     errors: {
@@ -103,6 +108,16 @@ export const seatingHe = {
       named: ', בשם "{name}"',
       addedLimit: 'אי אפשר להוסיף עוד שולחנות (עד {max} בסידור).',
       addedBatch: 'בקשה אחת מוסיפה עד {max} שולחנות. אחרי האישור אפשר לבקש עוד.',
+      addedNear: ', ליד {place}',
+      addedNotNear: {
+        one: 'שולחן {numbers} יהיה רחוק יותר: אין עוד מקום פנוי ממש ליד {place}.',
+        other: 'שולחנות {numbers} יהיו רחוקים יותר: אין עוד מקום פנוי ממש ליד {place}.',
+      },
+      addedNoPlace: '{place}: אין סימון כזה במפה, ולכן השולחנות החדשים יהיו במקום פנוי אחר.',
+      addedCrowded: {
+        one: 'לשולחן {numbers} אין מקום פנוי באולם: הוא יעמוד צמוד לאחרים או עליהם.',
+        other: 'לשולחנות {numbers} אין מקום פנוי באולם: הם יעמדו צמוד לאחרים או עליהם.',
+      },
       edited: 'שולחן {table}: {changes}',
       name: 'שם חדש: "{name}"',
       nameRemoved: 'בלי שם',
@@ -111,6 +126,34 @@ export const seatingHe = {
       number: 'מספר חדש: {number}',
       accessible: 'נגיש לכיסא גלגלים',
       notAccessible: 'לא מסומן כנגיש',
+      shifted: 'זז קצת הצידה, כדי לא לעלות על מה שלידו',
+      editSame: 'שולחן {table} כבר כזה, אין מה לשנות בו.',
+      editCrowded:
+        'שולחן {table}: בגודל הזה הוא עולה על מה שלידו, ואין מקום פנוי קרוב. אפשר לגרור אותו במפה.',
+      moved: 'שולחן {table} עובר {where}',
+      swapped: 'שולחן {table} ושולחן {other} מתחלפים במקום',
+      moveSame: 'שולחן {table} כבר נמצא {where}.',
+      moveNoRoom: 'שולחן {table} נשאר במקומו: אין מספיק מקום פנוי {where}.',
+      moveNoPlace: 'שולחן {table} נשאר במקומו. {place}: אין סימון כזה במפה.',
+      swapSame: 'שולחן {table} ושולחן {other} כבר באותו מקום.',
+      swapNoRoom: 'שולחן {table} ושולחן {other} לא מתחלפים: אחד מהם לא נכנס במקום של השני.',
+      /** where a table goes: beside another table or a landmark, or on one of its sides (as on the map) */
+      beside: 'ליד {place}',
+      sides: {
+        right: 'לצד ימין של {place}',
+        left: 'לצד שמאל של {place}',
+        above: 'לצד העליון של {place}',
+        below: 'לצד התחתון של {place}',
+      },
+      tablePlace: 'שולחן {table}',
+      places: {
+        stage: 'הבמה',
+        dance: 'רחבת הריקודים',
+        bar: 'הבר',
+        buffet: 'המזנון',
+        entrance: 'הכניסה',
+        exit: 'היציאה',
+      },
       noTable: 'אין שולחן {table}.',
       emptyTable: 'שולחן {table} כבר ריק.',
       numberTaken: 'שולחן {table}: המספר {number} כבר תפוס.',
@@ -120,7 +163,9 @@ export const seatingHe = {
         other: 'שולחן {table} מתפנה: {n} משפחות נשארות בלי שולחן',
       },
       unseated: 'נשארים בלי שולחן: {names}',
+      notSeated: 'כבר בלי שולחן: {names}',
       seated: 'לשולחן {table}: {names}',
+      seatedAlready: 'כבר יושבים בשולחן {table}: {names}',
       andMore: '{names} ועוד {n}',
       seatNoTable: '{name}: אין שולחן {table}.',
       seatFull: '{name} ({needed} מקומות) לא נכנסים לשולחן {table}: נשארו בו {free}.',
@@ -131,13 +176,19 @@ export const seatingHe = {
         other: 'שולחן {table} נמחק, ו־{n} משפחות נשארות בלי שולחן',
       },
       rules: {
-        one: 'כלל הושבה חדש — ישפיע בסידור האוטומטי הבא',
-        other: '{n} כללי הושבה חדשים — ישפיעו בסידור האוטומטי הבא',
+        one: 'כלל הושבה חדש. ישפיע בסידור האוטומטי הבא',
+        other: '{n} כללי הושבה חדשים. ישפיעו בסידור האוטומטי הבא',
+      },
+      rulesSame: { one: 'כלל הושבה אחד כבר קיים.', other: '{n} כללי הושבה כבר קיימים.' },
+      rulesLimit: {
+        one: 'כלל הושבה אחד לא נוסף: אפשר עד {max} כללים בסידור.',
+        other: '{n} כללי הושבה לא נוספו: אפשר עד {max} כללים בסידור.',
       },
       wishes: {
-        one: 'בקשת מיקום חדשה — תשפיע בסידור האוטומטי הבא',
-        other: '{n} בקשות מיקום חדשות — ישפיעו בסידור האוטומטי הבא',
+        one: 'בקשת מיקום חדשה. תשפיע בסידור האוטומטי הבא',
+        other: '{n} בקשות מיקום חדשות. ישפיעו בסידור האוטומטי הבא',
       },
+      wishesSame: { one: 'בקשת מיקום אחת כבר רשומה.', other: '{n} בקשות מיקום כבר רשומות.' },
     },
   },
   summary: {
@@ -166,6 +217,8 @@ export const seatingHe = {
     merged: 'עודכן עם שינויים מחלון אחר',
     over: 'לא נשמר: בשולחן {number} יותר אנשים ממקומות. הזיזו מישהו או הוסיפו מקומות.',
     leave: 'יש שינויים שעוד לא נשמרו.',
+    /** print or Excel asked for, and the last changes aren't stored */
+    notYet: 'השינויים האחרונים עוד לא נשמרו, ולכן לא פתחנו סידור ישן. נסו שוב אחרי שהם יישמרו.',
   },
   warnings: {
     over: 'בשולחן {number} יושבים {seated} ויש רק {capacity} מקומות. כנראה שאישורי הגעה השתנו: הזיזו מישהו או הוסיפו מקומות.',
@@ -178,6 +231,10 @@ export const seatingHe = {
       'קנה המידה של התוכנית עוד לא כויל, ולכן השולחנות עלולים להיראות גדולים או קטנים מדי ביחס לאולם.',
     calibrateNow: 'כיול',
     converting: 'מכינים את תוכנית האולם…',
+    /** tables that stand outside the hall, too far to see or to drag back */
+    outside: { one: 'שולחן {numbers} נמצא מחוץ לאולם.', other: 'שולחנות {numbers} נמצאים מחוץ לאולם.' },
+    outsideMore: '{numbers} ועוד {n}',
+    outsideFix: 'החזרה לאולם',
     convertFailed:
       'לא הצלחנו להציג את קובץ ה־PDF של האולם במכשיר הזה. נסו ממחשב, או העלו תמונה של התוכנית (PNG או JPG).',
   },
@@ -415,7 +472,7 @@ export const seatingHe = {
     replace: 'החלפת התוכנית',
     types: 'PNG, JPG או WebP עד 15MB, או PDF (העמוד הראשון) עד 40MB',
     remove: 'הסרת התוכנית',
-    removeHint: 'המפה נשארת עם הרשת בלבד. השולחנות לא זזים.',
+    removeHint: 'המפה נשארת עם הרשת בלבד. השולחנות נשארים, כל אחד במקום המקביל באולם הריק.',
     venue: 'התוכנית של {venue}',
     venueHint: 'האולם שלח את תוכנית האולם. אפשר להשתמש בה או להעלות אחרת.',
     useVenue: 'שימוש בתוכנית של האולם',
@@ -452,11 +509,22 @@ export const seatingHe = {
       one: 'שולחן נעול אחד יישאר בדיוק כמו שהוא.',
       other: '{n} שולחנות נעולים יישארו בדיוק כמו שהם.',
     },
+    /** people sit at tables that aren't locked: whether the automatic seating may move them */
+    seatedNow: {
+      one: 'משפחה אחת כבר יושבת בשולחן לא נעול.',
+      other: '{n} משפחות כבר יושבות בשולחנות לא נעולים.',
+    },
+    keepSeated: 'להשאיר במקום את מי שכבר יושבים, ולהושיב רק את מי שבלי שולחן',
+    mayMove: {
+      one: 'הסידור יכול להעביר אותה לשולחן אחר.',
+      other: 'הסידור יכול להעביר כל אחת מהן לשולחן אחר.',
+    },
+    allKept: 'כולם כבר יושבים. כדי לסדר הכול מחדש, כבו את "להשאיר במקום את מי שכבר יושבים".',
     run: 'סידור',
     running: 'מסדרים…',
     cancel: 'עצירה',
     rerun: 'סדר מחדש',
-    rerunHint: 'סידור אחר, מההתחלה (שולחנות נעולים נשארים).',
+    rerunHint: 'סידור אחר למי שהסידור הושיב. שולחנות נעולים, ומי שביקשתם להשאיר במקום, לא זזים.',
     close: 'סגירה',
     undo: 'ביטול הסידור',
     noTables: 'הוסיפו שולחנות לפני הסידור.',
@@ -495,6 +563,11 @@ export const seatingHe = {
       unclear: 'לא הבנו: {list}. כתבו שוב עם השם כמו ברשימת המוזמנים.',
       add: { one: 'להוסיף', other: 'להוסיף {n}' },
       added: { one: 'נוסף כלל. עכשיו לוחצים "סידור".', other: 'נוספו {n} כללים. עכשיו לוחצים "סידור".' },
+      addedNone: 'לא נוסף כלום: זה כבר רשום.',
+      addedOver: {
+        one: 'כלל אחד לא נוסף: אפשר עד {max} כללים בסידור.',
+        other: '{n} כללים לא נוספו: אפשר עד {max} כללים בסידור.',
+      },
       discard: 'לא עכשיו',
       errors: {
         not_understood: 'לא הצלחנו להבין. נסו לנסח אחרת, עם השמות כמו ברשימת המוזמנים.',
@@ -588,6 +661,9 @@ export const seatingHe = {
     // families that said they won't come took no seats: what changes is who sits at a table
     declinedFreed: { one: 'משפחה אחת הוסרה מהשולחן', other: '{n} משפחות הוסרו מהשולחנות' },
     uploaded: 'תמונת האולם עודכנה',
+    broughtBack: { one: 'שולחן {numbers} חזר לאולם', other: 'שולחנות {numbers} חזרו לאולם' },
+    tablesFull: 'אפשר עד {max} שולחנות בסידור אחד.',
+    landmarksFull: 'אפשר עד {max} סימונים על המפה.',
   },
 };
 

@@ -3,6 +3,7 @@ import type { HostDeps } from '@/features/invitations/server/host-api';
 import { FEATURES, type Feature } from '@/features/flags/features';
 import type { SaveAnswer } from '@/features/seating/api';
 import { DEFAULT_SETTINGS, type Plan, type SeatingTable, type UnitInfo } from '@/features/seating/model';
+import { edgeGap, inHall } from '@/features/seating/move';
 
 vi.mock('server-only', () => ({}));
 
@@ -13,6 +14,8 @@ const db = vi.hoisted(() => ({
   answers: [] as unknown[],
   saves: [] as { version: number; plan: Record<string, unknown> }[],
   owner: '',
+  /** the families that were told their table's number (the event day's messages) */
+  told: {} as Record<string, number>,
   ai: null as null | { readWords: (input: unknown) => Promise<unknown>; arrange: () => Promise<unknown> },
 }));
 vi.mock('@/features/seating/server', () => ({
@@ -40,6 +43,17 @@ vi.mock('@/features/seating/server', () => ({
     get ai() {
       return db.ai;
     },
+  },
+}));
+
+vi.mock('@/features/event-day/server/db', () => ({
+  eventDayDb: {
+    notices: async () => ({
+      rows: Object.entries(db.told).map(([unitId, number]) => ({
+        unitId,
+        told: { number, at: '2026-12-18T10:00:00Z', via: 'whatsapp' },
+      })),
+    }),
   },
 }));
 
@@ -162,6 +176,7 @@ beforeEach(() => {
   db.states = [raw(basePlan(), 7)];
   db.answers = [];
   db.saves = [];
+  db.told = {};
   db.owner = USER;
   db.ai = null;
 });
@@ -183,6 +198,9 @@ describe('seating tools: definitions', () => {
       expect(t.label).toMatch(/[\u0590-\u05FF]/);
     }
     expect(tool('auto_seat').preview).toBeTypeOf('function');
+    // a tool whose level depends on the state has a card to confirm
+    expect(tool('edit_seating').riskFor).toBeTypeOf('function');
+    expect(tool('edit_seating').preview).toBeTypeOf('function');
   });
 
   it('turns every input into a JSON Schema object', () => {
@@ -298,7 +316,9 @@ describe('applyOps (pure, over plan.ts)', () => {
     ]);
     expect(r.plan.tables.map((t) => [t.number, t.capacity])).toEqual([[1, 12]]);
     expect(r.plan.assignments).toEqual({});
-    expect(r.lines).toHaveLength(4);
+    // (tables 1 and 2 stand 3 m apart: with 12 seats each, one makes room for the other, and that is said)
+    expect(r.lines).toHaveLength(5);
+    expect(r.lines[3]).toContain('זז קצת הצידה');
   });
 
   it("won't set a capacity below the people seated", () => {
@@ -328,6 +348,83 @@ describe('applyOps (pure, over plan.ts)', () => {
     ).toMatchObject({
       error: 'guest_declined',
     });
+  });
+});
+
+describe('applyOps: only real changes, and moving a table', () => {
+  const state = (plan = basePlan()) => ({ plan, units: UNITS });
+  /** table 10 far outside the hall, table 11 in the middle of it */
+  const stray = () => {
+    const plan = basePlan();
+    plan.tables.push(table(id(110), 10, 10, { x: 42.5, y: 28.5 }), table(id(111), 11, 10, { x: 20, y: 12 }));
+    plan.assignments[LEVI] = { tableId: id(110), source: 'host' };
+    return plan;
+  };
+
+  it('ops that say what is so already change nothing, and say nothing changed', () => {
+    const plan = basePlan();
+    const r = applyOps(state(plan), [
+      { op: 'rename_table', table: '1', name: 'משפחה' },
+      { op: 'set_capacity', table: '1', capacity: 10 },
+      { op: 'seat_guests', guests: ['משפחת כהן'], table: '1' },
+      { op: 'prefer_zone', guests: ['משפחת לוי'], zone: 'stage', near: null },
+      { op: 'set_accessible', guests: ['משפחת לוי'], accessible: false },
+      { op: 'seating_options', includePending: false },
+    ]);
+    expect(r).toMatchObject({ changed: false, lines: [] });
+    expect(r.plan).toBe(plan);
+    expect(r.done).toMatchObject([
+      { unchanged: true },
+      { unchanged: true },
+      { guests: [], alreadyThere: ['משפחת כהן'] },
+      { unchanged: true },
+      { unchanged: true },
+      { unchanged: true },
+    ]);
+    // a change and its opposite come to nothing
+    const back = applyOps(state(), [
+      { op: 'unseat_guests', guests: ['משפחת כהן'] },
+      { op: 'seat_guests', guests: ['משפחת כהן'], table: '1' },
+    ]);
+    expect(back).toMatchObject({ changed: false, lines: [] });
+  });
+
+  it('a rule that is there already is no change; one said the other way is', () => {
+    const once = applyOps(state(), [{ op: 'keep_apart', guests: [COHEN, LEVI] }]).plan;
+    expect(applyOps(state(once), [{ op: 'keep_apart', guests: [LEVI, COHEN] }]).changed).toBe(false);
+    const other = applyOps(state(once), [{ op: 'keep_together', guests: [LEVI, COHEN] }]);
+    expect(other.changed).toBe(true);
+    expect(other.plan.rules).toHaveLength(1);
+  });
+
+  it('move_table puts table 10 next to table 11, in the hall, with its guests', () => {
+    const plan = stray();
+    const r = applyOps(state(plan), [{ op: 'move_table', table: '10', nearTable: '11' }]);
+    const [ten, eleven] = [10, 11].map((n) => r.plan.tables.find((t) => t.number === n)!);
+    expect(edgeGap(ten!, eleven!)).toBeLessThanOrEqual(2.51);
+    expect(inHall(r.plan, ten!)).toBe(true);
+    expect(r.plan.assignments).toEqual(plan.assignments);
+    expect(r.lines).toEqual(['שולחן 10 עבר ליד שולחן 11']);
+    // there already: nothing changes
+    const again = applyOps(state(r.plan), [{ op: 'move_table', table: '10', nearTable: '11' }]);
+    expect(again).toMatchObject({ changed: false, done: [{ unchanged: true }] });
+  });
+
+  it('move_table refuses what it can’t do, instead of saying it is done', () => {
+    const move = (over: Record<string, unknown>) =>
+      refusal(() => applyOps(state(stray()), [{ op: 'move_table', table: '10', ...over } as never]));
+    expect(move({ nearLandmark: 'stage' })).toMatchObject({ error: 'no_landmark' });
+    // the other table would go outside the hall
+    expect(move({ swapWith: '11' })).toMatchObject({ error: 'no_room' });
+    expect(move({ nearTable: '99' })).toMatchObject({ error: 'table_not_found' });
+    expect(move({})).toMatchObject({ error: 'invalid' });
+    expect(move({ nearTable: '11', swapWith: '2' })).toMatchObject({ error: 'invalid' });
+  });
+
+  it('"no preference" about a place is written with its space', () => {
+    const near = applyOps(state(), [{ op: 'prefer_zone', guests: [LEVI], zone: 'stage', near: true }]).plan;
+    const r = applyOps(state(near), [{ op: 'prefer_zone', guests: [LEVI], zone: 'stage', near: null }]);
+    expect(r.lines).toEqual(['משפחת לוי: בלי העדפה לגבי הבמה']);
   });
 });
 
@@ -453,6 +550,44 @@ describe('edit_seating', () => {
     });
     expect(out).toMatchObject({ ok: false, error: 'ambiguous_guest' });
     expect(db.saves).toHaveLength(0);
+  });
+
+  it('nothing to change: no save, no new version, no undo, and it says so', async () => {
+    const out = await run('edit_seating', {
+      invitationId: EVENT,
+      ops: [{ op: 'rename_table', table: '1', name: 'משפחה' }],
+    });
+    expect(out).toMatchObject({ ok: true, data: { changed: false, version: 7 } });
+    expect(db.saves).toHaveLength(0);
+    if (!out.ok) return;
+    expect(out.undo).toBeUndefined();
+    expect(out.changed).toBeUndefined();
+    expect(out.card?.title).toContain('לא השתנה');
+  });
+
+  it('moving families who were told their table waits for the host; anything else is done at once', async () => {
+    db.told = { [COHEN]: 1 };
+    const level = (ops: unknown[]) => {
+      const t = tool('edit_seating');
+      return t.riskFor!(ctx(), t.input.parse({ invitationId: EVENT, ops }));
+    };
+    const move = [{ op: 'move_guests', fromTable: '1', table: '2' }];
+    expect(await level(move)).toBe('R2');
+    expect(await level([{ op: 'remove_table', table: '1' }])).toBe('R2');
+    expect(await level([{ op: 'seat_guests', guests: ['דני כהן'], table: '2' }])).toBe('R1');
+    expect(await level([{ op: 'move_table', table: '1', swapWith: '2' }])).toBe('R1');
+    // what can't be done isn't asked about: the run refuses it
+    expect(await level([{ op: 'remove_table', table: '99' }])).toBe('R1');
+    const card = await tool('edit_seating').preview!(ctx(), { invitationId: EVENT, ops: move });
+    expect(JSON.stringify(card)).toContain('1 משפחות: משפחת כהן');
+    expect(db.saves).toHaveLength(0);
+    // confirmed: made, and the model is told who has another number now
+    expect(await run('edit_seating', { invitationId: EVENT, ops: move })).toMatchObject({
+      ok: true,
+      data: { changed: true, toldAnotherNumber: { families: 1, names: ['משפחת כהן'] } },
+    });
+    db.told = {};
+    expect(await level(move)).toBe('R1');
   });
 
   it('needs the seating feature', async () => {
@@ -604,6 +739,47 @@ describe('auto_seat', () => {
     const data = out.data as { withoutSeat: { units: number; guests: string[] } };
     expect(data.withoutSeat.units).toBeGreaterThan(0);
     expect(savedAssignments()[COHEN]).toBe(T1);
+  });
+
+  it('no room for anyone: nothing is saved, and it says so', async () => {
+    const full = basePlan();
+    full.tables = [table(T1, 1, 4)];
+    db.states = [raw(full, 3)];
+    const out = await run('auto_seat', { invitationId: EVENT });
+    expect(out).toMatchObject({ ok: true, data: { changed: false, version: 3, withoutSeat: { units: 3 } } });
+    expect(db.saves).toHaveLength(0);
+    if (out.ok) expect(out.undo).toBeUndefined();
+  });
+
+  it('says who may move and who did, of those already seated and told', async () => {
+    db.told = { [COHEN]: 1 };
+    const told = (card: unknown) =>
+      (card as { lines: { label: string; value: string }[] }).lines.find((l) =>
+        l.label.includes('מספר שולחן'),
+      );
+    const t = tool('auto_seat');
+    expect(told(await t.preview!(ctx(), { invitationId: EVENT }))).toBeUndefined();
+    const moving = { invitationId: EVENT, keepExisting: false };
+    expect(told(await t.preview!(ctx(), moving))?.value).toContain('משפחת כהן');
+    // the Cohens' table has no room for them any more: they move
+    const plan = basePlan();
+    plan.tables = [table(T1, 1, 3), table(T2, 2, 20)];
+    db.states = [raw(plan, 3)];
+    expect(await run('auto_seat', moving)).toMatchObject({
+      ok: true,
+      data: {
+        moved: { units: 1, guests: ['משפחת כהן'] },
+        toldAnotherNumber: { families: 1, names: ['משפחת כהן'] },
+      },
+    });
+  });
+
+  it('keeping those seated, a rule with one of them still counts', () => {
+    const plan = basePlan();
+    plan.rules = [{ id: id(201), kind: 'apart', a: COHEN, b: LEVI, hard: true }];
+    const r = autoSeat(plan, UNITS, true);
+    expect(r.plan.assignments[COHEN]!.tableId).toBe(T1);
+    expect(r.plan.assignments[LEVI]!.tableId).toBe(T2);
   });
 
   it('is deterministic and respects hard rules', () => {

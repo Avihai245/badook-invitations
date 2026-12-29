@@ -694,6 +694,7 @@ describe('POST /api/invitations/:id/assist (editInWords)', () => {
       draft: async (id, owner) => (id === ID && owner === OWNER ? seed() : null),
       template: (id) => TEMPLATES.get(id),
       features: async () => ({ liveGallery: false, cinematic: false }),
+      allowed: async () => true,
       now: () => new Date('2027-03-01T22:30:00Z'),
       ai: { edit },
       rateHit,
@@ -741,6 +742,14 @@ describe('POST /api/invitations/:id/assist (editInWords)', () => {
       expect((await editInWords(OWNER, ID, raw, d)).body).toMatchObject({ ok: false, code: 'invalid' });
     expect(rateHit).not.toHaveBeenCalled();
     expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('402 on a plan without the AI tools, before anything is asked or counted', async () => {
+    const { d, edit, rateHit } = deps({ allowed: async () => false });
+    const res = await editInWords(OWNER, ID, { text: 'לשנות' }, d);
+    expect(res).toEqual({ status: 402, body: { ok: false, code: 'plan' } });
+    expect(edit).not.toHaveBeenCalled();
+    expect(rateHit).not.toHaveBeenCalled();
   });
 
   it('503 without a model, 429 past the daily number', async () => {

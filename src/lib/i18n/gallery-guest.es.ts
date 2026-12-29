@@ -164,9 +164,9 @@ export const galleryGuestEs: GalleryGuestDict = {
   share: {
     open: 'Compartir',
     story: 'Historia',
-    post: 'Publicación',
+    post: 'Subir foto',
     storyLabel: 'Compartir en tu historia',
-    postLabel: 'Publicar en el muro',
+    postLabel: 'Subir foto o vídeo',
     dock: 'Compartir',
   },
   name: {
@@ -201,6 +201,11 @@ export const galleryGuestEs: GalleryGuestDict = {
     next: 'Foto siguiente',
     previous: 'Foto anterior',
     doubleTap: 'Toca dos veces una foto para darle me gusta',
+  },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'Reproducir el vídeo',
+    open: '¿No se reproduce el vídeo? Ábrelo en Google Drive',
   },
   view: {
     label: 'Vista',

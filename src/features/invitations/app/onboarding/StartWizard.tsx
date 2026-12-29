@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowRight, CircleHelp, Loader2, X } from 'lucide-react';
+import { marketing } from '@/features/marketing/events';
 import { AGENT_START_HREF } from '@/features/agent-exec/client/events';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -238,6 +239,7 @@ export function StartWizard({
         return;
       }
       if (!res.ok || !body?.id) throw new Error(String(res.status));
+      marketing('inv_create_invitation');
       // the tools and the plan: a convenience — the event exists either way
       await saveEventTools(body.id, a.tools);
       if (a.tools.includes('plan'))

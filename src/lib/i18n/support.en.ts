@@ -73,7 +73,7 @@ export const supportEn: typeof supportHe = {
   disclaimer:
     'Answers are written automatically and may contain mistakes. Never share passwords, card details or codes here.',
   errors: {
-    rate: 'You’ve asked a lot of questions in the last hour. Try again later, or write to us through the contact form.',
+    rate: 'That’s 20 questions in a day, the most this chat takes. Ask again tomorrow, search the guide, or talk to a person.',
     tooLong: 'This conversation got too long. Start a new one and we’ll continue from there.',
     offline: 'You’re offline. Check your connection and try again.',
     generic: 'I couldn’t answer right now. Please try again in a moment.',

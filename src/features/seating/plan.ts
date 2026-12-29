@@ -1,13 +1,21 @@
 import {
+  bodyOf,
   bounds,
   clampCoord,
   contentBounds,
   DEFAULT_CAPACITY,
   defaultTableSize,
   freeSpot,
+  isInside,
+  keepInside,
+  landmarkArea,
+  LANDMARK_MARGIN,
   placeArea,
+  planSize,
   normalizeRotation,
+  rescalePlan,
   type Point,
+  type Rect,
 } from './geometry';
 import {
   DEFAULT_UNIT,
@@ -101,33 +109,46 @@ export function nextTableNumber(plan: Pick<Plan, 'tables'>): number {
   return LIMITS.number;
 }
 
-/** A new table of this shape near `at` (or the middle of what is in view), in a free spot. */
+/** What is standing in the hall, each with its chairs (but for `except`): a new table goes around it. */
+const standing = (plan: Pick<Plan, 'tables' | 'layout'>, except?: string): Rect[] =>
+  [...plan.tables, ...plan.layout.landmarks].filter((x) => x.id !== except).map((x) => bounds(x));
+
+/**
+ * A new table of this shape near `at` (or the middle of what is in view), in a free spot of the hall.
+ * A plan that is full (LIMITS.tables) stays as it is, with no id.
+ */
 export function addTable(
   plan: Plan,
   shape: TableShape,
   at: Point | null,
   capacity = DEFAULT_CAPACITY[shape],
 ): { plan: Plan; id: string } {
+  if (plan.tables.length >= LIMITS.tables) return { plan, id: '' };
   const size = defaultTableSize(shape, capacity);
   const box = contentBounds(plan);
   const near = at ?? { x: box.x + box.w / 2, y: box.y + box.h / 2 };
-  const taken = [...plan.tables.map((t) => bounds(t)), ...plan.layout.landmarks.map((m) => bounds(m))];
-  const spot = freeSpot(near, size, taken, plan.layout.gridM, placeArea(plan));
   const table: SeatingTable = {
     id: newId(),
     number: nextTableNumber(plan),
     label: null,
     shape,
     capacity,
-    x: clampCoord(spot.x),
-    y: clampCoord(spot.y),
+    ...near,
     w: size.w,
     h: size.h,
     rotation: 0,
     zones: [],
     locked: false,
   };
-  return { plan: { ...plan, tables: [...plan.tables, table] }, id: table.id };
+  return { plan: putTable(plan, table), id: table.id };
+}
+
+/** The plan with one more table, in the free spot nearest to where it says (its walls hold it too). */
+export function putTable(plan: Plan, table: SeatingTable): Plan {
+  const next = { ...plan, tables: [...plan.tables, table] };
+  const spot = freeSpot(table, bodyOf(table), standing(plan), plan.layout.gridM, placeArea(next));
+  const placed = { ...table, x: clampCoord(spot.x), y: clampCoord(spot.y) };
+  return { ...plan, tables: [...plan.tables, placed] };
 }
 
 export type TablePatch = Partial<Omit<SeatingTable, 'id'>>;
@@ -139,7 +160,8 @@ export type TableUpdate =
 
 /**
  * Changes a table. A new shape or capacity resizes it to fit its seats (unless a size is given); the
- * capacity can't go below the people already seated there, and a number can't be another table's.
+ * capacity can't go below the people already seated there, and a number can't be another table's. A
+ * table by the wall that grows or turns moves off it, so all of it stays in the hall.
  */
 export function updateTable(plan: Plan, units: UnitsById, id: string, patch: TablePatch): TableUpdate {
   const table = plan.tables.find((t) => t.id === id);
@@ -161,22 +183,151 @@ export function updateTable(plan: Plan, units: UnitsById, id: string, patch: Tab
   next.y = clampCoord(next.y);
   next.rotation = normalizeRotation(next.rotation);
   next.label = next.label?.trim() ? next.label.trim().slice(0, LIMITS.label) : null;
-  return { ok: true, plan: { ...plan, tables: plan.tables.map((t) => (t.id === id ? next : t)) } };
+  const changed = { ...plan, tables: plan.tables.map((t) => (t.id === id ? next : t)) };
+  return { ok: true, plan: holdInside(plan, changed, new Set([id])) };
 }
 
-/** Moves tables (and landmarks) by their ids to new centers. */
+/**
+ * `next` is `plan` with these items moved, resized or turned: each is kept inside the hall. One that
+ * was outside before and wasn't moved stays there (the host brings it back: bringInside).
+ */
+function holdInside(plan: Plan, next: Plan, ids: ReadonlySet<string>): Plan {
+  const hold =
+    (before: readonly (SeatingTable | Landmark)[], was: Rect, area: Rect) =>
+    <T extends SeatingTable | Landmark>(item: T): T => {
+      if (!ids.has(item.id)) return item;
+      const old = before.find((x) => x.id === item.id);
+      if (old && old.x === item.x && old.y === item.y && !isInside(old, was)) return item;
+      const p = isInside(item, area) ? item : keepInside(item, area);
+      return p.x === item.x && p.y === item.y ? item : { ...item, x: clampCoord(p.x), y: clampCoord(p.y) };
+    };
+  // (landmarks first: tables may stand by the ones on the walls)
+  const landmarks = next.layout.landmarks.map(
+    hold(plan.layout.landmarks, landmarkArea(plan), landmarkArea(next)),
+  );
+  const marked = { ...next, layout: { ...next.layout, landmarks } };
+  return { ...marked, tables: marked.tables.map(hold(plan.tables, placeArea(plan), placeArea(marked))) };
+}
+
+/**
+ * Moves tables (and landmarks) by their ids to new centers, inside the hall. Nothing moved (a table
+ * pushed on against the wall): the same plan, so there is no step to undo.
+ */
 export function moveItems(plan: Plan, moves: ReadonlyMap<string, Point>): Plan {
-  if (!moves.size) return plan;
+  const all = [...plan.tables, ...plan.layout.landmarks];
+  const moved = new Set(
+    all
+      .filter((x) => {
+        const p = moves.get(x.id);
+        return p && (clampCoord(p.x) !== x.x || clampCoord(p.y) !== x.y);
+      })
+      .map((x) => x.id),
+  );
+  if (!moved.size) return plan;
   const at = <T extends { id: string; x: number; y: number }>(item: T): T => {
-    const p = moves.get(item.id);
+    const p = moved.has(item.id) ? moves.get(item.id) : null;
     return p ? { ...item, x: clampCoord(p.x), y: clampCoord(p.y) } : item;
   };
-  return {
-    ...plan,
-    tables: plan.tables.map((t) => (moves.has(t.id) ? at(t) : t)),
-    layout: { ...plan.layout, landmarks: plan.layout.landmarks.map((m) => (moves.has(m.id) ? at(m) : m)) },
-  };
+  return holdInside(
+    plan,
+    {
+      ...plan,
+      tables: plan.tables.map(at),
+      layout: { ...plan.layout, landmarks: plan.layout.landmarks.map(at) },
+    },
+    moved,
+  );
 }
+
+/** Turns tables and landmarks, each around its own middle (one by the wall moves off it to fit). */
+export function rotateItems(plan: Plan, ids: ReadonlySet<string>, degrees: number): Plan {
+  const turn = <T extends { id: string; rotation: number }>(item: T): T =>
+    ids.has(item.id) ? { ...item, rotation: normalizeRotation(item.rotation + degrees) } : item;
+  return holdInside(
+    plan,
+    {
+      ...plan,
+      tables: plan.tables.map(turn),
+      layout: { ...plan.layout, landmarks: plan.layout.landmarks.map(turn) },
+    },
+    ids,
+  );
+}
+
+// ─── back into the hall ──────────────────────────────────────────────────────────────────────────
+
+/** The tables that stand outside the hall, by number: too far to see, or to drag back. */
+export function outsideTables(plan: Pick<Plan, 'tables' | 'layout'>): SeatingTable[] {
+  const area = placeArea(plan);
+  return plan.tables.filter((t) => !isInside(t, area)).sort((a, b) => a.number - b.number);
+}
+
+const touches = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Every table and landmark that stands outside the hall, brought to the nearest free spot inside it,
+ * one by one. Nothing else moves and everyone keeps their seat. Nothing outside: the same plan.
+ */
+export function bringInside(plan: Plan): Plan {
+  let next = plan;
+  const spotFor = (item: SeatingTable | Landmark, area: Rect): Point => {
+    const others = standing(next, item.id);
+    // a little over the wall: a small step in is enough, when nothing is in the way
+    const near = keepInside(item, area);
+    const small = Math.hypot(near.x - item.x, near.y - item.y) <= LANDMARK_MARGIN;
+    if (small && !others.some((r) => touches(r, bodyOf({ ...item, ...near })))) return near;
+    return freeSpot(item, bodyOf(item), others, next.layout.gridM, area);
+  };
+  for (const m of plan.layout.landmarks) {
+    const area = landmarkArea(next);
+    if (isInside(m, area)) continue;
+    const p = spotFor(m, area);
+    const landmarks = next.layout.landmarks.map((x) => (x.id === m.id ? { ...x, x: p.x, y: p.y } : x));
+    next = { ...next, layout: { ...next.layout, landmarks } };
+  }
+  for (const t of outsideTables(next)) {
+    const p = spotFor(t, placeArea(next));
+    next = { ...next, tables: next.tables.map((x) => (x.id === t.id ? { ...x, x: p.x, y: p.y } : x)) };
+  }
+  return next;
+}
+
+/**
+ * The hall's picture replaced, removed, or set for the first time: the tables and landmarks take the
+ * same place in the new hall that they had in the old one (a third of the way along stays a third of
+ * the way along), tables at their real size, and whatever is still outside comes in.
+ */
+export function changeHall(
+  plan: Plan,
+  hall: Pick<Plan['layout'], 'background' | 'source' | 'venuePlan' | 'metersPerPixel'>,
+): Plan {
+  const room = { w: LIMITS.roomW, h: LIMITS.roomH };
+  const from = planSize(plan.layout) ?? room;
+  const next: Plan = { ...plan, layout: { ...plan.layout, ...hall } };
+  const to = planSize(next.layout) ?? room;
+  const fx = to.w / from.w;
+  const fy = to.h / from.h;
+  const at = <T extends { x: number; y: number }>(item: T): T => ({
+    ...item,
+    x: clampCoord(item.x * fx),
+    y: clampCoord(item.y * fy),
+  });
+  if (fx === 1 && fy === 1) return bringInside(next);
+  return bringInside({
+    ...next,
+    tables: next.tables.map(at),
+    layout: { ...next.layout, landmarks: next.layout.landmarks.map(at) },
+  });
+}
+
+/** The hall's picture measured: everything stays on its spot of it, and inside it. */
+export function calibrateHall(plan: Plan, factor: number, metersPerPixel: number): Plan {
+  const scaled = rescalePlan(plan, factor);
+  return bringInside({ ...scaled, layout: { ...scaled.layout, metersPerPixel } });
+}
+
+// ─── deleting, and bringing back ─────────────────────────────────────────────────────────────────
 
 /** Removes tables and landmarks; whoever sat at a removed table goes back to the list. */
 export function removeItems(plan: Plan, ids: ReadonlySet<string>): Plan {
@@ -192,21 +343,50 @@ export function removeItems(plan: Plan, ids: ReadonlySet<string>): Plan {
   };
 }
 
+/** Was removing these the only thing between `before` and `after`? (Then undoing it is a plain undo.) */
+export const isRemovalOf = (before: Plan | undefined, after: Plan, ids: ReadonlySet<string>): boolean =>
+  !!before &&
+  [...before.tables, ...before.layout.landmarks].some((x) => ids.has(x.id)) &&
+  same(removeItems(before, ids), after);
+
+/**
+ * Brings back tables and landmarks deleted from `before`, onto the plan as it is now, with whoever sat
+ * there and has no other seat since. A number taken since: the next free one. What is there already
+ * (undone another way), or has no room (LIMITS), stays as it is.
+ */
+export function restoreItems(plan: Plan, before: Plan, ids: ReadonlySet<string>, units: UnitsById): Plan {
+  let next = plan;
+  const back = new Set<string>();
+  for (const t of before.tables) {
+    if (!ids.has(t.id) || next.tables.some((x) => x.id === t.id)) continue;
+    if (next.tables.length >= LIMITS.tables) break;
+    const number = next.tables.some((x) => x.number === t.number) ? nextTableNumber(next) : t.number;
+    next = { ...next, tables: [...next.tables, { ...t, number }] };
+    back.add(t.id);
+  }
+  const marks = before.layout.landmarks
+    .filter((m) => ids.has(m.id) && !next.layout.landmarks.some((x) => x.id === m.id))
+    .slice(0, Math.max(0, LIMITS.landmarks - next.layout.landmarks.length));
+  if (marks.length)
+    next = { ...next, layout: { ...next.layout, landmarks: [...next.layout.landmarks, ...marks] } };
+  for (const [unitId, a] of Object.entries(before.assignments))
+    if (back.has(a.tableId) && !next.assignments[unitId])
+      next = assign(next, units, unitId, a.tableId, a.source).plan;
+  return next;
+}
+
 /** A copy of a table next to it (the next number, nobody seated). */
 export function duplicateTable(plan: Plan, id: string): { plan: Plan; id: string } | null {
   const t = plan.tables.find((x) => x.id === id);
   if (!t || plan.tables.length >= LIMITS.tables) return null;
-  const taken = [...plan.tables.map((x) => bounds(x)), ...plan.layout.landmarks.map((m) => bounds(m))];
-  const spot = freeSpot({ x: t.x + t.w + 1, y: t.y }, t, taken, plan.layout.gridM, placeArea(plan));
   const copy: SeatingTable = {
     ...t,
     id: newId(),
     number: nextTableNumber(plan),
-    x: spot.x,
-    y: spot.y,
+    x: t.x + bodyOf(t).w + 1,
     locked: false,
   };
-  return { plan: { ...plan, tables: [...plan.tables, copy] }, id: copy.id };
+  return { plan: putTable(plan, copy), id: copy.id };
 }
 
 export const LANDMARK_SIZE: Record<LandmarkKind, { w: number; h: number }> = {
@@ -218,12 +398,13 @@ export const LANDMARK_SIZE: Record<LandmarkKind, { w: number; h: number }> = {
   exit: { w: 1.6, h: 0.5 },
 };
 
+/** A new landmark in a free spot of the hall (LIMITS.landmarks of them: the plan as it is, no id). */
 export function addLandmark(plan: Plan, kind: LandmarkKind, at: Point | null): { plan: Plan; id: string } {
+  if (plan.layout.landmarks.length >= LIMITS.landmarks) return { plan, id: '' };
   const size = LANDMARK_SIZE[kind];
   const box = contentBounds(plan);
   const near = at ?? { x: box.x + box.w / 2, y: box.y + box.h / 4 };
-  const taken = [...plan.tables.map((t) => bounds(t)), ...plan.layout.landmarks.map((m) => bounds(m))];
-  const spot = freeSpot(near, size, taken, plan.layout.gridM, placeArea(plan));
+  const spot = freeSpot(near, size, standing(plan), plan.layout.gridM, placeArea(plan));
   const landmark: Landmark = {
     id: newId(),
     kind,
@@ -240,24 +421,20 @@ export function addLandmark(plan: Plan, kind: LandmarkKind, at: Point | null): {
   };
 }
 
+/** Changes a landmark (its text, size, angle or place); all of it stays in the hall, or at its door. */
 export function updateLandmark(plan: Plan, id: string, patch: Partial<Omit<Landmark, 'id'>>): Plan {
-  return {
-    ...plan,
-    layout: {
-      ...plan.layout,
-      landmarks: plan.layout.landmarks.map((m) =>
-        m.id === id
-          ? {
-              ...m,
-              ...patch,
-              x: clampCoord(patch.x ?? m.x),
-              y: clampCoord(patch.y ?? m.y),
-              rotation: normalizeRotation(patch.rotation ?? m.rotation),
-            }
-          : m,
-      ),
-    },
-  };
+  const landmarks = plan.layout.landmarks.map((m) =>
+    m.id === id
+      ? {
+          ...m,
+          ...patch,
+          x: clampCoord(patch.x ?? m.x),
+          y: clampCoord(patch.y ?? m.y),
+          rotation: normalizeRotation(patch.rotation ?? m.rotation),
+        }
+      : m,
+  );
+  return holdInside(plan, { ...plan, layout: { ...plan.layout, landmarks } }, new Set([id]));
 }
 
 /** The host's settings for a unit (an entry is kept even at the defaults, so a reset is saved too). */

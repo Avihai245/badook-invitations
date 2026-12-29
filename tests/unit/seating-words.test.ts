@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NO_OVERRIDES, FEATURES, type FeatureInput } from '@/features/flags/features';
 import { readWords, type SeatingDeps } from '@/features/seating/api';
-import { DEFAULT_SETTINGS, type Plan, type UnitInfo } from '@/features/seating/model';
-import { applyWords, rulePairs, tidyWords, wordsUnits } from '@/features/seating/words';
+import { DEFAULT_SETTINGS, LIMITS, type Plan, type UnitInfo } from '@/features/seating/model';
+import { applyWords, rulePairs, tidyWords, wordsChange, wordsUnits } from '@/features/seating/words';
 
 vi.mock('server-only', () => ({}));
 
@@ -183,6 +183,74 @@ describe('adding the approved rules to the plan', () => {
     // the plan it was given is untouched (undo keeps it)
     expect(plan.rules).toHaveLength(1);
     expect(plan.units).toEqual({});
+  });
+});
+
+describe('what an approved answer really adds', () => {
+  const answer = {
+    rules: [
+      { kind: 'together' as const, units: [u(2), u(3)], hard: true },
+      { kind: 'apart' as const, units: [u(1), u(4)], hard: true },
+    ],
+    zones: [{ units: [u(1), u(2)], zone: 'stage' as const, near: true }],
+    accessible: [u(4)],
+  };
+  let n = 0;
+  const newId = () => `r${++n}`;
+
+  it('the same answer again changes nothing: the same plan object, and it says so', () => {
+    const first = wordsChange(emptyPlan(), answer, newId);
+    expect(first).toMatchObject({ rules: 2, wishes: 2, sameRules: 0, sameWishes: 0, overRules: 0 });
+    const again = wordsChange(first.plan, answer, newId);
+    expect(again.plan).toBe(first.plan);
+    expect(again).toMatchObject({ rules: 0, wishes: 0, sameRules: 2, sameWishes: 2 });
+    expect(applyWords(first.plan, answer, newId)).toBe(first.plan);
+  });
+
+  it('counts only what is new: a rule made a must, a wish for one more family', () => {
+    const { plan } = wordsChange(emptyPlan(), answer, newId);
+    const next = wordsChange(
+      plan,
+      {
+        rules: [
+          { kind: 'together', units: [u(3), u(2)], hard: false },
+          { kind: 'apart', units: [u(4), u(1)], hard: true },
+        ],
+        zones: [{ units: [u(1), u(3)], zone: 'stage', near: true }],
+        accessible: [u(4)],
+      },
+      newId,
+    );
+    expect(next).toMatchObject({ rules: 1, sameRules: 1, wishes: 1, sameWishes: 1 });
+    // the rule that is as it was keeps its id: it is the same rule
+    expect(next.plan.rules).toHaveLength(2);
+    expect(next.plan.rules[0]).toBe(plan.rules[1]);
+  });
+
+  it('a rule that has no room under the plan’s limit is left out whole, and counted', () => {
+    const plan = emptyPlan();
+    plan.rules = Array.from({ length: LIMITS.constraints - 1 }, (_, i) => ({
+      id: `x${i}`,
+      kind: 'apart' as const,
+      a: `a${i}`,
+      b: `b${i}`,
+      hard: true,
+    }));
+    const next = wordsChange(
+      plan,
+      {
+        rules: [
+          // three pairs, room for one
+          { kind: 'apart', units: [u(1), u(2), u(3)], hard: true },
+          { kind: 'together', units: [u(1), u(4)], hard: true },
+        ],
+        zones: [],
+        accessible: [],
+      },
+      newId,
+    );
+    expect(next).toMatchObject({ rules: 1, overRules: 1 });
+    expect(next.plan.rules).toHaveLength(LIMITS.constraints);
   });
 });
 

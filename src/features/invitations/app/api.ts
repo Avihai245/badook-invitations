@@ -17,13 +17,21 @@ export async function hostApi<T = Record<string, unknown>>(
     method = 'GET',
     body,
     signal,
-  }: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {},
+    keepalive,
+  }: {
+    method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+    body?: unknown;
+    signal?: AbortSignal;
+    /** finish it even when the page is left meanwhile (browsers allow 64 KB for such requests) */
+    keepalive?: boolean;
+  } = {},
 ): Promise<ApiResponse<T>> {
   try {
     const res = await fetch(url, {
       method,
       cache: 'no-store',
       signal,
+      ...(keepalive ? { keepalive } : {}),
       headers: method === 'GET' ? undefined : { 'content-type': 'application/json' },
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     });

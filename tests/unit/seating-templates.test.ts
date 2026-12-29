@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bounds } from '@/features/seating/geometry';
+import { bounds, isInside, placeArea } from '@/features/seating/geometry';
 import { DEFAULT_SETTINGS, LIMITS, type Plan } from '@/features/seating/model';
-import { HALL_TEMPLATES, applyTemplate, tablesFor, templateItems } from '@/features/seating/templates';
+import { addTable } from '@/features/seating/plan';
+import {
+  HALL_TEMPLATES,
+  applyTemplate,
+  tablesFor,
+  templateCount,
+  templateItems,
+} from '@/features/seating/templates';
 
 const empty = (): Plan =>
   ({
@@ -63,5 +70,42 @@ describe('hall templates — a ready-made room to dress up', () => {
     expect(plan.layout.landmarks.map((m) => m.kind)).toContain('dance');
     expect(plan.tables.map((t) => t.number)).toEqual(plan.tables.map((_, i) => i + 1));
     expect(new Set(plan.tables.map((t) => t.id)).size).toBe(plan.tables.length);
+  });
+
+  it('says how many tables really stand in it: a room full before every guest has a seat', () => {
+    expect(templateCount('classic', 120)).toEqual({ tables: 12, besideHead: 12, needed: 12 });
+    const banquet = templateCount('banquet', 100);
+    expect(banquet).toEqual({ tables: 5, besideHead: 4, needed: 5 });
+    for (const key of HALL_TEMPLATES) {
+      const full = templateCount(key, 900);
+      expect(full.tables).toBe(templateItems(key, 900).tables.length);
+      expect(full.tables).toBeLessThan(full.needed);
+    }
+  });
+
+  it('over tables that are there already: none on another, all in the hall, nobody’s table moved', () => {
+    for (const key of HALL_TEMPLATES) {
+      let plan = empty();
+      for (let i = 0; i < 6; i++) plan = addTable(plan, 'round', { x: 5 + i * 4, y: 14 }).plan;
+      const next = applyTemplate(plan, key, 100);
+      expect(next.tables.slice(0, 6)).toEqual(plan.tables);
+      expect(next.tables.length).toBe(6 + templateItems(key, 100).tables.length);
+      const area = placeArea(next);
+      const added = next.tables.slice(6);
+      expect(added.map((t) => t.number)).toEqual(added.map((_, i) => 7 + i));
+      for (const t of added) expect(isInside(t, area)).toBe(true);
+      const boxes = next.tables.map((t) => bounds(t));
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = Math.max(6, i + 1); j < boxes.length; j++)
+          expect(overlap(boxes[i]!, boxes[j]!), `${key}: tables ${i + 1} and ${j + 1}`).toBe(false);
+    }
+  });
+
+  it('applied twice, it still puts no table on another; and never more than can be saved', () => {
+    const twice = applyTemplate(applyTemplate(empty(), 'classic', 60), 'classic', 60);
+    expect(new Set(twice.tables.map((t) => `${t.x},${t.y}`)).size).toBe(12);
+    let plan = empty();
+    for (let i = 0; i < LIMITS.tables - 2; i++) plan = addTable(plan, 'round', null, 2).plan;
+    expect(applyTemplate(plan, 'classic', 100).tables).toHaveLength(LIMITS.tables);
   });
 });

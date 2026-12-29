@@ -14,6 +14,7 @@ export const seatingEn: SeatingDict = {
     inDialog: 'No picture? A ready-made hall',
     blank: 'Or start from an empty hall and add tables yourself',
     applied: 'The “{name}” hall is ready — now move things and seat people',
+    fewer: '{n} of the {needed} tables your guests need fit here. Add more with the “Table” button.',
     items: {
       classic: { title: 'Classic hall', body: 'A stage, the dance floor before it, {n} round tables around' },
       wide: { title: 'Wide hall', body: 'A stage and dance floor across the hall, {n} tables in rows' },
@@ -52,7 +53,7 @@ export const seatingEn: SeatingDict = {
     autoLockedHint: 'Included in the {plan} plan. Click to see the plans.',
     arrange: 'Write what to change',
     arrangeHint:
-      'Write what to change: add tables, name them, seat a family or clear a table. You see what will change before anything happens.',
+      'Write what to change: add tables, name them, move a table, seat a family or clear a table. You see what will change before anything happens.',
     print: 'Print',
     printHint: 'A map and an A–Z list with each guest’s table number. You can save it as a PDF too.',
     excel: 'Excel',
@@ -70,6 +71,7 @@ export const seatingEn: SeatingDict = {
     examples: [
       'Add 2 round tables of 12',
       'Call table 1 "Close family"',
+      'Move table 2 next to table 1',
       'Seat the friends from work at table 5',
       'Clear table 3',
     ],
@@ -88,6 +90,7 @@ export const seatingEn: SeatingDict = {
     back: 'Rephrase',
     apply: { one: 'Approve', other: 'Approve {n} changes' },
     done: { one: 'The change was made', other: '{n} changes were made' },
+    doneNothing: 'Nothing changed: the plan is already like that.',
     upgradeBody:
       'Writing what to change is included in the {plan} plan and up, together with auto-seating. Every plan can arrange by dragging and clicking, print and export.',
     errors: {
@@ -109,6 +112,17 @@ export const seatingEn: SeatingDict = {
       named: ', named "{name}"',
       addedLimit: 'No more tables can be added (up to {max} in a plan).',
       addedBatch: 'One request adds up to {max} tables. After you approve, you can ask for more.',
+      addedNear: ', near {place}',
+      addedNotNear: {
+        one: 'Table {numbers} will be farther away: there is no more free space right by {place}.',
+        other: 'Tables {numbers} will be farther away: there is no more free space right by {place}.',
+      },
+      addedNoPlace: 'There is no mark for {place} on the map, so the new tables go to another free spot.',
+      addedCrowded: {
+        one: 'There is no free space in the hall for table {numbers}: it will stand against others or on them.',
+        other:
+          'There is no free space in the hall for tables {numbers}: they will stand against others or on them.',
+      },
       edited: 'Table {table}: {changes}',
       name: 'New name: "{name}"',
       nameRemoved: 'no name',
@@ -117,6 +131,34 @@ export const seatingEn: SeatingDict = {
       number: 'new number: {number}',
       accessible: 'wheelchair accessible',
       notAccessible: 'not marked accessible',
+      shifted: 'moved a little aside, so it is clear of what is next to it',
+      editSame: 'Table {table} is already like that, nothing to change.',
+      editCrowded:
+        'Table {table}: at this size it stands on what is next to it, and there is no free spot close by. You can drag it on the map.',
+      moved: 'Table {table} moves {where}',
+      swapped: 'Table {table} and table {other} change places',
+      moveSame: 'Table {table} is already {where}.',
+      moveNoRoom: 'Table {table} stays where it is: there is not enough free space {where}.',
+      moveNoPlace: 'Table {table} stays where it is: there is no mark for {place} on the map.',
+      swapSame: 'Table {table} and table {other} are already in the same place.',
+      swapNoRoom:
+        'Table {table} and table {other} do not change places: one does not fit where the other stands.',
+      beside: 'next to {place}',
+      sides: {
+        right: 'to the right of {place}',
+        left: 'to the left of {place}',
+        above: 'above {place}',
+        below: 'below {place}',
+      },
+      tablePlace: 'table {table}',
+      places: {
+        stage: 'the stage',
+        dance: 'the dance floor',
+        bar: 'the bar',
+        buffet: 'the buffet',
+        entrance: 'the entrance',
+        exit: 'the exit',
+      },
       noTable: 'There is no table {table}.',
       emptyTable: 'Table {table} is already empty.',
       numberTaken: 'Table {table}: the number {number} is taken.',
@@ -126,7 +168,9 @@ export const seatingEn: SeatingDict = {
         other: 'Table {table} is cleared: {n} families are left without a table',
       },
       unseated: 'Left without a table: {names}',
+      notSeated: 'Already without a table: {names}',
       seated: 'To table {table}: {names}',
+      seatedAlready: 'Already at table {table}: {names}',
       andMore: '{names} and {n} more',
       seatNoTable: '{name}: there is no table {table}.',
       seatFull: '{name} ({needed} seats) do not fit at table {table}: {free} left.',
@@ -137,12 +181,24 @@ export const seatingEn: SeatingDict = {
         other: 'Table {table} is deleted, and {n} families are left without a table',
       },
       rules: {
-        one: 'One new seating rule — it applies at the next auto-seating',
-        other: '{n} new seating rules — they apply at the next auto-seating',
+        one: 'One new seating rule. It applies at the next auto-seating',
+        other: '{n} new seating rules. They apply at the next auto-seating',
+      },
+      rulesSame: {
+        one: 'One seating rule is there already.',
+        other: '{n} seating rules are there already.',
+      },
+      rulesLimit: {
+        one: 'One seating rule was not added: a plan holds up to {max} rules.',
+        other: '{n} seating rules were not added: a plan holds up to {max} rules.',
       },
       wishes: {
-        one: 'One new placement wish — it applies at the next auto-seating',
-        other: '{n} new placement wishes — they apply at the next auto-seating',
+        one: 'One new placement wish. It applies at the next auto-seating',
+        other: '{n} new placement wishes. They apply at the next auto-seating',
+      },
+      wishesSame: {
+        one: 'One placement wish is there already.',
+        other: '{n} placement wishes are there already.',
       },
     },
   },
@@ -172,6 +228,8 @@ export const seatingEn: SeatingDict = {
     merged: 'Updated with changes from another window',
     over: 'Not saved: table {number} has more people than seats. Move someone or add seats.',
     leave: 'Some changes aren’t saved yet.',
+    notYet:
+      'The last changes aren’t saved yet, so an older seating wasn’t opened. Try again once they are saved.',
   },
   warnings: {
     over: 'Table {number} has {seated} people and only {capacity} seats — replies probably changed. Move someone or add seats.',
@@ -183,6 +241,9 @@ export const seatingEn: SeatingDict = {
     notCalibrated:
       'The plan’s scale isn’t calibrated yet, so tables may look too big or too small for the hall.',
     calibrateNow: 'Calibrate',
+    outside: { one: 'Table {numbers} is outside the hall.', other: 'Tables {numbers} are outside the hall.' },
+    outsideMore: '{numbers} and {n} more',
+    outsideFix: 'Bring into the hall',
     converting: 'Preparing the venue’s floor plan…',
     convertFailed:
       'We couldn’t show the venue’s PDF on this device. Try from a computer, or upload an image of the plan (PNG or JPG).',
@@ -427,7 +488,7 @@ export const seatingEn: SeatingDict = {
     replace: 'Replace the plan',
     types: 'PNG, JPG or WebP up to 15 MB, or PDF (its first page) up to 40 MB',
     remove: 'Remove the plan',
-    removeHint: 'The map keeps just the grid. Tables don’t move.',
+    removeHint: 'The map keeps just the grid. The tables stay, each in the matching place in the empty hall.',
     venue: '{venue}’s plan',
     venueHint: 'The venue sent its floor plan. Use it, or upload another.',
     useVenue: 'Use the venue’s plan',
@@ -464,11 +525,23 @@ export const seatingEn: SeatingDict = {
       one: '1 locked table will stay exactly as it is.',
       other: '{n} locked tables will stay exactly as they are.',
     },
+    seatedNow: {
+      one: 'One family already sits at an unlocked table.',
+      other: '{n} families already sit at unlocked tables.',
+    },
+    keepSeated: 'Keep those already seated where they are, and seat only those without a table',
+    mayMove: {
+      one: 'The seating may move it to another table.',
+      other: 'The seating may move any of them to another table.',
+    },
+    allKept:
+      'Everyone already has a seat. To rearrange everyone, turn off "Keep those already seated where they are".',
     run: 'Seat everyone',
     running: 'Seating…',
     cancel: 'Stop',
     rerun: 'Rearrange',
-    rerunHint: 'Another arrangement from scratch (locked tables stay).',
+    rerunHint:
+      'Another arrangement for those the seating placed. Locked tables, and those you asked to keep in place, stay.',
     close: 'Close',
     undo: 'Undo the arrangement',
     noTables: 'Add tables before seating.',
@@ -511,6 +584,11 @@ export const seatingEn: SeatingDict = {
       added: {
         one: 'A rule was added. Now click "Seat everyone".',
         other: '{n} rules were added. Now click "Seat everyone".',
+      },
+      addedNone: 'Nothing was added: it is there already.',
+      addedOver: {
+        one: 'One rule was not added: a plan holds up to {max} rules.',
+        other: '{n} rules were not added: a plan holds up to {max} rules.',
       },
       discard: 'Not now',
       errors: {
@@ -605,5 +683,11 @@ export const seatingEn: SeatingDict = {
     undo: 'Undo',
     declinedFreed: { one: '1 family taken off its table', other: '{n} families taken off their tables' },
     uploaded: 'The hall picture was updated',
+    broughtBack: {
+      one: 'Table {numbers} is back in the hall',
+      other: 'Tables {numbers} are back in the hall',
+    },
+    tablesFull: 'One seating plan holds up to {max} tables.',
+    landmarksFull: 'The map holds up to {max} marks.',
   },
 };

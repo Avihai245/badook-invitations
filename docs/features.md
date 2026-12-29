@@ -322,3 +322,21 @@ it fails on anything new). Every invitation with
 motion has a "pause the animations" button (the corner opposite the music; in the review page's toolbar),
 which stops its endless loops and background videos for the visit; with reduced motion nothing loops and
 the button isn't there. While the cover is up only it takes the keyboard's focus.
+
+## The free plan's costs (every package)
+
+What costs us on every use is part of the paid plans (`aiTools` in `src/features/billing/plans.ts`): the
+smart agent, "quick create with AI" and "write what to change" in the editor. On the free plan their
+entries stay and open what the tool does and the way to upgrade (`billing/AiUpsell.client.tsx`); the
+endpoints behind them answer 402 `{code:'plan'}` before anything is asked of a model. Who else sees the
+agent is still `INVITES_AGENT_EXEC`: with `admins` a free host sees neither it nor its pitch.
+
+The support chat is free for everyone: 20 questions a day per account, on OpenAI's cheapest text model
+(`INVITES_SUPPORT_CHAT_MODEL_OPENAI`, default gpt-6-luna) when `OPENAI_API_KEY` is set.
+
+Files a host on the free plan uploads to an invitation (photos, videos, music) are deleted two months
+after the event by the daily run (`invitations/server/free-media.ts`); the design's own art shows
+instead, and the invitation, the guests and the replies stay. It starts only once
+`20261229000100_free_plan_media.sql` is applied: before that, version 2 of the legal documents (whose
+privacy policy says so) should be in force. A file is kept while a later event of the host uses it, for
+two months from its upload, and for two months after a paid plan ended.

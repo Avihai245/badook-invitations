@@ -149,9 +149,9 @@ export const galleryGuestEn: GalleryGuestDict = {
   share: {
     open: 'Share',
     story: 'Story',
-    post: 'Post',
+    post: 'Upload a photo',
     storyLabel: 'Share to your story',
-    postLabel: 'Share a post to the feed',
+    postLabel: 'Upload a photo or video',
     dock: 'Share',
   },
   name: {
@@ -186,6 +186,11 @@ export const galleryGuestEn: GalleryGuestDict = {
     next: 'Next photo',
     previous: 'Previous photo',
     doubleTap: 'Double-tap a photo to like it',
+  },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'Play the video',
+    open: 'Video not playing? Open it in Google Drive',
   },
   view: {
     label: 'View',

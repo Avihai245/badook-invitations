@@ -25,7 +25,7 @@ import type { AskAgentInput, AskAgentResult } from './ai';
  * → the event's state → the model, inside what is left of the request's time → the answer held to the
  * contract (model/tidy.ts).
  *
- * 400 `invalid`, 404 `not_found`, 409 `archived`, 503 `ai_unavailable`, 429 `busy` (slow down) /
+ * 402 `plan` (the host's plan doesn't include it), 400 `invalid`, 404 `not_found`, 409 `archived`, 503 `ai_unavailable`, 429 `busy` (slow down) /
  * `rate_limited` (the day's number), 504 `ai_slow`, 422 `refused` / `not_understood`, 502 `ai_failed`.
  */
 
@@ -55,14 +55,14 @@ export interface AgentDeps {
     plan: { name: string; canCreate: boolean; publishesPremium: boolean };
     catalog: CatalogTemplate[];
   }>;
-  /** the host's plan is a paid one (its day is longer) */
+  /** the host's plan includes the AI tools (billing/plans aiTools) */
   paid(user: { id: string; email: string | null }): Promise<boolean>;
   /** a member of the team working in the host's account: their own id (their use isn't the host's) */
   actingStaff(): Promise<string | null>;
   rateHit(key: string, limit: number, windowSeconds: number): Promise<boolean>;
   rateKey(scope: 'minute' | 'day', value: string): string;
   /** every limit is a host's own (or a team member's, in a host's account) */
-  limits: { perMinute: number; perDay: number; perDayFree: number };
+  limits: { perMinute: number; perDay: number };
   now?: () => Date;
 }
 
@@ -116,10 +116,11 @@ export async function agentTurn(
 
   // the team's own use, in a host's account, is counted on the member — never on the host
   const staff = await deps.actingStaff();
+  if (!staff && !(await deps.paid(user))) return fail(402, 'plan');
   const who = staff ? `staff:${staff}` : user.id;
   if (!(await deps.rateHit(deps.rateKey('minute', who), deps.limits.perMinute, 60))) return fail(429, 'busy');
-  const perDay = staff || (await deps.paid(user)) ? deps.limits.perDay : deps.limits.perDayFree;
-  if (!(await deps.rateHit(deps.rateKey('day', who), perDay, DAY))) return fail(429, 'rate_limited');
+  if (!(await deps.rateHit(deps.rateKey('day', who), deps.limits.perDay, DAY)))
+    return fail(429, 'rate_limited');
 
   const hostTexts = req.turns.filter((t) => t.role === 'user').map((t) => t.text);
   const ask = async (input: Omit<AskAgentInput, 'budgetMs'>): Promise<AskAgentResult | ApiResult> => {

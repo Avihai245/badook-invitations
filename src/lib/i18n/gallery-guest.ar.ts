@@ -182,9 +182,9 @@ export const galleryGuestAr: GalleryGuestDict = {
   share: {
     open: 'مشاركة',
     story: 'قصة',
-    post: 'منشور',
+    post: 'رفع صورة',
     storyLabel: 'المشاركة في قصتك',
-    postLabel: 'نشر منشور في الصفحة',
+    postLabel: 'رفع صورة أو فيديو',
     dock: 'مشاركة',
   },
   name: {
@@ -226,6 +226,11 @@ export const galleryGuestAr: GalleryGuestDict = {
     next: 'الصورة التالية',
     previous: 'الصورة السابقة',
     doubleTap: 'انقر مرتين على الصورة للإعجاب بها',
+  },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'تشغيل الفيديو',
+    open: 'الفيديو لا يعمل؟ افتحوه في Google Drive',
   },
   view: {
     label: 'العرض',

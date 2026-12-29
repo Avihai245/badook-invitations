@@ -175,32 +175,102 @@ export function rulePairs(rule: WordsAnswer['rules'][number]): [string, string][
   return pairs;
 }
 
+/** What an approved answer really did to the plan (wordsChange). */
+export interface WordsChange {
+  /** the same object when nothing in it was new */
+  plan: Plan;
+  /** rules added, or changed (a pair that had another rule) */
+  rules: number;
+  /** zone wishes and accessible tables that weren't there before */
+  wishes: number;
+  /** rules and wishes the plan has already, just as they are */
+  sameRules: number;
+  sameWishes: number;
+  /** rules left out: the plan holds no more of them */
+  overRules: number;
+}
+
 /**
  * The approved part of an answer, in the plan: the rules (a pair that already has a rule gets this
  * one instead — the host's latest words win), the zone wishes and accessible tables on the units'
- * settings. Stays within the plan's limit of rules.
+ * settings. A rule that doesn't fit in the plan's limit is left out whole. Everything is counted
+ * against the plan as it was, so what is said about it is what really changed.
  */
-export function applyWords(
+export function wordsChange(
   plan: Plan,
   answer: Pick<WordsAnswer, 'rules' | 'zones' | 'accessible'>,
   newId: () => string,
-): Plan {
+): WordsChange {
   const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-  const fresh = answer.rules.flatMap((r) =>
-    rulePairs(r).map(([a, b]) => ({ id: newId(), kind: r.kind, a, b, hard: r.hard })),
-  );
-  const replaced = new Set(fresh.map((r) => pairKey(r.a, r.b)));
-  const rules = [...plan.rules.filter((r) => !replaced.has(pairKey(r.a, r.b))), ...fresh].slice(
-    0,
-    LIMITS.constraints,
-  );
+  const had = new Map(plan.rules.map((r) => [pairKey(r.a, r.b), r]));
+  /** the pairs that get another rule, and which item of the answer gave it (a pair's last one wins) */
+  const fresh = new Map<string, { rule: Plan['rules'][number]; item: number }>();
+  let sameRules = 0;
+  let overRules = 0;
+  answer.rules.forEach((rule, item) => {
+    const ruleOf = (key: string) => fresh.get(key)?.rule ?? had.get(key);
+    const changed = rulePairs(rule).filter(([a, b]) => {
+      const now = ruleOf(pairKey(a, b));
+      return now?.kind !== rule.kind || now.hard !== rule.hard;
+    });
+    const more = changed.filter(([a, b]) => !ruleOf(pairKey(a, b))).length;
+    const added = [...fresh.keys()].filter((key) => !had.has(key)).length;
+    if (!changed.length) sameRules++;
+    else if (more && plan.rules.length + added + more > LIMITS.constraints) overRules++;
+    else
+      for (const [a, b] of changed)
+        fresh.set(pairKey(a, b), { rule: { id: newId(), kind: rule.kind, a, b, hard: rule.hard }, item });
+  });
+  // said one way and then back again: that pair's rule didn't change
+  for (const [key, { rule }] of [...fresh]) {
+    const now = had.get(key);
+    if (now?.kind === rule.kind && now.hard === rule.hard) fresh.delete(key);
+  }
+  const rules = new Set([...fresh.values()].map((f) => f.item)).size;
+
   const units = { ...plan.units };
   const settingsOf = (id: string) => units[id] ?? { category: null, prefs: NO_PREFS, accessible: false };
+  const before = (id: string) => plan.units[id] ?? { prefs: NO_PREFS, accessible: false };
   for (const z_ of answer.zones)
     for (const id of z_.units) {
       const s = settingsOf(id);
-      units[id] = { ...s, prefs: { ...s.prefs, [z_.zone]: z_.near ? 1 : -1 } };
+      const pref = z_.near ? 1 : -1;
+      if (s.prefs[z_.zone] !== pref) units[id] = { ...s, prefs: { ...s.prefs, [z_.zone]: pref } };
     }
-  for (const id of answer.accessible) units[id] = { ...settingsOf(id), accessible: true };
-  return { ...plan, rules, units };
+  for (const id of answer.accessible)
+    if (!settingsOf(id).accessible) units[id] = { ...settingsOf(id), accessible: true };
+  const newZones = answer.zones.filter((z_) => {
+    const pref = z_.near ? 1 : -1;
+    return z_.units.some(
+      (id) => before(id).prefs[z_.zone] !== pref && settingsOf(id).prefs[z_.zone] === pref,
+    );
+  });
+  const wishes = newZones.length + answer.accessible.filter((id) => !before(id).accessible).length;
+  return {
+    plan:
+      rules || wishes
+        ? {
+            ...plan,
+            rules: fresh.size
+              ? [
+                  ...plan.rules.filter((r) => !fresh.has(pairKey(r.a, r.b))),
+                  ...[...fresh.values()].map((f) => f.rule),
+                ]
+              : plan.rules,
+            units: wishes ? units : plan.units,
+          }
+        : plan,
+    rules,
+    wishes,
+    sameRules,
+    sameWishes: answer.zones.length + answer.accessible.length - wishes,
+    overRules,
+  };
 }
+
+/** The plan with the approved part of an answer in it (wordsChange). */
+export const applyWords = (
+  plan: Plan,
+  answer: Pick<WordsAnswer, 'rules' | 'zones' | 'accessible'>,
+  newId: () => string,
+): Plan => wordsChange(plan, answer, newId).plan;

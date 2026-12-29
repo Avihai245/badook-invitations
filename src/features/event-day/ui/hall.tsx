@@ -3,12 +3,14 @@ import {
   bounds,
   CHAIR_RADIUS,
   chairPositions,
+  hallArea,
+  isInside,
   planSize,
   union,
   type Point,
   type Rect,
 } from '@/features/seating/geometry';
-import type { Landmark } from '@/features/seating/model';
+import type { Landmark, Plan } from '@/features/seating/model';
 import type { Hall, HallTable } from '../model';
 
 /**
@@ -16,6 +18,19 @@ import type { Hall, HallTable } from '../model';
  * map to their table and the host's live heatmap. No hooks: pages compose these inside their own
  * <svg>. Text stays upright whatever the table's turn and the map's (`upright`: the map's own turn).
  */
+
+/**
+ * The hall itself, whatever stands in it: the floor plan's picture, or the empty room as the seating
+ * screen draws it (a larger one only when its tables have no place in it).
+ */
+export function hallRoom(hall: Pick<Hall, 'background' | 'metersPerPixel' | 'tables' | 'landmarks'>): Rect {
+  // (all that hallArea reads of a plan is here)
+  const plan = { layout: hall, tables: hall.tables } as unknown as Pick<Plan, 'layout' | 'tables'>;
+  const own = hallArea({ ...plan, tables: [] });
+  if (planSize(hall)) return own;
+  const whole = hallArea(plan);
+  return whole.w > own.w && hall.tables.some((t) => !isInside(t, own)) ? whole : own;
+}
 
 /** Everything there is to draw: the plan (when there is one) and every table and landmark, with room around. */
 export function hallBox(
@@ -68,7 +83,8 @@ export function turnedView(box: Rect, deg: number | null): { x: number; y: numbe
 
 /**
  * The turn that puts the entrance at the bottom of the map, looking into the hall (a quarter turn, so
- * a plan's own writing is never at an odd angle).
+ * a plan's own writing is never at an odd angle). `box` is the hall itself (hallRoom), not the box
+ * around its tables: one table far away would turn every guest's map.
  */
 export function entranceUp(entrance: Point | null, box: Rect): number {
   if (!entrance) return 0;

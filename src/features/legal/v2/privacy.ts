@@ -150,6 +150,7 @@ export function privacyDoc(c: LegalContext): LegalDoc {
               list: [
                 'Account information: as long as the account is open. Records of what the account accepted: with the account.',
                 'Invitations, guest lists and RSVPs: until the host deletes them, or deletes the account. Hosts can delete a guest, a reply or a whole invitation at any time.',
+                'Files the host uploads to an invitation (photos, videos and music), on the free plan: up to two months after the event’s date, and then they are deleted. The invitation itself, the guest list and the replies stay.',
                 'After an account is deleted its information is erased within 30 days. Copies in our database provider’s backups expire by themselves in the ordinary course according to the provider’s backup schedule, so deleted information can remain in a backup until then; it is not restored into the live system except to recover from a failure.',
                 'Payment and invoice records: kept as tax law requires (seven years), by the payment provider that issued them; in our own system, the payment records are detached from the account when it is deleted (no longer linked to a person) and kept as records of the payments.',
                 'Automatic translations: the translated texts, and whether the host approved them, are kept with the invitation until the host deletes it or the account; the record of each translation run (kept for the daily limit) is erased after two days.',
@@ -482,6 +483,7 @@ export function privacyDoc(c: LegalContext): LegalDoc {
             list: [
               'פרטי החשבון: כל עוד החשבון פתוח. רישומי מה שהחשבון אישר: עם החשבון.',
               'הזמנות, רשימות מוזמנים ואישורי הגעה: עד שהמארח מוחק אותם או את החשבון. אפשר למחוק מוזמן, תשובה או הזמנה שלמה בכל רגע.',
+              'קבצים שהמארח מעלה להזמנה (תמונות, סרטונים ומוזיקה), בחבילה החינמית: עד חודשיים אחרי מועד האירוע, ואז הם נמחקים. ההזמנה עצמה, רשימת המוזמנים והתשובות נשארות.',
               'אחרי מחיקת חשבון, המידע שלו נמחק תוך 30 יום. עותקים בגיבויים של ספק מסד הנתונים שלנו פוקעים מעצמם במהלך הרגיל לפי לוח הגיבויים של הספק, ולכן מידע שנמחק יכול להישאר בגיבוי עד אז; הוא אינו משוחזר למערכת החיה אלא כדי להתאושש מתקלה.',
               'רישומי תשלומים וחשבוניות: נשמרים כפי שדיני המס מחייבים (שבע שנים), אצל חברת התשלומים שהפיקה אותם; במערכת שלנו רישומי התשלומים מנותקים מהחשבון כשהוא נמחק (כבר לא קשורים לאדם) ונשמרים כרישום של התשלומים.',
               'תרגומים אוטומטיים: הטקסטים המתורגמים, והאם המארח אישר אותם, נשמרים עם ההזמנה עד שהמארח מוחק אותה או את החשבון; הרישום של כל הפעלת תרגום (בשביל המגבלה היומית) נמחק אחרי יומיים.',

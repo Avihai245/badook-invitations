@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { loadAccount } from '@/features/billing/server/account';
 import { redirect } from 'next/navigation';
-import { agentOnHere } from '@/features/agent-exec/server/access';
+import { agentHere } from '@/features/agent-exec/server/access';
 import {
   InvitationsList,
   type CardBudget,
@@ -139,7 +139,7 @@ export default async function InvitationsPage({
       {/* the cards' posters write the names in their designs' fonts */}
       <style dangerouslySetInnerHTML={{ __html: POSTER_FONT_CSS }} />
       <InvitationsList
-        agent={await agentOnHere()}
+        agent={(await agentHere()) !== 'off'}
         items={items}
         name={name}
         budgets={budgets}

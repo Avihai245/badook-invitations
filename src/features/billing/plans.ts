@@ -18,6 +18,11 @@ export interface PlanLimits {
   /** WhatsApp messages included each month (credits) */
   monthlyCredits: number;
   prioritySupport: boolean;
+  /**
+   * the AI that costs us on every use: the smart agent, "quick create with AI" and "write what to change"
+   * in the editor. Without it their entries stay, and open the upgrade pitch (billing/AiUpsell)
+   */
+  aiTools: boolean;
 }
 
 export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
@@ -28,6 +33,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     removeBranding: false,
     monthlyCredits: 0,
     prioritySupport: false,
+    aiTools: false,
   },
   pro: {
     activeInvitations: 5,
@@ -36,6 +42,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     removeBranding: true,
     monthlyCredits: 50,
     prioritySupport: false,
+    aiTools: true,
   },
   business: {
     activeInvitations: null,
@@ -44,6 +51,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     removeBranding: true,
     monthlyCredits: 300,
     prioritySupport: true,
+    aiTools: true,
   },
 };
 
