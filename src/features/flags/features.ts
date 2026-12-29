@@ -8,6 +8,8 @@ import { PLAN_IDS, type PlanId } from '../billing/plans';
  * what is off. docs/features.md lists them.
  */
 export const FEATURES = [
+  /** guests answer in the invitation, and the host follows who is coming (invitations/lib/rsvp-access) */
+  'rsvp',
   /** per-section media, layouts and motion; the cinematic openings */
   'cinematic',
   /** the seating editor: floor plan, tables, guests at tables, print and export */
@@ -62,11 +64,12 @@ export type Package = (typeof PACKAGES)[number];
 /** The plans as packages: Free = Basic, Pro = Premium, Business = VIP. */
 export const PACKAGE_OF_PLAN: Record<PlanId, Package> = { free: 'basic', pro: 'premium', business: 'vip' };
 
-// the free plan is the digital invitation itself: seating, planning and insights need an upgrade (a free
-// event that already used seating or planning keeps it: *_free_plan_tools.sql)
+// the free plan is the digital invitation itself: the replies, seating, planning and insights need an
+// upgrade (a free event that already used one keeps it: *_free_plan_tools.sql, *_free_plan_rsvp.sql)
 const BASIC: readonly Feature[] = ['cinematic', 'languages', 'draft_review'];
 const PREMIUM: readonly Feature[] = [
   ...BASIC,
+  'rsvp',
   'seating',
   'analytics',
   'planning',

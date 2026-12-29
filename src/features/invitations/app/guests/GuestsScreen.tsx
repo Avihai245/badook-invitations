@@ -14,6 +14,7 @@ import {
   Languages,
   Link2,
   MailCheck,
+  Lock,
   MessageCircle,
   MoreHorizontal,
   PartyPopper,
@@ -56,7 +57,7 @@ import { useUi } from '@/lib/i18n/client';
 import type { Locale } from '../../contracts/types';
 import { hostApi, loginUrl } from '../api';
 import { seatingInUse, useEventInfo } from '../workspace/context';
-import { GUEST_MESSAGE } from '../../lib/event-phrases';
+import { GUEST_MESSAGE, GUEST_MESSAGE_NO_RSVP } from '../../lib/event-phrases';
 import { whatsappCapable } from '../../lib/guest-import';
 import { nativeName } from '../../lib/locales';
 import {
@@ -78,6 +79,7 @@ import { GuestDialog } from './GuestDialog';
 import { GuestsGuide } from './GuestsStart';
 import { downloadSample, ImportDialog } from './ImportDialog';
 import { OwnSendQueue, UnmatchedReplies } from './ReplyMatch';
+import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
 import { WhatsAppDialog } from './WhatsAppDialog';
 
 /** How often the list asks the server for news (opened, replied, delivered) while the tab is visible. */
@@ -94,6 +96,9 @@ const STATE_BADGE: Record<GuestState, BadgeVariant> = {
   failed: 'danger',
   none: 'draft',
 };
+
+/** the filters by what guests answered: not shown while the event takes no replies and has none */
+const REPLY_FILTERS: readonly ListFilter[] = ['attending', 'declined', 'noReply'];
 
 type DialogState =
   | { kind: 'import' }
@@ -133,20 +138,22 @@ export function GuestsScreen({
   const toSeating = seatingInUse(useEventInfo()?.caps);
   const [guests, setGuests] = useState(data.guests);
   useEffect(() => setGuests(data.guests), [data.guests]);
+  // the replies aren't in the plan: the list, the links and sending from the host's own WhatsApp stay —
+  // the system's messages ask for an answer, so they don't go out; answers already in are still shown
+  const noRsvp = data.rsvp === 'plan';
+  const showReplies = !noRsvp || data.replies.length > 0 || guests.some((x) => x.response);
+  const own = noRsvp || !data.whatsapp.configured;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ListFilter>('all');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [dialog, setDialog] = useState<DialogState>(() =>
-    open === 'import'
-      ? { kind: 'import' }
-      : open === 'send' && data.whatsapp.configured
-        ? { kind: 'whatsapp' }
-        : null,
+    open === 'import' ? { kind: 'import' } : open === 'send' && !own ? { kind: 'whatsapp' } : null,
   );
   const [, startRefresh] = useTransition();
+  const [rsvpUpsell, setRsvpUpsell] = useState(false);
   const [tablesOpen, setTablesOpen] = useState(false);
   // ?send=1 without the system's number: the host's own WhatsApp, one guest after another
-  const [ownOpen, setOwnOpen] = useState(open === 'send' && !data.whatsapp.configured);
+  const [ownOpen, setOwnOpen] = useState(open === 'send' && own);
 
   const refresh = () => startRefresh(() => router.refresh());
   useEffect(() => {
@@ -190,7 +197,9 @@ export function GuestsScreen({
     [guests],
   );
   const shownFilters = LIST_FILTERS.filter(
-    (f) => !ATTENTION_FILTERS.includes(f) || counts[f] > 0 || filter === f,
+    (f) =>
+      (showReplies || !REPLY_FILTERS.includes(f)) &&
+      (!ATTENTION_FILTERS.includes(f) || counts[f] > 0 || filter === f),
   );
   const rows = useMemo(
     () => guests.filter((x) => matchesListFilter(x, filter) && matchesGuestSearch(x, query)),
@@ -218,7 +227,6 @@ export function GuestsScreen({
           : null;
   // until the system's number is connected, the host's own WhatsApp is the way: a queue, one by one
   const ownQueue = guests.filter((x) => whatsappCapable(x.phone) && !wasSent(x) && x.sendStatus !== 'queued');
-  const own = !data.whatsapp.configured;
   const sendHint = own
     ? ownQueue.length
       ? plural(g.own.hint, ownQueue.length, { n: number(ownQueue.length) })
@@ -266,7 +274,7 @@ export function GuestsScreen({
     if (!x.phone) return;
     const l = guestLocale(x.language, languages);
     const values = data.own[l] ?? data.own[data.locale];
-    const text = fmt(GUEST_MESSAGE[l], {
+    const text = fmt((noRsvp ? GUEST_MESSAGE_NO_RSVP : GUEST_MESSAGE)[l], {
       name: x.name,
       hosts: values?.hosts ?? '',
       event: values?.event ?? '',
@@ -408,7 +416,10 @@ export function GuestsScreen({
   };
   /** coming / not coming / no reply — a button: the host sets it (AnswerDialog) */
   const replyOf = (x: GuestRecord) => (
-    <AttendanceCell guest={x} onOpen={() => setDialog({ kind: 'answer', guest: x })} />
+    <AttendanceCell
+      guest={x}
+      onOpen={() => (noRsvp ? setRsvpUpsell(true) : setDialog({ kind: 'answer', guest: x }))}
+    />
   );
   const actionsOf = (x: GuestRecord) => (
     <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
@@ -508,7 +519,7 @@ export function GuestsScreen({
       numeric: true,
       cell: (x) => (x.partySize ? number(x.partySize) : '—'),
     },
-    { key: 'reply', header: g.columns.reply, cell: replyOf },
+    ...(showReplies ? [{ key: 'reply', header: g.columns.reply, cell: replyOf }] : []),
     { key: 'status', header: g.columns.status, cell: statusOf },
     ...(showLanguage ? [{ key: 'language', header: g.columns.language, cell: languageOf }] : []),
     {
@@ -524,10 +535,10 @@ export function GuestsScreen({
   const helpItems = [
     { icon: <Upload />, label: g.actions.import, text: h.import },
     { icon: <UserPlus />, label: g.actions.addManual, text: h.add },
-    { icon: <Send />, label: g.actions.whatsappAll, text: h.whatsapp },
+    ...(own ? [] : [{ icon: <Send />, label: g.actions.whatsappAll, text: h.whatsapp }]),
     { icon: <Search />, label: g.search, text: h.search },
     { icon: <Filter />, label: g.filters.label, text: h.filters },
-    { icon: <CheckCheck />, label: g.answer.column, text: h.answer },
+    ...(noRsvp ? [] : [{ icon: <CheckCheck />, label: g.answer.column, text: h.answer }]),
     { icon: <CheckSquare />, label: h.selectLabel, text: h.select },
     { icon: <Link2 />, label: g.actions.copyLink, text: h.copyLink },
     { icon: <MessageCircle />, label: g.actions.sendOwn, text: h.sendOwn },
@@ -558,7 +569,7 @@ export function GuestsScreen({
               <PageTitle size="section">{g.title}</PageTitle>
               <AreaHelp title={h.title} items={helpItems} />
             </div>
-            <p className="mt-1 text-[14px] text-muted">{g.subtitle}</p>
+            <p className="mt-1 text-[14px] text-muted">{noRsvp ? g.noRsvp.subtitle : g.subtitle}</p>
           </div>
           <Menu
             align="end"
@@ -633,18 +644,35 @@ export function GuestsScreen({
             <Card padding="md" className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
               <div className="min-w-0" data-testid="guests-summary">
                 <p className="flex flex-wrap items-baseline gap-x-2 text-[20px] font-extrabold leading-tight">
-                  <span>{plural(g.summary.coming, people.coming, { n: number(people.coming) })}</span>
-                  <span className="text-[15px] font-semibold text-muted">
-                    {fmt(g.summary.invited, { n: number(people.invited) })}
-                  </span>
-                  <InfoTip
-                    text={g.summary.hint}
-                    label={fmt(t.common.explainOf, { name: g.summary.label })}
-                    className="self-center"
-                    testId="guests-count-info"
-                  />
+                  {showReplies ? (
+                    <>
+                      <span>{plural(g.summary.coming, people.coming, { n: number(people.coming) })}</span>
+                      <span className="text-[15px] font-semibold text-muted">
+                        {fmt(g.summary.invited, { n: number(people.invited) })}
+                      </span>
+                      <InfoTip
+                        text={g.summary.hint}
+                        label={fmt(t.common.explainOf, { name: g.summary.label })}
+                        className="self-center"
+                        testId="guests-count-info"
+                      />
+                    </>
+                  ) : (
+                    <span>{plural(g.noRsvp.invited, people.invited, { n: number(people.invited) })}</span>
+                  )}
                 </p>
-                <p className="mt-1 text-[13.5px] text-muted">
+                {noRsvp ? (
+                  <button
+                    type="button"
+                    onClick={() => setRsvpUpsell(true)}
+                    data-testid="guests-rsvp-locked"
+                    className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-btn border border-brand-line bg-brand-soft/60 px-3 text-[13px] font-semibold text-brand-deep hover:bg-brand-soft"
+                  >
+                    <Lock aria-hidden className="size-3.5" />
+                    {g.noRsvp.cta}
+                  </button>
+                ) : null}
+                <p className={cn('mt-1 text-[13.5px] text-muted', !showReplies && 'hidden')}>
                   {[
                     people.waiting
                       ? plural(g.summary.waiting, people.waiting, { n: number(people.waiting) })
@@ -804,7 +832,7 @@ export function GuestsScreen({
                           {x.group ? ` · ${x.group}` : ''}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-                          {replyOf(x)}
+                          {showReplies ? replyOf(x) : null}
                           {statusOf(x)}
                         </div>
                         {showLanguage ? <div className="mt-1.5">{languageOf(x)}</div> : null}
@@ -845,14 +873,16 @@ export function GuestsScreen({
                     {plural(g.actions.selected, chosen.size, { n: number(chosen.size) })}
                   </span>
                 </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={<Send />}
-                  onClick={() => setDialog({ kind: 'whatsapp' })}
-                >
-                  {g.actions.whatsapp}
-                </Button>
+                {noRsvp ? null : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<Send />}
+                    onClick={() => setDialog({ kind: 'whatsapp' })}
+                  >
+                    {g.actions.whatsapp}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="secondary"
@@ -981,6 +1011,7 @@ export function GuestsScreen({
         />
       ) : null}
       {tables ? <NoticesDialog id={data.id} open={tablesOpen} onOpenChange={setTablesOpen} /> : null}
+      {rsvpUpsell ? <AiUpsellDialog tool="rsvp" onClose={() => setRsvpUpsell(false)} /> : null}
       <OwnSendQueue open={ownOpen} onOpenChange={setOwnOpen} queue={ownQueue} onSend={sendOwn} />
     </>
   );

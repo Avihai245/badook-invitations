@@ -58,7 +58,8 @@ export function PublishDialog({
   /** publishing moves the row's `updatedAt`: the autosave's next save has to start from the new one */
   onPublished?: (updatedAt: string) => void;
 }) {
-  const { doc, template, meta, setMeta, publicBaseUrl, select, setLocale, setShowIssues } = useEditor();
+  const { doc, guestDoc, template, meta, setMeta, publicBaseUrl, select, setLocale, setShowIssues } =
+    useEditor();
   const shareAuto = useShareAuto();
   // the image WhatsApp will show with the link (the one the share screen shows)
   const shareImage = useShareImage(doc.defaultLocale);
@@ -83,8 +84,11 @@ export function PublishDialog({
   const relink = meta.status === 'published' && wanted !== meta.slug;
 
   const { errors, warnings } = useMemo(
-    () => validateDocument({ ...doc, share: { ...doc.share, slug: wanted } }, template, { mode: 'publish' }),
-    [doc, template, wanted],
+    () =>
+      validateDocument({ ...guestDoc, share: { ...guestDoc.share, slug: wanted } }, template, {
+        mode: 'publish',
+      }),
+    [guestDoc, template, wanted],
   );
   // The slug's own format is shown next to the field, not in the list.
   const listErrors = errors.filter((i) => i.path !== 'share.slug');

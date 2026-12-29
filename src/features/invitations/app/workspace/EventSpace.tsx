@@ -276,6 +276,7 @@ const lockedOf = (key: NavKey, caps: WorkspaceCaps) =>
   (key === 'seating' && caps.seating === 'plan') ||
   (key === 'live' && caps.eventDay === 'plan') ||
   (key === 'insights' && caps.insights === 'plan') ||
+  (key === 'responses' && caps.rsvp === 'plan') ||
   (STAGE_ITEMS.plan.includes(key) && caps.planning === 'plan');
 
 type StagePrefs = Partial<Record<StageKey, boolean>>;
@@ -700,6 +701,7 @@ function useBarNow(d: EventSpaceData, pathname: string): JourneyStep | null {
       seating: caps.seating === 'on' ? d.seating : null,
       eventDay: caps.eventDay === 'on',
       gallery: caps.gallery,
+      rsvp: caps.rsvp !== 'plan',
     },
   );
   return barNow(journey(item.id, facts, usableTools(caps.tools, lockedTools(caps))), {

@@ -35,7 +35,7 @@ import {
 } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { deviceTimeZone, zoneCity } from '@/features/scheduler/time';
-import type { MessageKind } from '@/features/whatsapp/catalog';
+import { asksReply, type MessageKind } from '@/features/whatsapp/catalog';
 import type { HubData, ScheduleStatus, StoredStage } from '@/features/whatsapp/hub';
 import {
   defaultStages,
@@ -172,7 +172,7 @@ export function SmartSchedule({
           timeZone: tz,
           eventStart: hub.eventStart,
           eventEnd: hub.eventEnd,
-          approved: hub.approved,
+          approved: hub.approved.filter((k) => hub.rsvp !== 'plan' || !asksReply(k)),
           album: hub.album,
           plan: hub.plan,
           admin: hub.admin,
@@ -872,7 +872,11 @@ function StageEditor({
                 {messages.map((m) => (
                   <option key={m} value={m}>
                     {w.kinds[m]}
-                    {hub.approved.includes(m) ? '' : ` — ${w.template.pending}`}
+                    {hub.rsvp === 'plan' && asksReply(m)
+                      ? ` — ${w.template.rsvpPlan}`
+                      : hub.approved.includes(m)
+                        ? ''
+                        : ` — ${w.template.pending}`}
                   </option>
                 ))}
               </Select>

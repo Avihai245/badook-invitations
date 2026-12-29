@@ -6,6 +6,12 @@ export const guestsEn: typeof guestsHe = {
   title: 'Guest list',
   subtitle:
     'Upload your list from Excel, send every guest a personal link on WhatsApp, and see who opened it and who is coming.',
+  noRsvp: {
+    subtitle:
+      'Upload your list from Excel, send each guest a personal link from your own WhatsApp, and see who opened it.',
+    cta: 'Collect RSVPs',
+    invited: { one: 'You invited one person', other: 'You invited {n} people' },
+  },
   kpi: {
     total: 'Guests on the list',
     sent: 'Got the invitation',

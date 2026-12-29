@@ -9,6 +9,7 @@ import {
   MESSAGE_KINDS,
   renderMessage,
   type EventValues,
+  asksReply,
   type MessageKind,
 } from '@/features/whatsapp/catalog';
 import type { HubData } from '@/features/whatsapp/hub';
@@ -20,13 +21,14 @@ import { wasSent } from '../../lib/guest-status';
 import { nativeName } from '../../lib/locales';
 import type { GuestRecord, GuestsPageData } from '../../server/guests';
 
-/** Where a message stands here: approved, waiting for WhatsApp's approval, or kept off by the album. */
-export type Availability = 'approved' | 'pending' | 'albumPlan' | 'albumOff';
+/** Where a message stands here: approved, waiting for WhatsApp's approval, or kept off by the album or by the plan. */
+export type Availability = 'approved' | 'pending' | 'albumPlan' | 'albumOff' | 'rsvpPlan';
 
 export function availability(
   kind: MessageKind,
-  hub: Pick<HubData, 'approved' | 'album' | 'albumFeature'>,
+  hub: Pick<HubData, 'approved' | 'album' | 'albumFeature' | 'rsvp'>,
 ): Availability {
+  if (hub.rsvp === 'plan' && asksReply(kind)) return 'rsvpPlan';
   if (kind === 'album' && !hub.albumFeature) return 'albumPlan';
   if (kind === 'album' && !hub.album) return 'albumOff';
   return hub.approved.includes(kind) ? 'approved' : 'pending';
@@ -209,6 +211,7 @@ const AVAILABILITY_BADGE = {
   pending: 'warning',
   albumPlan: 'draft',
   albumOff: 'draft',
+  rsvpPlan: 'draft',
 } as const;
 
 /**
@@ -225,7 +228,7 @@ export function TemplatePicker({
 }: {
   value: MessageKind;
   onChange: (k: MessageKind) => void;
-  hub: Pick<HubData, 'approved' | 'album' | 'albumFeature'>;
+  hub: Pick<HubData, 'approved' | 'album' | 'albumFeature' | 'rsvp'>;
   kinds?: readonly MessageKind[];
   name?: string;
 }) {
@@ -267,7 +270,7 @@ export function TemplatePicker({
             <span className="text-[12.5px] leading-snug text-muted">{w.kindHints[k]}</span>
             <Badge
               variant={AVAILABILITY_BADGE[a]}
-              icon={a === 'albumPlan' ? <Lock /> : undefined}
+              icon={a === 'albumPlan' || a === 'rsvpPlan' ? <Lock /> : undefined}
               className="mt-1 self-start"
             >
               {w.template[a]}

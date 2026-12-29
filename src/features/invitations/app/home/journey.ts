@@ -39,6 +39,8 @@ export interface HomeFacts {
   film?: boolean;
   /** false: the insights aren't in the plan (after the event the replies are looked back at instead) */
   insights?: boolean;
+  /** false: the replies aren't in the plan (no step of theirs, and nothing waits for them) */
+  rsvp?: boolean;
 }
 
 export type StepKey = 'invitation' | 'guests' | 'send' | 'rsvp' | 'plan' | 'seating' | 'day';
@@ -51,7 +53,7 @@ export interface StepVariants {
   rsvp: 'waiting' | 'follow' | 'remind' | 'match' | 'closed' | 'done';
   plan: 'setup' | 'budget' | 'tasks' | 'onTrack' | 'done';
   seating: 'waiting' | 'start' | 'open' | 'done';
-  day: 'soon' | 'prepare' | 'today' | 'after' | 'over' | 'overReplies';
+  day: 'soon' | 'prepare' | 'today' | 'after' | 'over' | 'overReplies' | 'overGuests';
 }
 
 /**
@@ -189,6 +191,7 @@ function inviteSteps(id: string, base: string, f: HomeFacts): Draft[] {
       complete: viaLink,
       ready: true,
     });
+  if (f.rsvp === false) return out;
   // the replies: after sending; replies to match, then a reminder to whoever didn't answer — matching
   // only with a list to match them to (a host who only shares the general link just follows them)
   const sentAll = live && (f.guests > 0 ? f.sent >= f.guests : f.responses > 0);
@@ -320,7 +323,7 @@ function seatingStep(base: string, f: HomeFacts, tools: ReadonlySet<ToolKey>): D
       ready: true,
     };
   // with the invitation, the tables wait for the first replies; without it, the host seats their own list
-  const waiting = tools.has('invite') && f.responses === 0;
+  const waiting = tools.has('invite') && f.rsvp !== false && f.responses === 0;
   return {
     key: 'seating',
     tool: 'seating',
@@ -349,8 +352,8 @@ function dayStep(base: string, f: HomeFacts): Draft {
       : {
           key: 'day',
           tool: 'day',
-          variant: f.insights === false ? 'overReplies' : 'over',
-          href: f.insights === false ? `${base}/responses` : `${base}/insights`,
+          variant: f.insights !== false ? 'over' : f.rsvp === false ? 'overGuests' : 'overReplies',
+          href: `${base}/${f.insights !== false ? 'insights' : f.rsvp === false ? 'guests' : 'responses'}`,
           complete: true,
           ready: true,
         };

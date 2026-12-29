@@ -20,7 +20,7 @@ export function summaryFacts(
   >,
   daysLeft: number,
   planning: HomeFacts['planning'],
-  more: Partial<Pick<HomeFacts, 'seating' | 'eventDay' | 'gallery'>> = {},
+  more: Partial<Pick<HomeFacts, 'seating' | 'eventDay' | 'gallery' | 'rsvp'>> = {},
 ): HomeFacts {
   return {
     daysLeft,
@@ -36,6 +36,7 @@ export function summaryFacts(
     seating: more.seating ?? null,
     eventDay: more.eventDay ?? false,
     gallery: more.gallery ?? false,
+    rsvp: more.rsvp,
   };
 }
 

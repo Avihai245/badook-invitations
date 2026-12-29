@@ -79,8 +79,8 @@ export async function setPlan(email: string, plan: Plan) {
   );
 }
 
-/** A free event that used the tool before it moved to Pro keeps it (*_free_plan_tools.sql). */
-export const keepsTool = (invitationId: string, feature: 'seating' | 'planning') =>
+/** A free event that used the tool before it moved to Pro keeps it (*_free_plan_{tools,rsvp}.sql). */
+export const keepsTool = (invitationId: string, feature: 'rsvp' | 'seating' | 'planning') =>
   sql(`select public.invitation_feature_grant($1, $2, true)`, [invitationId, feature]);
 
 export interface Host {

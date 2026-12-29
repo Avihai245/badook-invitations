@@ -89,6 +89,7 @@ export const editorEn: EditorDict = {
     locked: 'Fixed position',
     drag: 'Drag to reorder: {name}',
     toggle: 'Show {name}',
+    upgrade: 'Needs an upgrade',
     addSection: 'Add section',
     addSectionTitle: 'Which section?',
     issueWarning: 'Something to check here',
@@ -543,6 +544,10 @@ export const editorEn: EditorDict = {
   tip: 'Tip: click any text in the preview to jump to its field.',
   reviewTexts:
     'This design has no ready texts for this event type, so we started from a similar event’s — worth a quick read.',
+  rsvpLocked: {
+    text: 'RSVPs come with the {plan} plan. Guests see the invitation without the form, and it comes back by itself once you upgrade.',
+    cta: 'See how it works',
+  },
   hiddenSection: {
     text: 'This section is hidden: it isn’t on the invitation and nothing in it is checked — keep a draft here and show it when it’s ready.',
     show: 'Show on the invitation',
