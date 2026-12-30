@@ -186,8 +186,8 @@ beforeEach(() => {
 
 const alerts = () => sendEmail.mock.calls.map(([e]) => e.subject);
 /** opens a purchase; returns our id and Stripe's page */
-async function open(product: string, user = DANA) {
-  const res = await (await billing()).startCheckout(user, { product }, 'he');
+async function open(product: string, user = DANA, locale: 'he' | 'en' = 'he') {
+  const res = await (await billing()).startCheckout(user, { product }, locale);
   expect(res).toMatchObject({ status: 200, body: { ok: true, url: expect.stringContaining('/pay/') } });
   const checkout = [...state.checkouts.values()].at(-1)!;
   return {
@@ -288,6 +288,68 @@ describe('the payment page', () => {
     });
     expect(created('customers')).toHaveLength(1);
     expect(created('products')).toHaveLength(1);
+  });
+  it.each([
+    ['pro', '4900', 'month', 'rsvp_pro', /^חבילת Pro –/, /מנוי חודשי.*עד 5 הזמנות.*1,000 מוזמנים.*50 הודעות/],
+    [
+      'business',
+      '14900',
+      'month',
+      'rsvp_business',
+      /^חבילת Business –/,
+      /מנוי חודשי.*ללא הגבלה.*5,000 מוזמנים.*300 הודעות/,
+    ],
+    [
+      'credits_100',
+      '1600',
+      undefined,
+      'rsvp_whatsapp_100',
+      /^100 הודעות וואטסאפ –/,
+      /חד־פעמית של 100 קרדיטים/,
+    ],
+    [
+      'credits_300',
+      '4800',
+      undefined,
+      'rsvp_whatsapp_300',
+      /^300 הודעות וואטסאפ –/,
+      /חד־פעמית של 300 קרדיטים/,
+    ],
+    [
+      'credits_1000',
+      '16000',
+      undefined,
+      'rsvp_whatsapp_1000',
+      /^1,000 הודעות וואטסאפ –/,
+      /חד־פעמית של 1,000 קרדיטים/,
+    ],
+  ])(
+    '%s: the name, terms, price and period are what our screen sells',
+    async (product, amount, period, id, name, terms) => {
+      await open(product);
+      const { params } = created('checkout/sessions')[0];
+      expect(params['line_items[0][price_data][unit_amount]']).toBe(amount);
+      expect(params['line_items[0][price_data][recurring][interval]']).toBe(period);
+      expect(params['line_items[0][price_data][product]']).toBe(id);
+      expect(stripe.db.products[id]).toMatchObject({
+        name: expect.stringMatching(name),
+        description: expect.stringMatching(terms),
+      });
+    },
+  );
+  it('an English buyer reads English', async () => {
+    await open('credits_100', DANA, 'en');
+    expect(created('checkout/sessions')[0].params['line_items[0][price_data][product]']).toBe(
+      'rsvp_whatsapp_100_en',
+    );
+    expect(stripe.db.products.rsvp_whatsapp_100_en).toMatchObject({
+      name: '100 WhatsApp messages – Badook RSVP',
+    });
+  });
+  it('a product already in Stripe with an old text gets today’s', async () => {
+    Object.assign(stripe.db.products, { rsvp_pro: { id: 'rsvp_pro', name: 'RSVP Pro' } });
+    await open('pro');
+    expect(stripe.db.products.rsvp_pro).toMatchObject({ name: 'חבילת Pro – Badook RSVP' });
   });
   it('a partner’s discount is in the price', async () => {
     state.account.discount = { percent: 20, until: null, note: null, source: 'partner:x' };

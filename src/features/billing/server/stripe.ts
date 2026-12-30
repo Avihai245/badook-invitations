@@ -2,7 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
-import type { Product } from '../plans';
+import { packOf, PLAN_LIMITS, type Product } from '../plans';
 
 /**
  * Stripe (docs/stripe-setup.md) — one Stripe account for all of Badook's systems. This system is "rsvp"
@@ -164,27 +164,67 @@ const minor = (amount: number) => Math.round(amount * 100);
 
 // ─── buying ──────────────────────────────────────────────────────────────────────────────────────
 
-/** Each product as it is listed in Stripe: a fixed id, so nothing is set up by hand. */
-export const STRIPE_PRODUCTS: Record<Product, { id: string; name: string }> = {
-  pro: { id: 'rsvp_pro', name: 'RSVP Pro' },
-  business: { id: 'rsvp_business', name: 'RSVP Business' },
-  credits_100: { id: 'rsvp_whatsapp_100', name: 'RSVP WhatsApp 100' },
-  credits_300: { id: 'rsvp_whatsapp_300', name: 'RSVP WhatsApp 300' },
-  credits_1000: { id: 'rsvp_whatsapp_1000', name: 'RSVP WhatsApp 1000' },
+const STRIPE_PRODUCT_IDS: Record<Product, string> = {
+  pro: 'rsvp_pro',
+  business: 'rsvp_business',
+  credits_100: 'rsvp_whatsapp_100',
+  credits_300: 'rsvp_whatsapp_300',
+  credits_1000: 'rsvp_whatsapp_1000',
 };
 
-/** The product exists in Stripe (made on its first sale). */
-async function ensureProduct(keys: StripeKeys, product: Product): Promise<string> {
-  const { id, name } = STRIPE_PRODUCTS[product];
+/**
+ * A product as the buyer reads it on Stripe's payment page, receipts and invoices: the same name and
+ * terms as on our billing screen, in the buyer's language (Stripe keeps one text per product, so each
+ * language is a product of its own). Fixed ids, so nothing is set up by hand.
+ */
+export function stripeProduct(product: Product, locale: 'he' | 'en') {
+  const he = locale === 'he';
+  const id = he ? STRIPE_PRODUCT_IDS[product] : `${STRIPE_PRODUCT_IDS[product]}_en`;
+  const n = (v: number) => v.toLocaleString('en-US');
+  if (product === 'pro' || product === 'business') {
+    const { activeInvitations: events, guestsPerInvitation, monthlyCredits } = PLAN_LIMITS[product];
+    const guests = n(guestsPerInvitation);
+    const plan = product === 'pro' ? 'Pro' : 'Business';
+    return he
+      ? {
+          id,
+          name: `חבילת ${plan} – Badook RSVP`,
+          description: `מנוי חודשי שמתחדש כל חודש עד לביטול. ${events ? `עד ${events} הזמנות פעילות` : 'הזמנות ללא הגבלה'}, עד ${guests} מוזמנים בכל הזמנה ו־${monthlyCredits} הודעות וואטסאפ בחודש.`,
+        }
+      : {
+          id,
+          name: `${plan} plan – Badook RSVP`,
+          description: `Monthly subscription, renews every month until canceled. ${events ? `Up to ${events} active invitations` : 'Unlimited invitations'}, up to ${guests} guests per invitation and ${monthlyCredits} WhatsApp messages a month.`,
+        };
+  }
+  const count = n(packOf(product)!);
+  return he
+    ? {
+        id,
+        name: `${count} הודעות וואטסאפ – Badook RSVP`,
+        description: `קנייה חד־פעמית של ${count} קרדיטים לשליחת הזמנות מהמספר הרשמי. הקרדיטים לא פגים.`,
+      }
+    : {
+        id,
+        name: `${count} WhatsApp messages – Badook RSVP`,
+        description: `One-time purchase of ${count} credits for sending invitations from the official number. Credits never expire.`,
+      };
+}
+
+/** The product exists in Stripe with today's texts (made on its first sale, brought up to date after). */
+async function ensureProduct(keys: StripeKeys, product: Product, locale: 'he' | 'en'): Promise<string> {
+  const { id, name, description } = stripeProduct(product, locale);
   if (productsReady.has(`${keys.provider}:${id}`)) return id;
   await call(keys, 'POST', 'products', {
     id,
     name,
+    description,
     // what a plan's monthly charge says on the card's statement
     statement_descriptor: 'BADOOK RSVP',
     metadata: { app: STRIPE_APP, product },
   }).catch((err) => {
     if (!(err instanceof StripeError && err.code === 'resource_already_exists')) throw err;
+    return call(keys, 'POST', `products/${id}`, { name, description });
   });
   productsReady.add(`${keys.provider}:${id}`);
   return id;
@@ -237,7 +277,7 @@ export interface StripePurchase {
 export async function openStripeCheckout(p: StripePurchase): Promise<{ id: string; url: string }> {
   const keys = await stripeKeys();
   if (!keys) throw new Error('Stripe: no keys');
-  const product = await ensureProduct(keys, p.product);
+  const product = await ensureProduct(keys, p.product, p.locale);
   const metadata = { app: STRIPE_APP, checkout_id: p.ref, user_id: p.buyer.userId, product: p.product };
   const open = (customer: string) =>
     call<{ id: string; url: string }>(
