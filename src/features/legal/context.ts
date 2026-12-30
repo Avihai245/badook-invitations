@@ -61,7 +61,7 @@ export function legalContext(locale: UiLocale, version?: string): LegalContext {
         : '',
     },
     privacyEmail: env.INVITES_PRIVACY_EMAIL.trim() || env.INVITES_SUPPORT_EMAIL.trim(),
-    prices: { pro: prices.pro, business: prices.business },
+    prices: { pro: prices.pro, business: prices.business, memories: env.INVITES_PRICE_MEMORIES },
     updated: formatDate(iso, locale),
     version: v,
     faceSearch: deploymentFeatures(env).has('face_albums'),

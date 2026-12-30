@@ -46,10 +46,11 @@ export interface LegalContext {
   };
   /** where privacy and media requests go (INVITES_PRIVACY_EMAIL, else the support address) */
   privacyEmail: string;
-  prices: { pro: number; business: number };
+  /** monthly, in shekels; memories: 0 when keeping them isn't offered */
+  prices: { pro: number; business: number; memories: number };
   /** the date the version being shown took effect, as the page shows it */
   updated: string;
-  /** the version being shown ("1", "1.1", "2") */
+  /** the version being shown ("1", "1.1", "1.2", "2") */
   version: string;
   /** face search ("the photos I'm in") is offered on this deployment (INVITES_FACE_ALBUMS) */
   faceSearch: boolean;

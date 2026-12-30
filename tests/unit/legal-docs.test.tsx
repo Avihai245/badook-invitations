@@ -35,7 +35,7 @@ const ctx = (locale: 'he' | 'en', over: Partial<LegalContext> = {}): LegalContex
   },
   a11y: { name: 'Dana Test', phone: '03-1111111', email: 'access@example.test', manualReview: '' },
   privacyEmail: 'privacy@example.test',
-  prices: { pro: 49, business: 149 },
+  prices: { pro: 49, business: 149, memories: 22.9 },
   updated: locale === 'he' ? '1 בנובמבר 2026' : '1 November 2026',
   version: '2',
   faceSearch: true,
@@ -88,14 +88,14 @@ describe('the registry', () => {
     expect([...LEGAL_DOC_KEYS]).toHaveLength(6);
     expect(LEGAL_VERSIONS.refunds.map((v) => v.version)).toEqual(['2']);
     expect(LEGAL_VERSIONS['gallery-rules'].map((v) => v.version)).toEqual(['2']);
-    for (const k of ['terms', 'privacy'] as const)
-      expect(LEGAL_VERSIONS[k].map((v) => v.version)).toEqual(['1', '1.1', '2']);
+    expect(LEGAL_VERSIONS.terms.map((v) => v.version)).toEqual(['1', '1.1', '1.2', '2']);
+    expect(LEGAL_VERSIONS.privacy.map((v) => v.version)).toEqual(['1', '1.1', '2']);
     for (const k of ['cookies', 'accessibility'] as const)
       expect(LEGAL_VERSIONS[k].map((v) => v.version)).toEqual(['1', '2']);
   });
 
   it('shows the newest version before 2 until version 2 is active, and nothing for a new document', () => {
-    expect(versionInForce('terms', false)?.version).toBe('1.1');
+    expect(versionInForce('terms', false)?.version).toBe('1.2');
     expect(versionInForce('cookies', false)?.version).toBe('1');
     expect(versionInForce('terms', true)?.version).toBe('2');
     expect(versionInForce('refunds', false)).toBeNull();
@@ -121,6 +121,26 @@ describe('the registry', () => {
         const [one, next] = LEGAL_VERSIONS[key].map((v) => v.build(ctx(l)));
         expect(shape(next!)).toEqual(shape(one!));
       }
+  });
+
+  it('version 1.2 of the terms is 1.1 with keeping the memories: its price, and how to stop', () => {
+    const [v11, v12] = ['1.1', '1.2'].map((n) => LEGAL_VERSIONS.terms.find((v) => v.version === n)!);
+    for (const l of ['he', 'en'] as const) {
+      const [before, after] = [v11!.build(ctx(l)), v12!.build(ctx(l))];
+      expect(text(after)).toContain('₪22.90');
+      expect(text(before)).not.toContain('₪22.90');
+      for (const [i, s] of after.sections.entries()) {
+        const old = before.sections[i]!;
+        const extra = s.id === 'plans' || s.id === 'cancel' ? 1 : 0;
+        expect(s.body.slice(0, s.body.length - extra)).toEqual(old.body);
+      }
+      const off = ctx(l, { prices: { pro: 49, business: 149, memories: 0 } });
+      expect(v12!.build(off)).toEqual(v11!.build(off));
+      for (const k of ['terms', 'refunds'] as const) {
+        expect(text(v2(k).build(ctx(l)))).toContain('₪22.90');
+        expect(text(v2(k).build(off))).not.toMatch(/Keeping the memories|שמירת הזיכרונות/);
+      }
+    }
   });
 
   it('has stable public routes', () => {
@@ -407,8 +427,8 @@ describe('the page', () => {
             if (typeof block === 'string') expect(plain(section)).toContain(block);
           checked++;
         }
-    // version 1's terms, privacy and accessibility, and version 2's six documents, in both languages
-    expect(checked).toBe(22);
+    // the earlier versions' terms, privacy and accessibility, and version 2's six documents, in both languages
+    expect(checked).toBe(24);
   });
 
   it('links only the first words it finds, and leaves a text without them as it is', () => {

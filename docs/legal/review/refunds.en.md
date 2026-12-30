@@ -8,6 +8,7 @@ This policy explains how to cancel a paid plan of Badook (run by ‹operator nam
 ## 1. What you can buy {#what}
 
 - A monthly plan — Pro at ₪49 or Business at ₪149 a month. It renews every month, on the date it started, until you cancel.
+- Keeping the memories — if you cancel a paid plan after your event, you can keep the gallery and the album of your past events open to view, without new uploads, for ₪22.90 a month. It is charged every month until you stop it, and they stay open for as long as it is paid. If you choose it when you cancel the plan, the first charge is made when the period you paid for ends, to the payment method already saved; if you choose it after the plan has ended, on the day you buy it. Buying a plan again stops this charge.
 - A credit pack — a one-time purchase of credits for sending invitations from the Service’s official WhatsApp number. A credit is used when a message is sent, a message that fails returns its credit, and credits do not expire.
 
 The price you see before paying is the full price you are charged: no VAT is added to it. A partner discount (for example from Badook Events) is shown on the billing page; a plan bought with it renews at the same price until you cancel or replace it.
@@ -19,6 +20,8 @@ The price you see before paying is the full price you are charged: no VAT is add
 - What stays: the plan, and everything it includes, remains active until the end of the period already paid for, and then the account moves to the free plan. Your invitations stay and published invitations keep working, within the free plan’s limits. Unused credits stay in your account.
 - Confirmation: the billing page shows that the plan is cancelled and until when it is active.
 - If you cannot sign in, write to us (section 7) and we will cancel it for you after verifying that you are the account holder.
+
+You can stop “Keeping the memories” at any time from the billing page. No further charges are made, and the gallery and the album stay open until the end of the period already paid for. After that they close to guests; the photos and videos are not deleted because of it.
 
 Cancelling stops future charges only. It does not by itself refund a charge that was already made — see sections 3 and 4.
 
@@ -48,6 +51,8 @@ Where the Consumer Protection Law, 5741-1981 applies to your purchase — you ar
 ## 6. A charge that fails {#failed}
 
 If the monthly charge is declined, we try again a few times over the following days and the account stays on its plan meanwhile. If it does not go through within 14 days of the due date, the account moves to the free plan. You can pay again at any time from the billing page, with another card if you like.
+
+If the charge for “Keeping the memories” does not go through within 14 days, the gallery and the album close to guests; the photos and videos are not deleted because of it.
 
 After you cancel, our system makes no further monthly charge. If a charge nevertheless reaches you — for example because the payment provider processed it before the cancellation reached it — tell us and we will refund it.
 

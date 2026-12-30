@@ -31,6 +31,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
             {
               list: [
                 `A monthly plan — Pro at ${money(c.prices.pro)} or Business at ${money(c.prices.business)} a month. It renews every month, on the date it started, until you cancel.`,
+                ...(c.prices.memories > 0
+                  ? [
+                      `Keeping the memories — if you cancel a paid plan after your event, you can keep the gallery and the album of your past events open to view, without new uploads, for ${money(c.prices.memories)} a month. It is charged every month until you stop it, and they stay open for as long as it is paid. If you choose it when you cancel the plan, the first charge is made when the period you paid for ends, to the payment method already saved; if you choose it after the plan has ended, on the day you buy it. Buying a plan again stops this charge.`,
+                    ]
+                  : []),
                 'A credit pack — a one-time purchase of credits for sending invitations from the Service’s official WhatsApp number. A credit is used when a message is sent, a message that fails returns its credit, and credits do not expire.',
               ],
             },
@@ -50,6 +55,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
                 'If you cannot sign in, write to us (section 7) and we will cancel it for you after verifying that you are the account holder.',
               ],
             },
+            ...(c.prices.memories > 0
+              ? [
+                  `You can stop “Keeping the memories” at any time from the billing page. No further charges are made, and the gallery and the album stay open until the end of the period already paid for. After that they close to guests; the photos and videos are not deleted because of it.`,
+                ]
+              : []),
             'Cancelling stops future charges only. It does not by itself refund a charge that was already made — see sections 3 and 4.',
           ],
         },
@@ -96,6 +106,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
           heading: '6. A charge that fails',
           body: [
             'If the monthly charge is declined, we try again a few times over the following days and the account stays on its plan meanwhile. If it does not go through within 14 days of the due date, the account moves to the free plan. You can pay again at any time from the billing page, with another card if you like.',
+            ...(c.prices.memories > 0
+              ? [
+                  `If the charge for “Keeping the memories” does not go through within 14 days, the gallery and the album close to guests; the photos and videos are not deleted because of it.`,
+                ]
+              : []),
             'After you cancel, our system makes no further monthly charge. If a charge nevertheless reaches you — for example because the payment provider processed it before the cancellation reached it — tell us and we will refund it.',
           ],
         },
@@ -140,6 +155,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
           {
             list: [
               `חבילה חודשית — Pro ב־${money(c.prices.pro)} או Business ב־${money(c.prices.business)} לחודש. היא מתחדשת בכל חודש, באותו תאריך שבו התחילה, עד שתבטלו.`,
+              ...(c.prices.memories > 0
+                ? [
+                    `שמירת הזיכרונות — מי שמבטל חבילה בתשלום אחרי האירוע שלו יכול להשאיר את הגלריה ואת האלבום של האירועים שכבר עברו פתוחים לצפייה, בלי העלאות חדשות, תמורת ${money(c.prices.memories)} לחודש. התשלום מתחדש בכל חודש עד שתפסיקו אותו, והם נשארים פתוחים כל עוד הוא משולם. אם בוחרים בכך בזמן ביטול החבילה, החיוב הראשון הוא בסוף התקופה ששולמה, באמצעי התשלום השמור; אם בוחרים בכך אחרי שהחבילה הסתיימה, ביום הרכישה. רכישה חדשה של חבילה מפסיקה את התשלום הזה.`,
+                  ]
+                : []),
               'חבילת קרדיטים — רכישה חד־פעמית של קרדיטים לשליחת הזמנות מהמספר הרשמי של השירות בוואטסאפ. קרדיט נוצל כשהודעה נשלחת, הודעה שנכשלה מחזירה את הקרדיט, וקרדיטים לא פגים.',
             ],
           },
@@ -159,6 +179,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
               'אם אי אפשר להיכנס לחשבון, כתבו לנו (סעיף 7) ונבטל עבורכם, אחרי שנוודא שאתם בעלי החשבון.',
             ],
           },
+          ...(c.prices.memories > 0
+            ? [
+                `את ״שמירת הזיכרונות״ אפשר להפסיק בכל עת בעמוד החיובים. לא יבוצעו חיובים נוספים, והגלריה והאלבום נשארים פתוחים עד סוף התקופה ששולמה. אחר כך הם נסגרים לאורחים, והתמונות והסרטונים לא נמחקים בשל כך.`,
+              ]
+            : []),
           'ביטול עוצר חיובים עתידיים בלבד. הוא לא מחזיר כשלעצמו חיוב שכבר בוצע — ראו סעיפים 3 ו־4.',
         ],
       },
@@ -205,6 +230,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
         heading: '6. חיוב שנכשל',
         body: [
           'אם החיוב החודשי נדחה, ננסה שוב כמה פעמים בימים שאחרי, והחשבון נשאר בחבילתו בינתיים. אם החיוב לא עבר תוך 14 יום ממועד החיוב, החשבון עובר לחבילה החינמית. אפשר לשלם שוב בכל עת בעמוד החיובים, גם בכרטיס אחר.',
+          ...(c.prices.memories > 0
+            ? [
+                `אם החיוב על ״שמירת הזיכרונות״ לא עבר תוך 14 יום, הגלריה והאלבום נסגרים לאורחים, והתמונות והסרטונים לא נמחקים בשל כך.`,
+              ]
+            : []),
           'אחרי שביטלתם, המערכת שלנו לא מבצעת חיוב חודשי נוסף. אם בכל זאת הגיע אליכם חיוב — למשל כי חברת התשלומים עיבדה אותו לפני שהביטול הגיע אליה — ספרו לנו ונחזיר.',
         ],
       },

@@ -102,6 +102,8 @@
 
 הקוד: `src/features/billing/memories.ts` ו־`src/features/billing/server/memories.ts`.
 
+המחיר והתנאים כתובים גם בתנאי השימוש (גרסה 1.2, ובטיוטת גרסה 2) ובטיוטת מדיניות הביטולים. המחיר שם נלקח מ־`INVITES_PRICE_MEMORIES`.
+
 ## בדיקות אוטומטיות
 
 `tests/support/mock-stripe.mjs` מחליף את Stripe. ‏`tests/unit/stripe.test.ts` ו־`tests/db/stripe.test.ts` רצות עם שאר הבדיקות, והבדיקה בדפדפן: ‏`PW_STRIPE=1 npx playwright test stripe memories` (אחרי `npm run build`).

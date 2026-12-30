@@ -92,6 +92,11 @@ export function termsDoc(c: LegalContext): LegalDoc {
             `The Service has a free plan and paid monthly plans: Pro at ${money(c.prices.pro)} and Business at ${money(c.prices.business)} a month. The price shown is the full price: no VAT is added to it. What each plan includes is described on the pricing page. WhatsApp messages from the official number use credits: plans include a monthly number of credits, and more can be bought in packs. A credit is used when a message is sent; a message that fails returns its credit. Credits do not expire.`,
             'A paid plan renews automatically every month, on the date it started, and is charged to the payment method you gave, until you cancel. Before you pay, the billing page shows the full price, that the plan renews every month until you cancel, and where to cancel. We will tell you in advance, by email, of any change in price; it will apply from the next billing period.',
             'An account opened through a partner (Badook Events) may get a discount on the plans from that partner. The discount is shown on the billing page, and a plan bought with it keeps renewing every month at the same price until you cancel or replace it. It does not apply to WhatsApp credits.',
+            ...(c.prices.memories > 0
+              ? [
+                  `If you cancel a paid plan after your event, you can keep the gallery and the album of your past events open to view, without new uploads, for ${money(c.prices.memories)} a month (“Keeping the memories”). It is charged every month until you stop it, and they stay open for as long as it is paid. If you choose it when you cancel the plan, the first charge is made when the period you paid for ends, to the payment method already saved; if you choose it after the plan has ended, on the day you buy it. Buying a plan again stops this charge.`,
+                ]
+              : []),
             'Payments are made through a payment provider; card details are entered on the provider’s page and never reach us.',
           ],
         },
@@ -100,6 +105,11 @@ export function termsDoc(c: LegalContext): LegalDoc {
           heading: '8. Cancelling and refunds',
           body: [
             'You can cancel a paid plan yourself at any time from the billing page; it takes effect at once, no further charge is made, and the plan stays active until the end of the period you paid for. The rights you have under the Consumer Protection Law, including the right to cancel a distance purchase within the period the law gives, and the rules for refunds and for WhatsApp credits, are set out in the refund and cancellation policy, which is part of these terms. Nothing in these terms limits a right the law gives you as a consumer.',
+            ...(c.prices.memories > 0
+              ? [
+                  `You can stop “Keeping the memories” at any time from the billing page. No further charges are made, and the gallery and the album stay open until the end of the period already paid for. After that they close to guests; the photos and videos are not deleted because of it.`,
+                ]
+              : []),
           ],
         },
         {
@@ -238,6 +248,11 @@ export function termsDoc(c: LegalContext): LegalDoc {
           `לשירות חבילה חינמית וחבילות בתשלום חודשי: Pro ב־${money(c.prices.pro)} ו־Business ב־${money(c.prices.business)} לחודש. המחיר שמוצג הוא המחיר המלא, ולא מתווסף עליו מע״מ. מה כלול בכל חבילה מפורט בעמוד המחירים. הודעות וואטסאפ מהמספר הרשמי משתמשות בקרדיטים: בחבילות יש מספר קרדיטים חודשי, ואפשר לקנות עוד בחבילות הודעות. קרדיט נוצל כשההודעה נשלחת, והודעה שנכשלה מחזירה את הקרדיט. קרדיטים לא פגים.`,
           'חבילה בתשלום מתחדשת אוטומטית בכל חודש, באותו תאריך שבו התחילה, ומחויבת באמצעי התשלום שמסרתם, עד שתבטלו. לפני התשלום עמוד החיובים מציג את המחיר המלא, את העובדה שהחבילה מתחדשת בכל חודש עד שתבטלו, ואת המקום שבו מבטלים. על שינוי מחיר נודיע מראש במייל, והוא יחול מתקופת החיוב הבאה.',
           'חשבון שנפתח דרך שותף (Badook Events) יכול לקבל מהשותף הנחה על החבילות. ההנחה מופיעה בעמוד החיובים, וחבילה שנקנתה בה ממשיכה להתחדש כל חודש באותו מחיר, עד שתבטלו או תחליפו אותה. ההנחה לא חלה על קרדיטים לוואטסאפ.',
+          ...(c.prices.memories > 0
+            ? [
+                `מי שמבטל חבילה בתשלום אחרי האירוע שלו יכול להשאיר את הגלריה ואת האלבום של האירועים שכבר עברו פתוחים לצפייה, בלי העלאות חדשות, תמורת ${money(c.prices.memories)} לחודש (״שמירת הזיכרונות״). התשלום מתחדש בכל חודש עד שתפסיקו אותו, והם נשארים פתוחים כל עוד הוא משולם. אם בוחרים בכך בזמן ביטול החבילה, החיוב הראשון הוא בסוף התקופה ששולמה, באמצעי התשלום השמור; אם בוחרים בכך אחרי שהחבילה הסתיימה, ביום הרכישה. רכישה חדשה של חבילה מפסיקה את התשלום הזה.`,
+              ]
+            : []),
           'התשלום נעשה דרך חברת תשלומים; פרטי הכרטיס מוקלדים בעמוד של החברה ואינם מגיעים אלינו.',
         ],
       },
@@ -246,6 +261,11 @@ export function termsDoc(c: LegalContext): LegalDoc {
         heading: '8. ביטול והחזרים',
         body: [
           'אפשר לבטל חבילה בתשלום בעצמכם בכל עת בעמוד החיובים; הביטול נכנס לתוקף מיד, לא יבוצעו חיובים נוספים, והחבילה נשארת פעילה עד סוף התקופה ששולמה. הזכויות שיש לכם לפי חוק הגנת הצרכן, כולל הזכות לבטל רכישה מרחוק בתוך התקופה שהחוק נותן, והכללים להחזרים ולקרדיטים לוואטסאפ, מפורטים במדיניות הביטולים וההחזרים, שהיא חלק מהתנאים. דבר בתנאים אינו מגביל זכות שהחוק נותן לכם כצרכנים.',
+          ...(c.prices.memories > 0
+            ? [
+                `את ״שמירת הזיכרונות״ אפשר להפסיק בכל עת בעמוד החיובים. לא יבוצעו חיובים נוספים, והגלריה והאלבום נשארים פתוחים עד סוף התקופה ששולמה. אחר כך הם נסגרים לאורחים, והתמונות והסרטונים לא נמחקים בשל כך.`,
+              ]
+            : []),
         ],
       },
       {

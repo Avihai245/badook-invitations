@@ -24,4 +24,4 @@ export function contactLine(c: LegalContext, email: string = c.operator.email): 
   );
 }
 
-export const money = (v: number) => `₪${v}`;
+export const money = (v: number) => `₪${Number.isInteger(v) ? v : v.toFixed(2)}`;
