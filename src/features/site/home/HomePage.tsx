@@ -268,7 +268,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="site-rise relative mx-auto w-full max-w-[600px]"
               style={{ '--rise-delay': '360ms' } as CSSProperties}
             >
-              <DemoVideo className="ring-white/20" />
+              <DemoVideo className="ring-white/20" atOnce />
             </div>
           </div>
           {/* not on phones: there the first screen's content runs past the screen's bottom (the demo
@@ -494,7 +494,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="mx-auto mt-20 max-w-2xl text-center"
             />
             <Reveal className="mx-auto mt-10 max-w-[900px]" delay={100}>
-              <PriceCompare t={t} locale={locale} prices={planPrices()} packs={packs} />
+              <PriceCompare t={t} locale={locale} prices={planPrices()} />
             </Reveal>
           </section>
         </Suspense>

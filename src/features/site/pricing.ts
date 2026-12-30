@@ -54,20 +54,19 @@ export const planWith = (f: ExplainedFeature): PlanId => PLAN_IDS.find((p) => in
 export const addedBy = (plan: PlanId): ExplainedFeature[] => EXPLAINED.filter((f) => planWith(f) === plan);
 
 /**
- * What the other services publish, checked 2026-12 on the websites of seven Israeli RSVP services.
- * `eventPrice`: the lowest and the highest price for COMPARED_EVENT, automatic WhatsApp, no phone calls
- * required. Check again before changing `date` in the dictionaries. No service is named on the site.
+ * The lowest price for one digital invitation on the Israeli sites that charge for it, in shekels,
+ * checked 2026-12 (others give a basic one for free, as the note under the table says). Check again
+ * before changing `date` in the dictionaries. No service is named on the site.
  */
-export const OTHERS_EVENT_PRICE = { low: 196, high: 479 } as const;
-/** An invitation and two reminders to each phone number. */
-export const COMPARED_EVENT = { phones: 200, messagesEach: 3 } as const;
+export const OTHERS_INVITATION_FROM = 49;
 
 export type CompareRow = keyof PricingDict['compare']['rows'];
-/** The plan named beside a row: replies and seating (the cards tell of it with its AI) are Pro's. */
+/** The plan named beside a row: the invitation itself is free; replies and seating (the cards tell of it with its AI) are Pro's. */
 export const planOfRow = (row: CompareRow): PlanId =>
-  row === 'rsvp' || row === 'seating' ? 'pro' : planWith(row);
-/** What the others have: all of them, some, or none that we found. */
+  row === 'invitation' ? 'free' : row === 'rsvp' || row === 'seating' ? 'pro' : planWith(row);
+/** What the others have (seven RSVP services, checked 2026-12): all of them, some, or none we found. */
 export const COMPARE_ROWS: readonly { row: CompareRow; others: 'yes' | 'some' | 'none' }[] = [
+  { row: 'invitation', others: 'yes' },
   { row: 'rsvp', others: 'yes' },
   { row: 'seating', others: 'yes' },
   { row: 'seating_auto', others: 'some' },
@@ -88,21 +87,4 @@ export function packPrices(priceUsd: number, usdToIls: number): Record<CreditPac
     CreditPack,
     number
   >;
-}
-
-/** The cheapest way to buy at least `messages`, in shekels. */
-export function cheapestPacks(messages: number, prices: Record<CreditPack, number>): number {
-  const step = CREDIT_PACKS[0];
-  const steps = Math.ceil(Math.max(0, messages) / step);
-  const best = [0];
-  for (let i = 1; i <= steps; i++)
-    best[i] = Math.min(...CREDIT_PACKS.map((n) => (best[Math.max(0, i - n / step)] ?? 0) + prices[n]));
-  return Math.round((best[steps] ?? 0) * 100) / 100;
-}
-
-/** What COMPARED_EVENT costs here: one month of Pro, and packs for what its monthly messages don't cover. */
-export function ourEventPrice(proPrice: number, prices: Record<CreditPack, number>) {
-  const messages = COMPARED_EVENT.phones * COMPARED_EVENT.messagesEach;
-  const packs = cheapestPacks(messages - PLAN_LIMITS.pro.monthlyCredits, prices);
-  return { messages, packs, total: Math.round((proPrice + packs) * 100) / 100 };
 }
