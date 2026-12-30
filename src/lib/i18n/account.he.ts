@@ -55,6 +55,15 @@ export const accountHe = {
     acceptTerms: 'תנאי השימוש',
     acceptPrivacy: 'מדיניות הפרטיות',
     newTab: '(נפתח בלשונית חדשה)',
+    googleElsewhere:
+      'נרשמתם עם Google? הכניסה עם Google חסומה בדפדפן של פייסבוק ואינסטגרם. פתחו את העמוד בכרום, או קבעו סיסמה ב"שכחתם סיסמה?".',
+    /** the button in the sign-up and password reset emails */
+    confirm: {
+      title: 'רק רגע, מכניסים אתכם',
+      subtitle: 'אם העמוד לא מתקדם לבד, לחצו על הכפתור.',
+      button: 'כניסה ל־Badook',
+      recoveryButton: 'לבחירת סיסמה חדשה',
+    },
     continue: {
       title: 'כניסה ל־Badook',
       subtitle: 'הקישור שלכם מ־Badook Events מוכן. לחצו כדי להיכנס להזמנות שלכם.',

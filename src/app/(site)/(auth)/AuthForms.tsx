@@ -9,6 +9,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -19,7 +20,10 @@ import { Field } from '@/components/app/Field';
 import { Input } from '@/components/app/Input';
 import type { AppDict } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
+import type { EmailLinkType } from '@/lib/supabase/auth-paths';
+import { googleBlockedIn } from '@/lib/supabase/in-app-browser';
 import {
+  confirmEmailLink,
   continueWithLink,
   requestPasswordReset,
   signIn,
@@ -76,9 +80,26 @@ function PendingSubmit({ children }: { children: ReactNode }) {
   );
 }
 
-/** "Continue with Google", then a divider before the email form. */
-function GoogleSignIn({ next }: { next: string }) {
+const noSubscription = () => () => {};
+
+/**
+ * "Continue with Google", then a divider before the email form. Not where Google refuses to sign in
+ * (in-app-browser.ts): the server leaves it out by the request's browser, and the page checks again in
+ * case a proxy on the way changed that header. `hint`: tell a returning Google user what to do instead.
+ */
+function GoogleSignIn({ next, blocked, hint }: { next: string; blocked: boolean; hint?: boolean }) {
   const { t } = useUi();
+  const hidden = useSyncExternalStore(
+    noSubscription,
+    () => googleBlockedIn(navigator.userAgent),
+    () => blocked,
+  );
+  if (hidden)
+    return hint ? (
+      <p className="mb-5 text-[13px] text-pretty text-muted" data-testid="google-elsewhere">
+        {t.accountPage.auth.googleElsewhere}
+      </p>
+    ) : null;
   return (
     <>
       <form action={signInWithGoogle}>
@@ -288,11 +309,13 @@ export function LoginForm({
   initialError,
   notice,
   google = false,
+  googleBlocked = false,
 }: {
   next: string;
   initialError?: AuthErrorKey;
   notice?: AuthNoticeKey;
   google?: boolean;
+  googleBlocked?: boolean;
 }) {
   const { t } = useUi();
   const [state, action, pending] = useActionState<AuthState, FormData>(
@@ -304,7 +327,7 @@ export function LoginForm({
   return (
     <AuthCard title={t.auth.loginTitle} subtitle={t.auth.loginSubtitle}>
       {notice ? <Notice notice={notice} /> : null}
-      {google ? <GoogleSignIn next={next} /> : null}
+      {google ? <GoogleSignIn next={next} blocked={googleBlocked} hint /> : null}
       <form action={action} className="flex flex-col gap-4" noValidate>
         <input type="hidden" name="next" value={next} />
         <Field label={t.auth.email} required>
@@ -350,10 +373,13 @@ export function LoginForm({
 export function SignupForm({
   next,
   google = false,
+  googleBlocked = false,
   legal = false,
 }: {
   next: string;
   google?: boolean;
+  /** this browser is one Google refuses to sign in from */
+  googleBlocked?: boolean;
   /** version 2 of the legal documents is in force: the terms are accepted with a box, not assumed */
   legal?: boolean;
 }) {
@@ -395,7 +421,7 @@ export function SignupForm({
   }
   return (
     <AuthCard title={t.auth.signupTitle} subtitle={t.auth.signupSubtitle}>
-      {google ? <GoogleSignIn next={next} /> : null}
+      {google ? <GoogleSignIn next={next} blocked={googleBlocked} /> : null}
       <form
         action={action}
         className="flex flex-col gap-4"
@@ -573,6 +599,45 @@ export function ContinueForm({ tokenHash, next }: { tokenHash: string; next: str
         <input type="hidden" name="next" value={next} />
         <PendingSubmit>{c.button}</PendingSubmit>
         <p className="text-center text-[12.5px] text-muted">{c.note}</p>
+      </form>
+    </AuthCard>
+  );
+}
+
+/**
+ * The button in our sign-up and password reset emails opens this: it goes on by itself, once, when the
+ * page is really in front of someone. The button is for when that didn't happen.
+ */
+export function ConfirmForm({
+  tokenHash,
+  type,
+  next,
+}: {
+  tokenHash: string;
+  type: EmailLinkType;
+  next: string;
+}) {
+  const { t } = useUi();
+  const c = t.accountPage.auth.confirm;
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    let sent = false;
+    const go = () => {
+      if (sent || document.visibilityState !== 'visible') return;
+      sent = true;
+      form.current?.requestSubmit();
+    };
+    go();
+    document.addEventListener('visibilitychange', go);
+    return () => document.removeEventListener('visibilitychange', go);
+  }, []);
+  return (
+    <AuthCard title={c.title} subtitle={c.subtitle}>
+      <form ref={form} action={confirmEmailLink}>
+        <input type="hidden" name="token_hash" value={tokenHash} />
+        <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="next" value={next} />
+        <PendingSubmit>{type === 'recovery' ? c.recoveryButton : c.button}</PendingSubmit>
       </form>
     </AuthCard>
   );

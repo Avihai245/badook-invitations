@@ -142,7 +142,8 @@ export const enCore: SiteDict = {
     toAccount: 'Back to the account',
     newLink: 'Ask for a new link',
     checkEmailTitle: 'Check your inbox',
-    checkEmail: 'We sent a confirmation link to {email}. Click it to get started.',
+    checkEmail:
+      'We sent an email to {email}. Press the button in it and you’re in. Can’t see it? Check your spam folder.',
     google: 'Continue with Google',
     orEmail: 'or with email',
     errors: {
