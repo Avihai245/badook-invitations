@@ -144,6 +144,32 @@ test('the first screen: its video can be paused from the first screen, clear of 
   }
 });
 
+test('what is new: AI seating, the event’s Instagram and the way to the table, reached from the first screen', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.getByTestId('cookie-banner').getByRole('button', { name: 'אישור הכל' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'חדש: סידור שולחנות' }).click();
+  const news = page.locator('#new');
+  await expect(news.getByRole('heading', { level: 2, name: 'כזה אירוע עוד לא ראיתם' })).toBeInViewport();
+  for (const [key, name] of [
+    ['seating', 'סידור שולחנות ב־AI'],
+    ['gallery', 'אינסטגרם לאירוע'],
+    ['way', 'ניווט לשולחן'],
+  ] as const) {
+    const card = news.locator(`[data-news="${key}"]`);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toContainText(name);
+    await expect(card).toContainText('כלול ב־Pro');
+    // its scene plays while it is on the screen
+    await expect(card.locator('.nx-scene')).toHaveAttribute('data-play', '');
+  }
+  // the cards never make the page wider than the screen
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await expect(news.getByRole('link', { name: 'מה כלול בכל חבילה' })).toHaveAttribute('href', '#pricing');
+});
+
 test('the tour opened from the first screen gives the focus back to its button', async ({ page }) => {
   await page.goto('/');
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });

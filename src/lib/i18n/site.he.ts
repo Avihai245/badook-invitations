@@ -3,6 +3,7 @@ export const siteHe = {
   nav: {
     label: 'ניווט ראשי',
     sample: 'דוגמה חיה',
+    new: 'מה חדש',
     designs: 'עיצובים',
     how: 'איך זה עובד',
     pricing: 'מחירים',
@@ -12,6 +13,8 @@ export const siteHe = {
   },
   hero: {
     startFree: 'יצירת הזמנה בחינם',
+    /** over the title: leads to the new things (#new) */
+    news: 'חדש: סידור שולחנות ב־AI ועוד',
     pauseVideo: 'עצירת סרטון הרקע',
     playVideo: 'הפעלת סרטון הרקע',
     scroll: 'לגלול להמשך',
