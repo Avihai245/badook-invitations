@@ -7,10 +7,10 @@ This policy explains how to cancel a paid plan of Badook (run by ‹operator nam
 
 ## 1. What you can buy {#what}
 
-- A monthly plan — Pro at ₪49 or Business at ₪149 a month, VAT included. It renews every month, on the date it started, until you cancel.
+- A monthly plan — Pro at ₪49 or Business at ₪149 a month. It renews every month, on the date it started, until you cancel.
 - A credit pack — a one-time purchase of credits for sending invitations from the Service’s official WhatsApp number. A credit is used when a message is sent, a message that fails returns its credit, and credits do not expire.
 
-The price you see before paying, with VAT, is the price you are charged. A partner discount (for example from Badook Events) is shown on the billing page; a plan bought with it renews at the same price until you cancel or replace it.
+The price you see before paying is the full price you are charged: no VAT is added to it. A partner discount (for example from Badook Events) is shown on the billing page; a plan bought with it renews at the same price until you cancel or replace it.
 
 ## 2. Cancelling a plan {#cancel}
 

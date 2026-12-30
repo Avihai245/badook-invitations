@@ -131,7 +131,7 @@ export const siteEn: typeof siteHe = {
     subtitle: 'Start for free and upgrade only when you need to. No commitment, cancel any time.',
     perMonth: '/month',
     freePrice: '₪0',
-    vat: 'Prices include VAT.',
+    vat: 'Prices are final: no VAT is added.',
     popular: 'Most popular',
     current: 'Your plan',
     names: { free: 'Free', pro: 'Pro', business: 'Business' },

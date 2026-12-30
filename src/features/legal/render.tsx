@@ -77,7 +77,7 @@ export async function LegalDocPage({ docKey, version }: { docKey: LegalDocKey; v
       effective: iso2(effectiveOf(v.version), he),
       current: v.version === inForce.version,
     })),
-    related: chosen.version === '1' ? [] : RELATED[docKey],
+    related: chosen.version === '2' ? RELATED[docKey] : [],
   };
   // the stable route (no version asked for) also says what campaign measurement adds, while it is on
   // and what session recordings add
@@ -90,7 +90,8 @@ export async function LegalDocPage({ docKey, version }: { docKey: LegalDocKey; v
   const updated = [effectiveOf(chosen.version), marketing?.effective ?? '', recording?.effective ?? '']
     .sort()
     .at(-1)!;
-  // while version 2 is not in force the page looks exactly as it always did ("last updated", no history)
+  // while version 2 is not in force the page in force looks exactly as it always did ("last updated", no
+  // history); an archived version always says that it is one
   return (
     <LegalPage
       t={t}
@@ -98,7 +99,7 @@ export async function LegalDocPage({ docKey, version }: { docKey: LegalDocKey; v
       context={
         updated > effectiveOf(chosen.version) ? { ...context, updated: formatDate(updated, locale) } : context
       }
-      info={active ? info : undefined}
+      info={active || !info.current ? info : undefined}
     />
   );
 }

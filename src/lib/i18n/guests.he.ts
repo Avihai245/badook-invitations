@@ -441,7 +441,7 @@ export const guestsHe = {
     byLanguage: { one: '{language}: הודעה אחת', other: '{language}: {n} הודעות' },
     fallback: 'עוד אין הודעת וואטסאפ מאושרת ב{language}: המוזמנים האלה יקבלו אותה ב{fallback}.',
     cost: 'עלות',
-    perMessage: '{price} להודעה, כולל מע״מ (התעריף של וואטסאפ להודעת שיווק בישראל)',
+    perMessage: '{price} להודעה (התעריף של וואטסאפ להודעת שיווק בישראל)',
     total: { one: 'הודעה אחת × {price} = {total}', other: '{n} הודעות × {price} = {total}' },
     balance: 'יתרת קרדיטים: {n}',
     missing: { one: 'חסר קרדיט אחד', other: 'חסרים {n} קרדיטים' },
