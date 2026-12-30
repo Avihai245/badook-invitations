@@ -153,7 +153,8 @@ export const heCore = {
     toAccount: 'חזרה לחשבון',
     newLink: 'לבקשת קישור חדש',
     checkEmailTitle: 'בדקו את תיבת המייל',
-    checkEmail: 'שלחנו קישור לאישור החשבון אל {email}. לחצו עליו כדי להתחיל.',
+    checkEmail:
+      'שלחנו מייל אל {email}. לחצו על הכפתור שבו, ותיכנסו ישר למערכת. לא רואים אותו? בדקו גם בספאם.',
     google: 'המשך עם Google',
     orEmail: 'או עם אימייל',
     errors: {

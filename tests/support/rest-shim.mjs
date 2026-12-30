@@ -1116,7 +1116,7 @@ async function auth(req, res, path, query) {
       ).rows[0];
       return send(res, 200, userJson(row));
     }
-    if (!existing || !['magiclink', 'recovery'].includes(body.type))
+    if (!existing || !['magiclink', 'recovery', 'signup'].includes(body.type))
       return authError(res, 422, 'validation_failed', 'Unsupported link');
     const token = randomBytes(24).toString('hex');
     signInTokens.set(token, { userId: existing.id, type: body.type, expires: Date.now() + 3600_000 });
