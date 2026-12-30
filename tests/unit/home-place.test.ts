@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLACE_KEY, SECTION_JUMP_ATTR, homeBoot } from '@/features/site/home/home-boot';
 import { PLACE_WAIT_MS, keepHomePlace } from '@/features/site/home/place';
 
-// The home page's sections below the first screens stream in later (<Suspense> in HomePage). Coming
-// back to the page (Back, a reload) returns the visitor to their place, and an address with a #section
-// lands on it, once the sections are in (council r1-n0, m3-d1).
+// The home page's sections below the first screens stream in later (<Suspense> in HomePage). Back
+// after a link on the page returns the visitor to their place, and an address with a #section lands on
+// it, once the sections are in (council r1-n0, m3-d1); a reload or a reopened tab starts at the top.
 
 // A page laid out by hand (jsdom lays nothing out): each section's height, one under the other.
 const HEIGHTS = { hero: 800, sample: 600, designs: 1200, pricing: 700, footer: 400 };
@@ -119,7 +119,7 @@ describe('Back to the home page (r1-n0)', () => {
 
   it('a visitor who scrolls meanwhile keeps their own place', () => {
     sessionStorage.setItem(PLACE_KEY + '/', JSON.stringify({ index: 3, offset: 150 }));
-    arrive('reload');
+    arrive('back_forward');
     const stop = keepHomePlace();
     window.dispatchEvent(new Event('wheel'));
     streamIn();
@@ -128,20 +128,57 @@ describe('Back to the home page (r1-n0)', () => {
     stop();
   });
 
-  it('keeps the place as the visitor scrolls, once the page is whole', () => {
+  it('keeps the place only when a link takes the visitor off the page', () => {
+    const kept = () => sessionStorage.getItem(PLACE_KEY + '/');
+    const leave = () => window.dispatchEvent(new Event('pagehide'));
     arrive('navigate');
     const stop = keepHomePlace();
+    document.querySelector('main')!.insertAdjacentHTML('beforeend', '<a href="#x"><b id="in-link"></b></a>');
+    const link = document.getElementById('in-link')!;
     y = 900;
-    window.dispatchEvent(new Event('scroll'));
-    vi.advanceTimersByTime(300);
+    link.click();
+    leave();
     // only the first screens: nothing kept (the sections under it are not in yet)
-    expect(sessionStorage.getItem(PLACE_KEY + '/')).toBeNull();
+    expect(kept()).toBeNull();
 
     streamIn();
     y = top('designs') + 40;
+    // the tab closed or reloaded, or left after a press elsewhere: nothing kept
+    window.dispatchEvent(new Event('pointerdown'));
     window.dispatchEvent(new Event('scroll'));
     vi.advanceTimersByTime(300);
-    expect(JSON.parse(sessionStorage.getItem(PLACE_KEY + '/')!)).toEqual({ index: 2, offset: 40 });
+    leave();
+    expect(kept()).toBeNull();
+
+    link.click();
+    leave();
+    expect(JSON.parse(kept()!)).toEqual({ index: 2, offset: 40 });
+
+    // Back to the page the browser kept whole: it is in its place already
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(kept()).toBeNull();
+    stop();
+  });
+
+  it('a kept place is used once: the tab reopened later starts at the top', () => {
+    sessionStorage.setItem(PLACE_KEY + '/', JSON.stringify({ index: 3, offset: 150 }));
+    arrive('back_forward');
+    streamIn();
+    keepHomePlace()();
+    expect(jumps).toHaveLength(1);
+    keepHomePlace()();
+    expect(jumps).toHaveLength(1);
+  });
+
+  it('a reload starts at the top, whatever was kept', () => {
+    sessionStorage.setItem(PLACE_KEY + '/', JSON.stringify({ index: 3, offset: 150 }));
+    arrive('reload', '#pricing');
+    new Function(homeBoot('he'))();
+    streamIn();
+    const stop = keepHomePlace();
+    vi.advanceTimersByTime(PLACE_WAIT_MS);
+    expect(jumps).toEqual([]);
+    expect(intoView).toEqual([]);
     stop();
   });
 
@@ -155,25 +192,45 @@ describe('Back to the home page (r1-n0)', () => {
     stop();
   });
 
-  it('the <head> script leaves the browser’s own restoring out only when there is a place to go back to', () => {
+  it('a browser that restores the scroll on a reload anyway is taken back to the top, until the visitor scrolls', () => {
+    arrive('reload');
+    new Function(homeBoot('he'))();
+    y = 1700;
+    window.dispatchEvent(new Event('scroll'));
+    expect(y).toBe(0);
+    window.dispatchEvent(new Event('touchstart'));
+    y = 300;
+    window.dispatchEvent(new Event('scroll'));
+    expect(y).toBe(300);
+  });
+
+  it('the <head> script leaves the browser’s own restoring out, and drops an old #section', () => {
     const boot = (type: NavigationTimingType) => {
       history.scrollRestoration = 'auto';
-      arrive(type);
+      arrive(type, '#pricing');
       new Function(homeBoot('he'))();
-      return history.scrollRestoration;
+      return [history.scrollRestoration, location.hash];
     };
-    expect(boot('back_forward')).toBe('auto');
+    expect(boot('navigate')).toEqual(['auto', '#pricing']);
+    expect(boot('reload')).toEqual(['manual', '']);
+    // a tab the phone reopened: nothing kept
+    expect(boot('back_forward')).toEqual(['manual', '']);
     sessionStorage.setItem(PLACE_KEY + '/', JSON.stringify({ index: 3, offset: 150 }));
-    expect(boot('back_forward')).toBe('manual');
-    expect(boot('reload')).toBe('manual');
-    expect(boot('navigate')).toBe('auto');
+    expect(boot('reload')).toEqual(['manual', '']);
+    expect(boot('back_forward')).toEqual(['manual', '#pricing']);
 
-    // and it is the browser’s again once the visitor is back (the page’s own #section links)
+    // the browser’s again once the visitor is on the page (Back between its #sections), and not while
+    // it is out of sight, when a phone may drop the page and load it again
     boot('back_forward');
     const stop = keepHomePlace();
     streamIn();
     vi.advanceTimersByTime(60);
+    expect(history.scrollRestoration).toBe('manual');
+    window.dispatchEvent(new Event('pointerdown'));
     expect(history.scrollRestoration).toBe('auto');
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(history.scrollRestoration).toBe('manual');
     stop();
   });
 });

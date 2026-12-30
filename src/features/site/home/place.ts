@@ -1,7 +1,7 @@
 import { PLACE_KEY, SECTION_JUMP_ATTR } from './home-boot';
 
 /**
- * Where the visitor is on the home page — kept for Back and a reload (council r1-n0) — and the
+ * Where the visitor was on the home page — kept for Back after a link on it (council r1-n0) — and the
  * #section an address names (m3-d1). The sections below the sample stream in after the first screens
  * (<Suspense> in HomePage), hidden until React reveals them, and most of the designs' cards come later
  * still (DesignsMore). On a fast load the browser restores the place, or jumps to the #section, while
@@ -116,42 +116,66 @@ function keepTrying(win: Window, go: () => boolean, done: () => void): () => voi
 }
 
 /**
- * The home page keeps the visitor's place (this tab's sessionStorage, as they scroll and as they
- * leave) and, coming back to it (Back, Forward, a reload), returns them there once the sections are in;
- * an address with a #section lands on it once that section is in. Answers the cleanup.
+ * The home page opens at its top, a reload and a tab the phone reopens included (home-boot.ts), but for:
+ * - Back after a link on the page (a design, the terms): the place they left from, kept in this tab's
+ *   sessionStorage as the link takes them off the page and used once, when the sections are in;
+ * - an address with a #section, which lands on it once that section is in.
+ * Answers the cleanup.
  */
 export function keepHomePlace(win: Window = window): () => void {
   const doc = win.document;
   const key = PLACE_KEY + win.location.pathname;
   const nav = (win.performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)
     ?.type;
-  // as browsers do: coming back restores the place, not the #section
-  const back = nav === 'back_forward' || nav === 'reload';
-  const spot = back ? readSpot(win, key) : null;
+  const spot = nav === 'back_forward' ? readSpot(win, key) : null;
+  const forget = () => {
+    try {
+      win.sessionStorage.removeItem(key);
+    } catch {
+      // no storage (a private window): nothing was kept
+    }
+  };
+  // used once: a reopened tab counts as "back" too, and must not find an old place
+  forget();
   const id = win.location.hash.length > 1 ? decodeURIComponent(win.location.hash.slice(1)) : '';
 
-  // the place is kept once the page is whole, and not while the page is still taking the visitor back
+  // the place is kept only when a link takes the visitor off the page, and only once the page is whole
+  let byLink = false;
   let returning = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const save = () => {
-    timer = undefined;
-    if (returning || !streamedIn(doc)) return;
+  const onPress = () => {
+    byLink = false;
+    // the browser's own restoring, for Back between the page's #sections: only once the visitor is on
+    // the page, as a browser given it back right after a load still jumps to the last scroll
+    if (!returning && doc.readyState === 'complete') win.history.scrollRestoration = 'auto';
+  };
+  const onClick = (e: MouseEvent) => {
+    byLink = e.target instanceof Element && !!e.target.closest('a[href]');
+  };
+  // out of sight: the browser may drop the page and load it again, and must not restore its scroll then
+  const onHidden = () => {
+    if (doc.visibilityState === 'hidden') win.history.scrollRestoration = 'manual';
+  };
+  const onLeave = () => {
+    if (!byLink || !streamedIn(doc)) return;
     const now = spotNow(doc);
     try {
       if (now) win.sessionStorage.setItem(key, JSON.stringify(now));
     } catch {
-      // no storage (a private window): Back starts where the browser puts it
+      // no storage (a private window): Back starts at the top
     }
   };
-  const onScroll = () => {
-    timer ??= setTimeout(save, 200);
+  // Back to the page as it was left (the browser kept it whole): already in its place
+  const onShow = (e: PageTransitionEvent) => {
+    if (!e.persisted) return;
+    byLink = false;
+    forget();
   };
-  const onHidden = () => {
-    if (doc.visibilityState === 'hidden') save();
-  };
-  win.addEventListener('scroll', onScroll, { passive: true });
-  win.addEventListener('pagehide', save);
+  win.addEventListener('pointerdown', onPress, { capture: true, passive: true });
+  win.addEventListener('keydown', onPress, { capture: true, passive: true });
+  win.addEventListener('click', onClick, true);
   doc.addEventListener('visibilitychange', onHidden);
+  win.addEventListener('pagehide', onLeave);
+  win.addEventListener('pageshow', onShow);
 
   let stop: (() => void) | null = null;
   if (spot || id) {
@@ -161,17 +185,16 @@ export function keepHomePlace(win: Window = window): () => void {
       () => (spot ? goToSpot(win, spot) : goToId(win, id)),
       () => {
         returning = false;
-        // the head script left the browser's own restoring out of it (home-boot.ts): back to it, for
-        // the page's own #section steps
-        if (win.history.scrollRestoration === 'manual') win.history.scrollRestoration = 'auto';
       },
     );
   }
   return () => {
     stop?.();
-    clearTimeout(timer);
-    win.removeEventListener('scroll', onScroll);
-    win.removeEventListener('pagehide', save);
+    win.removeEventListener('pointerdown', onPress, true);
+    win.removeEventListener('keydown', onPress, true);
+    win.removeEventListener('click', onClick, true);
     doc.removeEventListener('visibilitychange', onHidden);
+    win.removeEventListener('pagehide', onLeave);
+    win.removeEventListener('pageshow', onShow);
   };
 }

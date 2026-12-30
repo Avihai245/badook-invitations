@@ -243,8 +243,12 @@ test('the designs show three rows at a time; the button opens three more, until 
     .poll(() => opened.locator('[data-poster]').evaluate((p) => p.childElementCount))
     .toBeGreaterThan(0);
 
-  // a reload keeps what was open (and the place on the page with it)
+  // a reload keeps what was open (the page itself starts at its top)
   await page.reload();
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  // the page holds its top until the visitor does something (home-boot.ts)
+  await page.keyboard.press('Shift');
+  await more.scrollIntoViewIfNeeded();
   await expect.poll(shown).toBe(2 * step);
 
   // from the keyboard: the focus goes on to the first card that opened
@@ -256,7 +260,50 @@ test('the designs show three rows at a time; the button opens three more, until 
   await expect(more).toBeHidden();
 });
 
-test('a reload with "how it works" on screen hydrates cleanly and draws its designs', async ({ page }) => {
+test('the page opens at its top on a reload, also after a menu link; Back after a link returns to the place', async ({
+  page,
+}) => {
+  const ready = async () => {
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    await page.waitForLoadState('load');
+    // the browser's own restoring comes about the load, and the sections after the first screens
+    await page.waitForTimeout(1500);
+  };
+  const y = () => page.evaluate(() => Math.round(window.scrollY));
+  const toDesigns = () =>
+    page.locator('#designs-grid').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+  await page.goto('/');
+  await ready();
+  await toDesigns();
+  await expect.poll(y).toBeGreaterThan(1000);
+  await page.reload();
+  await ready();
+  expect(await y()).toBe(0);
+
+  await page
+    .locator('a[href$="#pricing"]')
+    .first()
+    .evaluate((a: HTMLElement) => a.click());
+  await expect.poll(y).toBeGreaterThan(1000);
+  await page.reload();
+  await ready();
+  expect(await y()).toBe(0);
+  expect(new URL(page.url()).hash).toBe('');
+
+  await toDesigns();
+  await page.waitForTimeout(500);
+  await page.locator('footer a[href="/terms"]').evaluate((a: HTMLElement) => a.click());
+  await page.waitForURL('**/terms');
+  await page.goBack();
+  await expect(page.locator('#designs-grid')).toBeInViewport();
+
+  // an address opened with a #section still lands on it
+  await page.goto('about:blank');
+  await page.goto('/#pricing');
+  await expect(page.locator('#pricing')).toBeInViewport();
+});
+
+test('Back with "how it works" on screen hydrates cleanly and draws its designs', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
@@ -268,10 +315,12 @@ test('a reload with "how it works" on screen hydrates cleanly and draws its desi
   const drawn = () => fan.evaluateAll((posters) => posters.map((p) => p.childElementCount > 0));
   // (filled once the section has hydrated, which React does after the rest of the page, when idle)
   await expect.poll(drawn, { timeout: 15_000 }).toEqual([true, true, true]);
-  // the reload comes back here: the posters are near the screen while the section hydrates — after
+  // Back after a link comes back here: the posters are near the screen while the section hydrates — after
   // the rest of the page (its own <Suspense>); a poster filled before that broke its hydration (#418)
   // and React drew the section again with empty posters
-  await page.reload();
+  await page.locator('footer a[href="/terms"]').evaluate((a: HTMLElement) => a.click());
+  await page.waitForURL('**/terms');
+  await page.goBack();
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   // the section has hydrated: its scenes on screen play (Play sets data-play from an effect)
   await how.scrollIntoViewIfNeeded();
