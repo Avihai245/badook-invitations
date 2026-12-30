@@ -15,6 +15,8 @@ export const siteEn: typeof siteHe = {
   },
   hero: {
     startFree: 'Create an invitation for free',
+    /** phones: the button that stays at the bottom of the screen while scrolling (SignupBar) */
+    stickyStart: 'Create your free invitation',
     /** over the title: leads to the new things (#new) */
     news: 'New: seating with AI and more',
     pauseVideo: 'Pause the background video',

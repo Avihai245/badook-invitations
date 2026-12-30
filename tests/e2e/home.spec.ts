@@ -317,3 +317,33 @@ test('on a phone: the menu closes on a tap outside it or a scroll; a feature pic
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toBeInViewport({ ratio: 0.9 });
 });
+
+test('on a phone: the sign-up button stays at the bottom while scrolling, between the first screen and the closing section', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await page.getByTestId('cookie-banner').getByRole('button', { name: 'אישור הכל' }).click();
+  const bar = page.getByTestId('signup-bar');
+  // the first screen has the same button
+  await expect(bar).toBeHidden();
+  await page.locator('#sample').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 1.5));
+  if (testInfo.project.name !== 'mobile') {
+    await expect(page.locator('html[data-signup-bar]')).toBeAttached();
+    await expect(bar).toBeHidden();
+    return;
+  }
+  await expect(bar).toBeVisible();
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  // the closing section has its own button, and the footer under it stays clear
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(bar).toBeHidden({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  // a jump back up, over the closing section
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 1.5));
+  await expect(bar).toBeVisible();
+  await bar.getByRole('link', { name: 'יוצרים הזמנה בחינם' }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+});

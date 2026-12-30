@@ -13,6 +13,8 @@ export const siteHe = {
   },
   hero: {
     startFree: 'יצירת הזמנה בחינם',
+    /** phones: the button that stays at the bottom of the screen while scrolling (SignupBar) */
+    stickyStart: 'יוצרים הזמנה בחינם',
     /** over the title: leads to the new things (#new) */
     news: 'חדש: סידור שולחנות ב־AI ועוד',
     pauseVideo: 'עצירת סרטון הרקע',

@@ -80,6 +80,7 @@ export function CookieConsent({
         role="region"
         aria-label={c.label}
         data-testid="cookie-banner"
+        data-cookie-notice=""
         className="site-swap fixed inset-x-3 bottom-3 z-[60] mx-auto flex w-fit max-w-[560px] items-center gap-3 rounded-[14px] border border-line bg-surface py-1.5 ps-4 pe-2 shadow-[0_12px_32px_-12px_rgba(28,25,23,0.35)] sm:bottom-5"
       >
         <p className="text-[13px] text-pretty text-muted">

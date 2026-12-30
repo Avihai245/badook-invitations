@@ -1880,3 +1880,19 @@ html[data-a11y-motion] .hx-how-spark,
 html[data-a11y-motion] .hx-chips > span:not(:last-child) {
   display: none;
 }
+
+/* ── phones: the sign-up button that stays at the bottom (SignupBar) ───────────────────────────── */
+/* the one-line cookie notice sits above it: the button's 52px and an 8px gap */
+@media (width < 40rem) {
+  [data-cookie-notice] {
+    transition: bottom 0.3s;
+  }
+  html[data-signup-bar] [data-cookie-notice] {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-cookie-notice] {
+    transition: none;
+  }
+}
