@@ -52,10 +52,6 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
         <footer className="px-5 pb-6 sm:px-8">
-          {/* a campaign can land straight here: with marketing measurement or recordings on, the notice asks here too */}
-          {marketingConfig() || recordingConfig() ? (
-            <CookieConsent marketing={!!marketingConfig()} recording={!!recordingConfig()} />
-          ) : null}
           <nav
             aria-label={t.site.footer.legal}
             className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-muted"
@@ -105,6 +101,11 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           <p className="mt-3 text-[15px] text-white/70">{t.auth.panelBody}</p>
         </div>
       </aside>
+      {/* a campaign can land straight here: with marketing measurement or recordings on, the notice asks here
+          too. Last, outside the two columns: inside one, the other would cover part of it */}
+      {marketingConfig() || recordingConfig() ? (
+        <CookieConsent marketing={!!marketingConfig()} recording={!!recordingConfig()} />
+      ) : null}
     </div>
   );
 }
