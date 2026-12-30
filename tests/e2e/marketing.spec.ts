@@ -56,6 +56,11 @@ const ready = (page: Page) => page.locator('html[data-hydrated]').waitFor({ stat
 const banner = (page: Page) => page.getByTestId('cookie-banner');
 const names = (events: Sent[]) => events.map((e) => e.event);
 
+// where a permission is needed first (features/site/region.ts); the last test is everywhere else
+const EUROPE = { timezoneId: 'Europe/Paris' };
+const ISRAEL = { timezoneId: 'Asia/Jerusalem' };
+test.use(EUROPE);
+
 test('nothing loads before permission, when refused, or under Global Privacy Control', async ({
   page,
   context,
@@ -75,7 +80,7 @@ test('nothing loads before permission, when refused, or under Global Privacy Con
   await page.waitForTimeout(500);
   expect(seen).toEqual({ loads: 0, events: [], other: [], ga: [] });
 
-  const gpc = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const gpc = await browser.newContext({ baseURL: new URL(page.url()).origin, ...EUROPE });
   const quiet = await container(gpc);
   await gpc.addInitScript(() =>
     Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true }),
@@ -210,4 +215,41 @@ test('the policies say what is used', async ({ page }) => {
   await expect(page.getByText('31 בדצמבר 2026').first()).toBeVisible();
   await page.goto('/privacy');
   await expect(page.locator('#cookies')).toContainText('Google (Tag Manager)');
+});
+
+test.describe('in Israel', () => {
+  test.use(ISRAEL);
+
+  test('runs from the first moment, whatever was chosen, and the notice only informs', async ({
+    page,
+    context,
+  }) => {
+    const seen = await container(context);
+    // a refusal from the time the notice still asked
+    await context.addCookies([
+      {
+        name: 'cookie_consent',
+        value: encodeURIComponent(JSON.stringify({ v: 2, media: true, marketing: false, recording: false })),
+        url: test.info().project.use.baseURL!,
+      },
+    ]);
+    await page.goto('/');
+    await ready(page);
+    await expect.poll(() => names(seen.events)).toContain('inv_page_view');
+    await expect.poll(() => seen.ga.filter((c) => c[1] === 'page_view')).toHaveLength(1);
+    await expect(banner(page)).toContainText('האתר משתמש בעוגיות');
+    await expect(banner(page).getByRole('button')).toHaveCount(1);
+    await banner(page).getByRole('button', { name: 'הבנתי' }).click();
+    await expect(banner(page)).toHaveCount(0);
+    await page.reload();
+    await ready(page);
+    await expect.poll(() => seen.loads).toBe(2);
+    await expect(banner(page)).toHaveCount(0);
+    // the settings: measurement is listed as always on, external content can still be turned off
+    await page.goto('/cookies');
+    await ready(page);
+    await page.getByRole('button', { name: 'הגדרות עוגיות' }).click();
+    await expect(banner(page)).toContainText('מדידה, הקלטה ופרסום');
+    await expect(banner(page).getByRole('switch')).toHaveCount(1);
+  });
 });

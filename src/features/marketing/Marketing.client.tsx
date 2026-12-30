@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { privacySignal } from '@/features/insights/client/beacon';
-import { useConsent } from '@/features/site/consent';
+import { measureAllowed, useConsent } from '@/features/site/consent';
 import { analyticsLoaded, measured } from './analytics';
 import { marketing, startAnalytics, startMarketing, stopMarketing } from './events';
 import { trackedPath } from './paths';
@@ -49,11 +49,11 @@ function takeSignup(): string | null {
 }
 
 /**
- * Marketing measurement (docs/marketing-tracking.md): once the visitor allowed it in the cookie notice,
- * and only on the pages of paths.ts, loads Tag Manager and counts the page views; the other steps come
+ * Marketing measurement (docs/marketing-tracking.md): from the first moment, and on the pages of paths.ts
+ * only, loads Tag Manager and counts the page views; the other steps come
  * from where they happen (events.ts). Google Analytics, when this deployment has it, counts the host's app
- * too (analytics.ts). Nothing at all is loaded, stored or sent before that, or under
- * Global Privacy Control or Do Not Track. Taking the permission back reloads the page without it.
+ * too (analytics.ts). Nothing is loaded, stored or sent under Global Privacy Control or
+ * Do Not Track, or before a yes where one is needed first (site/region.ts). Taking the permission back reloads the page without it.
  */
 export function Marketing({ gtmId, gaId = null }: { gtmId: string; gaId?: string | null }) {
   const pathname = usePathname();
@@ -62,8 +62,9 @@ export function Marketing({ gtmId, gaId = null }: { gtmId: string; gaId?: string
   const counted = useRef<string | null>(null);
   useEffect(() => setMounted(true), []);
 
-  const refused = mounted && (consent?.marketing === false || privacySignal());
-  const allowed = mounted && !refused && consent?.marketing === true;
+  const allowed = mounted && !privacySignal() && measureAllowed(consent, 'marketing');
+  // not allowed, and not just "not answered yet" (its steps wait for the answer)
+  const refused = mounted && !allowed && (consent?.marketing === false || privacySignal());
   const tracked = trackedPath(pathname);
 
   useEffect(() => {

@@ -9,7 +9,9 @@ export async function leaveSignup(method: SignupMethod): Promise<void> {
   try {
     if (!marketingConfig()) return;
     const jar = await cookies();
-    if (parseConsent(jar.get(CONSENT_COOKIE)?.value)?.marketing !== true) return;
+    // someone who was asked and said no; the browser decides the rest (it knows where the visitor is)
+    const choice = parseConsent(jar.get(CONSENT_COOKIE)?.value);
+    if (choice?.marketing === false && !choice.seen) return;
     jar.set(SIGNUP_COOKIE, method, { maxAge: SIGNUP_COOKIE_SECONDS, path: '/', sameSite: 'lax' });
   } catch (err) {
     console.error('[marketing] sign-up', err);

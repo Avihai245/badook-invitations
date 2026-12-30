@@ -7,9 +7,10 @@ campaigns can be measured. Code: `src/features/marketing`.
 
 - The site only loads the container and pushes events to the data layer. **The Meta pixel is a tag in Tag
   Manager and is never called from this code**; adding it here too would count everything twice.
-- Nothing loads until the visitor allows "Measurement and advertising" in the cookie notice. It is off until
-  then, and stays off under Global Privacy Control or Do Not Track. Taking the permission back reloads the page
-  without it.
+- It runs from the first moment, whatever is done with the cookie notice, which only says that the site uses
+  cookies (decided by the owner, 2026-12-30). Off under Global Privacy Control or Do Not Track.
+- Visitors in the EEA, the United Kingdom and Switzerland are asked first, and nothing loads before a yes:
+  Google requires a permission there. `features/site/region.ts` tells them by the device's time zone.
 - It starts only on the pages of `paths.ts`: the public site, sign-up, sign-in, the events list, the design
   gallery and billing. Guests' pages and an event's own pages never start it. A page opened directly (an
   editor, say) keeps its events in memory and sends them if the visitor goes on to one of those pages.
@@ -57,7 +58,7 @@ that disclose it take effect), and stays off unless both are valid. `amplify.yml
 branch, so **merging this to `main` turns it on there**; every other branch and local run stays off. Publish the
 site's tags in the container first, limited to this site's hostname.
 
-From then on the cookie notice asks about marketing (also visitors who already chose), and `/cookies` and
+From then on the cookie notice says so, and `/cookies` and
 `/privacy` say what is used (`features/legal/marketing.ts`). The policies' versioned texts say there are no
 advertising cookies, which is why the two always go together. Have the wording approved first.
 

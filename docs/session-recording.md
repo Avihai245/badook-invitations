@@ -5,9 +5,11 @@ Recordings and heatmaps of how the site, the host's app and guests' pages are us
 
 ## How it works
 
-- Nothing loads until the visitor allows it: in the cookie notice (public site, sign-in, the app), or in the
-  short notice on guests' pages, in the page's language, once the cover is open. Off under Global Privacy
-  Control or Do Not Track. Taking the permission back reloads the page without it.
+- It runs from the first moment, whatever is done with the cookie notice, which only says that the site uses
+  cookies (decided by the owner, 2026-12-30). On guests' pages it starts once the page is complete, and the
+  notice comes in the page's language once the cover is open. Off under Global Privacy Control or Do Not Track.
+- Visitors in the EEA, the United Kingdom and Switzerland are asked first, and nothing loads before a yes:
+  Clarity requires a permission there. `features/site/region.ts` tells them by the device's time zone.
 - Everything else is recorded: the public site, the app, invitations, the way and table pages, the gallery,
   the album and the entrance station. Never recorded (`privacy.ts`): the admin console, gift and draft-review
   links, `/auth/*`, the venue's screen, previews on their own.
@@ -32,6 +34,6 @@ Masking: Strict. Mask query parameters: the list of `privacy.ts`. Cookies: on. B
 
 It needs `INVITES_CLARITY_ID` and `INVITES_CLARITY_EFFECTIVE` (`YYYY-MM-DD`, the day the policies that
 disclose it take effect). `amplify.yml` sets them for the production branch, so **merging to `main` turns it
-on there**. From then on the cookie notice asks (also those who already chose), and `/cookies` and `/privacy`
+on there**. From then on the cookie notice says so, and `/cookies` and `/privacy`
 say what is recorded (`features/legal/recording.ts`). To turn it off, set `INVITES_CLARITY_ID=off` in the
 Amplify console and redeploy.
