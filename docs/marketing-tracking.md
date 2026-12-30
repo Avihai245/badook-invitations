@@ -39,7 +39,7 @@ tags listen for.
 ## Google Analytics
 
 `src/features/marketing/analytics.ts`, for the same visitors, when `INVITES_GA_ID` (`G-…`) is set too. The
-production stream is `G-GX30JS6KTB`, in the property "Badook RSVP" of the Google Analytics account "Senso App".
+production stream is `G-GX30JS6KTB`, in the property "Badook RSVP" (571976026) of its own Google Analytics account "Badook RSVP" (422247718), which holds nothing else.
 
 - It is loaded directly, with a queue of its own (`gaLayer`), **not through the container**: that one is shared
   with the portal. Don't add a tag for it there, or everything is counted twice.
