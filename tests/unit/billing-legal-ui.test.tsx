@@ -160,6 +160,7 @@ function page(
     mode: 'payplus',
     stripeTest: false,
     history: { checkouts: [], renewals: [], credits: [] },
+    documents: {},
     returned: null,
     ...more,
   };

@@ -56,6 +56,9 @@ test('Stripe: a pack, a plan, its card page, the monthly charge and canceling', 
       fullPage: true,
     });
 
+  // the pack and the plan's first month, each with its invoice
+  await expect(page.getByTestId('payments').getByRole('link', { name: /^חשבונית/ })).toHaveCount(2);
+
   await page.getByRole('button', { name: 'כרטיס וחשבוניות' }).click();
   await expect(page.getByTestId('portal')).toBeVisible();
 

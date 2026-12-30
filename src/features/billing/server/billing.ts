@@ -42,6 +42,7 @@ import {
   cancelStripeSubscription,
   isStripe,
   openStripeCheckout,
+  stripeDocuments,
   openStripePortal,
   readStripeSession,
   sessionPays,
@@ -816,8 +817,50 @@ export interface BillingPageData {
   /** Stripe's test environment: no money moves (shown to the admin trying it) */
   stripeTest: boolean;
   history: Awaited<ReturnType<typeof checkoutDb.history>>;
+  /** the invoice (a PDF's address) of each payment that has one: by purchase id, and by renewal's time */
+  documents: Record<string, string>;
   /** the purchase the visitor just came back from, if any */
   returned: Checkout | null;
+}
+
+const DOCUMENTS_WAIT_MS = 4_000;
+
+/**
+ * The invoices of the payments made through Stripe, for the screen's list. A purchase's names it; a
+ * monthly charge's is the one of the same sum paid closest to it (at most three days apart: a notice
+ * can come late). Stripe slow or down: the list is shown without them.
+ */
+async function paymentDocuments(
+  userId: string,
+  { checkouts, renewals }: BillingPageData['history'],
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  try {
+    const provider = (await stripeKeys())?.provider;
+    if (!provider || !checkouts.some((c) => c.provider === provider && c.status === 'paid')) return out;
+    const customerId = await stripeCustomerOf(userId, provider);
+    if (!customerId) return out;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Stripe is slow')), DOCUMENTS_WAIT_MS);
+    });
+    const documents = await Promise.race([stripeDocuments(provider, customerId), late]).finally(() =>
+      clearTimeout(timer),
+    );
+    for (const d of documents) if (d.checkoutId) out[d.checkoutId] = d.url;
+    const monthly = documents.filter((d) => !d.checkoutId);
+    for (const r of renewals) {
+      if (r.status !== 'paid') continue;
+      const apart = (d: { paidAt: string }) => Math.abs(Date.parse(d.paidAt) - Date.parse(r.at));
+      const [match] = monthly
+        .filter((d) => d.amount === Number(r.amount) && apart(d) < 3 * 86_400_000)
+        .sort((x, y) => apart(x) - apart(y));
+      if (match) out[r.at] = match.url;
+    }
+  } catch (err) {
+    console.error('[billing] invoices', err);
+  }
+  return out;
 }
 
 /**
@@ -878,6 +921,7 @@ export async function loadBillingPage(
     mode,
     stripeTest: mode === 'stripe' && (await stripeKeys())?.provider === 'stripe_test',
     history,
+    documents: await paymentDocuments(user.id, history),
     returned,
   };
 }

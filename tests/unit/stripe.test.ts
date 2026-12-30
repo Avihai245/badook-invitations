@@ -34,7 +34,7 @@ const state = {
 function apply(id: string, args: Record<string, unknown>) {
   if (state.events.has(id)) return false;
   state.events.add(id);
-  state.applied.push({ id, ...args });
+  state.applied.push({ id, at: new Date().toISOString(), ...args });
   Object.assign(state.account, args.patch);
   state.account.credits += Number(args.credits);
   return true;
@@ -97,7 +97,13 @@ const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
         return { settled: true, userId: k.userId, product: k.product };
       }
       case 'billing_history':
-        return { checkouts: [], renewals: [], credits: [] };
+        return {
+          checkouts: [...state.checkouts.values()].filter((k) => k.status !== 'pending'),
+          renewals: state.applied
+            .filter((e) => e.type === 'renewal.paid')
+            .map((e) => ({ product: 'pro', amount: e.amount, status: 'paid', at: e.at })),
+          credits: [],
+        };
       case 'billing_pending_checkouts':
         return [...state.checkouts.values()].filter(
           (k) => k.provider === a.p_provider && k.status === 'pending' && k.providerRef,
@@ -285,6 +291,8 @@ describe('the payment page', () => {
       'line_items[0][price_data][unit_amount]': '1600',
       'payment_intent_data[metadata][app]': 'rsvp',
       'payment_intent_data[statement_descriptor_suffix]': 'RSVP',
+      'invoice_creation[enabled]': 'true',
+      'invoice_creation[invoice_data][metadata][app]': 'rsvp',
     });
     expect(created('customers')).toHaveLength(1);
     expect(created('products')).toHaveLength(1);
@@ -442,6 +450,35 @@ describe('the webhook', () => {
     await stripe.test.pay(pack.session);
     await (await billing()).reportOverdue();
     expect(pack.status()).toBe('paid');
+  });
+});
+
+describe('the invoices on the billing screen', () => {
+  const documents = async () => (await (await billing()).loadBillingPage(DANA, null, null)).documents;
+  it('a pack, a plan’s first month and its monthly charge each have their own', async () => {
+    const pack = await open('credits_100');
+    await deliver(await stripe.test.pay(pack.session));
+    const plan = await open('pro');
+    await deliver(await stripe.test.pay(plan.session));
+    await deliver(await stripe.test.renew(state.account.billingSubscriptionId!));
+    const renewal = state.applied.find((e) => e.type === 'renewal.paid')!;
+    const found = await documents();
+    expect(Object.keys(found).sort()).toEqual([pack.id, plan.id, renewal.at].sort());
+    expect(new Set(Object.values(found)).size).toBe(3);
+    expect(Object.values(stripe.db.customers)).toMatchObject([{ 'preferred_locales[0]': 'he' }]);
+  });
+  it('another system’s invoice is not shown', async () => {
+    const pack = await open('credits_100');
+    await deliver(await stripe.test.pay(pack.session));
+    for (const i of Object.values(stripe.db.invoices) as { metadata: unknown }[])
+      i.metadata = { app: 'event', checkout_id: pack.id };
+    expect(await documents()).toEqual({});
+  });
+  it('Stripe down: the screen opens without them', async () => {
+    const pack = await open('credits_100');
+    await deliver(await stripe.test.pay(pack.session));
+    stripe.setDown(true);
+    expect(await documents()).toEqual({});
   });
 });
 

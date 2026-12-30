@@ -22,7 +22,7 @@ export const sign = (raw, secret = MOCK_WEBHOOK_SECRET, t = Math.floor(Date.now(
   `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex')}`;
 
 const SESSION_FIELDS =
-  /^(mode|customer|client_reference_id|locale|success_url|cancel_url|expires_at|adaptive_pricing\[enabled\]|managed_payments\[enabled\]|allowed_payment_method_types\[0\]|line_items\[0\]\[(quantity|price_data\]\[(currency|unit_amount|product|recurring\]\[interval))\]|((subscription_data|payment_intent_data)\[)?metadata\]?\[\w+\]|payment_intent_data\[statement_descriptor_suffix\])$/;
+  /^(mode|customer|client_reference_id|locale|success_url|cancel_url|expires_at|adaptive_pricing\[enabled\]|managed_payments\[enabled\]|allowed_payment_method_types\[0\]|line_items\[0\]\[(quantity|price_data\]\[(currency|unit_amount|product|recurring\]\[interval))\]|((subscription_data|payment_intent_data)\[)?metadata\]?\[\w+\]|payment_intent_data\[statement_descriptor_suffix\]|invoice_creation\[(enabled|invoice_data\]\[metadata\]\[\w+)\])$/;
 
 const metadataOf = (p, prefix = '') =>
   Object.fromEntries(
@@ -55,6 +55,13 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
     events.push(event);
     return event;
   };
+  const paper = (i, customer, paid) =>
+    Object.assign(i, {
+      customer,
+      created: now(),
+      status_transitions: { paid_at: paid ? now() : null },
+      invoice_pdf: `${test.base}/invoice/${i.id}/pdf`,
+    });
   const invoice = (sub, reason, status) => {
     const i = {
       id: id('in'),
@@ -69,7 +76,7 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
         subscription_details: { subscription: sub.id, metadata: sub.metadata },
       },
     };
-    return (db.invoices[i.id] = i);
+    return (db.invoices[i.id] = paper(i, sub.customer, status === 'paid'));
   };
   const test = {
     async pay(sid) {
@@ -89,7 +96,14 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
         db.subscriptions[sub.id] = sub;
         s.subscription = sub.id;
         invoice(sub, 'subscription_create', 'paid');
-      } else s.payment_intent = id('pi');
+      } else {
+        s.payment_intent = id('pi');
+        if (s.invoice_metadata) {
+          const i = { id: id('in'), object: 'invoice', status: 'paid', billing_reason: 'manual' };
+          Object.assign(i, { amount_paid: s.amount_total, metadata: s.invoice_metadata, parent: null });
+          db.invoices[i.id] = paper(i, s.customer, true);
+        }
+      }
       return notice('checkout.session.completed', s);
     },
     expire(sid) {
@@ -119,8 +133,16 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
       if (db.products[p.get('id')]) return bad(400, 'resource_already_exists');
       return [200, (db.products[p.get('id')] = { id: p.get('id'), ...texts, metadata: metadataOf(p) })];
     }
+    if (a === 'customers' && b)
+      return db.customers[b] ? [200, db.customers[b]] : bad(404, 'resource_missing', 'id');
     if (a === 'customers' && method === 'POST') {
-      const o = { id: id('cus'), name: p.get('name'), email: p.get('email'), metadata: metadataOf(p) };
+      const o = {
+        id: id('cus'),
+        name: p.get('name'),
+        email: p.get('email'),
+        metadata: metadataOf(p),
+        'preferred_locales[0]': p.get('preferred_locales[0]'),
+      };
       return [200, (db.customers[o.id] = o)];
     }
     if (a === 'checkout' && b === 'sessions') {
@@ -150,6 +172,10 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
           cancel_url: p.get('cancel_url'),
           metadata: metadataOf(p),
           sub_metadata: metadataOf(p, 'subscription_data'),
+          invoice_metadata:
+            p.get('invoice_creation[enabled]') === 'true'
+              ? metadataOf(p, 'invoice_creation[invoice_data]')
+              : null,
         }),
       ];
     }
@@ -169,6 +195,15 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
       if (method === 'POST') s.cancel_at_period_end = p.get('cancel_at_period_end') === 'true';
       return [200, s];
     }
+    if (a === 'invoices' && !b)
+      return [
+        200,
+        {
+          data: Object.values(db.invoices).filter(
+            (i) => i.customer === p.get('customer') && i.status === p.get('status'),
+          ),
+        },
+      ];
     if (a === 'invoices') return db.invoices[b] ? [200, db.invoices[b]] : bad(404, 'resource_missing', 'id');
     if (path === 'billing_portal/configurations') {
       if (method === 'GET') return [200, { data: Object.values(db.portals) }];

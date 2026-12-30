@@ -246,10 +246,16 @@ interface Buyer {
 }
 
 /** The account's own customer in Stripe, tagged with this system and the account's id. */
-async function newCustomer(keys: StripeKeys, buyer: Buyer, replaces: string | null = null): Promise<string> {
+async function newCustomer(
+  keys: StripeKeys,
+  buyer: Buyer,
+  locale: 'he' | 'en',
+  replaces: string | null = null,
+): Promise<string> {
   const made = await call<{ id: string }>(keys, 'POST', 'customers', {
     ...(buyer.name ? { name: buyer.name } : {}),
     ...(buyer.email ? { email: buyer.email } : {}),
+    preferred_locales: [locale],
     metadata: { app: STRIPE_APP, user_id: buyer.userId },
   });
   return rpc<string>('stripe_customer_save', {
@@ -313,17 +319,26 @@ export async function openStripeCheckout(p: StripePurchase): Promise<{ id: strin
         metadata,
         ...(p.monthly
           ? { subscription_data: { metadata } }
-          : { payment_intent_data: { metadata, statement_descriptor_suffix: 'RSVP' } }),
+          : {
+              payment_intent_data: { metadata, statement_descriptor_suffix: 'RSVP' },
+              // a plan's charges have invoices anyway; a pack gets one too (stripeDocuments)
+              invoice_creation: { enabled: true, invoice_data: { metadata } },
+            }),
       },
       `rsvp-checkout-${p.ref}-${customer}`,
     );
   const known = await stripeCustomerOf(p.buyer.userId, keys.provider);
+  // the invoice is written in the customer's language (a customer deleted in Stripe is handled below)
+  if (known)
+    await call(keys, 'POST', `customers/${encodeURIComponent(known)}`, {
+      preferred_locales: [p.locale],
+    }).catch((err) => console.error('[billing] the customer’s language in Stripe', err));
   try {
-    return await open(known ?? (await newCustomer(keys, p.buyer)));
+    return await open(known ?? (await newCustomer(keys, p.buyer, p.locale)));
   } catch (err) {
     // the customer was deleted in Stripe's dashboard: a new one takes its place
     if (known && err instanceof StripeError && err.code === 'resource_missing' && err.param === 'customer')
-      return open(await newCustomer(keys, p.buyer, known));
+      return open(await newCustomer(keys, p.buyer, p.locale, known));
     throw err;
   }
 }
@@ -457,6 +472,43 @@ export async function stripeInvoice(provider: StripeProvider, id: string) {
     attempts: i.attempt_count,
     subscriptionId: idOf(i.parent?.subscription_details?.subscription),
   };
+}
+
+/** The invoice of a payment that went through: a purchase's (its checkout id), or a monthly charge's (null). */
+export interface StripeDocument {
+  checkoutId: string | null;
+  amount: number;
+  paidAt: string;
+  /** the PDF. Stripe's address, which works for 30 days: read again each time the screen is opened */
+  url: string;
+}
+
+/** The customer's paid invoices, newest first — this system's only. */
+export async function stripeDocuments(
+  provider: StripeProvider,
+  customerId: string,
+): Promise<StripeDocument[]> {
+  const { data } = await call<{
+    data: {
+      created: number;
+      billing_reason: string | null;
+      amount_paid: number;
+      invoice_pdf: string | null;
+      metadata: Metadata;
+      status_transitions: { paid_at: number | null } | null;
+      parent: { subscription_details?: { metadata?: Metadata } | null } | null;
+    }[];
+  }>(await keysOf(provider), 'GET', 'invoices', { customer: customerId, status: 'paid', limit: 100 });
+  return data.flatMap((i) => {
+    const about = i.metadata?.app ? i.metadata : i.parent?.subscription_details?.metadata;
+    if (about?.app !== STRIPE_APP || !i.invoice_pdf) return [];
+    return {
+      checkoutId: i.billing_reason === 'subscription_cycle' ? null : (about.checkout_id ?? null),
+      amount: i.amount_paid / 100,
+      paidAt: new Date((i.status_transitions?.paid_at ?? i.created) * 1000).toISOString(),
+      url: i.invoice_pdf,
+    };
+  });
 }
 
 // ─── the customer portal ─────────────────────────────────────────────────────────────────────────
