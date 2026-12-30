@@ -1,6 +1,7 @@
 import 'server-only';
 import type { User } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { adminDb } from '@/features/admin/server/db';
 import type { ApiResult } from '@/features/invitations/server/host-api';
 import { serverEnv } from '@/lib/env';
 import type { UiLocale } from '@/lib/i18n/app';
@@ -138,6 +139,21 @@ export const checkoutDb = {
     }),
 };
 
+/**
+ * Whether this buyer tries Stripe before the rest: one of the platform's owners (INVITES_ADMIN_EMAILS),
+ * or an owner or admin on the console's staff list. Never throws (they pay like everyone else).
+ */
+async function mayTryStripe(user: Pick<User, 'id' | 'email'>): Promise<boolean> {
+  if (isAdminEmail(user.email)) return true;
+  try {
+    const who = await adminDb.whoami(user.id, serverEnv().INVITES_ADMIN_EMAILS);
+    return who?.role === 'owner' || who?.role === 'admin';
+  } catch (err) {
+    console.error('[billing] is the buyer an admin', err);
+    return false;
+  }
+}
+
 export type BillingMode = 'stripe' | 'payplus' | 'test' | 'off';
 /** Where a new purchase goes. `admin`: the buyer is a platform admin, who may try Stripe before the rest. */
 export async function billingMode(admin = false): Promise<BillingMode> {
@@ -191,7 +207,7 @@ export async function startCheckout(
   const parsed = CheckoutSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
   const product = parsed.data.product as Product;
-  const mode = await billingMode(isAdminEmail(user.email));
+  const mode = await billingMode(await mayTryStripe(user));
   if (mode === 'off') return fail(503, 'not_configured');
   const account = await loadAccount(user);
   // the plan in force decides: a plan that lapsed can be bought again, and so can one whose monthly
@@ -835,7 +851,7 @@ export async function loadBillingPage(
     });
     if (outcome !== 'pending') returned = await checkoutDb.get(returned.id, user.id);
   }
-  const mode = await billingMode(isAdminEmail(user.email));
+  const mode = await billingMode(await mayTryStripe(user));
   const [account, history] = await Promise.all([loadAccount(user), checkoutDb.history(user.id)]);
   const { billingSubscriptionId: _hidden, ...visible } = account;
   const prices = planPrices();
