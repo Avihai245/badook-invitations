@@ -4,7 +4,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { privacySignal } from '@/features/insights/client/beacon';
 import { useConsent } from '@/features/site/consent';
-import { marketing, startMarketing, stopMarketing } from './events';
+import { analyticsLoaded, measured } from './analytics';
+import { marketing, startAnalytics, startMarketing, stopMarketing } from './events';
 import { trackedPath } from './paths';
 import { SIGNUP_COOKIE } from './signup';
 
@@ -50,10 +51,11 @@ function takeSignup(): string | null {
 /**
  * Marketing measurement (docs/marketing-tracking.md): once the visitor allowed it in the cookie notice,
  * and only on the pages of paths.ts, loads Tag Manager and counts the page views; the other steps come
- * from where they happen (events.ts). Nothing at all is loaded, stored or sent before that, or under
+ * from where they happen (events.ts). Google Analytics, when this deployment has it, counts the host's app
+ * too (analytics.ts). Nothing at all is loaded, stored or sent before that, or under
  * Global Privacy Control or Do Not Track. Taking the permission back reloads the page without it.
  */
-export function Marketing({ gtmId }: { gtmId: string }) {
+export function Marketing({ gtmId, gaId = null }: { gtmId: string; gaId?: string | null }) {
   const pathname = usePathname();
   const consent = useConsent();
   const [mounted, setMounted] = useState(false);
@@ -67,7 +69,7 @@ export function Marketing({ gtmId }: { gtmId: string }) {
   useEffect(() => {
     if (!refused) return;
     stopMarketing();
-    if (loaded) window.location.reload();
+    if (loaded || analyticsLoaded()) window.location.reload();
   }, [refused]);
 
   useEffect(() => {
@@ -79,6 +81,10 @@ export function Marketing({ gtmId }: { gtmId: string }) {
     const method = takeSignup();
     if (method) marketing('inv_sign_up', { method });
   }, [allowed, tracked, pathname, gtmId]);
+
+  useEffect(() => {
+    if (allowed && gaId && measured(pathname)) startAnalytics(gaId, pathname);
+  }, [allowed, pathname, gaId]);
 
   // the home page's prices, once a visit to the page
   useEffect(() => {

@@ -189,7 +189,15 @@ export default defineConfig({
             // PW_MARKETING=1: marketing measurement on, with a made-up container the test answers itself
             // (tests/e2e/marketing.spec.ts); every other run keeps it off
             ...(process.env.PW_MARKETING
-              ? { INVITES_GTM_ID: 'GTM-TEST000', INVITES_MARKETING_EFFECTIVE: '2026-12-31' }
+              ? {
+                  INVITES_GTM_ID: 'GTM-TEST000',
+                  INVITES_GA_ID: 'G-TEST000000',
+                  INVITES_MARKETING_EFFECTIVE: '2026-12-31',
+                }
+              : {}),
+            // PW_RECORDING=1: session recordings on, with a made-up project (tests/e2e/recording.spec.ts)
+            ...(process.env.PW_RECORDING
+              ? { INVITES_CLARITY_ID: 'testproject', INVITES_CLARITY_EFFECTIVE: '2026-12-31' }
               : {}),
           },
           timeout: 120_000,

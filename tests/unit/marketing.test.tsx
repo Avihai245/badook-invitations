@@ -60,6 +60,82 @@ describe('events', () => {
   });
 });
 
+describe('Google Analytics', () => {
+  let m: typeof import('@/features/marketing/events');
+  const ga = () =>
+    ((window as unknown as { gaLayer?: ArrayLike<unknown>[] }).gaLayer ?? []).map((c) => Array.from(c));
+  const events = () => ga().filter((c) => c[0] === 'event');
+  beforeEach(async () => {
+    vi.resetModules();
+    delete (window as unknown as { dataLayer?: unknown }).dataLayer;
+    delete (window as unknown as { gaLayer?: unknown }).gaLayer;
+    document.head.innerHTML = '';
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    m = await import('@/features/marketing/events');
+  });
+
+  it('loads once, only when allowed, and counts each page by its cleaned address', () => {
+    const id = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
+    m.marketing('inv_contact');
+    expect(ga()).toEqual([]);
+    expect(document.querySelector('script')).toBeNull();
+    window.history.replaceState(null, '', `/app/invitations/${id}/guests?t=secret&utm_source=mail`);
+    m.startAnalytics('G-TEST000000', `/app/invitations/${id}/guests`);
+    m.startAnalytics('G-TEST000000', `/app/invitations/${id}/guests`);
+    expect(document.querySelectorAll('script')).toHaveLength(1);
+    expect(events().map((e) => e[1])).toEqual(['page_view', 'contact']);
+    expect(events()[0]![2]).toMatchObject({
+      page_location: `${window.location.origin}/app/invitations/:id/guests?utm_source=mail`,
+      page_title: '/app/invitations/:id/guests',
+    });
+    window.history.replaceState(null, '', '/app/billing');
+    m.startAnalytics('G-TEST000000', '/app/billing');
+    expect(events().at(-1)![2]).toMatchObject({
+      page_referrer: `${window.location.origin}/app/invitations/:id/guests?utm_source=mail`,
+    });
+    expect(JSON.stringify(ga())).not.toMatch(/secret|1b4e28ba/);
+    // Google's script starts by itself before it reads "config", so what matters is set before that
+    expect(ga().find((c) => c[0] === 'set' && 'send_page_view' in (c[1] as object))![1]).toMatchObject({
+      send_page_view: false,
+      cookie_prefix: 'rsvp',
+    });
+    // nothing of it reaches the shared container
+    expect(layer()).toEqual([]);
+  });
+
+  it('counts a purchase once, beside the container’s own count', () => {
+    m.startMarketing();
+    m.startAnalytics('G-TEST000000', '/app/billing');
+    for (let i = 0; i < 2; i++)
+      m.marketing('inv_purchase', { value: 49, currency: 'ILS', content_name: 'pro' }, { once: 'p1' });
+    expect(sent()).toHaveLength(1);
+    expect(events().slice(1)).toEqual([
+      [
+        'event',
+        'purchase',
+        {
+          value: 49,
+          currency: 'ILS',
+          transaction_id: 'p1',
+          items: [{ item_id: 'pro', item_name: 'pro', price: 49, quantity: 1 }],
+        },
+      ],
+    ]);
+  });
+
+  it('leaves out guests’ pages, gifts, the admin console and other sites’ queries', async () => {
+    const a = await import('@/features/marketing/analytics');
+    for (const p of ['/', '/signup', '/app/invitations/x/guests']) expect(a.measured(p), p).toBe(true);
+    for (const p of ['/i/dana', '/e/t', '/gift/k', '/app/gift/k', '/app/admin', '/review/k', '/auth/confirm'])
+      expect(a.measured(p), p).toBe(false);
+    const site = 'https://x.test';
+    expect(a.analyticsReferrer(`${site}/i/dana-and-noa?g=1`, site)).toBe(`${site}/`);
+    expect(a.analyticsReferrer('https://google.com/search?q=dana', site)).toBe('https://google.com/search');
+    expect(a.analyticsReferrer('', site)).toBe('');
+  });
+});
+
 it('starts on the public pages, never on an event’s or a guest’s', () => {
   for (const p of ['/', '/en', '/signup', '/signup/', '/app/billing', '/app/invitations'])
     expect(trackedPath(p), p).toBe(true);
@@ -116,6 +192,9 @@ describe('policies', () => {
       expect(JSON.stringify(cookies)).not.toMatch(none);
       expect(cookies.sections.at(-1)!.heading).toMatch(new RegExp(`^${cookies.sections.length}\\. `));
       expect(JSON.stringify(cookies.sections.at(-1))).toMatch(/Meta.*_fbp/);
+      expect(JSON.stringify(cookies)).not.toMatch(/Google Analytics/);
+      for (const key of ['cookies', 'privacy'] as const)
+        expect(JSON.stringify(withMarketing(key, build(key), c, true)), key).toMatch(/Google Analytics/);
       const privacy = withMarketing('privacy', build('privacy'), c).sections.find((s) => s.id === 'cookies')!;
       expect(JSON.stringify(privacy.body)).toMatch(/Tag Manager.*Meta/);
     }

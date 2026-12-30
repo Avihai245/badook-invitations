@@ -674,6 +674,7 @@ describe('the support assistant knows every feature', () => {
       flags: null, // covered feature by feature above
       jobs: null, // background work
       marketing: null, // measuring our own campaigns, for visitors who allow it (no host-facing use)
+      recording: null, // recordings of how the site is used, for visitors who allow it (no host-facing use)
       site: null, // marketing pages
       support: 'פנייה לצוות',
       partner: null, // partners' console

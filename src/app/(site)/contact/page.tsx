@@ -32,7 +32,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     o.address ? { icon: <MapPin />, label: c.address, value: o.address } : null,
   ].filter((d) => d !== null);
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-clarity-unmask="true" className="flex min-h-dvh flex-col">
       <SiteHeader />
       <main id="main" className="flex-1">
         <div className="border-b border-line bg-[radial-gradient(60%_120%_at_85%_0%,#F8E3D6,transparent_70%)]">

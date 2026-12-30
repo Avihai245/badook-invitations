@@ -198,7 +198,9 @@ export const siteEn: typeof siteHe = {
     title: 'We use cookies',
     body: 'Essential cookies run the site (sign-in, language and security). The site’s videos play from YouTube in its privacy-enhanced mode, and you can turn external content off at any time.',
     bodyMarketing:
-      'Essential cookies run the site (sign-in, language and security). With your permission we also use marketing cookies, to measure our advertising and make it more relevant. Videos play from YouTube in its privacy-enhanced mode, and you can change your choice at any time.',
+      'Essential cookies run the site (sign-in, language and security). With your permission we also use marketing cookies, to measure how the site is used and our advertising, and make it more relevant. Videos play from YouTube in its privacy-enhanced mode, and you can change your choice at any time.',
+    bodyRecording:
+      'With your permission we also record how the site is used (movements, scrolling and clicks) with Microsoft Clarity, to improve it. What you type and guests’ details are hidden.',
     policy: 'Cookie policy',
     acceptAll: 'Accept all',
     necessaryOnly: 'Essential only',
@@ -217,7 +219,11 @@ export const siteEn: typeof siteHe = {
       },
       marketing: {
         title: 'Measurement and advertising',
-        body: 'Google Tag Manager and Meta (Facebook and Instagram) measure which ads led to a visit, a sign-up or a purchase, and help show you relevant ads of ours. Off until you allow it. Never used on the invitation pages guests see.',
+        body: 'Google (Tag Manager and Analytics) and Meta (Facebook and Instagram) measure how the site is used and which ads led to a visit, a sign-up or a purchase, and help show you relevant ads of ours. Off until you allow it. Never used on the invitation pages guests see.',
+      },
+      recording: {
+        title: 'Recordings of how the site is used',
+        body: 'Microsoft Clarity records how the site, the app and guests’ pages are used, so that we can find problems and improve. What you type is hidden, and so are the texts and pictures in the app and on guests’ pages. Off until you allow it.',
       },
     },
     blocked: 'You turned external content off, so this YouTube video isn’t shown here.',

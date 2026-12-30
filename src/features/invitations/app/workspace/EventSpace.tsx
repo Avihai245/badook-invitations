@@ -379,6 +379,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
 
       <nav
         aria-label={N.label}
+        data-clarity-unmask="true"
         className="mt-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-2 [scrollbar-width:thin]"
       >
         {agent && item.status !== 'archived' ? (

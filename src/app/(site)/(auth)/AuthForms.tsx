@@ -94,7 +94,15 @@ function GoogleSignIn({ next }: { next: string }) {
   );
 }
 
-function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+function AuthCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="w-full max-w-[420px] rounded-[20px] border border-line/80 bg-surface/95 p-7 shadow-[0_24px_48px_-24px_rgba(60,35,15,0.25)] backdrop-blur sm:p-9">
       <h1 className="font-display text-[30px] leading-tight font-bold tracking-[-0.01em]">{title}</h1>
@@ -375,7 +383,9 @@ export function SignupForm({
     return (
       <AuthCard
         title={t.auth.checkEmailTitle}
-        subtitle={fmt(t.auth.checkEmail, { email: state.email ?? '' })}
+        subtitle={
+          <span data-clarity-mask="true">{fmt(t.auth.checkEmail, { email: state.email ?? '' })}</span>
+        }
       >
         <Button asChild variant="secondary" fullWidth>
           <Link href={toLogin}>{t.auth.toLogin}</Link>
