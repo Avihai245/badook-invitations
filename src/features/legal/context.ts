@@ -4,13 +4,11 @@ import { deploymentFeatures } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
 import type { UiLocale } from '@/lib/i18n/app';
 import { isIsoDate } from './readiness';
+import { LEGAL_VERSIONS } from './registry';
 import { legalStatus } from './status';
 import type { LegalContext } from './types';
 
 export { legalStatus };
-
-/** The date version 1 took effect — the text that was live before version 2 (registry.ts). */
-export const LEGAL_V1_EFFECTIVE = '2026-10-10';
 
 /** A date (ISO) as the legal pages show it. */
 export function formatDate(iso: string, locale: UiLocale): string {
@@ -24,9 +22,13 @@ export function formatDate(iso: string, locale: UiLocale): string {
   }).format(new Date(`${iso}T00:00:00Z`));
 }
 
-/** The date a version took effect (ISO): version 1's own, version 2's from the deployment. */
+/** The date version 1 took effect (registry.ts). */
+const LEGAL_V1_EFFECTIVE = '2026-10-10';
+
+/** The date a version took effect (ISO): the registry's for those before version 2, the deployment's for it. */
 export function effectiveOf(version: string): string {
-  return version === '1' ? LEGAL_V1_EFFECTIVE : (legalStatus().effective ?? LEGAL_V1_EFFECTIVE);
+  const own = LEGAL_VERSIONS.terms.find((v) => v.version === version)?.effective;
+  return own ?? legalStatus().effective ?? LEGAL_V1_EFFECTIVE;
 }
 
 /**

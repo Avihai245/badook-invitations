@@ -39,6 +39,7 @@ export const auditHe = {
     'users.suspend': 'חסימת כניסה',
     'users.restore': 'החזרת כניסה',
     'invitations.feature': 'יכולת להזמנה',
+    'invitations.view_draft': 'צפייה בטיוטה של לקוח',
     'staff.set': 'הוספה לצוות או שינוי תפקיד',
     'staff.remove': 'הסרה מהצוות',
     'system.channel_rotate': 'שם חדש לערוץ החי',

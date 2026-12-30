@@ -40,6 +40,7 @@ export const auditEn: typeof auditHe = {
     'users.suspend': 'Sign-in suspended',
     'users.restore': 'Sign-in restored',
     'invitations.feature': 'Feature for an invitation',
+    'invitations.view_draft': 'Viewed a customer’s draft',
     'staff.set': 'Staff added or role changed',
     'staff.remove': 'Staff removed',
     'system.channel_rotate': 'Live channel renamed',

@@ -87,17 +87,17 @@ test('the accessibility menu: settings apply at once and stay after a reload', a
 });
 
 test('the policy pages: privacy, terms, cookies and the accessibility statement', async ({ page }) => {
-  for (const [path, title, section] of [
-    ['/privacy', 'מדיניות פרטיות', '8. הזכויות שלכם'],
-    ['/terms', 'תנאי שימוש', '7. ביטול והחזרים'],
-    ['/cookies', 'מדיניות עוגיות', '1. עוגיות חיוניות (תמיד פעילות)'],
-    ['/accessibility', 'הצהרת נגישות', '4. פנייה בנושא נגישות'],
+  for (const [path, title, section, updated] of [
+    ['/privacy', 'מדיניות פרטיות', '8. הזכויות שלכם', '30 בדצמבר 2026'],
+    ['/terms', 'תנאי שימוש', '7. ביטול והחזרים', '30 בדצמבר 2026'],
+    ['/cookies', 'מדיניות עוגיות', '1. עוגיות חיוניות (תמיד פעילות)', '10 באוקטובר 2026'],
+    ['/accessibility', 'הצהרת נגישות', '4. פנייה בנושא נגישות', '10 באוקטובר 2026'],
   ] as const) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: section })).toBeAttached();
-    await expect(page.getByText(/עודכן לאחרונה: 10 באוקטובר 2026/)).toBeVisible();
+    await expect(page.getByText(`עודכן לאחרונה: ${updated}`)).toBeVisible();
     // every policy is linked from every page's footer
     const footer = page.getByRole('contentinfo');
     for (const name of ['מדיניות פרטיות', 'תנאי שימוש', 'מדיניות עוגיות', 'הצהרת נגישות'])

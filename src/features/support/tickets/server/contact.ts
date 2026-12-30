@@ -4,6 +4,7 @@ import { adminNudge } from '@/features/admin/server/live';
 import { subjectFrom, type TicketCategory } from '../config';
 import { ticketsDb } from './db';
 import { emailTeam } from './notify';
+import { prioritize } from './priority';
 
 /**
  * The site's contact form opens a ticket too (source 'contact'): the team answers it from the console
@@ -30,6 +31,9 @@ export async function openContactTicket(m: {
     body: m.message,
     locale: m.locale,
   });
-  after(() => Promise.all([emailTeam(ticket.id, 'opened'), adminNudge('ticket')]));
+  after(async () => {
+    await prioritize(m.userId, ticket.id);
+    await Promise.all([emailTeam(ticket.id, 'opened'), adminNudge('ticket')]);
+  });
   return ticket;
 }

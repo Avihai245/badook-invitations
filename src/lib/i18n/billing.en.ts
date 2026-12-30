@@ -110,6 +110,9 @@ export const billingEn: typeof billingHe = {
     count: '{n} messages',
     per: '{price} per message',
     buy: 'Buy',
+    needPlan:
+      'Sending invitations and reminders from the official number comes with Pro and Business, so message packs can be bought after an upgrade. Pro already includes {n} messages a month.',
+    seePlans: 'See the plans',
   },
   returned: {
     success: 'Payment received, thank you! Your plan and credits are updated.',
@@ -156,6 +159,8 @@ export const billingEn: typeof billingHe = {
     already: 'That’s already your plan.',
     memories_changed:
       'Your subscription has changed since this page was opened. Please look at the options again.',
+    needs_plan:
+      'Sending invitations from the official number needs Pro or Business. You can buy messages after an upgrade.',
     not_configured: 'Online payment isn’t enabled yet.',
     provider_unavailable:
       'The payment company’s page isn’t available right now. Let us know and we’ll fix it, or try again later.',

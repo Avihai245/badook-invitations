@@ -156,6 +156,7 @@ function page(
     prices: { free: 0, pro: 49, business: 149 },
     discount: null,
     packs: [{ count: 100, product: 'credits_100', price: 15.84 }],
+    packsNeedPlan: false,
     messagePrice: 0.1584,
     mode: 'payplus',
     stripeTest: false,

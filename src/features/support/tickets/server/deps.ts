@@ -9,6 +9,7 @@ import type { AdminTicketDeps } from './admin-api';
 import type { TicketDeps } from './api';
 import { adminSupportDb, ticketsDb } from './db';
 import { emailCustomerReply, emailTeam, tellCustomerPage } from './notify';
+import { prioritize } from './priority';
 
 /** The real dependencies of the tickets' APIs (tests pass their own). Call inside a request. */
 
@@ -35,6 +36,7 @@ export function ticketDeps(): TicketDeps {
     rateHit: ticketRateHit,
     realtime: realtimeInfo,
     later: (job) => after(job),
+    prioritize,
     notifyTeam: emailTeam,
     nudge,
     broadcast: (channel, kind) => broadcastRefresh(channel, kind, fetch, 'support'),

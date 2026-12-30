@@ -399,7 +399,7 @@ export const waMessagesEn: WaMessagesDict = {
     },
     totalHint:
       'This is the ceiling, not the count: a reminder only reaches who hasn’t answered when it goes out, so fewer will be sent. A credit is used only for a message that goes out, and one that isn’t delivered gives it back.',
-    cost: 'Up to {total} ({price} a message, VAT included)',
+    cost: 'Up to {total} ({price} a message)',
     balance: 'Credits: {n}',
     short:
       'Your credits won’t cover the whole sequence. A stage without enough credits when its time comes isn’t sent — consider adding credits.',

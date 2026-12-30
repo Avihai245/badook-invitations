@@ -32,7 +32,7 @@ async function pay(page: Page, button: ReturnType<Page['getByRole']>, sum: strin
   await expect(page.getByTestId('billing-returned')).toContainText('התשלום התקבל');
 }
 
-test('Stripe: a pack, a plan, its card page, the monthly charge and canceling', async ({ page }) => {
+test('Stripe: a plan, a pack, its card page, the monthly charge and canceling', async ({ page }) => {
   test.setTimeout(120_000);
   const email = `stripe-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   await page.goto('/signup');
@@ -45,10 +45,10 @@ test('Stripe: a pack, a plan, its card page, the monthly charge and canceling', 
   await expect(page.getByTestId('stripe-test')).toBeVisible();
   await expect(page.getByText('התשלום מתבצע בשקלים').first()).toBeVisible();
 
-  await pay(page, page.locator('[data-pack="100"]').getByRole('button', { name: 'קנייה' }), '16');
-  await expect(kpi(page, 'קרדיטים לוואטסאפ')).toContainText('100');
   await pay(page, page.getByRole('button', { name: 'שדרוג ל־Pro' }), '49');
   await expect(page.getByTestId('current-plan')).toContainText('Pro');
+  await expect(kpi(page, 'קרדיטים לוואטסאפ')).toContainText('50');
+  await pay(page, page.locator('[data-pack="100"]').getByRole('button', { name: 'קנייה' }), '16');
   await expect(kpi(page, 'קרדיטים לוואטסאפ')).toContainText('150');
   if (process.env.PW_SHOTS)
     await page.screenshot({

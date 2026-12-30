@@ -79,7 +79,14 @@ export function DesignsMore({ url, total, label }: { url: string | null; total: 
     const next = steps + 1;
     // from the keyboard: on to the first card that opens (the button moves down, and goes at the end)
     const cards = [...(document.getElementById('designs-grid')?.children ?? [])];
-    const first = e.detail === 0 ? cards.find((card) => card.getClientRects().length === 0) : undefined;
+    const place = (card: Element) => Number(getComputedStyle(card).order);
+    const first =
+      e.detail === 0
+        ? cards
+            .filter((card) => card.getClientRects().length === 0)
+            // as they show: a phone puts some of the first cards further on (designs-rows.ts)
+            .sort((a, b) => place(a) - place(b))[0]
+        : undefined;
     setSteps(next);
     try {
       sessionStorage.setItem(stepsKey(), String(next));

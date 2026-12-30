@@ -48,9 +48,9 @@ The designs, illustrations, animations, music supplied with the designs, texts, 
 
 ## 7. Plans and prices {#plans}
 
-The Service has a free plan and paid monthly plans: Pro at ₪49 and Business at ₪149 a month, VAT included. What each plan includes is described on the pricing page. WhatsApp messages from the official number use credits: plans include a monthly number of credits, and more can be bought in packs. A credit is used when a message is sent; a message that fails returns its credit. Credits do not expire.
+The Service has a free plan and paid monthly plans: Pro at ₪49 and Business at ₪149 a month. The price shown is the full price: no VAT is added to it. What each plan includes is described on the pricing page. WhatsApp messages from the official number use credits: plans include a monthly number of credits, and more can be bought in packs. A credit is used when a message is sent; a message that fails returns its credit. Credits do not expire.
 
-A paid plan renews automatically every month, on the date it started, and is charged to the payment method you gave, until you cancel. Before you pay, the billing page shows the price with VAT, that the plan renews every month until you cancel, and where to cancel. We will tell you in advance, by email, of any change in price; it will apply from the next billing period.
+A paid plan renews automatically every month, on the date it started, and is charged to the payment method you gave, until you cancel. Before you pay, the billing page shows the full price, that the plan renews every month until you cancel, and where to cancel. We will tell you in advance, by email, of any change in price; it will apply from the next billing period.
 
 An account opened through a partner (Badook Events) may get a discount on the plans from that partner. The discount is shown on the billing page, and a plan bought with it keeps renewing every month at the same price until you cancel or replace it. It does not apply to WhatsApp credits.
 

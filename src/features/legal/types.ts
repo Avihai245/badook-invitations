@@ -49,7 +49,7 @@ export interface LegalContext {
   prices: { pro: number; business: number };
   /** the date the version being shown took effect, as the page shows it */
   updated: string;
-  /** the version being shown ("1", "2") */
+  /** the version being shown ("1", "1.1", "2") */
   version: string;
   /** face search ("the photos I'm in") is offered on this deployment (INVITES_FACE_ALBUMS) */
   faceSearch: boolean;
