@@ -8,6 +8,7 @@ import { Switch } from '@/components/app/Switch';
 import { cn } from '@/components/app/utils';
 import { useUi } from '@/lib/i18n/client';
 import { mediaAllowed, readConsent, saveConsent, useConsent } from './consent';
+import { asksFirst } from './region';
 
 const OPEN = 'cookies:open';
 
@@ -23,10 +24,12 @@ export function CookieSettingsButton({ label, className }: { label: string; clas
 /**
  * The banner: shown until the visitor chooses; "settings" lists the categories with switches. Essential
  * cookies are always on; external content on the site's own pages (the home page's background video and
- * live sample from YouTube's privacy-enhanced mode, Vimeo, Google Maps) is on unless turned off. With
- * `marketing` (this deployment measures its campaigns: features/marketing) there is a third category,
- * off unless the visitor allows it, and a choice made before it existed is asked again. `recording`
- * (this deployment records visits: features/recording) is a category of the same kind.
+ * live sample from YouTube's privacy-enhanced mode, Vimeo, Google Maps) is on unless turned off.
+ *
+ * With `marketing` (this deployment measures its campaigns: features/marketing) or `recording` (it records
+ * visits: features/recording), which run whatever is done here, it is one line that says so and a button that
+ * closes it; the settings list them as always on. Where a permission is needed first (region.ts) they are
+ * categories of their own, off unless allowed, and a choice made before they existed is asked again.
  */
 export function CookieConsent({
   marketing: offered = false,
@@ -59,11 +62,37 @@ export function CookieConsent({
     return () => window.removeEventListener(OPEN, onOpen);
   }, []);
 
-  const chosen =
-    !!consent &&
-    (!offered || consent.marketing !== undefined) &&
-    (!records || consent.recording !== undefined);
+  const informs = mounted && (offered || records) && !asksFirst();
+  const chosen = informs
+    ? !!consent?.seen
+    : !!consent &&
+      (!offered || consent.marketing !== undefined) &&
+      (!records || consent.recording !== undefined);
   if (!mounted || (chosen && !open)) return null;
+  const close = (allowMedia: boolean) => {
+    saveConsent({ media: allowMedia, seen: true });
+    setOpen(false);
+    setDetail(false);
+  };
+  if (informs && !detail)
+    return (
+      <section
+        role="region"
+        aria-label={c.label}
+        data-testid="cookie-banner"
+        className="site-swap fixed inset-x-3 bottom-3 z-[60] mx-auto flex w-fit max-w-[560px] items-center gap-3 rounded-[14px] border border-line bg-surface py-1.5 ps-4 pe-2 shadow-[0_12px_32px_-12px_rgba(28,25,23,0.35)] sm:bottom-5"
+      >
+        <p className="text-[13px] text-pretty text-muted">
+          {c.notice}{' '}
+          <Link href="/cookies" className="font-semibold text-brand-deep underline underline-offset-2">
+            {c.policy}
+          </Link>
+        </p>
+        <Button size="sm" variant="ghost" className="shrink-0" onClick={() => close(mediaAllowed(consent))}>
+          {c.gotIt}
+        </Button>
+      </section>
+    );
   const choose = (allowMedia: boolean, allowMarketing: boolean, allowRecording: boolean) => {
     saveConsent({
       media: allowMedia,
@@ -116,7 +145,18 @@ export function CookieConsent({
                   className="mt-1 shrink-0"
                 />
               </li>
-              {offered ? (
+              {informs ? (
+                <li className="flex items-start justify-between gap-4 rounded-card bg-canvas p-3">
+                  <div>
+                    <p className="text-[14px] font-semibold">{c.categories.measurement.title}</p>
+                    <p className="mt-0.5 text-[13px] text-muted">{c.categories.measurement.body}</p>
+                  </div>
+                  <span className="shrink-0 text-[12px] font-semibold text-success">
+                    {c.categories.necessary.always}
+                  </span>
+                </li>
+              ) : null}
+              {offered && !informs ? (
                 <li className="flex items-start justify-between gap-4 rounded-card bg-canvas p-3">
                   <div>
                     <p id="cookie-marketing" className="text-[14px] font-semibold">
@@ -133,7 +173,7 @@ export function CookieConsent({
                   />
                 </li>
               ) : null}
-              {records ? (
+              {records && !informs ? (
                 <li className="flex items-start justify-between gap-4 rounded-card bg-canvas p-3">
                   <div>
                     <p id="cookie-recording" className="text-[14px] font-semibold">
@@ -169,7 +209,10 @@ export function CookieConsent({
                 >
                   {c.back}
                 </Button>
-                <Button size="sm" onClick={() => choose(media, marketing, recording)}>
+                <Button
+                  size="sm"
+                  onClick={() => (informs ? close(media) : choose(media, marketing, recording))}
+                >
                   {c.save}
                 </Button>
               </>

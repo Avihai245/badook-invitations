@@ -3,22 +3,23 @@
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { privacySignal } from '@/features/insights/client/beacon';
-import { useConsent } from '@/features/site/consent';
+import { measureAllowed, useConsent } from '@/features/site/consent';
 
 /**
- * Session recordings on the public site and in the host's app (docs/session-recording.md): only for a
- * visitor who allowed them in the cookie notice, and never under Global Privacy Control or Do Not Track.
- * Nothing is fetched before that. Taking the permission back reloads the page without it.
+ * Session recordings on the public site and in the host's app (docs/session-recording.md): from the
+ * first moment, but never under Global Privacy Control or Do Not Track, and only after a yes where one is
+ * needed first (site/region.ts); taking it back there reloads the page without them.
  */
 export function Recording({ projectId }: { projectId: string }) {
   const pathname = usePathname();
-  const allowed = useConsent()?.recording;
+  const consent = useConsent();
   useEffect(() => {
-    if (allowed === undefined) return;
+    const allowed = !privacySignal() && measureAllowed(consent, 'recording');
+    if (!allowed && consent?.recording === undefined) return;
     void import('./recorder').then((r) => {
-      if (allowed && !privacySignal()) r.record(projectId);
+      if (allowed) r.record(projectId);
       else if (r.isRecording()) window.location.reload();
     });
-  }, [allowed, pathname, projectId]);
+  }, [consent, pathname, projectId]);
   return null;
 }

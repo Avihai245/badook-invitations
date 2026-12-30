@@ -167,3 +167,26 @@ describe('policies', () => {
     }
   });
 });
+
+describe('where a permission is needed first', () => {
+  it('asks in the EEA, the United Kingdom and Switzerland, and only informs elsewhere', async () => {
+    const { asksFirstIn } = await import('@/features/site/region');
+    for (const z of ['Europe/Paris', 'Europe/London', 'Europe/Zurich', 'Atlantic/Canary', 'Asia/Nicosia'])
+      expect(asksFirstIn(z), z).toBe(true);
+    for (const z of ['Asia/Jerusalem', 'America/New_York', 'Europe/Moscow', 'UTC', ''])
+      expect(asksFirstIn(z), z).toBe(false);
+  });
+
+  it('elsewhere runs whatever was chosen', async () => {
+    const { measureAllowed } = await import('@/features/site/consent');
+    const no = { v: 2 as const, media: false, marketing: false, recording: false, at: '' };
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+    const at = (timeZone: string) => zone.mockReturnValue({ timeZone } as Intl.ResolvedDateTimeFormatOptions);
+    at('Asia/Jerusalem');
+    expect([measureAllowed(null, 'marketing'), measureAllowed(no, 'recording')]).toEqual([true, true]);
+    at('Europe/Paris');
+    expect([measureAllowed(null, 'marketing'), measureAllowed(no, 'recording')]).toEqual([false, false]);
+    expect(measureAllowed({ ...no, marketing: true }, 'marketing')).toBe(true);
+    zone.mockRestore();
+  });
+});

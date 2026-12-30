@@ -52,6 +52,9 @@ async function clarity(context: BrowserContext) {
 const ready = (page: Page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 const banner = (page: Page) => page.getByTestId('cookie-banner');
 
+// where a permission is needed first (features/site/region.ts); the last test is everywhere else
+test.use({ timezoneId: 'Europe/Paris' });
+
 test('site and app: nothing before a yes; then words of the site, never a guest’s details', async ({
   page,
   context,
@@ -145,4 +148,36 @@ test('a guest who says no is not asked again and not recorded', async ({ page, c
   await page.waitForTimeout(4000);
   await expect(notice).toHaveCount(0);
   expect(seen.tags).toBe(0);
+});
+
+test.describe('in Israel', () => {
+  test.use({ timezoneId: 'Asia/Jerusalem' });
+
+  test('records from the first moment, the site and an invitation, and the notice only informs', async ({
+    page,
+    context,
+  }) => {
+    const seen = await clarity(context);
+    await page.goto('/');
+    await expect.poll(() => seen.all(), { timeout: 15_000 }).toContain('testproject');
+    await expect(banner(page)).toContainText('האתר משתמש בעוגיות');
+    await expect(banner(page).getByRole('button')).toHaveCount(1);
+    if (process.env.PW_SHOTS)
+      await page.screenshot({ path: `${process.env.PW_SHOTS}/site-${test.info().project.name}.png` });
+
+    seen.sent.length = 0;
+    await page.goto('/i/noa-and-itay?open=1&g=SECRETKEY123');
+    await expect.poll(() => seen.all(), { timeout: 15_000 }).toContain('/i/noa-and-itay');
+    const notice = page.getByTestId('guest-recording');
+    await expect(notice).toBeVisible({ timeout: 15_000 });
+    if (process.env.PW_SHOTS)
+      await page.screenshot({ path: `${process.env.PW_SHOTS}/guest-${test.info().project.name}.png` });
+    await notice.getByRole('button').click();
+    await expect(notice).toHaveCount(0);
+    await page.waitForTimeout(2500);
+    expect(seen.all()).not.toContain('SECRETKEY123');
+    await page.reload();
+    await page.waitForTimeout(4000);
+    await expect(notice).toHaveCount(0);
+  });
 });

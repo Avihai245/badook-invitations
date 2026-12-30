@@ -196,6 +196,8 @@ export const siteEn: typeof siteHe = {
   cookies: {
     label: 'Cookie notice',
     title: 'We use cookies',
+    notice: 'This site uses cookies, also for measurement and advertising.',
+    gotIt: 'Got it',
     body: 'Essential cookies run the site (sign-in, language and security). The site’s videos play from YouTube in its privacy-enhanced mode, and you can turn external content off at any time.',
     bodyMarketing:
       'Essential cookies run the site (sign-in, language and security). With your permission we also use marketing cookies, to measure how the site is used and our advertising, and make it more relevant. Videos play from YouTube in its privacy-enhanced mode, and you can change your choice at any time.',
@@ -216,6 +218,10 @@ export const siteEn: typeof siteHe = {
       media: {
         title: 'External content',
         body: 'YouTube (privacy-enhanced mode) and Vimeo videos and Google Maps on the site. On by default; when it’s off, a still image shows instead of the video. These providers may set cookies of their own.',
+      },
+      measurement: {
+        title: 'Measurement, recordings and advertising',
+        body: 'Google, Meta (Facebook and Instagram) and Microsoft Clarity show us how the site is used and which ads work. What you type and guests’ details are hidden in recordings.',
       },
       marketing: {
         title: 'Measurement and advertising',
