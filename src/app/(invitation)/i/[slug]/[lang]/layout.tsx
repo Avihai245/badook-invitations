@@ -8,6 +8,8 @@ import { isLocale } from '@/features/invitations/lib/locales';
 import { cinematicForPage } from '@/features/invitations/server/cinematic';
 import { getPublishedInvitation, resolveLocale } from '@/features/invitations/server/published';
 import '@/features/invitations/ui/invitation.css';
+import { recordingConfig } from '@/features/recording/config';
+import { GuestRecording } from '@/features/recording/GuestRecording.client';
 import { serverEnv } from '@/lib/env';
 import { assertInvitationsEnabled } from '@/lib/feature';
 
@@ -46,6 +48,7 @@ export default async function PublicInvitationLayout({
   if (storage) preconnect(new URL(storage).origin);
   // the host's type scale, spacing and motion need the event's `cinematic` feature (asked once per request)
   const cinematic = await cinematicForPage(invitation.id, doc, invitation.entry.manifest);
+  const recording = recordingConfig();
   return (
     <InvitationHtml
       doc={doc}
@@ -65,6 +68,7 @@ export default async function PublicInvitationLayout({
       }
     >
       {children}
+      {recording ? <GuestRecording projectId={recording.projectId} /> : null}
     </InvitationHtml>
   );
 }

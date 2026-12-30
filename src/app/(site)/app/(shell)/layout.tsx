@@ -2,6 +2,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { mayOpenConsole } from '@/features/admin/server/gate';
 import { LEGAL_PAGES } from '@/features/legal/links';
+import { recordingConfig } from '@/features/recording/config';
+import { marketingConfig } from '@/features/marketing/config';
+import { CookieConsent } from '@/features/site/CookieConsent.client';
 import { ticketsDb } from '@/features/support/tickets/server/db';
 import { getUi } from '@/lib/i18n/server';
 import { getSessionUser } from '@/lib/supabase/session';
@@ -60,6 +63,8 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         </nav>
       </main>
       <MobileTabBar unread={unread} />
+      {/* hosts who signed in long ago never pass a public page: recordings are asked about here too */}
+      {recordingConfig() ? <CookieConsent marketing={!!marketingConfig()} recording /> : null}
     </div>
   );
 }

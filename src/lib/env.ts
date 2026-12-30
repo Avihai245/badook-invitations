@@ -267,7 +267,33 @@ const ServerEnvSchema = z.object({
     .or(z.literal(''))
     .catch('')
     .default(''),
+  // the Google Analytics stream counted beside it, for the same visitors; none when empty
+  INVITES_GA_ID: z
+    .string()
+    .trim()
+    .regex(/^G-[A-Z0-9]{6,14}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
   INVITES_MARKETING_EFFECTIVE: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
+
+  // ── session recordings (features/recording, docs/session-recording.md) ──
+  // the Microsoft Clarity project that recordings go to, for visitors who allow them, and the ISO date the
+  // policies that disclose them take effect; off unless both are set (a value that isn't one: off)
+  INVITES_CLARITY_ID: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]{8,16}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
+  INVITES_CLARITY_EFFECTIVE: z
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/)

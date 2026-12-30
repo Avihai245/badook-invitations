@@ -180,7 +180,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
   const sample = (slug: string) => `/i/${slug}?lang=${locale}`;
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-clarity-unmask="true" className="flex min-h-dvh flex-col">
       <RevealWatcher />
       <SectionJump />
       <SiteHeader overHero />

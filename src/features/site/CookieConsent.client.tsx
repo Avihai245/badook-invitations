@@ -25,9 +25,16 @@ export function CookieSettingsButton({ label, className }: { label: string; clas
  * cookies are always on; external content on the site's own pages (the home page's background video and
  * live sample from YouTube's privacy-enhanced mode, Vimeo, Google Maps) is on unless turned off. With
  * `marketing` (this deployment measures its campaigns: features/marketing) there is a third category,
- * off unless the visitor allows it, and a choice made before it existed is asked again.
+ * off unless the visitor allows it, and a choice made before it existed is asked again. `recording`
+ * (this deployment records visits: features/recording) is a category of the same kind.
  */
-export function CookieConsent({ marketing: offered = false }: { marketing?: boolean }) {
+export function CookieConsent({
+  marketing: offered = false,
+  recording: records = false,
+}: {
+  marketing?: boolean;
+  recording?: boolean;
+}) {
   const { t } = useUi();
   const c = t.site.cookies;
   const consent = useConsent();
@@ -36,6 +43,7 @@ export function CookieConsent({ marketing: offered = false }: { marketing?: bool
   const [detail, setDetail] = useState(false);
   const [media, setMedia] = useState(true);
   const [marketing, setMarketing] = useState(false);
+  const [recording, setRecording] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -43,6 +51,7 @@ export function CookieConsent({ marketing: offered = false }: { marketing?: bool
       const now = readConsent();
       setMedia(mediaAllowed(now));
       setMarketing(now?.marketing === true);
+      setRecording(now?.recording === true);
       setDetail(true);
       setOpen(true);
     };
@@ -50,10 +59,17 @@ export function CookieConsent({ marketing: offered = false }: { marketing?: bool
     return () => window.removeEventListener(OPEN, onOpen);
   }, []);
 
-  const chosen = !!consent && (!offered || consent.marketing !== undefined);
+  const chosen =
+    !!consent &&
+    (!offered || consent.marketing !== undefined) &&
+    (!records || consent.recording !== undefined);
   if (!mounted || (chosen && !open)) return null;
-  const choose = (allowMedia: boolean, allowMarketing: boolean) => {
-    saveConsent({ media: allowMedia, ...(offered ? { marketing: allowMarketing } : {}) });
+  const choose = (allowMedia: boolean, allowMarketing: boolean, allowRecording: boolean) => {
+    saveConsent({
+      media: allowMedia,
+      ...(offered ? { marketing: allowMarketing } : {}),
+      ...(records ? { recording: allowRecording } : {}),
+    });
     setOpen(false);
     setDetail(false);
   };
@@ -117,10 +133,27 @@ export function CookieConsent({ marketing: offered = false }: { marketing?: bool
                   />
                 </li>
               ) : null}
+              {records ? (
+                <li className="flex items-start justify-between gap-4 rounded-card bg-canvas p-3">
+                  <div>
+                    <p id="cookie-recording" className="text-[14px] font-semibold">
+                      {c.categories.recording.title}
+                    </p>
+                    <p className="mt-0.5 text-[13px] text-muted">{c.categories.recording.body}</p>
+                  </div>
+                  <Switch
+                    checked={recording}
+                    onCheckedChange={setRecording}
+                    label={c.categories.recording.title}
+                    aria-labelledby="cookie-recording"
+                    className="mt-1 shrink-0"
+                  />
+                </li>
+              ) : null}
             </ul>
           ) : (
             <p className="mt-1 text-[14px] text-pretty text-muted">
-              {offered ? c.bodyMarketing : c.body}{' '}
+              {offered ? c.bodyMarketing : c.body} {records ? `${c.bodyRecording} ` : ''}
               <Link href="/cookies" className="font-semibold text-brand-deep underline underline-offset-2">
                 {c.policy}
               </Link>
@@ -136,16 +169,16 @@ export function CookieConsent({ marketing: offered = false }: { marketing?: bool
                 >
                   {c.back}
                 </Button>
-                <Button size="sm" onClick={() => choose(media, marketing)}>
+                <Button size="sm" onClick={() => choose(media, marketing, recording)}>
                   {c.save}
                 </Button>
               </>
             ) : (
               <>
-                <Button size="sm" onClick={() => choose(true, true)}>
+                <Button size="sm" onClick={() => choose(true, true, true)}>
                   {c.acceptAll}
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => choose(false, false)}>
+                <Button size="sm" variant="secondary" onClick={() => choose(false, false, false)}>
                   {c.necessaryOnly}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setDetail(true)}>

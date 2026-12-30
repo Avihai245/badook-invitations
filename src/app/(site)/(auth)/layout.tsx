@@ -5,6 +5,7 @@ import { posterFontsUrl } from '@/features/invitations/app/poster-art';
 import { PosterArtLoader } from '@/features/invitations/app/PosterArtLoader.client';
 import { LazyTemplatePoster } from '@/features/invitations/app/LazyTemplatePoster';
 import { marketingConfig } from '@/features/marketing/config';
+import { recordingConfig } from '@/features/recording/config';
 import { CookieConsent } from '@/features/site/CookieConsent.client';
 import { requireTemplate } from '@/features/invitations/templates/registry';
 import { assertInvitationsEnabled } from '@/lib/feature';
@@ -30,7 +31,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   assertInvitationsEnabled();
   const { t, locale } = await getUi();
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+    <div data-clarity-unmask="true" className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
       <div className="relative isolate flex flex-col">
         <div
           aria-hidden
@@ -51,8 +52,10 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
         <footer className="px-5 pb-6 sm:px-8">
-          {/* a campaign can land straight here: with marketing measurement on, the notice asks here too */}
-          {marketingConfig() ? <CookieConsent marketing /> : null}
+          {/* a campaign can land straight here: with marketing measurement or recordings on, the notice asks here too */}
+          {marketingConfig() || recordingConfig() ? (
+            <CookieConsent marketing={!!marketingConfig()} recording={!!recordingConfig()} />
+          ) : null}
           <nav
             aria-label={t.site.footer.legal}
             className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-muted"

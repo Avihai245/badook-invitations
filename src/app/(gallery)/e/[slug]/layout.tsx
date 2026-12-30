@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { RTL_LOCALES } from '@/features/invitations/contracts/types';
 import { slugLocale } from '@/features/live-gallery/server/pages';
 import { A11Y_BOOT } from '@/features/site/a11y';
+import { recordingConfig } from '@/features/recording/config';
+import { GuestRecording } from '@/features/recording/GuestRecording.client';
 import { assertInvitationsEnabled } from '@/lib/feature';
 import '@/styles/app.css';
 import '@/features/live-gallery/ui/gallery.css';
@@ -22,6 +24,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false, noarc
 export default async function GalleryLayout({ children, params }: { children: ReactNode; params: Params }) {
   assertInvitationsEnabled();
   const { slug } = await params;
+  const recording = recordingConfig();
   const locale = await slugLocale(slug);
   return (
     <html lang={locale} dir={RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr'} suppressHydrationWarning>
@@ -29,7 +32,10 @@ export default async function GalleryLayout({ children, params }: { children: Re
         {/* the accessibility menu's settings from the last visit, before the first paint */}
         <script dangerouslySetInnerHTML={{ __html: A11Y_BOOT }} />
       </head>
-      <body>{children}</body>
+      <body data-clarity-mask="true">
+        {children}
+        {recording ? <GuestRecording projectId={recording.projectId} /> : null}
+      </body>
     </html>
   );
 }

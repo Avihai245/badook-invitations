@@ -1,4 +1,4 @@
-# Marketing measurement (Google Tag Manager and the Meta pixel)
+# Marketing measurement (Google Tag Manager, the Meta pixel and Google Analytics)
 
 Off by default. When it is on, the public site tells Google Tag Manager which steps a visitor took, so that
 campaigns can be measured. Code: `src/features/marketing`.
@@ -35,6 +35,21 @@ The container and the pixel are shared with the Badook portal, whose running cam
 `InvPurchase` …), never a standard event, and the site must never push `generate_lead`, which the portal's
 tags listen for.
 
+## Google Analytics
+
+`src/features/marketing/analytics.ts`, for the same visitors, when `INVITES_GA_ID` (`G-…`) is set too. The
+production stream is `G-GX30JS6KTB`, in the property "Badook RSVP" of the Google Analytics account "Senso App".
+
+- It is loaded directly, with a queue of its own (`gaLayer`), **not through the container**: that one is shared
+  with the portal. Don't add a tag for it there, or everything is counted twice.
+- It counts pages of the public site and the host's app, not guests' pages nor those `recording/privacy.ts` never
+  records. Event ids become `:id`, only campaign parameters are kept of the query, and the page's path stands
+  in for its title.
+- The events above arrive without the `inv_` prefix: `view_pricing`, `contact`, `sign_up`,
+  `create_invitation`, `publish_invitation`, `begin_checkout`, `purchase` (with `transaction_id` and `items`).
+- **Keep off in Google's settings** (they scan pages or send raw addresses): enhanced measurement, automatic
+  event detection and, above all, user-provided data, which looks for emails and phone numbers on the page.
+
 ## Turning it on
 
 It needs both `INVITES_GTM_ID` (`GTM-…`) and `INVITES_MARKETING_EFFECTIVE` (`YYYY-MM-DD`, the day the policies
@@ -48,4 +63,5 @@ advertising cookies, which is why the two always go together. Have the wording a
 
 To turn it off, set `INVITES_GTM_ID=off` in the Amplify console and redeploy.
 
-Never add session recording for this hostname: the app shows guests' details.
+Never add session recording through the container: recordings have a setup of their own that hides guests'
+details ([session-recording.md](session-recording.md)).

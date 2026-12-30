@@ -18,13 +18,16 @@ export function readConsent(): Consent | null {
 let cached: Consent | null | undefined;
 const snapshot = () => (cached === undefined ? (cached = readConsent()) : cached);
 
-/** Keeps a choice. Without `marketing`, what was chosen about it before stays as it was. */
-export function saveConsent(choice: { media: boolean; marketing?: boolean }) {
-  const marketing = choice.marketing ?? readConsent()?.marketing;
+/** Keeps a choice. Without `marketing` or `recording`, what was chosen about it before stays as it was. */
+export function saveConsent(choice: { media: boolean; marketing?: boolean; recording?: boolean }) {
+  const before = readConsent();
+  const marketing = choice.marketing ?? before?.marketing;
+  const recording = choice.recording ?? before?.recording;
   const value: Consent = {
     v: 2,
     media: choice.media,
     ...(marketing === undefined ? {} : { marketing }),
+    ...(recording === undefined ? {} : { recording }),
     at: new Date().toISOString(),
   };
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';

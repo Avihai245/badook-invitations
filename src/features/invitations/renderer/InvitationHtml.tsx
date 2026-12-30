@@ -72,7 +72,7 @@ export function InvitationHtml({
         <script dangerouslySetInnerHTML={{ __html: FRAMED_BOOT }} />
       </head>
       {/* the cover locks scroll before hydration (body.locked) — expected attribute difference */}
-      <body suppressHydrationWarning>
+      <body suppressHydrationWarning data-clarity-mask="true">
         {children}
         <FrameScrollCue />
       </body>

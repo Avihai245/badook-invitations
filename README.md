@@ -20,7 +20,8 @@ assistant, sign in with Google, and the partner API for Badook Events.
 Setting up the outside services (each guide says what goes where):
 [WhatsApp](docs/whatsapp-setup.md) · [payments (Stripe)](docs/stripe-setup.md) ·
 [sign in with Google](docs/google-sign-in.md) · [Badook Events partner API](docs/partner-api.md) ·
-[marketing measurement](docs/marketing-tracking.md).
+[marketing measurement](docs/marketing-tracking.md),
+[session recordings](docs/session-recording.md).
 
 ## Stack
 

@@ -57,7 +57,7 @@ export function PlanCards({
   const p = t.site.plans;
   const x = pricingDict(locale);
   return (
-    <ul className={cn('grid md:grid-cols-3', compact ? 'gap-4' : 'gap-5')}>
+    <ul data-clarity-unmask="true" className={cn('grid md:grid-cols-3', compact ? 'gap-4' : 'gap-5')}>
       {PLAN_IDS.map((plan) => {
         const popular = plan === 'pro';
         const before = PLAN_IDS[PLAN_IDS.indexOf(plan) - 1];
