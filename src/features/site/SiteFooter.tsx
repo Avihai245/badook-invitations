@@ -58,7 +58,8 @@ export function SiteFooter({ t, onHome = false }: { t: AppDict; onHome?: boolean
           <BrandLogo label={t.brand} className="-ms-2.5 text-[18px]" lazy />
           <p className="mt-3 max-w-[32ch] text-[14px] text-pretty text-muted">{f.tagline}</p>
         </div>
-        <div className="grid grid-cols-3 gap-x-4 border-t border-line pt-7 sm:gap-x-8 md:border-0 md:pt-0">
+        {/* on a phone the columns take their words' width and stop short of the end edge, where the accessibility tab sits */}
+        <div className="grid grid-cols-[auto_auto_auto] justify-between gap-x-3 border-t border-line pe-4 pt-7 sm:grid-cols-3 sm:gap-x-8 sm:pe-0 md:border-0 md:pt-0">
           <LinkGroup
             title={f.product}
             links={[
