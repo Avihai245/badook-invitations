@@ -113,11 +113,11 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
     const bad = (status, code, param = null) => [status, { error: { code, param, message: code } }];
     const [a, b, c] = path.split('/');
     if (a === 'products' && method === 'POST') {
+      const texts = { name: p.get('name'), description: p.get('description') };
+      if (b)
+        return db.products[b] ? [200, Object.assign(db.products[b], texts)] : bad(404, 'resource_missing');
       if (db.products[p.get('id')]) return bad(400, 'resource_already_exists');
-      return [
-        200,
-        (db.products[p.get('id')] = { id: p.get('id'), name: p.get('name'), metadata: metadataOf(p) }),
-      ];
+      return [200, (db.products[p.get('id')] = { id: p.get('id'), ...texts, metadata: metadataOf(p) })];
     }
     if (a === 'customers' && method === 'POST') {
       const o = { id: id('cus'), name: p.get('name'), email: p.get('email'), metadata: metadataOf(p) };
