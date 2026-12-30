@@ -80,7 +80,7 @@ Host app (sign-in required; Hebrew UI by default, English via the `עב | EN` to
 
 | Route                             | What                                                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `/signup` · `/login`              | Email + password (Supabase Auth); `/auth/forgot`, `/auth/update-password`, `/auth/callback`                         |
+| `/signup` · `/login`              | Email + password (Supabase Auth); `/auth/forgot`, `/auth/update-password`, `/auth/callback`, `/auth/confirm`        |
 | `/`                               | Home: what Badook is, how it works, every design as its invitation's first screen, sign up / sign in, a sample      |
 | `/app/invitations`                | The host's invitations (duplicate, archive; a save-the-date → its full invitation)                                  |
 | `/app/invitations/new`            | Template gallery (muted preview videos) → live preview → 3-step wizard                                              |

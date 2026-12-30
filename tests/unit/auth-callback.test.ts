@@ -33,6 +33,7 @@ const auth = {
   signInWithOAuth: vi.fn(),
   signUp: vi.fn(),
   resetPasswordForEmail: vi.fn(),
+  getUser: vi.fn(),
 };
 const sessionDb = vi.fn(async () => ({ auth }));
 vi.mock('@/lib/supabase/session', async () => ({
@@ -309,6 +310,33 @@ describe('the sign-in actions', () => {
     expect(await redirectOf(() => continueWithLink(form({ token_hash: 'x y' })))).toBe(
       '/login?error=link_expired',
     );
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it('the button in our emails confirms and signs in, in any browser', async () => {
+    const { confirmEmailLink } = await import('@/app/(site)/(auth)/actions');
+    const go = (fields: Record<string, string>) => redirectOf(() => confirmEmailLink(form(fields)));
+    const token = `pkce_${'a'.repeat(56)}`;
+    auth.verifyOtp.mockResolvedValue({ data: {}, error: null });
+    expect(await go({ token_hash: token, type: 'signup', next: '/app/billing?plan=pro' })).toBe(
+      '/app/billing?plan=pro',
+    );
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ type: 'signup', token_hash: token });
+    expect(await go({ token_hash: token, type: 'recovery', next: '/app/account' })).toBe(
+      '/auth/update-password',
+    );
+    // used or expired: to sign in with a message, unless this browser is signed in already
+    auth.verifyOtp.mockResolvedValue({ data: {}, error: { code: 'otp_expired' } });
+    auth.getUser.mockResolvedValue({ data: { user: null } });
+    expect(await go({ token_hash: token, type: 'signup' })).toBe('/login?error=link_expired');
+    auth.getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    expect(await go({ token_hash: token, type: 'signup' })).toBe('/app/invitations');
+    expect(await go({ token_hash: token, type: 'recovery' })).toBe('/login?error=link_expired');
+    auth.verifyOtp.mockResolvedValue({ data: {}, error: { code: 'user_banned' } });
+    expect(await go({ token_hash: token, type: 'signup' })).toBe('/login?error=suspended');
+    // another kind of link never signs in from here
+    auth.verifyOtp.mockClear();
+    expect(await go({ token_hash: token, type: 'magiclink' })).toBe('/login?error=link_expired');
     expect(auth.verifyOtp).not.toHaveBeenCalled();
   });
 });

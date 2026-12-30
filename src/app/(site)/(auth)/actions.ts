@@ -10,7 +10,7 @@ import { leaveSignup } from '@/features/marketing/signup-cookie';
 import type { AppDict } from '@/lib/i18n/app';
 import { requestBaseUrl } from '@/lib/request-url';
 import { ACT_AS_COOKIE } from '@/lib/supabase/act-as-token';
-import { loginPath, RESET_PATH, signedInTarget } from '@/lib/supabase/auth-paths';
+import { emailLinkType, loginPath, RESET_PATH, signedInTarget } from '@/lib/supabase/auth-paths';
 import { googleSignInEnabled } from '@/lib/supabase/providers';
 import { getActingAs, safeNext, sessionDb } from '@/lib/supabase/session';
 
@@ -178,6 +178,36 @@ export async function continueWithLink(form: FormData): Promise<void> {
       if (!error) target = next;
     } catch (err) {
       console.error('[auth] sign-in link', err);
+    }
+  }
+  redirect(target);
+}
+
+/**
+ * The button in the sign-up and password reset emails (/auth/confirm): confirms the address and signs in,
+ * in whichever browser it opened. A link used before, by someone signed in here already (the email opened
+ * twice), just goes on.
+ */
+export async function confirmEmailLink(form: FormData): Promise<void> {
+  const tokenHash = field(form, 'token_hash');
+  const type = emailLinkType(form.get('type'));
+  const next = signedInTarget(safeNext(form.get('next')));
+  let target = loginPath({ error: 'link_expired', next });
+  if (type && TOKEN_HASH_RE.test(tokenHash)) {
+    try {
+      const db = await sessionDb();
+      const { error } = await db.auth.verifyOtp({ type, token_hash: tokenHash });
+      if (!error) {
+        if (type === 'signup') nudgeAfter('user');
+        target = type === 'recovery' ? RESET_PATH : next;
+      } else if (error.code === 'user_banned') {
+        target = loginPath({ error: 'suspended', next });
+      } else if (type === 'signup' && (await db.auth.getUser()).data.user) {
+        target = next;
+      }
+    } catch (err) {
+      console.error('[auth] email link', err);
+      target = loginPath({ error: 'generic', next });
     }
   }
   redirect(target);
