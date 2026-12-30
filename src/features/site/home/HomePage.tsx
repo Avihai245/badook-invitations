@@ -266,7 +266,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="site-rise relative mx-auto w-full max-w-[600px]"
               style={{ '--rise-delay': '360ms' } as CSSProperties}
             >
-              <DemoVideo className="ring-white/20" />
+              <DemoVideo className="ring-white/20" atOnce />
             </div>
           </div>
           {/* not on phones: there the first screen's content runs past the screen's bottom (the demo

@@ -145,10 +145,19 @@ export function TourVideo({ className, compact = false }: { className?: string; 
  * (TourVideo) in a dialog. Reduced motion: it stays on its poster.
  *
  * The poster is the first screen's largest picture on a phone: an optimized image (AVIF / WebP at the
- * width shown), preloaded. The video downloads nothing until it is on screen and the visitor has done
- * something on the page — then one file, the one its <source media> picks for the screen.
+ * width shown), preloaded. The video downloads one file, the one its <source media> picks for the screen:
+ * with `atOnce` (the home page's first screen) it is in the page's HTML and plays by itself, before the
+ * scripts are here; elsewhere, once it is on screen and the visitor has done something on the page.
  */
-export function DemoVideo({ className, label }: { className?: string; label?: string }) {
+export function DemoVideo({
+  className,
+  label,
+  atOnce = false,
+}: {
+  className?: string;
+  label?: string;
+  atOnce?: boolean;
+}) {
   const { t } = useUi();
   const V = t.demoVideo;
   const box = useRef<HTMLDivElement>(null);
@@ -163,7 +172,8 @@ export function DemoVideo({ className, label }: { className?: string; label?: st
   useEffect(() => {
     setStill(
       typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          'a11yMotion' in document.documentElement.dataset), // the accessibility menu's "stop animations"
     );
     const el = box.current;
     if (!el || typeof IntersectionObserver === 'undefined') return setSeen(true);
@@ -173,7 +183,7 @@ export function DemoVideo({ className, label }: { className?: string; label?: st
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  const load = seen && engaged && !still;
+  const load = !atOnce && seen && engaged && !still;
   // the poster is the page's LCP: preloaded in the page's head with its priority (an image preloaded
   // without it waits behind the stylesheet), the same one the <img> below asks for
   const poster = imageSet(DEMO_VIDEO.poster, POSTER_SIZES, 60);
@@ -191,6 +201,24 @@ export function DemoVideo({ className, label }: { className?: string; label?: st
     el.load();
     void el.play().catch(() => undefined);
   }, [load]);
+  useEffect(() => {
+    const el = video.current;
+    if (!atOnce || !el) return;
+    if (still) return el.pause();
+    // it may have started before the scripts were here: its `playing` event has passed
+    if (!el.paused && el.readyState >= 3) setPlaying(true);
+    // a phone that refuses to play by itself (an iPhone's Low Power Mode): with the first tap
+    const events = ['touchend', 'click', 'keydown'] as const;
+    const stop = () => events.forEach((type) => window.removeEventListener(type, start, true));
+    const start = () => {
+      stop();
+      if (el.paused) void el.play().catch(() => undefined);
+    };
+    events.forEach((type) => window.addEventListener(type, start, { capture: true, passive: true }));
+    return stop;
+  }, [atOnce, still]);
+  // in the HTML nothing knows the visitor's settings yet: with reduced motion no source matches
+  const motion = atOnce ? ' and (prefers-reduced-motion: no-preference)' : '';
   return (
     <div
       ref={box}
@@ -206,14 +234,19 @@ export function DemoVideo({ className, label }: { className?: string; label?: st
         muted
         loop
         playsInline
-        preload="none"
+        autoPlay={atOnce}
+        preload={atOnce ? 'auto' : 'none'}
         aria-label={label ?? V.label}
         onPlaying={() => setPlaying(true)}
       >
-        {load ? (
+        {load || atOnce ? (
           <>
-            <source src={DEMO_VIDEO.portrait} type="video/mp4" media="(max-width: 640px)" />
-            <source src={DEMO_VIDEO.landscape} type="video/mp4" />
+            <source src={DEMO_VIDEO.portrait} type="video/mp4" media={`(max-width: 640px)${motion}`} />
+            <source
+              src={DEMO_VIDEO.landscape}
+              type="video/mp4"
+              media={atOnce ? '(prefers-reduced-motion: no-preference)' : undefined}
+            />
           </>
         ) : null}
       </video>
