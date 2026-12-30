@@ -82,10 +82,8 @@ test('the sample invitation in a phone: without and with the YouTube video; exte
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   // the first screen's link goes to the sample
   await expect(page.getByRole('link', { name: 'לצפייה בהזמנה לדוגמה' })).toHaveAttribute('href', '#sample');
-  // the first screen's background: its still, and the player only once the visitor is here (moves,
-  // touches, scrolls) — then from 3:27 (YouTube's privacy-enhanced mode)
-  await expect(page.getByTestId('site-hero-video')).toHaveCount(0);
-  await page.mouse.move(40, 40);
+  // the first screen's background: its still, then the player by itself (nobody touched the page),
+  // from 3:27 (YouTube's privacy-enhanced mode)
   await expect(page.getByTestId('site-hero-video')).toHaveAttribute(
     'src',
     /youtube-nocookie\.com\/embed\/5GvcO2lufGU\?.*cc_load_policy=0.*start=207/,
@@ -122,6 +120,28 @@ test('the sample invitation in a phone: without and with the YouTube video; exte
   await sample.getByRole('button', { name: 'אישור והצגת הסרטון' }).click();
   await expect(sample.locator('iframe')).toHaveAttribute('src', '/i/noa-and-itay-video?lang=he&open=1');
   await expect(page.getByTestId('site-hero-video')).toHaveAttribute('src', /embed\/5GvcO2lufGU\?.*start=207/);
+});
+
+test('the demo video plays by itself as the page opens; with reduced motion it stays on its poster', async ({
+  page,
+}, testInfo) => {
+  const file = testInfo.project.name === 'mobile' ? /badook-demo-portrait/ : /badook-demo\./;
+  const state = () =>
+    page
+      .getByTestId('demo-video')
+      .locator('video')
+      .evaluate((v: HTMLVideoElement) => ({ src: v.currentSrc, on: !v.paused && v.currentTime > 0 }));
+  await page.goto('/');
+  // on a phone it can start below the fold, where browsers hold a muted video until it shows
+  await expect.poll(async () => (await state()).src).toMatch(file);
+  await page.getByTestId('demo-video').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect.poll(async () => (await state()).on).toBe(true);
+  await expect(page.getByTestId('demo-video').locator('img').first()).toHaveClass(/opacity-0/);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  expect(await state()).toEqual({ src: '', on: false });
 });
 
 test('the first screen: its video can be paused from the first screen, clear of the accessibility button', async ({
