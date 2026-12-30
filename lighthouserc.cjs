@@ -52,9 +52,6 @@ module.exports = {
         // the mobile preset (Lighthouse's default): Moto G Power, Slow 4G, 4x CPU
         // (the front's certificate is a throw-away one)
         chromeFlags: '--no-sandbox --headless=new --ignore-certificate-errors',
-        // the home page's background player starts by itself after the page has loaded: YouTube's own ~1 MB of
-        // script would fill the budget, which is for what this site serves (a live page's score includes it)
-        blockedUrlPatterns: ['*://www.youtube-nocookie.com/*'],
       },
     },
     assert: {
