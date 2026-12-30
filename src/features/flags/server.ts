@@ -17,6 +17,7 @@ import {
   readOverrides,
   type Feature,
   type FeatureInput,
+  type FeatureSet,
 } from './features';
 
 /**
@@ -53,6 +54,8 @@ type Row = {
   planRenewsAt: string | null;
   /** the venue's gift on this event, while it is in force */
   gift?: EventGift | null;
+  /** the event has been and its memories are kept (absent in an older database) */
+  memories?: boolean;
 };
 
 /** A venue's gift in force on an event: who gave it, and the moment it ends. */
@@ -91,6 +94,7 @@ export async function featureInput(
     overrides,
     gift: !!r.gift,
     eventGift: r.gift ?? null,
+    memories: !!r.memories,
     available: deploymentFeatures(),
     tools: readTools(
       r.overrides && typeof r.overrides === 'object' ? (r.overrides as Record<string, unknown>).tools : null,
@@ -120,7 +124,7 @@ export async function accountFeatures(
  * request (React cache): a guest's page asks it for its presentation, its "listen" and its extras.
  * Outside a render (a route handler) each call reads anew.
  */
-export const featuresFor = cache(async (invitationId: string): Promise<Set<Feature>> => {
+export const featuresFor = cache(async (invitationId: string): Promise<FeatureSet> => {
   const input = await featureInput(invitationId);
   return input ? effectiveFeatures(input) : new Set();
 });

@@ -111,6 +111,7 @@ export const overviewEn: typeof overviewHe = {
     products: {
       pro: 'Pro plan',
       business: 'Business plan',
+      memories: 'Keeping the memories',
       credits_100: '100 messages',
       credits_300: '300 messages',
       credits_1000: '1,000 messages',

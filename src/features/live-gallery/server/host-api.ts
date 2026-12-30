@@ -6,6 +6,7 @@ import {
   planForPackage,
   whyOff,
   type Feature,
+  galleryOnlyKept,
   type FeatureInput,
   type Package,
 } from '@/features/flags/features';
@@ -136,7 +137,9 @@ export async function hostView(
       opensAt: g.opensAt,
       closesAt: g.closesAt,
       hasCode: g.hasCode,
-      state: features.live_gallery.on ? galleryState(g, owned.status, deps.now()) : 'off',
+      state: features.live_gallery.on
+        ? galleryState(g, owned.status, deps.now(), galleryOnlyKept(input))
+        : 'off',
       uploadUrl,
       qr: uploadUrl ? await deps.qr(uploadUrl) : null,
       projectorUrl:

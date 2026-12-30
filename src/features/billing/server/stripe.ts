@@ -167,6 +167,7 @@ const minor = (amount: number) => Math.round(amount * 100);
 const STRIPE_PRODUCT_IDS: Record<Product, string> = {
   pro: 'rsvp_pro',
   business: 'rsvp_business',
+  memories: 'rsvp_memories',
   credits_100: 'rsvp_whatsapp_100',
   credits_300: 'rsvp_whatsapp_300',
   credits_1000: 'rsvp_whatsapp_1000',
@@ -197,6 +198,20 @@ export function stripeProduct(product: Product, locale: 'he' | 'en') {
           description: `Monthly subscription, renews every month until canceled. ${events ? `Up to ${events} active invitations` : 'Unlimited invitations'}, up to ${guests} guests per invitation and ${monthlyCredits} WhatsApp messages a month.`,
         };
   }
+  if (product === 'memories')
+    return he
+      ? {
+          id,
+          name: 'שמירת הזיכרונות מהאירוע – Badook RSVP',
+          description:
+            'מנוי חודשי שמתחדש כל חודש עד לביטול. האינסטגרם של האירוע והאלבום נשארים פתוחים לצפייה, באותו קישור.',
+        }
+      : {
+          id,
+          name: 'Keeping your event’s memories – Badook RSVP',
+          description:
+            'Monthly subscription, renews every month until canceled. Your event’s photo gallery and album stay open to view, at the same link.',
+        };
   const count = n(packOf(product)!);
   return he
     ? {
@@ -389,7 +404,7 @@ interface RawSubscription {
   id: string;
   status: string;
   metadata: Metadata;
-  items: { data: { current_period_end: number }[] };
+  items: { data: { id: string; current_period_end: number }[] };
 }
 export interface StripeSubscription {
   id: string;
@@ -398,6 +413,8 @@ export interface StripeSubscription {
   status: string;
   /** when the paid month ends (the next charge) */
   periodEnd: string | null;
+  /** its one line (what is charged for each month) */
+  itemId: string | null;
 }
 const readSubscription = (s: RawSubscription): StripeSubscription => {
   const end = Math.max(0, ...s.items.data.map((i) => i.current_period_end ?? 0));
@@ -406,12 +423,46 @@ const readSubscription = (s: RawSubscription): StripeSubscription => {
     ours: ours(s),
     status: s.status,
     periodEnd: end ? new Date(end * 1000).toISOString() : null,
+    itemId: s.items.data[0]?.id ?? null,
   };
 };
 
 export async function stripeSubscription(provider: StripeProvider, id: string): Promise<StripeSubscription> {
   return readSubscription(
     await call<RawSubscription>(await keysOf(provider), 'GET', `subscriptions/${encodeURIComponent(id)}`),
+  );
+}
+
+/**
+ * A running subscription goes on as another monthly product, at its price: from the next charge, on the
+ * same day and card. Nothing is charged or given back now, and a cancellation at the period's end is off.
+ */
+export async function switchStripeSubscription(
+  provider: StripeProvider,
+  sub: StripeSubscription,
+  product: Product,
+  amount: number,
+  locale: 'he' | 'en',
+): Promise<StripeSubscription> {
+  const keys = await keysOf(provider);
+  if (!sub.ours || !sub.itemId) throw new Error('Stripe: not a subscription of ours');
+  return readSubscription(
+    await call<RawSubscription>(keys, 'POST', `subscriptions/${encodeURIComponent(sub.id)}`, {
+      items: [
+        {
+          id: sub.itemId,
+          price_data: {
+            currency: CURRENCY,
+            unit_amount: minor(amount),
+            product: await ensureProduct(keys, product, locale),
+            recurring: { interval: 'month' },
+          },
+        },
+      ],
+      proration_behavior: 'none',
+      cancel_at_period_end: false,
+      metadata: { product },
+    }),
   );
 }
 

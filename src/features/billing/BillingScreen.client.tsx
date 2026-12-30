@@ -20,6 +20,7 @@ import { marketing } from '@/features/marketing/events';
 import { AreaHelp, Badge, Button, Card, Dialog, Hint, PageTitle, useToast } from '@/components/app';
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
+import { CancelWithMemories, MemoriesCard } from './Memories.client';
 import { GIFT_PROVIDER, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
 import type { BillingPageData } from './server/billing';
 
@@ -67,6 +68,8 @@ function PurchaseReview({
   vat,
   busy,
   returnFocus,
+  firstCharge = null,
+  accept = true,
   onConfirm,
   onClose,
 }: {
@@ -79,6 +82,10 @@ function PurchaseReview({
   busy: boolean;
   /** the button the purchase started from: the focus goes back to it when this closes */
   returnFocus?: RefObject<HTMLElement | null>;
+  /** nothing is paid now and no payment page opens: when the first charge comes, as a sentence */
+  firstCharge?: string | null;
+  /** the terms are accepted here (version 2) */
+  accept?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -101,7 +108,7 @@ function PurchaseReview({
     </Link>
   );
   const confirm = () => {
-    if (!ticked) {
+    if (accept && !ticked) {
       setMissing(true);
       box.current?.focus();
       return;
@@ -117,7 +124,7 @@ function PurchaseReview({
       open
       onOpenChange={(open) => !open && onClose()}
       returnFocus={returnFocus}
-      title={r.title}
+      title={firstCharge ? b.memories.switchTitle : r.title}
       description={line}
       closeLabel={t.common.close}
       className="max-w-[520px]"
@@ -127,7 +134,7 @@ function PurchaseReview({
             {r.back}
           </Button>
           <Button loading={busy} onClick={confirm}>
-            {r.continue}
+            {firstCharge ? b.memories.confirm : r.continue}
           </Button>
         </>
       }
@@ -135,14 +142,20 @@ function PurchaseReview({
       <div className="mt-4 flex flex-col gap-3 text-[14px]" data-testid="purchase-review">
         {plan ? (
           <>
-            <p>{r.renews}</p>
-            <p>{fmt(r.cancel, { where: b.title, button: b.cancel.button })}</p>
+            {firstCharge ? <p className="font-semibold">{firstCharge}</p> : null}
+            <p>{product === 'memories' ? r.renewsMemories : r.renews}</p>
+            <p>
+              {fmt(product === 'memories' ? r.cancelMemories : r.cancel, {
+                where: b.title,
+                button: product === 'memories' ? b.memories.stop : b.cancel.button,
+              })}
+            </p>
           </>
         ) : null}
         <p className="text-[13px] text-muted">
           {r.read} {link('/terms', r.terms)} · {link('/refunds', r.refunds)} · {link('/privacy', r.privacy)}
         </p>
-        <div>
+        <div hidden={!accept}>
           <label className="flex items-start gap-2.5 text-[13.5px]">
             <input
               ref={box}
@@ -191,7 +204,8 @@ export function BillingScreen({
   const b = t.billing;
   const router = useRouter();
   const { toast } = useToast();
-  const [busy, setBusy] = useState<Product | 'cancel' | 'card' | null>(null);
+  const [busy, setBusy] = useState<Product | 'cancel' | 'card' | 'memories-stop' | null>(null);
+  const [confirmStop, setConfirmStop] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   // the purchase whose terms the buyer is reading (legal)
   const [review, setReview] = useState<Product | null>(null);
@@ -291,9 +305,11 @@ export function BillingScreen({
 
   // what a purchase costs this account today (a plan's month, a pack)
   const priceOf = (product: Product) =>
-    product === 'pro' || product === 'business'
-      ? (discount?.prices ?? data.prices)[product]
-      : (data.packs.find((p) => p.product === product)?.price ?? 0);
+    product === 'memories'
+      ? data.memories.price
+      : product === 'pro' || product === 'business'
+        ? (discount?.prices ?? data.prices)[product]
+        : (data.packs.find((p) => p.product === product)?.price ?? 0);
 
   // the purchase the buyer just came back from, once it is paid (our record decides) — counted once
   // however often this address is opened, and not when an old one is opened again
@@ -310,6 +326,7 @@ export function BillingScreen({
 
   const buy = async (product: Product, accepted = false) => {
     setBusy(product);
+    setConfirmCancel(false);
     const res = await post('/api/billing/checkout', accepted ? { product, accepted: true } : { product });
     setReview(null);
     if (res.status === 401)
@@ -332,7 +349,9 @@ export function BillingScreen({
               ? b.errors.provider_unavailable
               : res.body?.code === 'terms_not_accepted'
                 ? b.errors.terms_not_accepted
-                : b.errors.server,
+                : res.body?.code === 'not_offered'
+                  ? b.errors.memories_changed
+                  : b.errors.server,
       variant: 'danger',
     });
   };
@@ -344,6 +363,43 @@ export function BillingScreen({
     if (legal) setReview(product);
     else void buy(product);
   };
+  // keeping the event's memories: the running monthly charge becomes theirs (agreed to in a dialog, as no
+  // payment page opens), or, when it is over, they are bought like a plan
+  const { offer: memoriesOffer, subscription: kept } = data.memories;
+  const switching = memoriesOffer?.how === 'switch';
+  const keepMemories = () => {
+    setConfirmCancel(false);
+    if (switching) {
+      openedFrom.current = openedFrom.current ?? 'memories';
+      setReview('memories');
+    } else choose('memories');
+  };
+  const switchToMemories = async () => {
+    setBusy('memories');
+    const res = await post('/api/billing/memories', legal ? { accepted: true } : {});
+    setBusy(null);
+    setReview(null);
+    if (res.ok) toast({ title: b.memories.done, variant: 'success' });
+    else
+      toast({
+        title: res.status === 409 ? b.errors.memories_changed : b.errors.server,
+        variant: 'danger',
+      });
+    router.refresh();
+  };
+  const stopMemories = async () => {
+    setBusy('memories-stop');
+    const res = await post('/api/billing/memories/cancel', {});
+    setBusy(null);
+    setConfirmStop(false);
+    if (!res.ok && res.body?.code !== 'nothing_to_cancel')
+      return toast({ title: b.errors.server, variant: 'danger' });
+    toast({ title: b.memories.stopped, variant: 'success' });
+    router.refresh();
+  };
+  const longDate = (at: string | null) =>
+    at ? date(at, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const keptUntil = longDate(kept?.renewsAt ?? null);
   const askCancel = (from: 'cancel' | 'to-free') => {
     openedFrom.current = from;
     setConfirmCancel(true);
@@ -635,6 +691,25 @@ export function BillingScreen({
         </div>
       </Card>
 
+      {kept || canceledRunning || lapsed || a.planStatus === 'canceled' ? (
+        <MemoriesCard
+          memories={data.memories}
+          price={shown(data.memories.price)}
+          paying={shown(kept?.price ?? data.memories.price)}
+          busy={busy === 'memories'}
+          disabled={busy !== null}
+          ends={canceledRunning ? renews : null}
+          onKeep={() => {
+            openedFrom.current = 'memories';
+            keepMemories();
+          }}
+          onStop={() => {
+            openedFrom.current = 'memories-stop';
+            setConfirmStop(true);
+          }}
+        />
+      ) : null}
+
       <h2 className="mt-6 text-[20px] font-bold">{b.plans}</h2>
       {discount ? (
         <div
@@ -823,17 +898,61 @@ export function BillingScreen({
       {review ? (
         <PurchaseReview
           product={review}
-          plan={review === 'pro' || review === 'business'}
+          plan={review === 'pro' || review === 'business' || review === 'memories'}
           vat={data.mode !== 'stripe'}
           price={shown(priceOf(review))}
           busy={busy === review}
           returnFocus={opener}
-          onConfirm={() => void buy(review, true)}
+          accept={legal}
+          firstCharge={
+            review === 'memories' && switching
+              ? fmt(b.memories.firstCharge, { date: longDate(memoriesOffer?.firstCharge ?? null) })
+              : null
+          }
+          onConfirm={() =>
+            void (review === 'memories' && switching ? switchToMemories() : buy(review, legal))
+          }
           onClose={() => setReview(null)}
         />
       ) : null}
 
-      {confirmCancel ? (
+      {confirmStop && kept ? (
+        <Dialog
+          open
+          onOpenChange={(open) => !open && setConfirmStop(false)}
+          returnFocus={opener}
+          title={b.memories.stopTitle}
+          description={
+            kept.status === 'past_due'
+              ? b.memories.stopBodyNow
+              : fmt(b.memories.stopBody, { date: keptUntil })
+          }
+          closeLabel={t.common.close}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirmStop(false)}>
+                {b.memories.stopKeep}
+              </Button>
+              <Button variant="danger" loading={busy === 'memories-stop'} onClick={() => void stopMemories()}>
+                {b.memories.stop}
+              </Button>
+            </>
+          }
+        />
+      ) : null}
+
+      {confirmCancel && memoriesOffer ? (
+        <CancelWithMemories
+          memories={data.memories}
+          price={shown(data.memories.price)}
+          ends={renews}
+          busy={busy === 'cancel'}
+          returnFocus={opener}
+          onKeep={keepMemories}
+          onCancel={() => void cancel()}
+          onClose={() => setConfirmCancel(false)}
+        />
+      ) : confirmCancel ? (
         <Dialog
           open
           onOpenChange={(open) => !open && setConfirmCancel(false)}

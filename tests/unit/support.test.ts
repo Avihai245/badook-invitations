@@ -648,7 +648,7 @@ describe('the support assistant knows every feature', () => {
     const manual = knowledgeBase({
       brand: 'Badook',
       site: 'https://example.test',
-      prices: { pro: 1, business: 2 },
+      prices: { pro: 1, business: 2, memories: 3 },
       messagePrice: 1,
       packs: [],
       supportEmail: 'a@example.test',

@@ -253,6 +253,8 @@ const ServerEnvSchema = z.object({
   // monthly plan prices in shekels, VAT included
   INVITES_PRICE_PRO: z.coerce.number().nonnegative().default(49),
   INVITES_PRICE_BUSINESS: z.coerce.number().nonnegative().default(149),
+  // keeping an event's memories after canceling a plan, a month in shekels (about $6.90); 0: not offered
+  INVITES_PRICE_MEMORIES: z.coerce.number().nonnegative().default(22.9),
 
   // ── partners: Badook Events opens users here (server to server) ──
   INVITES_PARTNER_API_KEY: z.string().default(''),

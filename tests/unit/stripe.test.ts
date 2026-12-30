@@ -110,6 +110,10 @@ const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
         );
       case 'billing_overdue':
         return [];
+      // keeping the memories: tests/db/memories.test.ts
+      case 'memories_get':
+      case 'memories_by_subscription':
+        return null;
     }
     throw new Error(`unexpected rpc ${fn}`);
   })();

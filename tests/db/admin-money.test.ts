@@ -469,6 +469,7 @@ describe('the cash flow', () => {
       // A 49, C 39.20 (bought with the partner's discount), G at the list price (49)
       pro: { count: 3, mrr: 137.2, listPriced: 1 },
       business: { count: 1, mrr: 149, listPriced: 0 },
+      memories: { count: 0, mrr: 0, listPriced: 0 },
     });
     expect(o.creditsSoldMonth).toBe(400);
     // E: the last charge failed (in grace); G: its renewal is 5 days late (L lapsed: not at risk)

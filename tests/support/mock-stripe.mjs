@@ -24,6 +24,9 @@ export const sign = (raw, secret = MOCK_WEBHOOK_SECRET, t = Math.floor(Date.now(
 const SESSION_FIELDS =
   /^(mode|customer|client_reference_id|locale|success_url|cancel_url|expires_at|adaptive_pricing\[enabled\]|managed_payments\[enabled\]|allowed_payment_method_types\[0\]|line_items\[0\]\[(quantity|price_data\]\[(currency|unit_amount|product|recurring\]\[interval))\]|((subscription_data|payment_intent_data)\[)?metadata\]?\[\w+\]|payment_intent_data\[statement_descriptor_suffix\]|invoice_creation\[(enabled|invoice_data\]\[metadata\]\[\w+)\])$/;
 
+const SUBSCRIPTION_FIELDS =
+  /^(cancel_at_period_end|proration_behavior|metadata\[\w+\]|items\[0\]\[(id|price_data\]\[(currency|unit_amount|product|recurring\]\[interval))\])$/;
+
 const metadataOf = (p, prefix = '') =>
   Object.fromEntries(
     [...p]
@@ -91,7 +94,7 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
           metadata: s.sub_metadata,
           cancel_at_period_end: false,
           amount: s.amount_total,
-          items: { data: [{ current_period_end: now() + MONTH }] },
+          items: { data: [{ id: id('si'), current_period_end: now() + MONTH }] },
         };
         db.subscriptions[sub.id] = sub;
         s.subscription = sub.id;
@@ -192,7 +195,21 @@ export async function startMockStripe({ port = 0, webhook = null } = {}) {
       const s = db.subscriptions[b];
       if (!s) return bad(404, 'resource_missing', 'id');
       if (method === 'DELETE') s.status = 'canceled';
-      if (method === 'POST') s.cancel_at_period_end = p.get('cancel_at_period_end') === 'true';
+      if (method === 'POST') {
+        for (const k of p.keys()) if (!SUBSCRIPTION_FIELDS.test(k)) return bad(400, 'parameter_unknown', k);
+        s.cancel_at_period_end = p.get('cancel_at_period_end') === 'true';
+        const price = p.get('items[0][price_data][unit_amount]');
+        if (price) {
+          if (p.get('items[0][id]') !== s.items.data[0].id)
+            return bad(400, 'resource_missing', 'items[0][id]');
+          if (!db.products[p.get('items[0][price_data][product]')])
+            return bad(400, 'resource_missing', 'items[0][price_data][product]');
+          // without it Stripe gives money back for the rest of the month
+          if (p.get('proration_behavior') !== 'none') return bad(400, 'mock_expects_no_proration');
+          s.amount = Number(price);
+        }
+        Object.assign(s.metadata, metadataOf(p));
+      }
       return [200, s];
     }
     if (a === 'invoices' && !b)

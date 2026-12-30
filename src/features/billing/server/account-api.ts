@@ -8,6 +8,7 @@ import { hostDb } from '@/features/invitations/server/host-db';
 import { serviceDb } from '@/lib/supabase/server';
 import { accountDb, loadAccount } from './account';
 import { alertSupport } from './alert';
+import { stripeProviderOf } from './memories';
 import { cancelRecurring } from './payplus';
 import { isStripe, stopStripeSubscriptions, stripeCustomerOf } from './stripe';
 
@@ -82,8 +83,8 @@ export async function deleteAccount(user: Pick<User, 'id' | 'email'>, raw: unkno
       });
   }
   // every Stripe subscription of the account, before its customer's record goes with it
-  if (isStripe(account.billingProvider)) {
-    const provider = account.billingProvider;
+  const provider = await stripeProviderOf(account);
+  if (isStripe(provider)) {
     try {
       const customer = await stripeCustomerOf(user.id, provider);
       if (customer) await stopStripeSubscriptions(provider, customer, null);

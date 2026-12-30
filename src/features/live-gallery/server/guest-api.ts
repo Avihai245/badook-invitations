@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Feature } from '@/features/flags/features';
+import type { FeatureSet } from '@/features/flags/features';
 import { GALLERY_RULES_VERSION } from '@/features/legal/versions';
 import { GALLERY, ORIGINAL_TYPES, PREVIEW_TYPES, isOriginalType } from '../config';
 import { decide, type AiResult } from '../moderation';
@@ -65,7 +65,7 @@ export interface GuestDeps {
   >;
   storage: GalleryStorage;
   /** what the event may use (feature flags) */
-  features(invitationId: string): Promise<Set<Feature>>;
+  features(invitationId: string): Promise<FeatureSet>;
   broadcast(channel: string, kind: HintKind): Promise<unknown>;
   /** the automatic check (null when this deployment has no AI model) */
   checkImage: ((jpeg: Uint8Array) => Promise<AiResult>) | null;
@@ -92,7 +92,7 @@ export interface GuestDeps {
 export interface Resolved {
   lookup: TokenLookup;
   invitationId: string;
-  features: Set<Feature>;
+  features: FeatureSet;
   state: GalleryState;
 }
 
@@ -110,7 +110,9 @@ export async function resolve(
   const invitationId = lookup.invitation.id;
   const features = await deps.features(invitationId);
   const allowed = features.has('live_gallery') && (kind === 'upload' || features.has('projector'));
-  const state = allowed ? galleryState(lookup.gallery, lookup.invitation.status, deps.now()) : 'off';
+  const state = allowed
+    ? galleryState(lookup.gallery, lookup.invitation.status, deps.now(), features.galleryKept)
+    : 'off';
   return { lookup, invitationId, features, state };
 }
 
