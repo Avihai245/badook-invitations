@@ -129,7 +129,7 @@ export const siteHe = {
     subtitle: 'מתחילים בחינם ומשדרגים רק כשצריך. בלי התחייבות, אפשר לבטל בכל רגע.',
     perMonth: 'לחודש',
     freePrice: '₪0',
-    vat: 'המחירים כוללים מע״מ.',
+    vat: 'המחירים סופיים, ולא מתווסף עליהם מע״מ.',
     popular: 'הכי פופולרי',
     current: 'החבילה שלכם',
     names: { free: 'חינם', pro: 'Pro', business: 'Business' },

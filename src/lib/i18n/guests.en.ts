@@ -446,7 +446,7 @@ export const guestsEn: typeof guestsHe = {
     byLanguage: { one: '{language}: 1 message', other: '{language}: {n} messages' },
     fallback: "There's no approved WhatsApp message in {language} yet: those guests get it in {fallback}.",
     cost: 'Cost',
-    perMessage: "{price} per message, VAT included (WhatsApp's marketing-message rate for Israel)",
+    perMessage: "{price} per message (WhatsApp's marketing-message rate for Israel)",
     total: { one: '1 message × {price} = {total}', other: '{n} messages × {price} = {total}' },
     balance: 'Credits: {n}',
     missing: { one: '1 credit short', other: '{n} credits short' },

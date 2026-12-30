@@ -475,9 +475,13 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
   useEffect(() => {
     if (!focusFirstError) return;
     const el = formRef.current?.querySelector<HTMLElement>(
-      '.field.err input, .field.err select, .field.err textarea',
+      '.err-count, .field.err input, .field.err select, .field.err textarea',
     );
-    el?.focus();
+    // the number of adults has no field of its own: its "+" is where the answer is given
+    const target = el?.matches('.err-count')
+      ? el.previousElementSibling?.querySelector<HTMLElement>('.stepper button:last-of-type')
+      : el;
+    target?.focus();
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [focusFirstError]);
 
@@ -639,8 +643,12 @@ export function RsvpForm({ config }: { config: RsvpFormConfig }) {
     };
   }
 
-  /** Some error has no field on screen to show it (every field has its `<id>-err` message). */
-  const unshown = (e: Errors) => Object.keys(e).some((k) => !document.getElementById(`${fid(k)}-err`));
+  /**
+   * Some error has no field on screen to show it (every field has its `<id>-err` message; the number of
+   * adults says its own under the stepper, whenever the guest is coming).
+   */
+  const unshown = (e: Errors) =>
+    Object.keys(e).some((k) => !(k === 'adults' && attending) && !document.getElementById(`${fid(k)}-err`));
 
   async function submit() {
     const e = validate();
