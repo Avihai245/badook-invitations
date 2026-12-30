@@ -15,14 +15,31 @@ const GRIDS = [
 /** The most cards the first step shows: these are in the page's HTML (designs.ts INITIAL_DESIGNS). */
 export const FIRST_STEP_MAX = ROWS_PER_STEP * Math.max(...GRIDS.map((g) => g.columns));
 
+/** The first row's cards on the widest grid; the special designs (designs.ts) come right after them. */
+export const LEAD = Math.max(...GRIDS.map((g) => g.columns));
+
+const card = (nth: string) => `#designs-grid>li:nth-child(${nth})`;
+
+/**
+ * A narrower grid's first row takes fewer of the first cards: the ones it has no room for go after the
+ * special designs, so those start on the second row at every width (and stay put as more rows open).
+ */
+function leftoverCss(columns: number): string {
+  const over = LEAD - columns;
+  if (over === 0) return '';
+  return `${card(`n+${columns + 1}`)}:nth-child(-n+${LEAD}){order:1}${card(`n+${FIRST_STEP_MAX + 1}`)}{order:2}`;
+}
+
 /** The rules that show `steps` steps of `total` cards, and take the button away once all are shown. */
 export function rowsCss(steps: number, total: number): string {
   return GRIDS.map(({ columns, media }) => {
     const shown = steps * ROWS_PER_STEP * columns;
-    const rule =
-      shown < total
-        ? `#designs-grid>li:nth-child(n+${shown + 1}){display:none}`
-        : '#designs-more{display:none}';
-    return `@media ${media}{${rule}}`;
+    let rule = '#designs-more{display:none}';
+    if (shown < FIRST_STEP_MAX) {
+      // the first row's leftovers wait after the special designs, so as many more of those show
+      const over = LEAD - columns;
+      rule = `${card(`n+${columns + 1}`)}:nth-child(-n+${LEAD}),${card(`n+${shown + over + 1}`)}{display:none}`;
+    } else if (shown < total) rule = `${card(`n+${shown + 1}`)}{display:none}`;
+    return `@media ${media}{${leftoverCss(columns)}${rule}}`;
   }).join('');
 }
