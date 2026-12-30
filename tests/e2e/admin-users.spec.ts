@@ -14,6 +14,7 @@ import {
   offBecause,
   open,
   openListed,
+  publish,
   shot,
   signIn,
   sql,
@@ -265,6 +266,61 @@ test.describe('the admin console’s users', () => {
     expect(await rank.json()).toMatchObject({ code: 'staff_rank' });
     await admin.close();
     await other.close();
+    await host.context.close();
+  });
+
+  test('the invitation the customer made, from their page: live — the guests’ page; a draft — as they saved it, on record; not for a viewer or anyone else', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(150_000);
+    const host = await customer(browser, 'גלית טיוטה');
+    const invitation = await createInvitation(host.page, 'גלית', 'אסף');
+    const preview = `/app/admin/invitations/${invitation.id}/preview`;
+    await staffMember(page, 'owner', 'אביחי');
+    await open(page, `/app/admin/users/${host.userId}`);
+    const link = page.getByTestId('admin-user-invitations').getByTestId('admin-invitation-view');
+    await expect(link).toHaveText('צפייה בהזמנה');
+
+    // a draft: opens in a tab of its own, as the customer saved it
+    const [tab] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+    await tab.waitForURL(/\/app\/preview-frame\/sahar-bordeaux\?invitation=.+&console=1/);
+    await expect(tab.locator('body')).toContainText('גלית');
+    await shot(tab, 'customer-draft');
+    const views = () =>
+      sql(`select 1 from public.admin_audit where action = 'invitations.view_draft' and target_id = $1`, [
+        invitation.id,
+      ]);
+    expect(await views()).toHaveLength(1);
+    await tab.close();
+    await open(page, '/app/admin/audit');
+    await expect(page.locator('main')).toContainText('צפייה בטיוטה של לקוח');
+
+    // a viewer has no link, and the addresses open nothing; nor for another customer
+    const framed = `/app/preview-frame/sahar-bordeaux?invitation=${invitation.id}&console=1`;
+    const viewer = await browser.newContext();
+    const vp = await viewer.newPage();
+    await staffMember(vp, 'viewer');
+    await open(vp, `/app/admin/users/${host.userId}`);
+    await expect(vp.getByTestId('admin-user-invitations')).toContainText('גלית & אסף');
+    await expect(vp.getByTestId('admin-invitation-view')).toHaveCount(0);
+    const other = await customer(browser, 'לקוח אחר');
+    for (const p of [vp, other.page])
+      for (const url of [preview, framed]) {
+        const res = await p.request.get(url);
+        expect(res.status(), url).toBe(404);
+        expect(await res.text()).not.toContain('גלית');
+      }
+    expect(await views()).toHaveLength(1);
+
+    // live: the guests' page, for a viewer too
+    await publish(invitation.id);
+    for (const p of [page, vp]) {
+      await open(p, `/app/admin/users/${host.userId}`);
+      await expect(p.getByTestId('admin-invitation-view')).toHaveAttribute('href', `/i/${invitation.slug}`);
+    }
+    await viewer.close();
+    await other.context.close();
     await host.context.close();
   });
 

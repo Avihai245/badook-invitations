@@ -1,9 +1,9 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, ExternalLink, Gift, Percent, ShieldCheck, UserX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Gift, Percent, ShieldCheck, UserX } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Badge, Card, DataTable, Hint, type DataTableColumn } from '@/components/app';
+import { Badge, Card, DataTable, type DataTableColumn } from '@/components/app';
 import type { UserDetail } from '../../server/core-db';
 import { useAdminUi } from '../AdminUi.client';
 import { describeAudit } from '../audit/describe';
@@ -12,6 +12,7 @@ import { anyMessages, MessagesTable } from '../core/MessagesTable.client';
 import { ScrollArea } from '../core/ScrollArea.client';
 import { TimeAgo } from '../core/TimeAgo.client';
 import { STATUS_BADGE } from '../invitations/InvitationsScreen.client';
+import { InvitationViewLink } from '../invitations/InvitationViewLink.client';
 import { planLabel, sourceLabel } from './labels';
 import { UserActions } from './UserActions.client';
 
@@ -79,9 +80,10 @@ export function UserScreen({
           >
             {i.title ?? t.invitations.untitled}
           </Link>
-          <span dir="ltr" className="text-start text-[12px] text-muted">
+          <span dir="ltr" className="self-start text-[12px] text-muted">
             /i/{i.slug}
           </span>
+          <InvitationViewLink invitation={i} />
         </span>
       ),
     },
@@ -121,24 +123,6 @@ export function UserScreen({
       key: 'created',
       header: t.invitations.columns.created,
       cell: (i) => <span className="whitespace-nowrap">{date(i.createdAt)}</span>,
-    },
-    {
-      key: 'public',
-      header: <span className="sr-only">{t.invitations.page.openPublic}</span>,
-      cell: (i) =>
-        i.status === 'published' ? (
-          <Hint text={t.invitations.page.openPublicHelp}>
-            <a
-              href={`/i/${i.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`${t.invitations.page.openPublic}: ${i.title ?? i.slug}`}
-              className="inline-grid size-8 place-items-center rounded-full text-muted hover:bg-subtle hover:text-ink"
-            >
-              <ExternalLink aria-hidden className="size-4" />
-            </a>
-          </Hint>
-        ) : null,
     },
   ];
 

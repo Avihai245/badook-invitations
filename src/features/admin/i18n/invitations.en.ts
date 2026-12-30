@@ -68,6 +68,10 @@ export const invitationsEn: typeof invitationsHe = {
     notFoundBody: 'The link may be old, or the invitation was deleted.',
     openPublic: 'Invitation page',
     openPublicHelp: 'Opens the invitation as guests see it, in a new tab',
+    openDraft: 'View the draft',
+    openDraftHelp:
+      'Opens the invitation as the customer saved it, in a new tab. The view is recorded in the audit log.',
+    viewInvitation: 'View invitation',
     notPublished: 'The invitation isn’t live, so it has no public page.',
     openOwner: 'Owner',
     openOwnerHelp: 'The owner’s page in the console',
