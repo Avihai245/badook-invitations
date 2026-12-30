@@ -50,9 +50,6 @@ export const systemEn: typeof systemHe = {
       templateAlbum: 'WhatsApp: the thank-you with the album template',
       templateHostAlert: 'WhatsApp: the alert to hosts when a send didn’t go out template',
       stripe: 'Payments (Stripe)',
-      tranzila: 'Payments (Tranzila)',
-      applePay: 'Wallet: Apple Pay in the payment form',
-      googlePay: 'Wallet: Google Pay in the payment form',
       payplus: 'Payments (PayPlus)',
       email: 'Sending emails',
       supportEmail: 'Support email',
@@ -67,12 +64,11 @@ export const systemEn: typeof systemHe = {
     aiChatProviderLabel: 'The chat assistant runs on',
     aiChatProviders: { openai: 'OpenAI', anthropic: 'Anthropic' },
     billing: 'Payments mode',
-    // where Tranzila's API keys were found
+    // where the secrets were found
     keySource: { env: 'keys in Amplify', vault: 'keys in the Vault' },
     stripeState: { stripe: 'real charges', stripe_test: 'test environment' },
     billingModes: {
       stripe: 'Stripe',
-      tranzila: 'Tranzila',
       payplus: 'PayPlus',
       test: 'Test payment page',
       off: 'Off',

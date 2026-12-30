@@ -37,7 +37,7 @@ Postgres 16 with the Supabase shim (`tests/db/harness.ts`). Results are in `evid
 | S5 | A file PUT with a still-valid upload token after its item was soft-deleted can leave an orphan storage object (audit, unverified) | needs a storage sweep | DR-14 |
 | S6 | No CAPTCHA on public forms (Turnstile keys exist in env but are not used); the new forms use a honeypot, per-address limits and de-duplication | needs a provider | DR-19 |
 | S7 | Face descriptors are linked to photos that carry the uploader's pseudonymous id and optional name; photos pending/hidden/rejected are indexed too | legal approval | DR-03 |
-| S8 | PayPlus renewal after cancel extends the plan; Tranzila token kept after cancel | payment logic | DR-05 |
+| S8 | PayPlus renewal after cancel extends the plan | payment logic | DR-05 |
 | S9 | Storage-object RLS cannot be exercised in the local harness (no `storage.objects`); the check is static + the signed-URL design | harness limit | this file |
 
 ## Not tested here (be honest)

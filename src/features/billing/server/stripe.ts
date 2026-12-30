@@ -52,7 +52,7 @@ export function resetStripe(): void {
   portalCache = null;
 }
 
-/** The secrets: from the environment (Amplify), else from the database's Vault (as tranzilaKeys). */
+/** The secrets: from the environment (Amplify), else from the database's Vault. */
 export async function stripeKeys(now = Date.now()): Promise<StripeKeys | null> {
   const env = serverEnv();
   if (env.INVITES_STRIPE_SECRET_KEY && env.INVITES_STRIPE_WEBHOOK_SECRET)

@@ -48,9 +48,6 @@ export const systemHe = {
       templateAlbum: 'וואטסאפ: תבנית התודה עם האלבום',
       templateHostAlert: 'וואטסאפ: תבנית ההתראה למארחים כששליחה לא יצאה',
       stripe: 'תשלומים (Stripe)',
-      tranzila: 'תשלומים (טרנזילה)',
-      applePay: 'ארנק: Apple Pay בטופס התשלום',
-      googlePay: 'ארנק: Google Pay בטופס התשלום',
       payplus: 'תשלומים (PayPlus)',
       email: 'שליחת מיילים',
       supportEmail: 'מייל התמיכה',
@@ -69,7 +66,6 @@ export const systemHe = {
     stripeState: { stripe: 'חיובים אמיתיים', stripe_test: 'סביבת בדיקה' },
     billingModes: {
       stripe: 'Stripe',
-      tranzila: 'טרנזילה',
       payplus: 'PayPlus',
       test: 'עמוד תשלום לבדיקה',
       off: 'כבוי',

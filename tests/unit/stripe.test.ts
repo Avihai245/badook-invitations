@@ -100,8 +100,6 @@ const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
           (k) => k.provider === a.p_provider && k.status === 'pending' && k.providerRef,
         );
       case 'billing_overdue':
-      case 'billing_renewals_due':
-      case 'billing_tranzila_stuck':
         return [];
     }
     throw new Error(`unexpected rpc ${fn}`);
@@ -179,8 +177,6 @@ beforeEach(() => {
     INVITES_ADMIN_EMAILS: ADMIN.email,
     INVITES_SUPPORT_EMAIL: 'support@example.com',
     INVITES_BILLING_TEST_MODE: 'false',
-    INVITES_TRANZILA_APP_KEY: 'tz',
-    INVITES_TRANZILA_SECRET: 'tz',
   });
 });
 
@@ -217,20 +213,20 @@ describe('who pays through Stripe', () => {
 
   it('a test key on the public site is for admins only, even with "all"', async () => {
     env(PUBLIC);
-    expect(await mode(false)).toBe('tranzila');
+    expect(await mode(false)).toBe('off');
     expect(await mode(true)).toBe('stripe');
   });
   it('a live key: admins until it is opened to all; off turns it off for everyone', async () => {
     env({ ...PUBLIC, INVITES_STRIPE_SECRET_KEY: 'rk_live_x', INVITES_STRIPE: '' });
-    expect([await mode(false), await mode(true)]).toEqual(['tranzila', 'stripe']);
+    expect([await mode(false), await mode(true)]).toEqual(['off', 'stripe']);
     env({ INVITES_STRIPE: 'all' });
     expect(await mode(false)).toBe('stripe');
     env({ INVITES_STRIPE: 'off' });
-    expect(await mode(true)).toBe('tranzila');
+    expect(await mode(true)).toBe('off');
   });
   it('needs both secrets, from the environment or the Vault', async () => {
     env({ INVITES_STRIPE_WEBHOOK_SECRET: '' });
-    expect(await mode(true)).toBe('tranzila');
+    expect(await mode(true)).toBe('off');
     env({ INVITES_STRIPE_SECRET_KEY: '' });
     state.vault = { INVITES_STRIPE_SECRET_KEY: MOCK_KEY, INVITES_STRIPE_WEBHOOK_SECRET: MOCK_WEBHOOK_SECRET };
     expect(await mode(true)).toBe('stripe');
@@ -362,7 +358,6 @@ describe('the webhook', () => {
     expect(page).toMatchObject({ mode: 'stripe', stripeTest: true, returned: { status: 'paid' } });
     const pack = await open('credits_100');
     await stripe.test.pay(pack.session);
-    env({ INVITES_TRANZILA_APP_KEY: '' });
     await (await billing()).reportOverdue();
     expect(pack.status()).toBe('paid');
   });

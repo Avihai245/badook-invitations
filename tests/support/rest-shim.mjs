@@ -100,10 +100,6 @@ const FUNCTIONS = new Set([
   'app_meta_get',
   'seed_upsert',
   'billing_pending_checkouts',
-  // Tranzila (features/billing/server/tranzila.ts)
-  'billing_claim',
-  'billing_card_save',
-  'billing_renewals_due',
   'billing_secrets',
   'stripe_customer_get',
   'stripe_customer_save',
@@ -464,7 +460,6 @@ const FUNCTIONS = new Set([
   'whatsapp_stage_defer',
   'whatsapp_status_orphan_add',
   'whatsapp_status_orphan_done',
-  'billing_tranzila_stuck',
   'whatsapp_rsvp_button',
   'whatsapp_rsvp_guest_by_id',
   'whatsapp_scheduled_add',

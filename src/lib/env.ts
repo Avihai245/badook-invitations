@@ -237,34 +237,6 @@ const ServerEnvSchema = z.object({
   INVITES_PAYPLUS_PAGE_UID: z.string().default(''),
   INVITES_PAYPLUS_SANDBOX: flag(false),
   INVITES_PAYPLUS_API_BASE: z.string().default(''),
-  // ── payments: Tranzila (docs/billing-setup.md): the card is typed in Tranzila's iframe on the
-  // iframe terminal, which hands back a token; the token terminal charges it (the first payment and
-  // every month) through the API. With the API keys set, new purchases go through Tranzila.
-  INVITES_TRANZILA_TERMINAL: z.string().trim().default('badookinvit'),
-  INVITES_TRANZILA_TOKEN_TERMINAL: z.string().trim().default('badookinvittok'),
-  INVITES_TRANZILA_APP_KEY: z.string().trim().default(''),
-  INVITES_TRANZILA_SECRET: z.string().trim().default(''),
-  // what the iframe does with the card: VK holds the sum (J5, which our server then takes) and makes a
-  // token; NK checks it (J2, nothing held) and makes a token; K only makes a token
-  INVITES_TRANZILA_TRANMODE: z.enum(['VK', 'NK', 'K']).default('VK'),
-  INVITES_TRANZILA_API_BASE: z
-    .url()
-    .default('https://api.tranzila.com')
-    .transform((u) => u.replace(/\/+$/, '')),
-  INVITES_TRANZILA_IFRAME_BASE: z
-    .url()
-    .default('https://directng.tranzila.com')
-    .transform((u) => u.replace(/\/+$/, '')),
-  // Apple Pay and Google Pay buttons in the iframe (apple_pay=1, google_pay=1): on, now that Tranzila
-  // has enabled them on the iframe terminal; set to 0 to take a button off
-  INVITES_TRANZILA_APPLE_PAY: flag(true),
-  INVITES_TRANZILA_GOOGLE_PAY: flag(true),
-  // Apple Pay's domain file (/.well-known/apple-developer-merchantid-domain-association) as Tranzila
-  // gives it; empty: taken from Tranzila's public copy
-  INVITES_TRANZILA_APPLE_PAY_FILE: z.string().trim().default(''),
-  INVITES_TRANZILA_APPLE_PAY_FILE_URL: z
-    .url()
-    .default('https://api.tranzila.com/assets/apple_pay/merchant_authentication_file.zip'),
   // ── payments: Stripe (docs/stripe-setup.md): Badook's one account, where this system is "rsvp". The two
   // secrets are set here or in the Supabase Vault, under the same names.
   INVITES_STRIPE_SECRET_KEY: z.string().trim().default(''),

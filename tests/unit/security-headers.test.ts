@@ -39,7 +39,7 @@ describe('security headers', () => {
       expect(h['permissions-policy']).toContain('microphone=()');
       expect(h['permissions-policy']).toContain('geolocation=()');
       expect(h['permissions-policy']).toContain('camera=(self)');
-      // payment is left to its default: Tranzila's frame asks for it with allow="payment"
+      // payment is left to its default
       expect(h['permissions-policy']).not.toContain('payment');
     }
   });
@@ -80,7 +80,7 @@ describe('security headers', () => {
     expect(policy).not.toContain('bluetooth');
   });
 
-  it('no page can be framed by another site — except the payment frame’s return page', async () => {
+  it('no page can be framed by another site', async () => {
     for (const path of ['/', '/i/noa-and-itay', '/app/admin', '/login', '/e/x/upload']) {
       const h = await headersFor(path);
       expect(h['x-frame-options']).toBe('SAMEORIGIN');
@@ -88,9 +88,6 @@ describe('security headers', () => {
       expect(h['content-security-policy']).toContain("object-src 'none'");
       expect(h['content-security-policy']).toContain("base-uri 'self'");
     }
-    const ret = await headersFor('/api/billing/tranzila/return');
-    expect(ret['x-frame-options']).toBeUndefined();
-    expect(ret['content-security-policy']).toBeUndefined();
   });
 
   it('the draft review page still sends no referrer at all', async () => {

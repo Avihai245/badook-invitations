@@ -141,13 +141,6 @@ export const billingHe = {
     back: 'חזרה',
   },
   going: 'מעביר לתשלום…',
-  /** Tranzila's card form, in a dialog on this screen */
-  pay: {
-    title: 'תשלום מאובטח',
-    body: '{product}: {price}. מקלידים את פרטי הכרטיס בטופס המאובטח של טרנזילה, והחיוב מתבצע מיד אחריו.',
-    frame: 'טופס התשלום של טרנזילה',
-    secure: 'הסליקה מאובטחת על ידי טרנזילה. פרטי הכרטיס לא מגיעים אלינו.',
-  },
   secure: 'התשלום מתבצע בעמוד מאובטח של PayPlus. פרטי הכרטיס לא מגיעים אלינו.',
   /** Stripe's payment page and its customer portal */
   stripe: {

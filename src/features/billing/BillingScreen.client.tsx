@@ -171,9 +171,7 @@ function PurchaseReview({
 /**
  * /app/billing: the plan in force and what it allows, the plans side by side (upgrade, switch, cancel),
  * message packs, and the history. Coming back from the payment page it says how the payment ended —
- * and while the provider's notice is still on its way, it checks again by itself. With Tranzila the
- * card is typed in Tranzila's own form, in an iframe here; when it is done, the page inside the iframe
- * brings this screen to the result. `start`: the plan chosen on the home page (?plan=), on to its
+ * and while the provider's notice is still on its way, it checks again by itself. `start`: the plan chosen on the home page (?plan=), on to its
  * payment page right away.
  */
 export function BillingScreen({
@@ -196,8 +194,6 @@ export function BillingScreen({
   const [confirmCancel, setConfirmCancel] = useState(false);
   // the purchase whose terms the buyer is reading (legal)
   const [review, setReview] = useState<Product | null>(null);
-  // Tranzila's card form for the purchase just opened
-  const [payFrame, setPayFrame] = useState<{ url: string; product: Product; amount: number } | null>(null);
   const a = data.account;
   const off = data.mode === 'off';
   const money = (v: number, digits = 0) =>
@@ -317,15 +313,13 @@ export function BillingScreen({
     setReview(null);
     if (res.status === 401)
       return window.location.assign(`/login?next=${encodeURIComponent('/app/billing')}`);
-    if (res.ok && (res.body?.url || res.body?.iframe))
+    if (res.ok && res.body?.url)
       marketing('inv_begin_checkout', {
         value: Number(res.body.amount ?? 0) || priceOf(product),
         currency: 'ILS',
         content_name: product,
       });
     if (res.ok && res.body?.url) return window.location.assign(res.body.url);
-    if (res.ok && res.body?.iframe)
-      return setPayFrame({ url: res.body.iframe, product, amount: Number(res.body.amount ?? 0) });
     setBusy(null);
     toast({
       title:
@@ -672,9 +666,7 @@ export function BillingScreen({
       ) : (
         <p className="mt-3 flex items-center gap-2 text-[13px] text-muted">
           <ShieldCheck aria-hidden className="size-4 text-success" />
-          {data.mode === 'stripe'
-            ? b.stripe.secure
-            : `${data.mode === 'tranzila' ? b.pay.secure : b.secure} ${t.site.plans.vat}`}
+          {data.mode === 'stripe' ? b.stripe.secure : `${b.secure} ${t.site.plans.vat}`}
         </p>
       )}
 
@@ -801,41 +793,6 @@ export function BillingScreen({
           </Card>
         </div>
       </section>
-
-      {payFrame ? (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (open) return;
-            // closed before paying: nothing was charged (the purchase simply stays unfinished)
-            setPayFrame(null);
-            setBusy(null);
-          }}
-          keepOnOutside
-          returnFocus={opener}
-          title={b.pay.title}
-          description={fmt(b.pay.body, {
-            product: b.products[payFrame.product],
-            price: money(payFrame.amount, 2),
-          })}
-          closeLabel={t.common.close}
-          className="max-w-[480px]"
-        >
-          <iframe
-            src={payFrame.url}
-            title={b.pay.frame}
-            data-testid="payment-frame"
-            allow="payment"
-            // Apple Pay and Google Pay inside Tranzila's form (older browsers read this instead of allow)
-            {...{ allowpaymentrequest: 'true' }}
-            className="mt-4 block h-[560px] max-h-[70vh] w-full rounded-card border border-line bg-white"
-          />
-          <p className="mt-3 flex items-center gap-2 text-[12px] text-muted">
-            <ShieldCheck aria-hidden className="size-4 shrink-0 text-success" />
-            {b.pay.secure}
-          </p>
-        </Dialog>
-      ) : null}
 
       {review ? (
         <PurchaseReview
