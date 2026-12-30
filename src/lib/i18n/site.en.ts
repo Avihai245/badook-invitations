@@ -319,6 +319,7 @@ export const siteEn: typeof siteHe = {
     tagline: 'Digital invitations with RSVPs, in Hebrew and English.',
     product: 'Product',
     legal: 'Policies',
+    help: 'Help',
     contact: 'Contact',
     privacy: 'Privacy policy',
     terms: 'Terms of use',
