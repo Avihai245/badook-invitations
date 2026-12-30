@@ -492,7 +492,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="mx-auto mt-20 max-w-2xl text-center"
             />
             <Reveal className="mx-auto mt-10 max-w-[900px]" delay={100}>
-              <PriceCompare t={t} locale={locale} prices={planPrices()} packs={packs} />
+              <PriceCompare t={t} locale={locale} prices={planPrices()} />
             </Reveal>
           </section>
         </Suspense>
