@@ -54,6 +54,7 @@ function page(
     stripeTest: false,
     history: { checkouts: [], renewals: [], credits: [] },
     documents: {},
+    memories: { price: 22.9, offer: null, subscription: null },
     returned: null,
     ...more,
   };

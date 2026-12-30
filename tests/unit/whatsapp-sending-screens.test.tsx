@@ -400,6 +400,7 @@ describe('buying credits from a message (m44-d0)', () => {
         mode: 'test',
         history: { checkouts: [], renewals: [], credits: [] },
         documents: {},
+        memories: { price: 22.9, offer: null, subscription: null },
         returned: null,
       } as unknown as BillingPageData;
       wrap(<BillingScreen data={data} status={null} />);

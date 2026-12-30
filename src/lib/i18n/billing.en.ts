@@ -66,6 +66,44 @@ export const billingEn: typeof billingHe = {
       'There will be no more charges. The last charge didn’t go through, so your account moves to the free plan right away. Published invitations keep working.',
     doneNow: 'Your subscription was canceled. Your account is on the free plan.',
   },
+  memories: {
+    name: 'Keeping the memories',
+    title: 'Keep the memories of your event?',
+    cardTitle: 'Your event’s Instagram can stay open',
+    body: 'When your plan ends, on {date}, your event’s Instagram closes for guests. You can keep it open without paying for the whole plan.',
+    closed:
+      'Your plan has ended and your event’s Instagram is closed for guests. You can open it again without paying for the whole plan.',
+    points: [
+      'Every photo and video stays open for you and your guests, at the same link',
+      'The event’s album stays open too, with photo downloads',
+      'View only: no new photos can be uploaded',
+      'Open for as long as this subscription runs; stop it whenever you like',
+    ],
+    either:
+      'Either way your current subscription is canceled, and the plan stays active until {date}. Without keeping the memories your photos are not deleted: they stay on your gallery screen.',
+    keep: 'Keep the memories for {price} a month',
+    decline: 'Cancel without keeping',
+    item: 'One photo or video',
+    items: '{n} photos and videos',
+    more: 'And {n} more events',
+    untitled: 'Your event',
+    active: 'Your event’s Instagram is open to view. {price} a month, next charge on {date}.',
+    pastDue:
+      'The last charge didn’t go through. Update your card under “Card and invoices” so your event’s Instagram doesn’t close.',
+    canceled: 'There will be no more charges. Your event’s Instagram is open until {date}.',
+    stop: 'Stop keeping',
+    switchTitle: 'Confirm keeping the memories',
+    firstCharge: 'Nothing is charged today. The first charge is on {date}, to your saved card.',
+    confirm: 'Confirm',
+    done: 'Your memories are kept. Your event’s Instagram stays open.',
+    stopTitle: 'Stop keeping the memories?',
+    stopBody:
+      'There will be no more charges. Your event’s Instagram stays open until {date}, then closes for guests. The photos are not deleted.',
+    stopBodyNow:
+      'There will be no more charges. The last charge didn’t go through, so your event’s Instagram closes for guests right away. The photos are not deleted.',
+    stopKeep: 'Keep them',
+    stopped: 'Stopped. There will be no more charges.',
+  },
   packs: {
     title: 'Credits for WhatsApp messages',
     subtitle: 'For sending the invitation from the official number. One-time purchase; credits don’t expire.',
@@ -112,12 +150,15 @@ export const billingEn: typeof billingHe = {
   products: {
     pro: 'Pro plan (monthly)',
     business: 'Business plan (monthly)',
+    memories: 'Keeping the memories (monthly)',
     credits_100: '100 WhatsApp messages',
     credits_300: '300 WhatsApp messages',
     credits_1000: '1,000 WhatsApp messages',
   },
   errors: {
     already: 'That’s already your plan.',
+    memories_changed:
+      'Your subscription has changed since this page was opened. Please look at the options again.',
     needs_plan:
       'Sending invitations from the official number needs Pro or Business. You can buy messages after an upgrade.',
     not_configured: 'Online payment isn’t enabled yet.',
@@ -133,6 +174,9 @@ export const billingEn: typeof billingHe = {
     cancel:
       'To cancel: {where} → {button}. Cancelling takes effect immediately and stops future charges; the plan stays active until the end of the period you paid for.',
     /** through Stripe no VAT is added or included */
+    renewsMemories: 'The payment renews automatically every month, on the same date, until you stop it.',
+    cancelMemories:
+      'How to stop: {where} → {button}. It stops the next charges at once, and your event’s Instagram stays open until the end of the paid period.',
     priceNoVat: '{product}: {price} a month.',
     packNoVat: '{product}: {price}. Paid once; the credits don’t expire.',
     pack: '{product}: {price}, VAT included. A one-time purchase; credits do not expire.',

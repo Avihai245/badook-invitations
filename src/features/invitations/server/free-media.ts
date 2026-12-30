@@ -29,15 +29,24 @@ const freeMediaDeps: FreeMediaDeps = {
   async due() {
     const { data, error } = await serviceDb().rpc('free_media_due', {
       p_months: FREE_MEDIA_MONTHS,
-      p_limit: BATCH,
+      // more than a batch: those whose memories are kept are left out below
+      p_limit: BATCH * 10,
     });
     if (error?.code === MISSING_FUNCTION) return null;
     if (error) throw new Error(`free_media_due: ${error.message}`);
-    return (data as { invitation_id: string; owner_email: string | null; path: string }[]).map((r) => ({
-      invitationId: r.invitation_id,
-      ownerEmail: r.owner_email,
-      path: r.path,
-    }));
+    const rows = data as { invitation_id: string; owner_email: string | null; path: string }[];
+    if (!rows.length) return [];
+    // an event whose memories the host pays to keep (billing/server/memories.ts) keeps its files
+    const kept = await serviceDb().rpc('memories_kept', {
+      p_ids: [...new Set(rows.map((r) => r.invitation_id))],
+    });
+    if (kept.error && kept.error.code !== MISSING_FUNCTION)
+      throw new Error(`memories_kept: ${kept.error.message}`);
+    const keep = new Set((kept.data as string[] | null) ?? []);
+    return rows
+      .filter((r) => !keep.has(r.invitation_id))
+      .slice(0, BATCH)
+      .map((r) => ({ invitationId: r.invitation_id, ownerEmail: r.owner_email, path: r.path }));
   },
   async remove(paths) {
     const { error } = await serviceDb().storage.from('invitation-media').remove(paths);

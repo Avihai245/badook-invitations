@@ -45,7 +45,7 @@ export function knowledgeContext(site?: string): KnowledgeContext {
   return {
     brand: env.INVITES_BRAND_NAME,
     site: site ?? env.INVITES_PUBLIC_BASE_URL,
-    prices: { pro: prices.pro, business: prices.business },
+    prices: { pro: prices.pro, business: prices.business, memories: env.INVITES_PRICE_MEMORIES },
     messagePrice: messagePriceIls(env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS),
     packs: CREDIT_PACKS.map((count) => ({
       count,

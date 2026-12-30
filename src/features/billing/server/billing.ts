@@ -31,6 +31,16 @@ import {
 import { alertSupport, alertSupportThrottled } from './alert';
 import { packsUsable } from './packs';
 import {
+  endMemoriesFor,
+  memoriesDb,
+  memoriesPrice,
+  memoriesView,
+  offerFor,
+  startBoughtMemories,
+  stripeProviderOf,
+  type MemoriesView,
+} from './memories';
+import {
   cancelRecurring,
   confirmPayment,
   generatePaymentLink,
@@ -181,11 +191,14 @@ export function productPrice(
     const env = serverEnv();
     return packPriceIls(pack, env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS);
   }
+  if (product === 'memories') return memoriesPrice();
   const price = planPrices()[product as Exclude<PlanId, 'free'>];
   return discountActive(discount, now) ? discountedPrice(price, discount.percent) : price;
 }
 
 const isPlan = (p: Product): p is 'pro' | 'business' => p === 'pro' || p === 'business';
+/** Charged every month: a plan, or the memories. */
+const isMonthly = (p: Product) => isPlan(p) || p === 'memories';
 
 /** A month after `from` (the next renewal). */
 export function nextRenewal(from: number): string {
@@ -217,6 +230,12 @@ export async function startCheckout(
   const running = account.planStatus === 'active' || account.planStatus === 'trialing';
   if (isPlan(product) && account.effective === product && running && !account.admin)
     return fail(409, 'already');
+  if (product === 'memories') {
+    if (mode === 'payplus') return fail(503, 'not_configured');
+    const { offer } = await offerFor(account, true);
+    // only after canceling a plan, and one already
+    if (!offer || account.planStatus !== 'canceled') return fail(409, 'not_offered');
+  }
   // messages that the plan wouldn't let them send aren't sold
   if (packOf(product) && !(await packsUsable(account))) return fail(402, 'needs_plan');
   // the partner's discount, while it is in force: the monthly charge keeps this price
@@ -240,7 +259,7 @@ export async function startCheckout(
       const page = await openStripeCheckout({
         ref: id,
         product,
-        monthly: isPlan(product),
+        monthly: isMonthly(product),
         amount,
         buyer: { userId: user.id, name: customer.name, email: customer.email },
         locale,
@@ -322,7 +341,21 @@ async function settle(
     });
     credits = PLAN_LIMITS[checkout.product].monthlyCredits;
   } else if (outcome === 'paid') credits = packOf(checkout.product) ?? 0;
+  if (outcome === 'paid' && checkout.product === 'memories') {
+    if (!subscriptionId) throw new Error('memories paid for without a subscription');
+    // first: a purchase already marked as paid isn't settled again
+    await startBoughtMemories({
+      checkoutId: checkout.id,
+      userId: checkout.userId,
+      provider: checkout.provider,
+      subscriptionId,
+      price: Number(checkout.amount),
+      renewsAt: renewsAt ?? nextRenewal(Date.now()),
+    });
+  }
   const done = await checkoutDb.complete(checkout.id, outcome, eventId, patch, credits, payload);
+  if (done.settled && outcome === 'paid' && isPlan(checkout.product))
+    await endMemoriesFor(checkout.userId).catch((err) => console.error('[billing] ending memories', err));
   // a new plan replaces the old one: its monthly charge stops
   const previous = account?.billingSubscriptionId;
   if (done.settled && previous && previous !== subscriptionId && account?.billingProvider === 'payplus')
@@ -498,8 +531,10 @@ export async function applyRenewal(
   payload: unknown,
   amount: number | null = null,
   renewsAt: string | null = null,
+  /** the account, when the subscription is no longer its plan's */
+  knownUser: string | null = null,
 ): Promise<boolean> {
-  const userId = await accountDb.byBilling(provider, subscriptionId, customerId);
+  const userId = knownUser ?? (await accountDb.byBilling(provider, subscriptionId, customerId));
   if (!userId) {
     await alertSupport('Renewal for an unknown subscription', {
       provider,
@@ -521,7 +556,10 @@ export async function applyRenewal(
           planStatus: account.planStatus === 'canceled' ? 'canceled' : 'active',
           planRenewsAt: renewsAt ?? nextRenewal(Date.now()),
         }
-      : { planStatus: 'past_due' },
+      : knownUser
+        ? // canceled as the memories took over: it stays so
+          {}
+        : { planStatus: 'past_due' },
     credits: paid ? PLAN_LIMITS[account.plan].monthlyCredits : 0,
     payload,
     product: account.plan,
@@ -567,7 +605,7 @@ export async function reconcileStripe(checkout: Checkout): Promise<'paid' | 'can
       return 'pending';
     }
     let renewsAt: string | null = null;
-    if (isPlan(checkout.product)) {
+    if (isMonthly(checkout.product)) {
       const sub = session.subscriptionId ? await stripeSubscription(provider, session.subscriptionId) : null;
       if (!sub || (sub.status !== 'active' && sub.status !== 'trialing')) {
         // paid twice at once, and the other purchase's plan replaced this one before it was given
@@ -582,7 +620,7 @@ export async function reconcileStripe(checkout: Checkout): Promise<'paid' | 'can
     }
     await settle(checkout, 'paid', {
       eventId: `stripe:paid:${checkout.id}`,
-      subscriptionId: isPlan(checkout.product) ? session.subscriptionId : null,
+      subscriptionId: isMonthly(checkout.product) ? session.subscriptionId : null,
       customerId: session.customerId,
       payload: {
         session: checkout.providerRef,
@@ -609,21 +647,42 @@ async function stripeRenewal(provider: StripeProvider, invoiceId: string, paid: 
   if (paid !== (invoice.status === 'paid')) return 'superseded';
   const sub = await stripeSubscription(provider, invoice.subscriptionId);
   if (!sub.ours) return 'another system';
+  const transaction = paid ? `${invoice.id}:paid` : `${invoice.id}:failed:${invoice.attempts}`;
+  const payload = { invoice: invoice.id, attempts: invoice.attempts };
+  const amount = paid ? invoice.paid : invoice.due;
+  const kept = await memoriesDb.bySubscription(provider, sub.id);
+  if (kept && Math.abs(amount - kept.price) < 0.01) {
+    await memoriesDb.charge({
+      eventId: `${provider}:${transaction}`,
+      provider,
+      subscriptionId: sub.id,
+      paid,
+      amount,
+      renewsAt: sub.periodEnd,
+      payload,
+    });
+    return paid ? 'renewed' : 'past due';
+  }
+  // (`kept` at another price: the plan's own last month, whose invoice was already on its way when the
+  // charge became the memories')
   await applyRenewal(
     provider,
     sub.id,
     null,
     paid,
-    paid ? `${invoice.id}:paid` : `${invoice.id}:failed:${invoice.attempts}`,
-    { invoice: invoice.id, attempts: invoice.attempts },
-    paid ? invoice.paid : invoice.due,
+    transaction,
+    payload,
+    amount,
     sub.periodEnd,
+    kept?.userId ?? null,
   );
   return paid ? 'renewed' : 'past due';
 }
 
 /** A subscription that is over: canceled here, in Stripe's dashboard, or after its last failed charge. */
 async function stripeEnded(provider: StripeProvider, subscriptionId: string): Promise<string> {
+  if (await memoriesDb.bySubscription(provider, subscriptionId))
+    return (await memoriesDb.cancel(provider, subscriptionId)) ? 'ended' : 'ignored';
   const userId = await accountDb.byBilling(provider, subscriptionId, null);
   const account = userId ? await accountDb.get(userId) : null;
   if (!account || account.plan === 'free' || account.planStatus === 'canceled') return 'ignored';
@@ -699,7 +758,7 @@ export async function stripeWebhook(
 
 /** POST /api/billing/portal — Stripe's page for changing the card and seeing invoices. */
 export async function openPortal(user: Pick<User, 'id' | 'email'>): Promise<ApiResult> {
-  const { billingProvider: provider } = await loadAccount(user);
+  const provider = await stripeProviderOf(await loadAccount(user));
   const customerId = isStripe(provider) ? await stripeCustomerOf(user.id, provider) : null;
   if (!isStripe(provider) || !customerId) return fail(409, 'no_portal');
   try {
@@ -781,7 +840,7 @@ export async function testComplete(userId: string, raw: unknown): Promise<ApiRes
   if (!checkout || checkout.provider !== 'test') return fail(404, 'not_found');
   const done = await settle(checkout, parsed.data.outcome, {
     eventId: `test:${checkout.id}`,
-    subscriptionId: isPlan(checkout.product) ? `test-sub-${checkout.id}` : null,
+    subscriptionId: isMonthly(checkout.product) ? `test-sub-${checkout.id}` : null,
     customerId: `test-customer-${userId}`,
     payload: { test: true },
   });
@@ -794,6 +853,19 @@ export async function testRenew(user: Pick<User, 'id' | 'email'>, raw: unknown):
   const parsed = z.strictObject({ paid: z.boolean() }).safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
   const account = await loadAccount(user);
+  const { subscription: kept } = await memoriesDb.get(user.id);
+  if (kept?.provider === 'test' && kept.status !== 'canceled') {
+    const applied = await memoriesDb.charge({
+      eventId: `test:renew-${Date.now()}`,
+      provider: 'test',
+      subscriptionId: kept.subscriptionId,
+      paid: parsed.data.paid,
+      amount: kept.price,
+      renewsAt: nextRenewal(Date.parse(kept.renewsAt)),
+      payload: {},
+    });
+    return ok({ ok: true, applied });
+  }
   if (!account.billingSubscriptionId) return fail(409, 'no_subscription');
   const applied = await applyRenewal(
     'test',
@@ -824,6 +896,8 @@ export interface BillingPageData {
   history: Awaited<ReturnType<typeof checkoutDb.history>>;
   /** the invoice (a PDF's address) of each payment that has one: by purchase id, and by renewal's time */
   documents: Record<string, string>;
+  /** keeping the event's memories after canceling: what is offered now, and what is running */
+  memories: MemoriesView;
   /** the purchase the visitor just came back from, if any */
   returned: Checkout | null;
 }
@@ -928,6 +1002,7 @@ export async function loadBillingPage(
     stripeTest: mode === 'stripe' && (await stripeKeys())?.provider === 'stripe_test',
     history,
     documents: await paymentDocuments(user.id, history),
+    memories: await memoriesView(account, mode === 'stripe' || mode === 'test'),
     returned,
   };
 }

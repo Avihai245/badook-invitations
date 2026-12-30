@@ -71,6 +71,8 @@ const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
         return [];
       case 'billing_history':
         return { checkouts: [], renewals: [], credits: [] };
+      case 'memories_get':
+        return null;
       case 'owner_invitations':
         return [];
     }
