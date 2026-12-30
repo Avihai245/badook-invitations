@@ -60,17 +60,35 @@ export const GIFT_GUESTS = 300;
 
 /**
  * An event's limits: its owner's plan, raised by the gift from a venue in Badook Events while it is in
- * force (flags/features.ts GIFT_FEATURES) — 300 guests and every design. The "made with Badook" line,
- * messages and the AI tools stay the plan's.
+ * force (flags/features.ts GIFT_FEATURES) — 300 guests and every design; the "made with Badook" line,
+ * messages and the AI tools stay the plan's — and by the package bought for it (EVENT_PASS): Pro's.
  */
-export const eventLimits = (limits: PlanLimits, gift: boolean): PlanLimits =>
-  gift
-    ? {
-        ...limits,
-        guestsPerInvitation: Math.max(limits.guestsPerInvitation, GIFT_GUESTS),
-        premiumTemplates: true,
-      }
-    : limits;
+export function eventLimits(limits: PlanLimits, gift: boolean, pass = false): PlanLimits {
+  const guests = Math.max(
+    limits.guestsPerInvitation,
+    gift ? GIFT_GUESTS : 0,
+    pass ? PLAN_LIMITS.pro.guestsPerInvitation : 0,
+  );
+  return {
+    ...limits,
+    guestsPerInvitation: guests,
+    premiumTemplates: limits.premiumTemplates || gift || pass,
+    removeBranding: limits.removeBranding || pass,
+    aiTools: limits.aiTools || pass,
+  };
+}
+
+/**
+ * The package for one event: paid once, it opens everything Pro has for that event alone, until this many
+ * days after it, with these messages (once). server/event-pass.ts, *_event_passes.sql.
+ */
+export const EVENT_PASS = { credits: 300, daysAfter: 30, maxMonths: 18 } as const;
+
+/** The account's limits with room for one more active event for each that has a package of its own. */
+export const limitsWithPasses = (limits: PlanLimits, passes: number): PlanLimits =>
+  limits.activeInvitations === null || !passes
+    ? limits
+    : { ...limits, activeInvitations: limits.activeInvitations + passes };
 
 export const planRank = (p: PlanId) => PLAN_IDS.indexOf(p);
 export const isPlanId = (v: unknown): v is PlanId => PLAN_IDS.includes(v as PlanId);
@@ -141,12 +159,14 @@ export function discountedPrice(price: number, percent: number): number {
 
 /**
  * The products sold: the two paid plans (monthly), the memories of an event that has been (monthly, only to
- * a host who canceled a plan after it: server/memories.ts) and the message packs (once).
+ * a host who canceled a plan after it: server/memories.ts), the package for one event (once: EVENT_PASS) and
+ * the message packs (once).
  */
 export const PRODUCTS = [
   'pro',
   'business',
   'memories',
+  'event',
   'credits_100',
   'credits_300',
   'credits_1000',

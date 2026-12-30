@@ -32,7 +32,13 @@ const state = {
   vault: {} as Record<string, string>,
   staff: null as string | null,
   deleted: false,
+  /** the events the package can be bought for, and those it was given to (tests/db/event-passes.test.ts) */
+  passEvents: [] as string[],
+  passes: [] as string[],
 };
+const EVENT = '55555555-5555-4555-8555-555555555555';
+const OTHER_EVENT = '66666666-6666-4666-8666-666666666666';
+const eventOf = new Map<string, string>();
 /** what billing_apply does with a patch and credits */
 function apply(id: string, args: Record<string, unknown>) {
   if (state.events.has(id)) return false;
@@ -70,12 +76,17 @@ const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
         if (!had || had === a.p_replaces) state.customers.set(String(a.p_provider), String(a.p_customer_id));
         return state.customers.get(String(a.p_provider));
       }
-      case 'checkout_create': {
+      case 'event_passes_of': {
+        const row = (id: string) => ({ id, hosts: null, locale: null, date: null });
+        return { events: state.passEvents.map(row), passes: [] };
+      }
+      case 'checkout_create':
+      case 'event_pass_checkout': {
         const id = `33333333-3333-4333-8333-${String(state.checkouts.size).padStart(12, '0')}`;
         state.checkouts.set(id, {
           id,
           userId: String(a.p_user_id),
-          product: a.p_product as Checkout['product'],
+          product: (a.p_product ?? 'event') as Checkout['product'],
           amount: Number(a.p_amount),
           provider: String(a.p_provider),
           providerRef: null,
@@ -83,6 +94,7 @@ const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
           createdAt: new Date().toISOString(),
           completedAt: null,
         });
+        if (a.p_invitation) eventOf.set(id, String(a.p_invitation));
         return id;
       }
       case 'checkout_attach':
@@ -97,6 +109,12 @@ const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
         if (k.status !== 'pending') return { settled: false };
         k.status = a.p_status as Checkout['status'];
         if (k.status === 'paid') apply(String(a.p_event_id), { patch: a.p_patch, credits: a.p_credits });
+        if (k.status === 'paid' && k.product === 'event') {
+          const invitationId = eventOf.get(k.id)!;
+          const duplicate = state.passes.includes(invitationId);
+          state.passes.push(invitationId);
+          return { settled: true, userId: k.userId, product: k.product, invitationId, duplicate };
+        }
         return { settled: true, userId: k.userId, product: k.product };
       }
       case 'billing_history':
@@ -161,6 +179,8 @@ beforeEach(() => {
     vault: {},
     staff: null,
     deleted: false,
+    passEvents: [EVENT],
+    passes: [],
     account: {
       userId: DANA.id,
       fullName: 'Dana',
@@ -194,13 +214,16 @@ beforeEach(() => {
     INVITES_ADMIN_EMAILS: ADMIN.email,
     INVITES_SUPPORT_EMAIL: 'support@example.com',
     INVITES_BILLING_TEST_MODE: 'false',
+    INVITES_EVENT_PASS: '',
+    INVITES_PRICE_EVENT: '99',
   });
 });
 
 const alerts = () => sendEmail.mock.calls.map(([e]) => e.subject);
 /** opens a purchase; returns our id and Stripe's page */
 async function open(product: string, user = DANA, locale: 'he' | 'en' = 'he') {
-  const res = await (await billing()).startCheckout(user, { product }, locale);
+  const body = product === 'event' ? { product, invitationId: EVENT } : { product };
+  const res = await (await billing()).startCheckout(user, body, locale);
   expect(res).toMatchObject({ status: 200, body: { ok: true, url: expect.stringContaining('/pay/') } });
   const checkout = [...state.checkouts.values()].at(-1)!;
   return {
@@ -399,6 +422,90 @@ describe('the payment page', () => {
     const res = await (await billing()).startCheckout(DANA, { product: 'pro' }, 'he');
     expect(res).toMatchObject({ status: 503, body: { code: 'provider_unavailable' } });
     expect(alerts()).toEqual([expect.stringContaining('did not open')]);
+  });
+});
+
+describe('the package for one event', () => {
+  const start = async (body: unknown, user = DANA) => (await billing()).startCheckout(user, body, 'he');
+  const body = { product: 'event', invitationId: EVENT };
+  const refused = (code: string) => ({ status: 409, body: { ok: false, code } });
+  const price = async (user = DANA) => (await (await billing()).loadBillingPage(user, null)).pass.price;
+
+  it('isn’t sold or shown unless it is switched on: off by default, then admins, then all', async () => {
+    expect(await start(body)).toEqual(refused('not_offered'));
+    expect(await start(body, ADMIN)).toEqual(refused('not_offered'));
+    expect(await price()).toBeNull();
+    env({ INVITES_EVENT_PASS: 'admins' });
+    expect(await start(body)).toEqual(refused('not_offered'));
+    expect(await price()).toBeNull();
+    expect(await price(ADMIN)).toBe(99);
+    expect((await start(body, ADMIN)).status).toBe(200);
+    env({ INVITES_EVENT_PASS: 'all' });
+    expect(await price()).toBe(99);
+    expect((await start(body)).status).toBe(200);
+    env({ INVITES_PRICE_EVENT: '0' });
+    expect(await start(body)).toEqual(refused('not_offered'));
+  });
+  it('the public price appears only when it is sold to everyone', async () => {
+    const shown = async (mode: string) => {
+      env({ INVITES_EVENT_PASS: mode, INVITES_PRICE_EVENT: '99' });
+      return (await import('@/features/billing/server/event-pass')).publicPassPrice();
+    };
+    expect([await shown('off'), await shown('admins'), await shown('all')]).toEqual([null, null, 99]);
+  });
+  it('is paid once, ₪99, and adds 300 messages once; the plan stays as it was', async () => {
+    env({ INVITES_EVENT_PASS: 'all', INVITES_PRICE_EVENT: '99' });
+    const p = await open('event');
+    expect(created('checkout/sessions')[0].params).toMatchObject({
+      mode: 'payment',
+      'line_items[0][price_data][unit_amount]': '9900',
+      'line_items[0][price_data][currency]': 'ils',
+      'line_items[0][price_data][product]': 'rsvp_event',
+    });
+    expect(created('checkout/sessions')[0].params).not.toHaveProperty(
+      'line_items[0][price_data][recurring][interval]',
+    );
+    const notice = await stripe.test.pay(p.session);
+    expect(await deliver(notice)).toEqual({ status: 200, body: 'paid' });
+    await deliver(notice);
+    expect(state.passes).toEqual([EVENT]);
+    expect(state.account).toMatchObject({ plan: 'free', credits: 300, billingSubscriptionId: null });
+    expect(alerts()).toEqual([]);
+  });
+  it('switched off again: a payment already on its way is still given', async () => {
+    env({ INVITES_EVENT_PASS: 'all' });
+    const p = await open('event');
+    env({ INVITES_EVENT_PASS: 'off' });
+    await deliver(stripe.test.pay(p.session));
+    expect(state.passes).toEqual([EVENT]);
+  });
+  it('needs one of the buyer’s own events that can have it', async () => {
+    env({ INVITES_EVENT_PASS: 'all' });
+    expect(await start({ product: 'event', invitationId: OTHER_EVENT })).toEqual(
+      refused('event_not_offered'),
+    );
+    expect((await start({ product: 'event' })).status).toBe(400);
+    expect((await start({ product: 'pro', invitationId: EVENT })).status).toBe(400);
+    expect(state.checkouts.size).toBe(0);
+  });
+  it('isn’t offered to a running plan, and is after canceling; the subscription is never touched', async () => {
+    env({ INVITES_EVENT_PASS: 'all' });
+    const sub = await subscribe();
+    expect(await price()).toBeNull();
+    expect(await start(body)).toEqual(refused('not_offered'));
+    state.account.planStatus = 'canceled';
+    const p = await open('event');
+    await deliver(stripe.test.pay(p.session));
+    expect(state.account).toMatchObject({ plan: 'pro', billingSubscriptionId: sub });
+    expect(inStripe(sub).status).toBe('active');
+  });
+  it('paid twice for the same event: support hears', async () => {
+    env({ INVITES_EVENT_PASS: 'all' });
+    const [a, b] = [await open('event'), await open('event')];
+    await deliver(stripe.test.pay(a.session));
+    expect(alerts()).toEqual([]);
+    await deliver(stripe.test.pay(b.session));
+    expect(alerts()).toEqual([expect.stringContaining('paid for twice')]);
   });
 });
 

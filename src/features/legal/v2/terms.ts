@@ -1,3 +1,4 @@
+import { EVENT_PASS, PLAN_LIMITS } from '@/features/billing/plans';
 import type { LegalContext, LegalDoc } from '../types';
 import { contactLine, money, operatorLine } from './shared';
 
@@ -91,6 +92,11 @@ export function termsDoc(c: LegalContext): LegalDoc {
           body: [
             `The Service has a free plan and paid monthly plans: Pro at ${money(c.prices.pro)} and Business at ${money(c.prices.business)} a month. The price shown is the full price: no VAT is added to it. What each plan includes is described on the pricing page. WhatsApp messages from the official number use credits: plans include a monthly number of credits, and more can be bought in packs. A credit is used when a message is sent; a message that fails returns its credit. Credits do not expire.`,
             'A paid plan renews automatically every month, on the date it started, and is charged to the payment method you gave, until you cancel. Before you pay, the billing page shows the full price, that the plan renews every month until you cancel, and where to cancel. We will tell you in advance, by email, of any change in price; it will apply from the next billing period.',
+            ...(c.prices.event === null
+              ? []
+              : [
+                  `A package for one event costs ${money(c.prices.event)}, paid once, with no subscription and no renewal. It opens what the Pro plan includes for the one event you choose, for up to ${PLAN_LIMITS.pro.guestsPerInvitation} guests, and adds ${EVENT_PASS.credits} WhatsApp credits once. It is open until ${EVENT_PASS.daysAfter} days after the event and no more than ${EVENT_PASS.maxMonths} months from the purchase. If you postpone the event before it takes place, the package moves with its date; a change of date after the event does not extend it. When it ends, the invitation and the replies stay, within the limits of your account’s plan. It does not replace or cancel a monthly plan you have.`,
+                ]),
             'An account opened through a partner (Badook Events) may get a discount on the plans from that partner. The discount is shown on the billing page, and a plan bought with it keeps renewing every month at the same price until you cancel or replace it. It does not apply to WhatsApp credits.',
             'Payments are made through a payment provider; card details are entered on the provider’s page and never reach us.',
           ],
@@ -237,6 +243,11 @@ export function termsDoc(c: LegalContext): LegalDoc {
         body: [
           `לשירות חבילה חינמית וחבילות בתשלום חודשי: Pro ב־${money(c.prices.pro)} ו־Business ב־${money(c.prices.business)} לחודש. המחיר שמוצג הוא המחיר המלא, ולא מתווסף עליו מע״מ. מה כלול בכל חבילה מפורט בעמוד המחירים. הודעות וואטסאפ מהמספר הרשמי משתמשות בקרדיטים: בחבילות יש מספר קרדיטים חודשי, ואפשר לקנות עוד בחבילות הודעות. קרדיט נוצל כשההודעה נשלחת, והודעה שנכשלה מחזירה את הקרדיט. קרדיטים לא פגים.`,
           'חבילה בתשלום מתחדשת אוטומטית בכל חודש, באותו תאריך שבו התחילה, ומחויבת באמצעי התשלום שמסרתם, עד שתבטלו. לפני התשלום עמוד החיובים מציג את המחיר המלא, את העובדה שהחבילה מתחדשת בכל חודש עד שתבטלו, ואת המקום שבו מבטלים. על שינוי מחיר נודיע מראש במייל, והוא יחול מתקופת החיוב הבאה.',
+          ...(c.prices.event === null
+            ? []
+            : [
+                `חבילה לאירוע אחד עולה ${money(c.prices.event)}, בתשלום אחד, בלי מנוי ובלי חידוש. היא פותחת את מה שכלול בחבילת Pro לאירוע אחד שתבחרו, עד ${PLAN_LIMITS.pro.guestsPerInvitation} מוזמנים, ומוסיפה פעם אחת ${EVENT_PASS.credits} קרדיטים לוואטסאפ. היא פתוחה עד ${EVENT_PASS.daysAfter} יום אחרי האירוע, ולא יותר מ־${EVENT_PASS.maxMonths} חודשים מהקנייה. אם דוחים את האירוע לפני שהוא קורה, החבילה זזה עם התאריך; שינוי תאריך אחרי האירוע לא מאריך אותה. כשהיא נגמרת ההזמנה והתשובות נשארות, במגבלות החבילה של החשבון. היא לא מחליפה ולא מבטלת מנוי חודשי שיש לכם.`,
+              ]),
           'חשבון שנפתח דרך שותף (Badook Events) יכול לקבל מהשותף הנחה על החבילות. ההנחה מופיעה בעמוד החיובים, וחבילה שנקנתה בה ממשיכה להתחדש כל חודש באותו מחיר, עד שתבטלו או תחליפו אותה. ההנחה לא חלה על קרדיטים לוואטסאפ.',
           'התשלום נעשה דרך חברת תשלומים; פרטי הכרטיס מוקלדים בעמוד של החברה ואינם מגיעים אלינו.',
         ],

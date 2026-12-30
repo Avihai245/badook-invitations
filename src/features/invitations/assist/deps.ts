@@ -1,6 +1,5 @@
 import 'server-only';
-import { aiToolsAllowed } from '@/features/billing/server/account';
-import { featuresFor } from '@/features/flags/server';
+import { eventAiAllowed, featuresFor } from '@/features/flags/server';
 import { ask, wordsAiConfig } from '@/features/planning/server/ai';
 import { serverEnv } from '@/lib/env';
 import { rateKey } from '@/lib/links/tokens';
@@ -20,7 +19,7 @@ export function assistDeps(
   return {
     draft: async (id, ownerId) => (await hostDb.get(id, ownerId))?.draft ?? null,
     template: getTemplate,
-    allowed: () => aiToolsAllowed({ id: user.id, email: user.email ?? undefined }),
+    allowed: (id) => eventAiAllowed({ id: user.id, email: user.email ?? undefined }, id),
     features: async (id) => {
       const has = await (host.features ? host.features(id) : featuresFor(id));
       return { liveGallery: has.has('live_gallery'), cinematic: has.has('cinematic') };

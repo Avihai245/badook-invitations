@@ -2,7 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
-import { packOf, PLAN_LIMITS, type Product } from '../plans';
+import { EVENT_PASS, packOf, PLAN_LIMITS, type Product } from '../plans';
 
 /**
  * Stripe (docs/stripe-setup.md) — one Stripe account for all of Badook's systems. This system is "rsvp"
@@ -168,6 +168,7 @@ const STRIPE_PRODUCT_IDS: Record<Product, string> = {
   pro: 'rsvp_pro',
   business: 'rsvp_business',
   memories: 'rsvp_memories',
+  event: 'rsvp_event',
   credits_100: 'rsvp_whatsapp_100',
   credits_300: 'rsvp_whatsapp_300',
   credits_1000: 'rsvp_whatsapp_1000',
@@ -212,6 +213,20 @@ export function stripeProduct(product: Product, locale: 'he' | 'en') {
           description:
             'Monthly subscription, renews every month until canceled. Your event’s photo gallery and album stay open to view, at the same link.',
         };
+  if (product === 'event') {
+    const guests = n(PLAN_LIMITS.pro.guestsPerInvitation);
+    return he
+      ? {
+          id,
+          name: 'חבילה לאירוע אחד – Badook RSVP',
+          description: `תשלום אחד, בלי מנוי. כל מה שיש ב־Pro לאירוע אחד עד ${EVENT_PASS.daysAfter} יום אחרי האירוע, עד ${guests} מוזמנים ו־${EVENT_PASS.credits} הודעות וואטסאפ.`,
+        }
+      : {
+          id,
+          name: 'Package for one event – Badook RSVP',
+          description: `One payment, no subscription. Everything in Pro for one event until ${EVENT_PASS.daysAfter} days after it, up to ${guests} guests and ${EVENT_PASS.credits} WhatsApp messages.`,
+        };
+  }
   const count = n(packOf(product)!);
   return he
     ? {

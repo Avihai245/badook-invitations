@@ -46,7 +46,8 @@ export interface LegalContext {
   };
   /** where privacy and media requests go (INVITES_PRIVACY_EMAIL, else the support address) */
   privacyEmail: string;
-  prices: { pro: number; business: number };
+  /** `event`: the package for one event; null while it isn't sold to everyone, and nothing is said of it */
+  prices: { pro: number; business: number; event: number | null };
   /** the date the version being shown took effect, as the page shows it */
   updated: string;
   /** the version being shown ("1", "1.1", "2") */

@@ -348,7 +348,8 @@ describe('agentTurn: what stops a turn, in order', () => {
       [`agent|minute|${USER.id}`, 8, 60],
       [`agent|day|${USER.id}`, 300, 86_400],
     ]);
-    expect(deps.paid).toHaveBeenCalledExactlyOnceWith(USER);
+    // (the plan, or the package of this very event)
+    expect(deps.paid).toHaveBeenCalledExactlyOnceWith(USER, '3f2c1d7e-8a4b-4c6d-9e1f-2a3b4c5d6e7f');
     expect(deps.ai).not.toHaveBeenCalled();
     expect(deps.snapshot).not.toHaveBeenCalled();
   });

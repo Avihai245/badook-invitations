@@ -11,6 +11,7 @@ import {
   History,
   PercentCircle,
   ShieldCheck,
+  TicketCheck,
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -21,7 +22,15 @@ import { AreaHelp, Badge, Button, Card, Dialog, Hint, PageTitle, useToast } from
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
 import { CancelWithMemories, MemoriesCard } from './Memories.client';
-import { GIFT_PROVIDER, PLAN_LIMITS, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
+import {
+  EVENT_PASS,
+  GIFT_PROVIDER,
+  PLAN_LIMITS,
+  RENEWAL_GRACE_DAYS,
+  planRank,
+  type PlanId,
+  type Product,
+} from './plans';
 import type { BillingPageData } from './server/billing';
 
 const DAY = 86_400_000;
@@ -69,6 +78,7 @@ function PurchaseReview({
   busy,
   returnFocus,
   firstCharge = null,
+  pass = null,
   accept = true,
   onConfirm,
   onClose,
@@ -84,6 +94,8 @@ function PurchaseReview({
   returnFocus?: RefObject<HTMLElement | null>;
   /** nothing is paid now and no payment page opens: when the first charge comes, as a sentence */
   firstCharge?: string | null;
+  /** the package for one event: for which, and the end of a canceled plan that still runs */
+  pass?: { event: string; planEnds: string | null } | null;
   /** the terms are accepted here (version 2) */
   accept?: boolean;
   onConfirm: () => void;
@@ -115,7 +127,19 @@ function PurchaseReview({
     }
     onConfirm();
   };
-  const line = fmt(vat ? (plan ? r.price : r.pack) : plan ? r.priceNoVat : r.packNoVat, {
+  const s = b.pass.review;
+  const words = pass
+    ? vat
+      ? s.price
+      : s.priceNoVat
+    : vat
+      ? plan
+        ? r.price
+        : r.pack
+      : plan
+        ? r.priceNoVat
+        : r.packNoVat;
+  const line = fmt(words, {
     product: b.products[product],
     price,
   });
@@ -150,6 +174,15 @@ function PurchaseReview({
                 button: product === 'memories' ? b.memories.stop : b.cancel.button,
               })}
             </p>
+          </>
+        ) : null}
+        {pass ? (
+          <>
+            <p className="font-semibold">{fmt(s.forEvent, { event: pass.event })}</p>
+            <p>{s.once}</p>
+            <p>{fmt(s.until, { days: EVENT_PASS.daysAfter, months: EVENT_PASS.maxMonths })}</p>
+            <p>{s.after}</p>
+            {pass.planEnds ? <p>{fmt(s.running, { date: pass.planEnds })}</p> : null}
           </>
         ) : null}
         <p className="text-[13px] text-muted">
@@ -209,6 +242,11 @@ export function BillingScreen({
   const [confirmCancel, setConfirmCancel] = useState(false);
   // the purchase whose terms the buyer is reading (legal)
   const [review, setReview] = useState<Product | null>(null);
+  const { price: passPrice, events: passEvents, passes } = data.pass;
+  // the event the package is bought for: the one chosen, else the first
+  const [passFor, setPassFor] = useState<string | null>(null);
+  const passEvent = passEvents.find((e) => e.id === passFor) ?? passEvents[0] ?? null;
+  const passId = useId();
   const a = data.account;
   const off = data.mode === 'off';
   const money = (v: number, digits = 0) =>
@@ -307,9 +345,11 @@ export function BillingScreen({
   const priceOf = (product: Product) =>
     product === 'memories'
       ? data.memories.price
-      : product === 'pro' || product === 'business'
-        ? (discount?.prices ?? data.prices)[product]
-        : (data.packs.find((p) => p.product === product)?.price ?? 0);
+      : product === 'event'
+        ? (data.pass.price ?? 0)
+        : product === 'pro' || product === 'business'
+          ? (discount?.prices ?? data.prices)[product]
+          : (data.packs.find((p) => p.product === product)?.price ?? 0);
 
   // the purchase the buyer just came back from, once it is paid (our record decides) — counted once
   // however often this address is opened, and not when an old one is opened again
@@ -327,7 +367,11 @@ export function BillingScreen({
   const buy = async (product: Product, accepted = false) => {
     setBusy(product);
     setConfirmCancel(false);
-    const res = await post('/api/billing/checkout', accepted ? { product, accepted: true } : { product });
+    const res = await post('/api/billing/checkout', {
+      product,
+      ...(product === 'event' && passEvent ? { invitationId: passEvent.id } : {}),
+      ...(accepted ? { accepted: true } : {}),
+    });
     setReview(null);
     if (res.status === 401)
       return window.location.assign(`/login?next=${encodeURIComponent('/app/billing')}`);
@@ -349,11 +393,14 @@ export function BillingScreen({
               ? b.errors.provider_unavailable
               : res.body?.code === 'terms_not_accepted'
                 ? b.errors.terms_not_accepted
-                : res.body?.code === 'not_offered'
-                  ? b.errors.memories_changed
-                  : res.body?.code === 'needs_plan'
-                    ? b.errors.needs_plan
-                    : b.errors.server,
+                : res.body?.code === 'event_not_offered' ||
+                    (product === 'event' && res.body?.code === 'not_offered')
+                  ? b.errors.event_not_offered
+                  : res.body?.code === 'not_offered'
+                    ? b.errors.memories_changed
+                    : res.body?.code === 'needs_plan'
+                      ? b.errors.needs_plan
+                      : b.errors.server,
       variant: 'danger',
     });
   };
@@ -362,7 +409,8 @@ export function BillingScreen({
   // (its button, data-opener={product}, has the focus back when the dialogs close)
   const choose = (product: Product) => {
     openedFrom.current = product;
-    if (legal) setReview(product);
+    // (what the package for one event is, and for which event, is always shown before paying)
+    if (legal || product === 'event') setReview(product);
     else void buy(product);
   };
   // keeping the event's memories: the running monthly charge becomes theirs (agreed to in a dialog, as no
@@ -515,6 +563,57 @@ export function BillingScreen({
       button
     );
   };
+
+  const passTitle = (e: { title: string; date: string | null }) =>
+    [
+      e.title || b.pass.unnamed,
+      e.date
+        ? date(`${e.date}T12:00:00Z`, { day: 'numeric', month: 'numeric', year: 'numeric' })
+        : b.pass.noDate,
+    ].join(' · ');
+  const passAction = passEvent ? (
+    <div className="flex flex-col gap-2">
+      {passEvents.length > 1 ? (
+        <div>
+          <label htmlFor={passId} className="text-[13px] font-medium">
+            {b.pass.choose}
+          </label>
+          <select
+            id={passId}
+            value={passEvent.id}
+            onChange={(e) => setPassFor(e.target.value)}
+            className="mt-1 h-10 w-full rounded-input border border-line-strong bg-surface px-3 text-[14px]"
+          >
+            {passEvents.map((e) => (
+              <option key={e.id} value={e.id}>
+                {passTitle(e)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <p className="text-[13px] font-medium">{passTitle(passEvent)}</p>
+      )}
+      <Hint text={b.pass.help}>
+        <Button
+          fullWidth
+          disabled={off || busy !== null}
+          loading={busy === 'event'}
+          data-opener="event"
+          onClick={() => choose('event')}
+        >
+          {busy === 'event' ? b.going : b.pass.buy}
+        </Button>
+      </Hint>
+    </div>
+  ) : (
+    <div className="flex flex-col gap-2">
+      <p className="text-[13px] text-muted">{b.pass.noEvent}</p>
+      <Button asChild fullWidth variant="secondary">
+        <Link href="/app/invitations/new">{b.pass.create}</Link>
+      </Button>
+    </div>
+  );
 
   // purchases and monthly renewals, newest first
   const payments = [
@@ -712,6 +811,36 @@ export function BillingScreen({
         />
       ) : null}
 
+      {passes.length ? (
+        <ul className="mt-4 flex flex-col gap-3" data-testid="event-passes">
+          {passes.map((p) => (
+            <li
+              key={p.id}
+              className="flex items-start gap-3 rounded-card border border-brand-line bg-brand-soft px-4 py-3"
+            >
+              <TicketCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-deep" />
+              <div className="min-w-0 text-[14px]">
+                <p className="font-bold">
+                  <Link href={`/app/invitations/${p.id}`} className="underline-offset-2 hover:underline">
+                    {fmt(b.pass.active, { event: p.title || b.pass.unnamed })}
+                  </Link>
+                </p>
+                <p className="text-muted">
+                  {fmt(b.pass.until, {
+                    date: date(Date.parse(p.until) - 1, {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                      timeZone: 'Asia/Jerusalem',
+                    }),
+                  })}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       <h2 id="plans" className="mt-6 scroll-mt-20 text-[20px] font-bold">
         {b.plans}
       </h2>
@@ -746,6 +875,7 @@ export function BillingScreen({
           listPrices={discount ? data.prices : undefined}
           current={pastDue || canceledRunning ? undefined : a.effective}
           action={planAction}
+          pass={passPrice === null ? null : { price: passPrice, action: passAction }}
         />
       </div>
       {off ? (
@@ -917,6 +1047,11 @@ export function BillingScreen({
           busy={busy === review}
           returnFocus={opener}
           accept={legal}
+          pass={
+            review === 'event' && passEvent
+              ? { event: passTitle(passEvent), planEnds: canceledRunning ? renews : null }
+              : null
+          }
           firstCharge={
             review === 'memories' && switching
               ? fmt(b.memories.firstCharge, { date: longDate(memoriesOffer?.firstCharge ?? null) })

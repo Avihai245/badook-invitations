@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { eventLimits, GIFT_GUESTS, PLAN_LIMITS } from '@/features/billing/plans';
+import { eventLimits, GIFT_GUESTS, limitsWithPasses, PLAN_LIMITS } from '@/features/billing/plans';
 import { effectiveFeatures, FEATURES, NO_OVERRIDES, whyOff } from '@/features/flags/features';
 import { openGift, type GiftDeps, type GiftRecord } from '@/features/partner/gifts';
 
@@ -96,5 +96,17 @@ describe('what the gift adds to its event', () => {
     });
     expect(eventLimits(PLAN_LIMITS.free, false)).toEqual(PLAN_LIMITS.free);
     expect(eventLimits(PLAN_LIMITS.pro, true)).toEqual(PLAN_LIMITS.pro);
+    // a package bought for the event: Pro's for that event, and never less than the plan's own
+    expect(eventLimits(PLAN_LIMITS.free, false, true)).toMatchObject({
+      guestsPerInvitation: 1000,
+      premiumTemplates: true,
+      removeBranding: true,
+      aiTools: true,
+      activeInvitations: 1,
+      monthlyCredits: 0,
+    });
+    expect(eventLimits(PLAN_LIMITS.business, true, true)).toEqual(PLAN_LIMITS.business);
+    expect(limitsWithPasses(PLAN_LIMITS.free, 2).activeInvitations).toBe(3);
+    expect(limitsWithPasses(PLAN_LIMITS.business, 2).activeInvitations).toBeNull();
   });
 });

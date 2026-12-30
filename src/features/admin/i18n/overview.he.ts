@@ -112,6 +112,7 @@ export const overviewHe = {
       pro: 'חבילת Pro',
       business: 'חבילת Business',
       memories: 'שמירת הזיכרונות',
+      event: 'חבילה לאירוע',
       credits_100: '100 הודעות',
       credits_300: '300 הודעות',
       credits_1000: '1,000 הודעות',

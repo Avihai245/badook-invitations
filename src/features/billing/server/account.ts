@@ -3,7 +3,14 @@ import type { User } from '@supabase/supabase-js';
 import type { Entitlements } from '@/features/invitations/server/host-api';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
-import { PLAN_LIMITS, effectivePlan, type PlanDiscount, type PlanId, type PlanLimits } from '../plans';
+import {
+  PLAN_LIMITS,
+  effectivePlan,
+  limitsWithPasses,
+  type PlanDiscount,
+  type PlanId,
+  type PlanLimits,
+} from '../plans';
 
 /** accounts row as account_json returns it (supabase/migrations/*_guests_accounts_messaging.sql). */
 export interface AccountRecord {
@@ -23,6 +30,8 @@ export interface AccountRecord {
   source: string;
   createdAt: string;
   activeInvitations: number;
+  /** of them, those with a package of their own in force (absent in an older database) */
+  eventPasses?: number;
   /** a partner's discount on plans, as stored (discountActive says whether a purchase gets it now) */
   discount: PlanDiscount | null;
   /** what the plan in force is charged each month: the price it was bought at (null: not recorded) */
@@ -105,7 +114,8 @@ export async function loadAccount(user: Pick<User, 'id' | 'email'>): Promise<Acc
   if (!record) throw new Error('account_get: no such user');
   const admin = isAdminEmail(user.email);
   const effective = effectivePlan(record, Date.now(), admin);
-  return { ...record, email: user.email ?? null, effective, limits: PLAN_LIMITS[effective], admin };
+  const limits = limitsWithPasses(PLAN_LIMITS[effective], record.eventPasses ?? 0);
+  return { ...record, email: user.email ?? null, effective, limits, admin };
 }
 
 /**
@@ -126,9 +136,18 @@ export async function entitlementsFor(user: Pick<User, 'id' | 'email'>): Promise
   };
 }
 
-/** Whether the user's plan has the AI tools (PlanLimits.aiTools): every endpoint behind them asks this. */
+/**
+ * Whether the user's plan has the AI tools (PlanLimits.aiTools): every endpoint behind them asks this, or,
+ * about one event, eventAiAllowed (flags/server), which knows the package bought for it.
+ */
 export const aiToolsAllowed = async (user: Pick<User, 'id' | 'email'>): Promise<boolean> =>
   (await loadAccount(user)).limits.aiTools;
+
+/** The agent chat is the account's, not one event's: a package on any of its events opens it. */
+export const chatAllowed = async (user: Pick<User, 'id' | 'email'>): Promise<boolean> => {
+  const account = await loadAccount(user);
+  return account.limits.aiTools || (account.eventPasses ?? 0) > 0;
+};
 
 /** Monthly plan prices (shekels incl. VAT) from the configuration. */
 export function planPrices(): Record<PlanId, number> {

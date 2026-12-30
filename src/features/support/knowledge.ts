@@ -1,4 +1,4 @@
-import { PLAN_LIMITS } from '@/features/billing/plans';
+import { EVENT_PASS, PLAN_LIMITS } from '@/features/billing/plans';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
 import { he } from '@/lib/i18n/app.he';
 import type { Feature } from '@/features/flags/features';
@@ -8,7 +8,8 @@ import { TICKETS } from './tickets/config';
 export interface KnowledgeContext {
   brand: string;
   site: string;
-  prices: { pro: number; business: number; memories: number };
+  /** `event`: the package for one event; null while it isn't sold to everyone */
+  prices: { pro: number; business: number; memories: number; event: number | null };
   messagePrice: number;
   packs: { count: number; price: number }[];
   supportEmail: string;
@@ -146,7 +147,11 @@ ${c.brand} (${c.site}) היא מערכת ליצירת הזמנות דיגיטל�
 
 ## 8. חבילות ותשלומים ("חבילה וחיובים", /app/billing)
 - חינם: ${f.activeInvitations} הזמנה פעילה, עד ${f.guestsPerInvitation} מוזמנים, העיצובים הבסיסיים, שליחה מהוואטסאפ של המארח. כלי ה־AI (הסוכן החכם, "יצירה מהירה עם AI" ו"כתבו מה לשנות בהזמנה") לא כלולים: לחיצה עליהם מציגה מה הם עושים ואיך משדרגים. גם "אישורי הגעה", "תכנון האירוע", "סידור שולחנות" ו"תובנות" לא כלולים בחינם: הם מופיעים עם מנעול, ונפתחים ב־Pro. אירוע בחינם שכבר היו בו אישורי הגעה, תוכנית או שולחנות לפני השינוי ממשיך איתם. קבצים שהועלו להזמנה (תמונות, סרטונים, מוזיקה) נשמרים עד חודשיים אחרי האירוע ואז נמחקים; ההזמנה, המוזמנים והתשובות נשארים. מי שרוצה לשמור תמונות, כדאי שיוריד אותן לפני כן.
-- Pro: ₪${c.prices.pro} לחודש — עד ${p.activeInvitations} הזמנות פעילות, עד ${p.guestsPerInvitation} מוזמנים, כל העיצובים כולל פרימיום, אישורי הגעה, תכנון האירוע, סידור שולחנות, תובנות, יצירה מהירה עם AI ושינוי ההזמנה במילים, בלי "נוצר ב־${c.brand}", ${p.monthlyCredits} הודעות וואטסאפ בחודש.
+${
+  c.prices.event === null
+    ? ''
+    : `- חבילה לאירוע: ₪${c.prices.event} בתשלום אחד, בלי מנוי ובלי חידוש. פותחת לאירוע אחד את כל מה שיש ב־Pro (לא את מה שרק ב־Business), עד ${p.guestsPerInvitation} מוזמנים, עם ${EVENT_PASS.credits} הודעות וואטסאפ פעם אחת. קונים ב"חבילה וחיובים" ובוחרים שם את האירוע; קודם צריך שתהיה הזמנה. פתוחה עד ${EVENT_PASS.daysAfter} יום אחרי האירוע, ולא יותר מ־${EVENT_PASS.maxMonths} חודשים מהקנייה. דחו את האירוע לפני שהוא קרה: החבילה זזה עם התאריך. שינוי תאריך אחרי האירוע לא מאריך אותה. כשהיא נגמרת ההזמנה והתשובות נשארות, והאירוע חוזר למה שכלול בחבילה של החשבון. אפשר לקנות חבילה נוספת לאירוע נוסף, ואירוע עם חבילה לא תופס את ההזמנה הפעילה של החינם. מי שיש לו מנוי Pro או Business פעיל לא צריך אותה. החזר: כותבים לצוות.\n`
+}- Pro: ₪${c.prices.pro} לחודש — עד ${p.activeInvitations} הזמנות פעילות, עד ${p.guestsPerInvitation} מוזמנים, כל העיצובים כולל פרימיום, אישורי הגעה, תכנון האירוע, סידור שולחנות, תובנות, יצירה מהירה עם AI ושינוי ההזמנה במילים, בלי "נוצר ב־${c.brand}", ${p.monthlyCredits} הודעות וואטסאפ בחודש.
 - Business: ₪${c.prices.business} לחודש — הזמנות ללא הגבלה, עד ${b.guestsPerInvitation} מוזמנים, ${b.monthlyCredits} הודעות בחודש, תמיכה בעדיפות (כל פנייה חדשה מהחשבון מסומנת לצוות כדחופה).
 - חבילות הודעות (קרדיטים לוואטסאפ מהמספר הרשמי) קונים ב"חבילה וחיובים" בחבילות Pro ו־Business. בחינם הקנייה סגורה, כי שליחת הזמנות ותזכורות מהמספר הרשמי דורשת Pro; היא פתוחה גם בחינם למי שיש לו אירוע עם אישורי הגעה (למשל במתנה מאולם).
 - מתנה מאולם: מי שסגר אירוע עם אולם דרך Badook Events יכול לקבל מהאולם קישור מתנה אישי. נכנסים לקישור, נרשמים או נכנסים לחשבון, ובוחרים אירוע קיים או יוצרים חדש. המתנה פותחת באירוע אחד אישורי הגעה, סידור שולחנות, תכנון האירוע, כל העיצובים ועד 300 מוזמנים, עד 30 יום אחרי האירוע. היא לא כוללת כלי AI, אלבום או הודעות וואטסאפ בתשלום. את הקישור נותן האולם; צוות Badook לא שולח אותו.

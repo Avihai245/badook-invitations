@@ -110,6 +110,8 @@ const FUNCTIONS = new Set([
   'memories_charge',
   'memories_cancel',
   'memories_kept',
+  'event_passes_of',
+  'event_pass_checkout',
   'account_note_limit',
   'app_job_claim',
   'app_job_done',

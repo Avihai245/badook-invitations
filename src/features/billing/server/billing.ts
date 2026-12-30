@@ -9,6 +9,7 @@ import { requestBaseUrl } from '@/lib/request-url';
 import { serviceDb } from '@/lib/supabase/server';
 import {
   CREDIT_PACKS,
+  EVENT_PASS,
   PLAN_LIMITS,
   discountActive,
   discountedPrice,
@@ -29,6 +30,14 @@ import {
   type BillingPatch,
 } from './account';
 import { alertSupport, alertSupportThrottled } from './alert';
+import {
+  createPassCheckout,
+  eventPassView,
+  passBought,
+  passEventOk,
+  passPriceFor,
+  type EventPassView,
+} from './event-pass';
 import { packsUsable } from './packs';
 import {
   endMemoriesFor,
@@ -128,7 +137,14 @@ export const checkoutDb = {
     credits: number,
     payload: unknown,
   ) =>
-    rpc<{ settled: boolean; userId?: string; product?: Product }>('checkout_complete', {
+    rpc<{
+      settled: boolean;
+      userId?: string;
+      product?: Product;
+      /** the package for one event: its event, and whether that event already had one in force */
+      invitationId?: string | null;
+      duplicate?: boolean;
+    }>('checkout_complete', {
       p_id: id,
       p_status: status,
       p_event_id: eventId,
@@ -192,6 +208,7 @@ export function productPrice(
     return packPriceIls(pack, env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS);
   }
   if (product === 'memories') return memoriesPrice();
+  if (product === 'event') return serverEnv().INVITES_PRICE_EVENT;
   const price = planPrices()[product as Exclude<PlanId, 'free'>];
   return discountActive(discount, now) ? discountedPrice(price, discount.percent) : price;
 }
@@ -209,7 +226,13 @@ export function nextRenewal(from: number): string {
 
 // ─── buying ──────────────────────────────────────────────────────────────────────────────────────
 
-const CheckoutSchema = z.strictObject({ product: z.string().refine(isProduct) });
+const CheckoutSchema = z
+  .strictObject({
+    product: z.string().refine(isProduct),
+    /** the package for one event: which */
+    invitationId: z.uuid().optional(),
+  })
+  .refine((v) => (v.product === 'event') === !!v.invitationId);
 
 /**
  * POST /api/billing/checkout — opens a purchase and returns the payment page's address (`url`).
@@ -222,7 +245,9 @@ export async function startCheckout(
   const parsed = CheckoutSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
   const product = parsed.data.product as Product;
-  const mode = await billingMode(await mayTryStripe(user));
+  const invitationId = parsed.data.invitationId ?? null;
+  const staff = await mayTryStripe(user);
+  const mode = await billingMode(staff);
   if (mode === 'off') return fail(503, 'not_configured');
   const account = await loadAccount(user);
   // the plan in force decides: a plan that lapsed can be bought again, and so can one whose monthly
@@ -236,6 +261,10 @@ export async function startCheckout(
     // only after canceling a plan, and one already
     if (!offer || account.planStatus !== 'canceled') return fail(409, 'not_offered');
   }
+  if (invitationId) {
+    if (passPriceFor(account, staff) === null) return fail(409, 'not_offered');
+    if (!(await passEventOk(user.id, invitationId))) return fail(409, 'event_not_offered');
+  }
   // messages that the plan wouldn't let them send aren't sold
   if (packOf(product) && !(await packsUsable(account))) return fail(402, 'needs_plan');
   // the partner's discount, while it is in force: the monthly charge keeps this price
@@ -243,7 +272,10 @@ export async function startCheckout(
   if (!(amount > 0)) return fail(503, 'not_configured');
   // Stripe's test environment is recorded apart from real payments
   const provider = mode === 'stripe' ? ((await stripeKeys())?.provider ?? 'stripe') : mode;
-  const id = await checkoutDb.create(user.id, product, amount, provider);
+  const id = invitationId
+    ? await createPassCheckout(user.id, invitationId, amount, provider)
+    : await checkoutDb.create(user.id, product, amount, provider);
+  if (!id) return fail(409, 'event_not_offered');
   // back to the address the host is on (their session is there)
   const base = await requestBaseUrl();
   if (mode === 'test') return ok({ ok: true, url: `${base}/app/billing/test-checkout?id=${id}` });
@@ -301,8 +333,9 @@ export async function startCheckout(
 function productName(product: Product, locale: UiLocale): string {
   const t =
     locale === 'en'
-      ? { plan: 'Badook plan', credits: 'WhatsApp messages' }
-      : { plan: 'חבילת Badook', credits: 'הודעות וואטסאפ' };
+      ? { plan: 'Badook plan', credits: 'WhatsApp messages', event: 'Badook package for one event' }
+      : { plan: 'חבילת Badook', credits: 'הודעות וואטסאפ', event: 'חבילת Badook לאירוע אחד' };
+  if (product === 'event') return t.event;
   const pack = packOf(product);
   return pack ? `${t.credits} × ${pack}` : `${t.plan} ${product === 'pro' ? 'Pro' : 'Business'}`;
 }
@@ -340,7 +373,8 @@ async function settle(
       ...(customerId ? { billingCustomerId: customerId } : {}),
     });
     credits = PLAN_LIMITS[checkout.product].monthlyCredits;
-  } else if (outcome === 'paid') credits = packOf(checkout.product) ?? 0;
+  } else if (outcome === 'paid')
+    credits = checkout.product === 'event' ? EVENT_PASS.credits : (packOf(checkout.product) ?? 0);
   if (outcome === 'paid' && checkout.product === 'memories') {
     if (!subscriptionId) throw new Error('memories paid for without a subscription');
     // first: a purchase already marked as paid isn't settled again
@@ -356,6 +390,13 @@ async function settle(
   const done = await checkoutDb.complete(checkout.id, outcome, eventId, patch, credits, payload);
   if (done.settled && outcome === 'paid' && isPlan(checkout.product))
     await endMemoriesFor(checkout.userId).catch((err) => console.error('[billing] ending memories', err));
+  if (done.settled && outcome === 'paid' && checkout.product === 'event')
+    await passBought({
+      checkoutId: checkout.id,
+      userId: checkout.userId,
+      invitationId: done.invitationId ?? null,
+      duplicate: !!done.duplicate,
+    }).catch((err) => console.error('[billing] a package bought', err));
   // a new plan replaces the old one: its monthly charge stops
   const previous = account?.billingSubscriptionId;
   if (done.settled && previous && previous !== subscriptionId && account?.billingProvider === 'payplus')
@@ -898,6 +939,8 @@ export interface BillingPageData {
   documents: Record<string, string>;
   /** keeping the event's memories after canceling: what is offered now, and what is running */
   memories: MemoriesView;
+  /** the package for one event: what is offered now, and the ones in force */
+  pass: EventPassView;
   /** the purchase the visitor just came back from, if any */
   returned: Checkout | null;
 }
@@ -973,7 +1016,8 @@ export async function loadBillingPage(
     });
     if (outcome !== 'pending') returned = await checkoutDb.get(returned.id, user.id);
   }
-  const mode = await billingMode(await mayTryStripe(user));
+  const staff = await mayTryStripe(user);
+  const mode = await billingMode(staff);
   const [account, history] = await Promise.all([loadAccount(user), checkoutDb.history(user.id)]);
   const { billingSubscriptionId: _hidden, ...visible } = account;
   const prices = planPrices();
@@ -1002,6 +1046,7 @@ export async function loadBillingPage(
     stripeTest: mode === 'stripe' && (await stripeKeys())?.provider === 'stripe_test',
     history,
     documents: await paymentDocuments(user.id, history),
+    pass: await eventPassView(account, staff),
     memories: await memoriesView(account, mode === 'stripe' || mode === 'test'),
     returned,
   };

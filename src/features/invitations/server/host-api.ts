@@ -63,8 +63,9 @@ export interface HostDeps {
   now(): number;
   /** the host's plan limits (absent: nothing is limited) */
   entitlements?(): Promise<Entitlements>;
-  /** the event has a venue's gift in force: every design is its to publish. Absent: it hasn't */
-  gift?(invitationId: string): Promise<boolean>;
+  /** the event's own gift or package in force: every design is its to publish, and with a package the
+      credit is its to turn off. Absent: it has none */
+  extras?(invitationId: string): Promise<{ gift: boolean; pass: boolean }>;
   /**
    * What an event may use (features/flags) — or, with null, a new event of this host. Absent:
    * everything (tests, scripts).
@@ -455,14 +456,16 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
     const e = await deps.entitlements();
     const needsPremium = isPremiumTemplate(entry.manifest);
     const animated = sceneOn(draft, entry.manifest, true);
-    const premium = e.premiumTemplates || ((needsPremium || animated) && ((await deps.gift?.(id)) ?? false));
+    const creditOff = draft.sections.some((s) => s.type === 'footer' && (!s.enabled || !s.data.showCredit));
+    const lacks = ((needsPremium || animated) && !e.premiumTemplates) || (creditOff && !e.removeBranding);
+    const extras = lacks ? await deps.extras?.(id) : undefined;
+    const premium = e.premiumTemplates || !!extras?.gift || !!extras?.pass;
     if (needsPremium && !premium) return fail(402, 'premium_template');
     // an animated invitation (the scroll scene) is part of the paid plans too, on any design
     if (animated && !premium) return fail(402, 'premium_scene');
     // the credit is the footer's: a footer turned off (the editor never does that — an API call can)
     // takes the credit with it, which is the paid plans' too
-    const creditOff = draft.sections.some((s) => s.type === 'footer' && (!s.enabled || !s.data.showCredit));
-    if (creditOff && !e.removeBranding) return fail(402, 'branding');
+    if (creditOff && !e.removeBranding && !extras?.pass) return fail(402, 'branding');
   }
   // publishing an archived invitation brings it back from the archive: it counts again, as restoring
   // does (and is refused the same way at the plan's limit — before its address changes)

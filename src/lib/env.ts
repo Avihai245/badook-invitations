@@ -255,6 +255,11 @@ const ServerEnvSchema = z.object({
   INVITES_PRICE_BUSINESS: z.coerce.number().nonnegative().default(149),
   // keeping an event's memories after canceling a plan, a month in shekels (about $6.90); 0: not offered
   INVITES_PRICE_MEMORIES: z.coerce.number().nonnegative().default(22.9),
+  // the package for one event (features/billing/server/event-pass.ts): its price, paid once, and who it is
+  // sold to: off (nobody sees it), the platform's admins (to try it), or all. Packages already bought work
+  // either way
+  INVITES_PRICE_EVENT: z.coerce.number().nonnegative().default(99),
+  INVITES_EVENT_PASS: z.preprocess((v) => v || undefined, z.enum(['off', 'admins', 'all']).default('off')),
 
   // ── partners: Badook Events opens users here (server to server) ──
   INVITES_PARTNER_API_KEY: z.string().default(''),

@@ -2,9 +2,8 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { eventLimits, messagePriceIls, type PlanId, type PlanLimits } from '@/features/billing/plans';
-import { giftOn } from '@/features/flags/server';
 import { loadAccount } from '@/features/billing/server/account';
-import { featureInput } from '@/features/flags/server';
+import { eventExtras, featureInput } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/supabase/session';
@@ -219,9 +218,11 @@ async function accountOf(userId: string) {
   return loadAccount({ id: userId, email: user?.id === userId ? user.email : undefined });
 }
 
-/** The size of one event's guest list: its owner's plan, or a venue's gift that allows more. */
-const guestsMax = async (limits: PlanLimits, id: string) =>
-  eventLimits(limits, await giftOn(id).catch(() => false)).guestsPerInvitation;
+/** The size of one event's guest list: its owner's plan, or a venue's gift or a package that allows more. */
+const guestsMax = async (limits: PlanLimits, id: string) => {
+  const { gift, pass } = await eventExtras(id).catch(() => ({ gift: false, pass: false }));
+  return eventLimits(limits, gift, pass).guestsPerInvitation;
+};
 
 export async function listGuests(userId: string, id: string): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
@@ -572,7 +573,7 @@ export async function loadGuestsPage(
       ).length,
     })),
     greeting: greeting || null,
-    plan: account.effective,
+    plan: input?.plan ?? account.effective,
     maxGuests: await guestsMax(account.limits, id),
     credits: account.credits,
     unlimited: account.admin,
