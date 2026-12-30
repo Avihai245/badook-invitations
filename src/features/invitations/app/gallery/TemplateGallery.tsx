@@ -201,6 +201,7 @@ export function TemplateGallery({
   fontCss,
   devPreviews = null,
   moreLanguages = true,
+  aiLocked = false,
   admin = false,
   studio = null,
   initialTemplateId = null,
@@ -211,6 +212,8 @@ export function TemplateGallery({
   devPreviews?: DevPreviews | null;
   /** the host may use languages beyond Hebrew and English (feature `languages`) */
   moreLanguages?: boolean;
+  /** the host's plan doesn't include "quick create with AI": its button opens the upgrade pitch */
+  aiLocked?: boolean;
   /** the platform's admins also see the unlisted designs (manifest `listed: false`), marked */
   admin?: boolean;
   /** "design it from my photos" (feature `art_direction`): on, offered as an upgrade, or not shown */
@@ -396,6 +399,7 @@ export function TemplateGallery({
       {wizard?.mode === 'ai' ? (
         <AssistantWizard
           seed={wizard.seed}
+          locked={aiLocked}
           onClose={closeWizard}
           onManual={() => switchWizard('manual')}
           returnFocus={opener}

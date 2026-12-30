@@ -48,6 +48,7 @@ import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import { hostsLine } from '../../lib/text';
+import { lockedTools, usableTools } from '../../lib/tools';
 import type { InvitationSummary } from '../../server/host-db';
 import { CountdownChip, daysUntilEvent, useToday } from '../countdown';
 import { journey, type JourneyStep } from '../home/journey';
@@ -57,6 +58,7 @@ import { publishHref } from './paths';
 import {
   NAV_PATHS,
   STAGES,
+  STAGE_ITEMS,
   navKeyOf,
   stageItems,
   stageOf,
@@ -271,7 +273,11 @@ function NavItem({
 }
 
 const lockedOf = (key: NavKey, caps: WorkspaceCaps) =>
-  (key === 'seating' && caps.seating === 'plan') || (key === 'live' && caps.eventDay === 'plan');
+  (key === 'seating' && caps.seating === 'plan') ||
+  (key === 'live' && caps.eventDay === 'plan') ||
+  (key === 'insights' && caps.insights === 'plan') ||
+  (key === 'responses' && caps.rsvp === 'plan') ||
+  (STAGE_ITEMS.plan.includes(key) && caps.planning === 'plan');
 
 type StagePrefs = Partial<Record<StageKey, boolean>>;
 const prefsKey = (id: string) => `badook:stages-open:${id}`;
@@ -486,7 +492,14 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
       </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-line px-3 pt-2 pb-3">
-        {caps.insights ? <NavItem id={item.id} navKey="insights" current={current === 'insights'} /> : null}
+        {caps.insights ? (
+          <NavItem
+            id={item.id}
+            navKey="insights"
+            current={current === 'insights'}
+            locked={lockedOf('insights', caps)}
+          />
+        ) : null}
         <NavItem id={item.id} navKey="settings" current={current === 'settings'} />
         <button
           type="button"
@@ -679,7 +692,7 @@ function useBarNow(d: EventSpaceData, pathname: string): JourneyStep | null {
     item,
     daysUntilEvent(item.date, today, d.timeZone),
     // the planning as the home's facts have it: not offered, no plan yet, or its numbers
-    !caps.planning
+    caps.planning !== 'on'
       ? null
       : d.plan
         ? { planned: true, totalBudget: d.plan.totalBudget ?? null, week: d.plan.week, open: d.plan.open }
@@ -688,9 +701,10 @@ function useBarNow(d: EventSpaceData, pathname: string): JourneyStep | null {
       seating: caps.seating === 'on' ? d.seating : null,
       eventDay: caps.eventDay === 'on',
       gallery: caps.gallery,
+      rsvp: caps.rsvp !== 'plan',
     },
   );
-  return barNow(journey(item.id, facts, new Set(caps.tools)), {
+  return barNow(journey(item.id, facts, usableTools(caps.tools, lockedTools(caps))), {
     archived: item.status === 'archived',
     tools: caps.tools,
     pathname,

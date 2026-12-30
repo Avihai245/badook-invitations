@@ -60,6 +60,7 @@ import { ConfirmSheet } from './ConfirmSheet';
 import { FeedGrid } from './FeedGrid';
 import { FeedPost } from './FeedPost';
 import { groupPosts, isStory, mergeLikes, toggled, type Post } from './posts';
+import { PinnedVideo } from './PinnedVideo';
 import { QueuePanel } from './QueuePanel';
 import { NameSheet } from './NameSheet';
 import { UploadNotice } from './UploadNotice';
@@ -137,6 +138,7 @@ function GalleryBody({
   const [opensAt, setOpensAt] = useState(data.opensAt);
   const [items, setItems] = useState<FeedItem[]>(data.initial?.items ?? []);
   const [next, setNext] = useState<FeedResponse['next']>(data.initial?.next ?? null);
+  const [pinned, setPinned] = useState(data.initial?.pinned ?? []);
   const [realtime, setRealtime] = useState<RealtimeInfo | null>(data.initial?.realtime ?? null);
   const [mine, setMine] = useState<MineItem[]>([]);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -231,6 +233,7 @@ function GalleryBody({
       expires.current = body.expiresAt;
       setItems(body.items);
       setNext(body.next);
+      setPinned(body.pinned ?? []);
     } else if (how === 'append') {
       setItems((cur) => [...cur, ...body.items.filter((i) => !cur.some((c) => c.id === i.id))]);
       setNext(body.next);
@@ -924,6 +927,13 @@ function GalleryBody({
                 ))}
               </div>
               <div id="gallery-view" role="tabpanel" className="pt-4">
+                {view === 'feed' && pinned.length ? (
+                  <div className="mb-5 flex flex-col gap-5 sm:mb-6 sm:gap-6" data-testid="gallery-pinned">
+                    {pinned.map((v) => (
+                      <PinnedVideo key={v.id} video={v} />
+                    ))}
+                  </div>
+                ) : null}
                 {view === 'grid' ? (
                   items.length ? (
                     <div className="-mx-4 sm:mx-0">
@@ -1067,9 +1077,10 @@ function GalleryBody({
         </footer>
       </div>
 
-      {/* sharing, always at hand: the story, or a post (one tap to the phone's picker) */}
+      {/* sharing, always at hand: the story, or a post (one tap to the phone's picker). On a phone it keeps
+          clear of the accessibility button in the bottom left corner */}
       {canUpload ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] max-[419px]:pr-3 max-[419px]:pl-[66px]">
           <nav
             aria-label={t.share.dock}
             data-testid="gallery-dock"
@@ -1081,7 +1092,7 @@ function GalleryBody({
               disabled={!snapshot}
               aria-label={t.share.storyLabel}
               data-testid="share-story"
-              className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-full px-3 text-[14.5px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50"
             >
               <span
                 aria-hidden
@@ -1099,9 +1110,9 @@ function GalleryBody({
               disabled={!snapshot}
               aria-label={t.share.postLabel}
               data-testid="gallery-share"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--gallery-accent)] px-5 text-[14.5px] font-bold text-[var(--gallery-accent-ink)] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50 motion-reduce:transition-none"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--gallery-accent)] px-4 text-[14.5px] font-bold whitespace-nowrap text-[var(--gallery-accent-ink)] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white disabled:opacity-50 motion-reduce:transition-none"
             >
-              <ImagePlus aria-hidden className="size-[18px]" />
+              <ImagePlus aria-hidden className="size-[18px] max-[345px]:hidden" />
               {t.share.post}
             </button>
           </nav>

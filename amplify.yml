@@ -42,6 +42,17 @@ frontend:
           if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_AGENT_EXEC:-}" ]; then
             echo "INVITES_AGENT_EXEC=admins" >> .env.production
           fi
+          # Marketing measurement (docs/marketing-tracking.md): on for the production branch, whose address the
+          # container's tags are limited to. The container id is public (it is in every page that loads it).
+          # A value set in the console wins (INVITES_GTM_ID=off turns it off).
+          if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_GTM_ID:-}" ]; then
+            export INVITES_GTM_ID=GTM-W8NK7VTN
+            echo "INVITES_GTM_ID=$INVITES_GTM_ID" >> .env.production
+            if [ -z "${INVITES_MARKETING_EFFECTIVE:-}" ]; then
+              export INVITES_MARKETING_EFFECTIVE=2026-12-30
+              echo "INVITES_MARKETING_EFFECTIVE=$INVITES_MARKETING_EFFECTIVE" >> .env.production
+            fi
+          fi
           # The type check inside `next build` outgrew Node's default heap (about 2 GB) and the build died
           # with "JavaScript heap out of memory" (deployments 173-175). The build machine has 8 GB.
           export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144"

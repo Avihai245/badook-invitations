@@ -17,8 +17,9 @@ import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/supabase/session';
 import { sendInvitations } from './api';
-import { MESSAGE_KINDS, type EventValues, type MessageKind } from './catalog';
+import { MESSAGE_KINDS, asksReply, type EventValues, type MessageKind } from './catalog';
 import { cloudApiConfigured } from './cloud-api';
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import { approvedKinds, eventValues, noticesDb, processNotices } from './notices';
 import {
   AUDIENCES,
@@ -270,6 +271,8 @@ export interface HubData {
   album: boolean;
   /** the plan has the album (it may still be off) */
   albumFeature: boolean;
+  /** the event takes replies (feature `rsvp`), or only its plan keeps them off */
+  rsvp?: 'on' | 'plan';
   checkins: boolean;
   /** each message's values, in the template's languages and the invitation's */
   values: Partial<Record<Locale, EventValues>>;
@@ -295,6 +298,7 @@ async function context(id: string, userId: string, doc: InvitationDocument) {
   const { start, end } = eventRange(doc);
   return {
     albumFeature,
+    rsvp: rsvpOffer(input),
     plan: account.effective,
     admin: account.admin,
     eventStart: start.getTime(),
@@ -340,6 +344,7 @@ export async function loadHub(id: string, userId: string): Promise<HubData | nul
     rsvpDeadline: doc.event.rsvpDeadline,
     eventStart: ctx.eventStart,
     eventEnd: ctx.eventEnd,
+    rsvp: ctx.rsvp,
     plan: ctx.plan,
     admin: ctx.admin,
   };
@@ -446,7 +451,7 @@ export async function saveSchedule(userId: string, id: string, raw: unknown): Pr
       timeZone: doc.timezone,
       eventStart: ctx.eventStart,
       eventEnd: ctx.eventEnd,
-      approved: approvedKinds(),
+      approved: approvedKinds().filter((k) => ctx.rsvp === 'on' || !asksReply(k)),
       album: ctx.albumFeature && state.album,
       plan: ctx.plan,
       admin: ctx.admin,
@@ -542,6 +547,8 @@ export async function sendMessages(userId: string, id: string, raw: unknown): Pr
   const inv = await hostDb.get(id, userId);
   if (!inv) return fail(404, 'not_found');
   if (inv.status !== 'published') return fail(409, 'not_published');
+  if (asksReply(kind) && rsvpOffer(await featureInput(id)) === 'plan')
+    return fail(403, 'feature_off', { feature: 'rsvp', reason: 'plan' });
   if (kind === 'album') {
     const input = await featureInput(id);
     if (!input || input.ownerId !== userId) return fail(404, 'not_found');
@@ -591,6 +598,8 @@ async function scheduleSend(
   const inv = await hostDb.get(id, userId);
   if (!inv) return fail(404, 'not_found');
   if (inv.status !== 'published') return fail(409, 'not_published');
+  if (asksReply(s.kind) && rsvpOffer(await featureInput(id)) === 'plan')
+    return fail(403, 'feature_off', { feature: 'rsvp', reason: 'plan' });
   const r = await scheduledDb.add(id, userId, s.kind, s.guestIds, s.resend, s.at);
   if (!r) return fail(404, 'not_found');
   if (!r.ok) return fail(422, r.code);
@@ -759,7 +768,10 @@ export async function runDueStages(limit = 20): Promise<{ ran: number; failed: n
       const admin = isAdminEmail(stage.ownerEmail);
       const album = !!input && effectiveFeatures(input).has('album');
       // after a downgrade, the stages the plan still has keep going
-      const planOk = !!input && stageAllowed(stage.preset, stage.key, input.plan, admin || input.admin);
+      const planOk =
+        !!input &&
+        stageAllowed(stage.preset, stage.key, input.plan, admin || input.admin) &&
+        !(asksReply(stage.message) && rsvpOffer(input) === 'plan');
       const block = stageBlock(stage);
       // a thank-you whose event hasn't ended yet (its end moved later): it waits for the end
       if (block === 'before_event_end') {

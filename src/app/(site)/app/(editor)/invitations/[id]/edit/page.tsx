@@ -1,6 +1,8 @@
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadAccount } from '@/features/billing/server/account';
+import { eventLimits } from '@/features/billing/plans';
 import { effectiveFeatures, whyOff, type Feature } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { assistAvailable } from '@/features/invitations/assist/deps';
@@ -94,12 +96,14 @@ export default async function EditInvitationPage({ params }: { params: Params })
         uiLocale={uiLocale}
         features={{
           removeBranding: account.limits.removeBranding,
-          premiumTemplates: account.limits.premiumTemplates,
+          premiumTemplates: eventLimits(account.limits, !!input?.gift).premiumTemplates,
           cinematic: features.has('cinematic'),
           languages: features.has('languages'),
           liveGallery: features.has('live_gallery'),
           galleryOn: !!gallery?.enabled,
           assist: assistAvailable(),
+          assistLocked: !account.limits.aiTools,
+          rsvp: rsvpOffer(input),
           draftReview: studio('draft_review'),
           artDirection: studio('art_direction'),
           // the voice card carries the event's own switch: shown also while the host has it off

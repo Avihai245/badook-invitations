@@ -6,6 +6,7 @@ import { adminDb } from '@/features/admin/server/db';
 import { nudgeAfter } from '@/features/admin/server/nudge';
 import { recordAcceptance } from '@/features/billing/server/legal-acceptance';
 import { legalStatus } from '@/features/legal/context';
+import { leaveSignup } from '@/features/marketing/signup-cookie';
 import type { AppDict } from '@/lib/i18n/app';
 import { requestBaseUrl } from '@/lib/request-url';
 import { ACT_AS_COOKIE } from '@/lib/supabase/act-as-token';
@@ -98,7 +99,10 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   if (legal && data.user && data.user.identities?.length !== 0)
     await recordAcceptance(data.user.id, 'signup');
   // Email confirmation off → signed in right away; on → "check your inbox".
-  if (data.session) redirect(next);
+  if (data.session) {
+    await leaveSignup('email');
+    redirect(next);
+  }
   return { sent: true, email };
 }
 

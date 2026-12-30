@@ -166,11 +166,11 @@ function fakeDeps(over: Partial<AgentDeps> = {}, { model }: { model?: unknown } 
       plan: { name: 'free', canCreate: true, publishesPremium: false },
       catalog: CATALOG,
     })),
-    paid: vi.fn(async () => false),
+    paid: vi.fn(async () => true),
     actingStaff: vi.fn(async (): Promise<string | null> => null),
     rateHit: vi.fn(async (_key: string, _limit: number, _windowSeconds: number) => true),
     rateKey: vi.fn((scope: 'minute' | 'day', value: string) => `agent|${scope}|${value}`),
-    limits: { perMinute: 8, perDay: 300, perDayFree: 30 },
+    limits: { perMinute: 8, perDay: 300 },
     now: () => NOW,
   } satisfies AgentDeps;
   // typed as the fakes, so a test reads their calls; a test that swaps one in reads its own
@@ -323,12 +323,22 @@ describe('agentTurn: what stops a turn, in order', () => {
       body: { ok: false, code: 'busy' },
     });
     expect(deps.rateHit.mock.calls).toEqual([[`agent|minute|${USER.id}`, 8, 60]]);
-    expect(deps.paid).not.toHaveBeenCalled();
     expect(deps.ai).not.toHaveBeenCalled();
     expect(deps.snapshot).not.toHaveBeenCalled();
   });
 
-  it('429 rate_limited when the day is full: the free plan’s day for a free host', async () => {
+  it('402 plan for a host whose plan has no AI tools: nothing counted, read or asked', async () => {
+    const deps = fakeDeps({ paid: vi.fn(async () => false) });
+    expect(await agentTurn(USER, eventRequest(), deps)).toEqual({
+      status: 402,
+      body: { ok: false, code: 'plan' },
+    });
+    expect(deps.rateHit).not.toHaveBeenCalled();
+    expect(deps.ai).not.toHaveBeenCalled();
+    expect(deps.snapshot).not.toHaveBeenCalled();
+  });
+
+  it('429 rate_limited when the day is full', async () => {
     const deps = fakeDeps({ rateHit: vi.fn(async (key: string) => !key.includes('|day|')) });
     expect(await agentTurn(USER, eventRequest(), deps)).toEqual({
       status: 429,
@@ -336,22 +346,11 @@ describe('agentTurn: what stops a turn, in order', () => {
     });
     expect(deps.rateHit.mock.calls).toEqual([
       [`agent|minute|${USER.id}`, 8, 60],
-      [`agent|day|${USER.id}`, 30, 86_400],
+      [`agent|day|${USER.id}`, 300, 86_400],
     ]);
     expect(deps.paid).toHaveBeenCalledExactlyOnceWith(USER);
     expect(deps.ai).not.toHaveBeenCalled();
     expect(deps.snapshot).not.toHaveBeenCalled();
-  });
-
-  it('…and the longer day for a host who pays', async () => {
-    const deps = fakeDeps({
-      paid: vi.fn(async () => true),
-      rateHit: vi.fn(async (key: string) => !key.includes('|day|')),
-    });
-    expect((await agentTurn(USER, startRequest(), deps)).body.code).toBe('rate_limited');
-    expect(deps.rateHit.mock.calls[1]).toEqual([`agent|day|${USER.id}`, 300, 86_400]);
-    expect(deps.ai).not.toHaveBeenCalled();
-    expect(deps.start).not.toHaveBeenCalled();
   });
 
   it('every limit is the host’s own: nothing is counted for the whole site', async () => {

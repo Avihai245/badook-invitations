@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from 'react';
 import { useFormStatus } from 'react-dom';
+import { marketing } from '@/features/marketing/events';
 import { Button } from '@/components/app/Button';
 import { Field } from '@/components/app/Field';
 import { Input } from '@/components/app/Input';
@@ -365,6 +366,10 @@ export function SignupForm({
     if (legal && state?.error === 'terms_required') acceptRef.current?.focus();
   }, [legal, state]);
   useFocusAfterAnswer(state, emailError ? emailRef : passwordError ? passwordRef : null, submit);
+  const sent = state?.sent === true;
+  useEffect(() => {
+    if (sent) marketing('inv_sign_up', { method: 'email' });
+  }, [sent]);
   const toLogin = next === '/app/invitations' ? '/login' : `/login?next=${encodeURIComponent(next)}`;
   if (state?.sent) {
     return (

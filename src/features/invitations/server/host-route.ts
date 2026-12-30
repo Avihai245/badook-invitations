@@ -2,7 +2,7 @@ import 'server-only';
 import { after, NextResponse } from 'next/server';
 import { entitlementsFor, isAdminEmail } from '@/features/billing/server/account';
 import type { Feature } from '@/features/flags/features';
-import { accountFeatures, featuresFor } from '@/features/flags/server';
+import { accountFeatures, featuresFor, giftOn } from '@/features/flags/server';
 import { invitationsEnabled } from '@/lib/feature';
 import { readCappedText } from '@/lib/read-body';
 import { broadcastRefresh } from '@/lib/live/broadcast';
@@ -51,6 +51,7 @@ export function hostDepsFor(user: Pick<User, 'id' | 'email'>): HostDeps {
   return {
     ...hostDeps,
     entitlements: () => (entitlements ??= entitlementsFor(user)),
+    gift: giftOn,
     // an event's features (or, for a new one, the host's plan's), read once per request
     features: (id) => {
       const key = id ?? '';

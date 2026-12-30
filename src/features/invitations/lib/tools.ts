@@ -41,7 +41,7 @@ export function eventTools(chosen: readonly ToolKey[] | null, ctx: { planned: bo
 }
 
 /**
- * The tools an event shows that it can also use: planning only where it's offered (not for a
+ * The tools an event shows that it can also use: planning (not for a
  * save-the-date), seating and the event day where offered (or offered with an upgrade). Never empty.
  */
 export function shownTools(
@@ -61,10 +61,15 @@ export function shownTools(
 
 /** What an event offers, as its screens know it (workspace/stages WorkspaceCaps). */
 export interface ToolOffer {
-  planning: boolean;
+  planning: 'on' | 'plan' | null;
   seating: 'on' | 'plan' | null;
   eventDay: 'on' | 'plan' | null;
   gallery: boolean;
+}
+
+/** The tools the event can work with now: what its path (home/journey) is made of. */
+export function usableTools(tools: readonly ToolKey[], locked: readonly ToolKey[]): Set<ToolKey> {
+  return new Set(tools.filter((k) => !locked.includes(k)));
 }
 
 /** The tools this event can have: offered here, or with an upgrade. */
@@ -72,7 +77,7 @@ export function offeredTools(c: ToolOffer): ToolKey[] {
   return TOOLS.filter(
     (k) =>
       k === 'invite' ||
-      (k === 'plan' && c.planning) ||
+      (k === 'plan' && c.planning !== null) ||
       (k === 'seating' && c.seating !== null) ||
       (k === 'day' && (c.eventDay !== null || c.gallery)),
   );
@@ -81,6 +86,7 @@ export function offeredTools(c: ToolOffer): ToolKey[] {
 /** The tools only a higher package opens. */
 export function lockedTools(c: ToolOffer): ToolKey[] {
   return [
+    ...(c.planning === 'plan' ? (['plan'] as const) : []),
     ...(c.seating === 'plan' ? (['seating'] as const) : []),
     ...(c.eventDay === 'plan' && !c.gallery ? (['day'] as const) : []),
   ];

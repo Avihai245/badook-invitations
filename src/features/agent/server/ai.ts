@@ -268,7 +268,7 @@ async function askOpenAi(
     }
     const structured = !known.noFormat.has(input.profile);
     // only the reasoning families take the setting; another model is told once and remembered
-    const effort = !known.noEffort && /^(gpt-5|o\d)/i.test(config.model);
+    const effort = !known.noEffort && /^(gpt-[5-9]|o\d)/i.test(config.model);
     const tokenParam = known.tokenParam ?? openAiTokenParam(config.model);
     let res: Response;
     try {

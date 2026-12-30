@@ -2,74 +2,14 @@
 
 import { Cookie } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/app/Button';
 import { Switch } from '@/components/app/Switch';
 import { cn } from '@/components/app/utils';
 import { useUi } from '@/lib/i18n/client';
+import { mediaAllowed, readConsent, saveConsent, useConsent } from './consent';
 
-/**
- * Cookie consent: essential cookies are always on; external content on the site's own pages (the home
- * page's background video and live sample from YouTube's privacy-enhanced mode, Vimeo, Google Maps) is
- * on unless the visitor turns it off ("essential only", or the switch in the settings). The choice is
- * kept for a year in a first-party cookie, so the server could read it too; changing it later: the
- * footer's "cookie settings" (the `cookies:open` event). Version 2: choices made under the earlier
- * opt-in wording are asked again.
- */
-export interface Consent {
-  v: 2;
-  media: boolean;
-  /** ISO date of the choice */
-  at: string;
-}
-
-const COOKIE = 'cookie_consent';
-const CHANGED = 'cookies:change';
 const OPEN = 'cookies:open';
-const YEAR = 60 * 60 * 24 * 365;
-
-function readCookie(): Consent | null {
-  if (typeof document === 'undefined') return null;
-  const raw = document.cookie
-    .split('; ')
-    .find((c) => c.startsWith(`${COOKIE}=`))
-    ?.slice(COOKIE.length + 1);
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(decodeURIComponent(raw)) as Partial<Consent>;
-    return value.v === 2 && typeof value.media === 'boolean'
-      ? { v: 2, media: value.media, at: String(value.at ?? '') }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-let cached: Consent | null | undefined;
-const snapshot = () => (cached === undefined ? (cached = readCookie()) : cached);
-
-export function saveConsent(media: boolean) {
-  const value: Consent = { v: 2, media, at: new Date().toISOString() };
-  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(value))}; Max-Age=${YEAR}; Path=/; SameSite=Lax${secure}`;
-  cached = value;
-  window.dispatchEvent(new Event(CHANGED));
-}
-
-/** The visitor's choice (null: not made yet, or during server rendering). */
-export function useConsent(): Consent | null {
-  return useSyncExternalStore(
-    (onChange) => {
-      window.addEventListener(CHANGED, onChange);
-      return () => window.removeEventListener(CHANGED, onChange);
-    },
-    snapshot,
-    () => null,
-  );
-}
-
-/** External content may load: on until the visitor turns it off. */
-export const mediaAllowed = (consent: Consent | null): boolean => consent?.media ?? true;
 
 /** The footer's "cookie settings": opens the banner on its settings. */
 export function CookieSettingsButton({ label, className }: { label: string; className?: string }) {
@@ -80,8 +20,14 @@ export function CookieSettingsButton({ label, className }: { label: string; clas
   );
 }
 
-/** The banner: shown until the visitor chooses; "settings" lists the categories with switches. */
-export function CookieConsent() {
+/**
+ * The banner: shown until the visitor chooses; "settings" lists the categories with switches. Essential
+ * cookies are always on; external content on the site's own pages (the home page's background video and
+ * live sample from YouTube's privacy-enhanced mode, Vimeo, Google Maps) is on unless turned off. With
+ * `marketing` (this deployment measures its campaigns: features/marketing) there is a third category,
+ * off unless the visitor allows it, and a choice made before it existed is asked again.
+ */
+export function CookieConsent({ marketing: offered = false }: { marketing?: boolean }) {
   const { t } = useUi();
   const c = t.site.cookies;
   const consent = useConsent();
@@ -89,11 +35,14 @@ export function CookieConsent() {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState(false);
   const [media, setMedia] = useState(true);
+  const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     const onOpen = () => {
-      setMedia(mediaAllowed(readCookie()));
+      const now = readConsent();
+      setMedia(mediaAllowed(now));
+      setMarketing(now?.marketing === true);
       setDetail(true);
       setOpen(true);
     };
@@ -101,9 +50,10 @@ export function CookieConsent() {
     return () => window.removeEventListener(OPEN, onOpen);
   }, []);
 
-  if (!mounted || (consent && !open)) return null;
-  const choose = (allowMedia: boolean) => {
-    saveConsent(allowMedia);
+  const chosen = !!consent && (!offered || consent.marketing !== undefined);
+  if (!mounted || (chosen && !open)) return null;
+  const choose = (allowMedia: boolean, allowMarketing: boolean) => {
+    saveConsent({ media: allowMedia, ...(offered ? { marketing: allowMarketing } : {}) });
     setOpen(false);
     setDetail(false);
   };
@@ -150,10 +100,27 @@ export function CookieConsent() {
                   className="mt-1 shrink-0"
                 />
               </li>
+              {offered ? (
+                <li className="flex items-start justify-between gap-4 rounded-card bg-canvas p-3">
+                  <div>
+                    <p id="cookie-marketing" className="text-[14px] font-semibold">
+                      {c.categories.marketing.title}
+                    </p>
+                    <p className="mt-0.5 text-[13px] text-muted">{c.categories.marketing.body}</p>
+                  </div>
+                  <Switch
+                    checked={marketing}
+                    onCheckedChange={setMarketing}
+                    label={c.categories.marketing.title}
+                    aria-labelledby="cookie-marketing"
+                    className="mt-1 shrink-0"
+                  />
+                </li>
+              ) : null}
             </ul>
           ) : (
             <p className="mt-1 text-[14px] text-pretty text-muted">
-              {c.body}{' '}
+              {offered ? c.bodyMarketing : c.body}{' '}
               <Link href="/cookies" className="font-semibold text-brand-deep underline underline-offset-2">
                 {c.policy}
               </Link>
@@ -165,20 +132,20 @@ export function CookieConsent() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => (consent ? setOpen(false) : setDetail(false))}
+                  onClick={() => (chosen ? setOpen(false) : setDetail(false))}
                 >
                   {c.back}
                 </Button>
-                <Button size="sm" onClick={() => choose(media)}>
+                <Button size="sm" onClick={() => choose(media, marketing)}>
                   {c.save}
                 </Button>
               </>
             ) : (
               <>
-                <Button size="sm" onClick={() => choose(true)}>
+                <Button size="sm" onClick={() => choose(true, true)}>
                   {c.acceptAll}
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => choose(false)}>
+                <Button size="sm" variant="secondary" onClick={() => choose(false, false)}>
                   {c.necessaryOnly}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setDetail(true)}>

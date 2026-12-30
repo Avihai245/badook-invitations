@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
-import { agentOnHere } from '@/features/agent-exec/server/access';
+import { agentHere } from '@/features/agent-exec/server/access';
 import { isAdminEmail } from '@/features/billing/server/account';
 import { NO_OVERRIDES, whyOff } from '@/features/flags/features';
+import { PLAN_LIMITS } from '@/features/billing/plans';
 import { accountFeatures, deploymentFeatures } from '@/features/flags/server';
 import { TemplateGallery, type DevPreviews } from '@/features/invitations/app/gallery/TemplateGallery';
 import { GALLERY_FONT_CSS } from '@/features/invitations/app/poster-fonts';
@@ -47,11 +48,19 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
   const { previews, template, type } = params;
   // "New event" starts with three questions (the start wizard); the gallery is the next screen, or
   // straight away for a link to a design (?template=), a type (?type=) or "skip" (?gallery=1)
-  if (opensStartWizard(params)) return <StartWizard agent={await agentOnHere()} />;
   // the host's plan in force and this deployment (before signing in: only what this deployment offers)
   const account = user ? await accountFeatures(user).catch(() => null) : null;
+  if (opensStartWizard(params)) {
+    const offered = deploymentFeatures();
+    const locked = (['planning', 'seating'] as const)
+      .filter((f) => account && offered.has(f) && !account.features.has(f))
+      .map((f) => (f === 'planning' ? ('plan' as const) : f));
+    return <StartWizard agent={(await agentHere()) !== 'off'} locked={locked} />;
+  }
   // languages beyond Hebrew and English (feature `languages`)
   const moreLanguages = (account ? account.features : deploymentFeatures()).has('languages');
+  // "quick create with AI" is part of the paid plans
+  const aiLocked = account ? !PLAN_LIMITS[account.plan].aiTools : false;
   // "design it from my photos" (feature `art_direction`)
   const why = account
     ? whyOff('art_direction', {
@@ -75,6 +84,7 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
       // only ever set from this prop once, on mount
       key={initialTemplateId ?? 'gallery'}
       moreLanguages={moreLanguages}
+      aiLocked={aiLocked}
       bases={assetBasesFromEnv({
         supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
         templateMediaBaseUrl: env.NEXT_PUBLIC_TEMPLATE_MEDIA_BASE_URL,

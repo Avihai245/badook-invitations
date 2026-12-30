@@ -18,7 +18,7 @@ Legend: ⛔ blocks switching on `INVITES_LEGAL_V2` · ⚠ should be decided befo
 - **Done.** Version 2 will not switch on with any of name, company number, address, support email or the
   effective date missing (`src/features/legal/readiness.ts`, tested). The Badook Events operator
   (וולורם פתרונות טכנולוגיים בע״מ, 517067575, דרך מנחם בגין 150, תל אביב) was **not** assumed.
-- **Decision needed.** Confirm the legal entity that actually runs Invitations (contracts with Meta, Tranzila,
+- **Decision needed.** Confirm the legal entity that actually runs Invitations (contracts with Meta, Stripe,
   Supabase, OpenAI, Anthropic are in whose name?), then set the five values in the Amplify console.
 - **Version 1** (live today) shows only the fields that happen to be set; if they are blank today the live
   policies already omit the operator's identity — check the production values.
@@ -90,7 +90,7 @@ text that the guest's consent covers only their own selfie, with links to the ex
 
 - **v1 Terms §7** promised: cancellation effective "within three business days"; a 14-day cancellation right
   for every purchase with a 5%/₪100 fee and deduction for use; unused credits refundable in 14 days; refund
-  within 14 days. **Code reality:** cancel is immediate (flag only on Tranzila; PayPlus API call + support
+  within 14 days. **Code reality:** cancel is immediate (an API call at Stripe or PayPlus + support
   alert on failure) and `effectivePlan` keeps the plan until `plan_renews_at`; **there is no refund code
   path at all** — refunds are manual via the provider/support; no UI implements the 14-day right.
 - **v2 refund policy** states what the code does (immediate cancellation, plan runs to period end, manual
@@ -114,12 +114,10 @@ From `tests/unit/billing-legal-cancel.test.ts` and `tests/db/billing-cancel.test
    (support is alerted by email) and a renewal callback arrives, the plan period is extended, monthly credits
    are granted and status stays "canceled"; a failed renewal flips it to `past_due`. *Decide:* ignore
    renewals for canceled accounts + refund, or accept.
-2. **Tranzila token retained after cancel**: `billing_cards` row is not deleted at cancel (only on account
-   deletion). Charges stop because `billing_renewals_due` filters to active/past_due (tested). *Decide:* delete
-   the token at cancel (privacy-protective) — a payment-processing change, so not done.
-3. `chargeRenewals` charges a plan cancelled between reading the due list and charging (narrow window).
+2. Closed: Tranzila was removed (2026-12-29) with no card ever stored in `billing_cards`.
+3. Closed: `chargeRenewals` was removed with Tranzila.
 4. Concurrent double-cancel can call the provider twice (idempotent at PayPlus).
-5. Tranzila-card plans have no pre-renewal reminder (the v2 terms promise only price-change notices).
+5. Monthly plans have no pre-renewal reminder (the v2 terms promise only price-change notices).
 
 ## DR-06 ⚠ Response deadlines
 
@@ -138,7 +136,7 @@ See [`processors.md`](processors.md). Open: written agreements (DPA/processor te
 their security undertakings (Reg. 15 of the Data Security Regulations); the actual regions (OpenAI, Anthropic,
 Resend, Meta, Azure Speech region); OpenAI `store: true` for background responses and the app never deletes
 them; whether the Transfer Regulations' conditions are met per recipient (the policy states the principle only);
-EEA-sourced data rules (2023 regulations) if guests in the EEA are invited; PayPlus vs Tranzila which is live.
+EEA-sourced data rules (2023 regulations) if guests in the EEA are invited; PayPlus vs Stripe which is live.
 
 ## DR-08 ⚠ Database registration, notification, DPO, security level
 

@@ -29,6 +29,8 @@ export const EventInfo = createContext<{
   caps: WorkspaceCaps;
   /** the smart agent is offered here (feature agent): its entries show only then */
   agent?: boolean;
+  /** …and not in the host's plan: the entries lead to the upgrade pitch */
+  agentLocked?: boolean;
 } | null>(null);
 
 export const useEventInfo = () => useContext(EventInfo);

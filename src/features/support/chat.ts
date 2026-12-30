@@ -15,7 +15,7 @@ import { STOP, stem } from './words';
 /**
  * The support assistant: questions about the product only, answered from its manual (knowledge.ts) by
  * an LLM — streamed back as plain text. Anthropic's Claude by default (ANTHROPIC_API_KEY,
- * INVITES_AI_MODEL); OpenAI instead when OPENAI_API_KEY and INVITES_AI_MODEL_OPENAI are both set — this
+ * INVITES_AI_MODEL); OpenAI instead when OPENAI_API_KEY and INVITES_SUPPORT_CHAT_MODEL_OPENAI are both set — this
  * chat only, every other AI feature (translate_ai, gallery_ai, art_direction) stays on Anthropic. Nothing
  * about the user is sent (only the question and which screen they are on, without ids), and nothing is
  * stored but a hashed per-user/per-address counter for the rate limit. Without either provider's key and
@@ -34,8 +34,8 @@ export const ChatSchema = z.strictObject({
 });
 export type ChatRequest = z.infer<typeof ChatSchema>;
 
-/** Questions an hour, per signed-in user or per address. */
-export const CHAT_LIMIT = { count: 30, windowSeconds: 3600 };
+/** Questions a day, per signed-in user or per address: the chat is free, and each one costs us. */
+export const CHAT_LIMIT = { count: 20, windowSeconds: 24 * 3600 };
 const MAX_TOTAL_CHARS = 16_000;
 
 /** `site`: the address the host is on (requestBaseUrl()); the configured one when absent. */
@@ -123,11 +123,11 @@ export const screenNote = (screen: string) =>
 
 /**
  * Which provider answers the chat: OpenAI when it's set up for this chat (OPENAI_API_KEY,
- * INVITES_AI_MODEL_OPENAI); else Anthropic (ANTHROPIC_API_KEY, INVITES_AI_MODEL); else neither, and the
+ * INVITES_SUPPORT_CHAT_MODEL_OPENAI); else Anthropic (ANTHROPIC_API_KEY, INVITES_AI_MODEL); else neither, and the
  * guide answers by keyword instead (also used, unrelated to this chat, by the admin system page).
  */
 export function chatProvider(env: ServerEnv): 'openai' | 'anthropic' | null {
-  return env.OPENAI_API_KEY && env.INVITES_AI_MODEL_OPENAI
+  return env.OPENAI_API_KEY && env.INVITES_SUPPORT_CHAT_MODEL_OPENAI
     ? 'openai'
     : env.ANTHROPIC_API_KEY && env.INVITES_AI_MODEL
       ? 'anthropic'
@@ -398,14 +398,16 @@ export async function supportChat(
   let init: RequestInit;
   let tokenParam: ReturnType<typeof openAiTokenParam> | null = null;
   if (provider === 'openai') {
-    tokenParam = openAiTokenParam(env.INVITES_AI_MODEL_OPENAI);
+    tokenParam = openAiTokenParam(env.INVITES_SUPPORT_CHAT_MODEL_OPENAI);
     url = `${env.INVITES_AI_API_BASE_OPENAI}/v1/chat/completions`;
     init = {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${env.OPENAI_API_KEY}` },
       body: JSON.stringify({
-        model: env.INVITES_AI_MODEL_OPENAI,
+        model: env.INVITES_SUPPORT_CHAT_MODEL_OPENAI,
         [tokenParam]: 1024,
+        // answers come from the manual: no thinking to pay for, or to use up the answer's tokens
+        ...(/^gpt-6/i.test(env.INVITES_SUPPORT_CHAT_MODEL_OPENAI) ? { reasoning_effort: 'none' } : {}),
         stream: true,
         // the manual is the same for every question: OpenAI caches a long shared prefix on its own
         messages: [

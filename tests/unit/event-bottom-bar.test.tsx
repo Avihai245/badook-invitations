@@ -56,11 +56,11 @@ const item = (over: Partial<InvitationSummary> = {}): InvitationSummary => ({
   ...over,
 });
 const caps = {
-  planning: true,
+  planning: 'on' as const,
   seating: null,
   eventDay: null,
   gallery: false,
-  insights: false,
+  insights: null,
   tools: ['invite', 'plan'] as const,
 };
 

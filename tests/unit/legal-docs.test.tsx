@@ -278,7 +278,7 @@ describe('documents agree with each other and with the product', () => {
   });
 
   it('names the payment providers the code can use, not only the one it used to', () => {
-    expect(en('privacy')).toContain('Tranzila');
+    expect(en('privacy')).toContain('Stripe');
     expect(en('privacy')).toContain('PayPlus');
   });
 

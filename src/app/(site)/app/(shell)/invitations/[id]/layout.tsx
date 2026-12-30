@@ -1,14 +1,15 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { mayOpenConsole } from '@/features/admin/server/gate';
-import { agentOnHere } from '@/features/agent-exec/server/access';
+import { agentHere } from '@/features/agent-exec/server/access';
 import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { ItemPoster } from '@/features/invitations/app/ItemPoster';
 import { POSTER_FONT_CSS } from '@/features/invitations/app/poster-fonts';
 import { ownerInvitation, ownerInvitationZone } from '@/features/invitations/app/workspace/data';
 import { InvitationWorkspace } from '@/features/invitations/app/workspace/InvitationWorkspace';
-import { toolsView } from '@/features/invitations/server/tools';
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
+import { insightsOffer, toolsView } from '@/features/invitations/server/tools';
 import { planningTab } from '@/features/planning/server/badge';
 import { ticketsDb } from '@/features/support/tickets/server/db';
 import { getUiLocale } from '@/lib/i18n/server';
@@ -32,7 +33,8 @@ export default async function InvitationLayout({
 }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}`);
-  const [item, input, admin, unread, uiLocale, timeZone] = await Promise.all([
+  const [agent, item, input, admin, unread, uiLocale, timeZone] = await Promise.all([
+    agentHere(),
     ownerInvitation(user.id, id),
     featureInput(id).catch(() => null),
     mayOpenConsole(user),
@@ -73,11 +75,17 @@ export default async function InvitationLayout({
         item={item}
         timeZone={timeZone}
         caps={{
-          planning: planning !== null,
+          planning:
+            planning !== null
+              ? 'on'
+              : input && item.eventType !== 'save_the_date' && whyOff('planning', input) === 'plan'
+                ? 'plan'
+                : null,
           seating,
           eventDay,
           gallery,
-          insights: features.has('analytics'),
+          insights: insightsOffer(input),
+          rsvp: rsvpOffer(input),
           tools,
         }}
         plan={
@@ -86,7 +94,8 @@ export default async function InvitationLayout({
             : null
         }
         seating={planning?.seating ?? null}
-        agent={await agentOnHere()}
+        agent={agent !== 'off'}
+        agentLocked={agent === 'plan'}
         account={<UserMenu email={user.email ?? null} admin={admin} unread={unread} compact />}
         thumb={
           <ItemPoster

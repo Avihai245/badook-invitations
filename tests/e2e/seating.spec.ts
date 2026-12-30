@@ -58,8 +58,9 @@ async function signUp(page: Page, prefix = 'seat') {
   return email;
 }
 
-const createInvitation = (page: Page) =>
-  page.evaluate(async () => {
+/** An event with the seating open on any plan: as a free one that used it before it moved to Pro. */
+async function createInvitation(page: Page) {
+  const made = await page.evaluate(async () => {
     const res = await fetch('/api/invitations', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -76,6 +77,9 @@ const createInvitation = (page: Page) =>
     });
     return (await res.json()) as { id: string; slug: string };
   });
+  await sql(`select public.invitation_feature_grant($1, 'seating', true)`, [made.id]);
+  return made;
+}
 
 /** Guests on the list who replied "coming" (adults named), and one reply without a guest. */
 async function seedGuests(

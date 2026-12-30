@@ -147,9 +147,9 @@ export const galleryGuestAm: GalleryGuestDict = {
   share: {
     open: 'አጋራ',
     story: 'ታሪክ',
-    post: 'ልጥፍ',
+    post: 'ፎቶ ይስቀሉ',
     storyLabel: 'ወደ ታሪክዎ ያጋሩ',
-    postLabel: 'ልጥፍ ወደ ገጹ ያጋሩ',
+    postLabel: 'ፎቶ ወይም ቪዲዮ ይስቀሉ',
     dock: 'አጋራ',
   },
   name: {
@@ -184,6 +184,11 @@ export const galleryGuestAm: GalleryGuestDict = {
     next: 'ቀጣይ ፎቶ',
     previous: 'ቀዳሚ ፎቶ',
     doubleTap: 'ለመውደድ ፎቶውን ሁለት ጊዜ ይንኩ',
+  },
+  /** the hosts' video that plays from Google Drive, at the top of the feed */
+  pinned: {
+    play: 'ቪዲዮውን ያጫውቱ',
+    open: 'ቪዲዮው አይጫወትም? በGoogle Drive ይክፈቱት',
   },
   view: {
     label: 'እይታ',

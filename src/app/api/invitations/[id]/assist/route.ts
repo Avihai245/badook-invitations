@@ -10,5 +10,7 @@ type Params = { params: Promise<{ id: string }> };
  */
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
-  return hostRoute(request, (userId, body, deps) => editInWords(userId, id, body, assistDeps(deps)));
+  return hostRoute(request, (userId, body, deps, user) =>
+    editInWords(userId, id, body, assistDeps(deps, user)),
+  );
 }

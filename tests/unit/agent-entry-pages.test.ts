@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // assistant itself is never rendered.
 
 vi.mock('server-only', () => ({}));
-const on = vi.fn<() => Promise<boolean>>();
-vi.mock('@/features/agent-exec/server/access', () => ({ agentOnHere: () => on() }));
+const on = vi.fn<() => Promise<'on' | 'plan' | 'off'>>();
+vi.mock('@/features/agent-exec/server/access', () => ({ agentHere: () => on() }));
 const get = vi.fn();
 vi.mock('@/features/invitations/server/host-db', () => ({ hostDb: { get: (...a: unknown[]) => get(...a) } }));
 vi.mock('@/lib/supabase/session', () => ({
@@ -53,10 +53,13 @@ describe('the smart agent pages', () => {
 
   it('/app/agent is the studio before there is an event, or the gallery where it isn’t on', async () => {
     const { default: Page } = await import('@/app/(site)/app/(editor)/agent/page');
-    on.mockResolvedValue(true);
+    on.mockResolvedValue('on');
     expect(await where(Page())).toBe('rendered');
-    on.mockResolvedValue(false);
+    on.mockResolvedValue('off');
     expect(await where(Page())).toBe('/app/invitations/new');
+    // not in the host's plan: the upgrade pitch, never the chat
+    on.mockResolvedValue('plan');
+    expect(await Page()).toMatchObject({ props: { tool: 'agent', back: '/app/invitations' } });
   });
 
   it('an event’s agent page is its studio; archived or off: the event’s home', async () => {
@@ -66,14 +69,19 @@ describe('the smart agent pages', () => {
       locales: ['he'],
       defaultLocale: 'he',
       hosts: { primary: { he: 'דנה' }, secondary: null },
+      event: { date: '2027-06-17' },
     };
     get.mockResolvedValue({ id: 'ev-1', status: 'draft', templateId: 't', eventType: 'wedding', draft });
-    on.mockResolvedValue(true);
+    on.mockResolvedValue('on');
     expect(await where(Page({ params }))).toBe('rendered');
-    on.mockResolvedValue(false);
+    on.mockResolvedValue('off');
     expect(await where(Page({ params }))).toBe('/app/invitations/ev-1');
+    on.mockResolvedValue('plan');
+    expect(await Page({ params })).toMatchObject({
+      props: { tool: 'agent', back: '/app/invitations/ev-1', event: { name: 'דנה', date: '2027-06-17' } },
+    });
     get.mockResolvedValue({ id: 'ev-1', status: 'archived', draft });
-    on.mockResolvedValue(true);
+    on.mockResolvedValue('on');
     expect(await where(Page({ params }))).toBe('/app/invitations/ev-1');
     get.mockResolvedValue(null);
     expect(await where(Page({ params }))).toBe('404');

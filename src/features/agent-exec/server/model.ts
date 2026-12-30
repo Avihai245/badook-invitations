@@ -32,7 +32,7 @@ export type ModelCall = (req: ModelRequest) => Promise<ModelResponse>;
 /** The model id: INVITES_AGENT_EXEC_MODEL, else the current Opus. */
 export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5';
 /** The agent's model on OpenAI's key when INVITES_AGENT_EXEC_MODEL_OPENAI isn't set. */
-export const DEFAULT_AGENT_MODEL_OPENAI = 'gpt-5';
+export const DEFAULT_AGENT_MODEL_OPENAI = 'gpt-6-luna';
 
 let client: Anthropic | null = null;
 
@@ -47,7 +47,7 @@ export function agentModel(): ModelCall | null {
   if (env.OPENAI_API_KEY)
     return openAiModel({
       apiKey: env.OPENAI_API_KEY,
-      // a strong model by default (the owner: "not a dumb chat", docs/chat-agent/ANALYSIS-3.md); the
+      // the cheapest supported model by default (the owner, 2026-12-29: gpt-5 was shut down); the
       // site's own model if the account can't use it
       // (a model set on purpose is used as it is: a mistake there shows as an error, not a quiet downgrade)
       model: env.INVITES_AGENT_EXEC_MODEL_OPENAI || DEFAULT_AGENT_MODEL_OPENAI,

@@ -1,7 +1,7 @@
 import 'server-only';
 import { billingMode, type BillingMode } from '@/features/billing/server/billing';
 import { payplusConfigured } from '@/features/billing/server/payplus';
-import { tranzilaKeys, walletsEnabled } from '@/features/billing/server/tranzila';
+import { stripeKeys, type StripeKeys } from '@/features/billing/server/stripe';
 import { seedVersion } from '@/features/invitations/templates/seed-data';
 import { dailyDue } from '@/features/jobs/schedule';
 import { chatProvider } from '@/features/support/chat';
@@ -30,11 +30,8 @@ export interface Deployment {
       album: boolean;
       hostAlert: boolean;
     };
-    /** Tranzila's API keys: where they were found (null: nowhere) */
-    tranzila: 'env' | 'vault' | null;
-    /** whether Tranzila's form is asked to show Apple Pay / Google Pay (false when Tranzila isn't set up) */
-    applePay: boolean;
-    googlePay: boolean;
+    /** Stripe's secrets: real or test, and where they were found (null: nowhere) */
+    stripe: Pick<StripeKeys, 'provider' | 'source'> | null;
     payplus: boolean;
     billing: BillingMode;
     email: boolean;
@@ -62,8 +59,7 @@ let codeSeed: string | null = null;
 
 export async function deployment(now = new Date()): Promise<Deployment> {
   const env = serverEnv();
-  const wallets = walletsEnabled();
-  const [tranzila, billing] = await Promise.all([tranzilaKeys(), billingMode()]);
+  const [stripe, billing] = await Promise.all([stripeKeys(), billingMode()]);
   codeSeed ??= seedVersion();
   const nextDaily = new Date(dailyDue(now).getTime() + 86_400_000);
   return {
@@ -81,9 +77,7 @@ export async function deployment(now = new Date()): Promise<Deployment> {
         album: !!env.INVITES_WHATSAPP_ALBUM_TEMPLATE,
         hostAlert: !!env.INVITES_WHATSAPP_HOST_ALERT_TEMPLATE,
       },
-      tranzila: tranzila?.source ?? null,
-      applePay: !!tranzila && wallets.applePay,
-      googlePay: !!tranzila && wallets.googlePay,
+      stripe: stripe && { provider: stripe.provider, source: stripe.source },
       payplus: payplusConfigured(),
       billing,
       email: !!(env.INVITES_EMAIL_API_KEY && env.INVITES_EMAIL_FROM),

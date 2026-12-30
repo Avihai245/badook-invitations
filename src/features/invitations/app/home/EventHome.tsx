@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Card, CountUp, cn, useToast } from '@/components/app';
 import { AskAgent } from '@/features/agent/ui/AskAgent';
+import { eventAgentHref } from '@/features/agent-exec/client/events';
 import { track } from '@/features/analytics/track';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { taskTitle } from '@/features/planning/model/task-text';
@@ -28,7 +29,7 @@ import { BudgetGauge } from '@/features/planning/ui/BudgetGauge';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
-import { offeredTools, type ToolKey } from '../../lib/tools';
+import { lockedTools, offeredTools, usableTools, type ToolKey } from '../../lib/tools';
 import { hostsLine } from '../../lib/text';
 import type { EventHomeData } from '../../server/event-home';
 import { hostApi, loginUrl } from '../api';
@@ -65,12 +66,13 @@ export function EventHome({
   // strip count them too — kept up to date in the open page (the server's count until it mounts)
   const today = useToday();
   const daysLeft = today ? daysUntilEvent(data.item.date, today, data.timeZone) : data.daysLeft;
-  const path = journey(id, { ...data.facts, daysLeft }, new Set(tools));
+  const path = journey(id, { ...data.facts, daysLeft }, usableTools(tools, lockedTools(data.caps)));
   // in the archive there is no path to walk: the home says so and offers to bring it back
   const archived = data.item.status === 'archived';
   const missing = offeredTools(data.caps).filter((k) => !tools.includes(k));
   const openTools = useOpenTools();
-  const agent = useEventInfo()?.agent ?? false;
+  const info = useEventInfo();
+  const agent = info?.agent ?? false;
   useEffect(() => {
     // the sidebar's "add tools" (?tools=1) opens the tools straight away
     const url = new URL(window.location.href);
@@ -94,7 +96,8 @@ export function EventHome({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
   }, [id]);
-  const rsvp = tools.includes('invite') && (data.item.sent > 0 || data.item.responses > 0);
+  const replies = data.caps.rsvp !== 'plan' || data.item.responses > 0;
+  const rsvp = replies && tools.includes('invite') && (data.item.sent > 0 || data.item.responses > 0);
   // the plan's settings can keep the budget off the overview (standalone, or the switch turned off)
   const budget =
     tools.includes('plan') &&
@@ -107,8 +110,12 @@ export function EventHome({
     <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-4 pt-5 pb-16 sm:px-6 sm:pt-6">
       <Tour seenOnAccount={tourDone} />
       <Hero data={data} poster={poster} daysLeft={daysLeft} />
-      {agent ? <AskAgent /> : null}
-      {archived ? <ArchivedCard id={id} /> : <JourneyCard id={id} path={path} past={daysLeft < 0} />}
+      {agent ? <AskAgent lockedHref={info?.agentLocked ? eventAgentHref(id) : undefined} /> : null}
+      {archived ? (
+        <ArchivedCard id={id} />
+      ) : path.total ? (
+        <JourneyCard id={id} path={path} past={daysLeft < 0} replies={replies} />
+      ) : null}
       {widgets ? (
         <section aria-labelledby="home-progress">
           <h2 id="home-progress" className="text-[16px] font-bold">
@@ -344,7 +351,18 @@ function ArchivedCard({ id }: { id: string }) {
 }
 
 /** "Your path": the steps, the current one open with its one button. */
-function JourneyCard({ id, path, past }: { id: string; path: Journey; past: boolean }) {
+function JourneyCard({
+  id,
+  path,
+  past,
+  replies,
+}: {
+  id: string;
+  path: Journey;
+  past: boolean;
+  /** the event has replies to look at */
+  replies: boolean;
+}) {
   const { t, fmt, number } = useUi();
   const J = t.eventHome.journey;
   const pct = path.total ? Math.round((path.done / path.total) * 100) : 0;
@@ -375,7 +393,7 @@ function JourneyCard({ id, path, past }: { id: string; path: Journey; past: bool
           style={{ width: `${pct}%` }}
         />
       </div>
-      {path.current ? null : <AllDone id={id} past={past} />}
+      {path.current ? null : <AllDone id={id} past={past} replies={replies} />}
       <ol className="mt-4 flex flex-col gap-2" aria-label={J.label}>
         {path.steps.map((s, i) => (
           <li key={s.key}>
@@ -391,7 +409,7 @@ function JourneyCard({ id, path, past }: { id: string; path: Journey; past: bool
   );
 }
 
-function AllDone({ id, past }: { id: string; past: boolean }) {
+function AllDone({ id, past, replies }: { id: string; past: boolean; replies: boolean }) {
   const { t } = useUi();
   const J = t.eventHome.journey;
   const words: { title: string; body: string; cta?: string } = past ? J.past : J.allDone;
@@ -406,7 +424,7 @@ function AllDone({ id, past }: { id: string; past: boolean }) {
       <div className="min-w-0">
         <p className="text-[16px] font-bold">{words.title}</p>
         <p className="mt-0.5 text-[13.5px] text-muted">{words.body}</p>
-        {words.cta ? (
+        {words.cta && replies ? (
           <Link
             href={`/app/invitations/${id}/responses`}
             className="mt-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand-deep hover:underline"

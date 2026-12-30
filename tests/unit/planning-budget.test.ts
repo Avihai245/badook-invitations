@@ -487,7 +487,9 @@ describe('files on an item', () => {
   };
 
   it('are a paid tool: an event without it is refused, with the package that has it', async () => {
-    const { res, d } = await run([file(mine)], { input: input({ plan: 'free' }) });
+    const { res, d } = await run([file(mine)], {
+      input: input({ plan: 'free', overrides: { off: [], grant: ['planning'], on: [] } }),
+    });
     expect(res).toMatchObject({
       status: 403,
       body: { code: 'feature_off', feature: 'planning_export', package: 'premium' },
@@ -499,8 +501,11 @@ describe('files on an item', () => {
   });
 
   it('taking them off needs no plan, and an item without any is not asked about it', async () => {
-    expect((await run([], { input: input({ plan: 'free' }) })).res.status).toBe(200);
-    const d = deps({ input: input({ plan: 'free' }) });
+    expect(
+      (await run([], { input: input({ plan: 'free', overrides: { off: [], grant: ['planning'], on: [] } }) }))
+        .res.status,
+    ).toBe(200);
+    const d = deps({ input: input({ plan: 'free', overrides: { off: [], grant: ['planning'], on: [] } }) });
     d.results.planning_item_save = { item: {}, payments: [] };
     expect(
       (await budgetOperation(OWNER, ID, { op: 'item_save', item: { categoryId: CAT, title: 'x' } }, d))

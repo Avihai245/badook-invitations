@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { navTo } from '../support/event-nav';
 import { xlsx } from '../support/xlsx';
+import { takesReplies } from '../support/phase5b';
 
 // The guest list: upload it from Excel (and again, without doubling anyone), a personal link per
 // guest (their name greets them, the RSVP form comes prefilled, the reply is linked to them and
@@ -174,6 +175,7 @@ test.describe('guest list', () => {
     const errors = collectErrors(page);
     await signUp(page);
     const { id } = await createInvitation(page);
+    await takesReplies(id);
     // a card per guest in the reply (a new invitation starts without: the host turns it on), so the
     // second adult's name below is the guest's to give
     await page.evaluate(async (invitationId) => {
@@ -539,6 +541,7 @@ test.describe('guest list', () => {
     // one of INVITES_ADMIN_EMAILS: the platform's own account sends without buying credits
     await signUp(page, `wa-admin-${testInfo.project.name}@example.com`);
     const { id } = await createInvitation(page);
+    await takesReplies(id);
     const slug = await publishWithVenue(page, id);
     const suffix = testInfo.project.name === 'desktop' ? '1' : '2';
     const phones = {
@@ -714,6 +717,7 @@ test.describe('guest list', () => {
     test.setTimeout(120_000);
     await signUp(page);
     const { id } = await createInvitation(page);
+    await takesReplies(id);
     await publishWithVenue(page, id);
     await addGuests(page, id, [{ name: 'דנה לוי', phone: '050-1234567' }]);
     await page.context().addCookies([{ name: 'ui_lang', value: 'en', url: page.url() }]);
@@ -744,6 +748,7 @@ test.describe('guest list', () => {
     test.setTimeout(120_000);
     await signUp(page);
     const { id } = await createInvitation(page);
+    await takesReplies(id);
     // the free plan's list: 150 guests
     const full = Array.from({ length: 150 }, (_, i) => ({ name: `אורח ${i + 1}` }));
     expect(await addGuests(page, id, full)).toBe(200);
