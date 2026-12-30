@@ -7,23 +7,25 @@ const GuestNotice = dynamic(() => import('./GuestNotice.client').then((m) => m.G
 
 /**
  * Session recordings on the pages guests open (the invitation, the way, the table guide, the gallery, the
- * album, the entrance station): asks once, in the page's language, and records only after a yes
- * (GuestNotice.client.tsx). All this page loads for it at first is this; the rest comes once the page is
- * complete, idle and — on an invitation with a cover — opened, so nothing covers the opening.
+ * album, the entrance station): they start once the page is complete, so they never slow it down. The notice,
+ * in the page's language, comes after an invitation's cover is opened, so nothing hides the opening
+ * (GuestNotice.client.tsx).
  */
 export function GuestRecording({ projectId }: { projectId: string }) {
-  const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
     if (window.top !== window) return;
     let timer = 0;
-    const opened = () => !document.body.classList.contains('locked');
+    const isOpen = () => !document.body.classList.contains('locked');
     const go = () => {
-      if (!opened()) return;
+      if (!isOpen()) return;
       watch.disconnect();
-      timer = window.setTimeout(() => setReady(true), 1500);
+      timer = window.setTimeout(() => setOpened(true), 1500);
     };
     const watch = new MutationObserver(go);
     const begin = () => {
+      setLoaded(true);
       watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
       go();
     };
@@ -35,5 +37,5 @@ export function GuestRecording({ projectId }: { projectId: string }) {
       window.removeEventListener('load', begin);
     };
   }, []);
-  return ready ? <GuestNotice projectId={projectId} /> : null;
+  return loaded ? <GuestNotice projectId={projectId} opened={opened} /> : null;
 }

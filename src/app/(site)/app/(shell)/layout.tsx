@@ -63,7 +63,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         </nav>
       </main>
       <MobileTabBar unread={unread} />
-      {/* hosts who signed in long ago never pass a public page: recordings are asked about here too */}
+      {/* hosts who signed in long ago never pass a public page: the notice is here too */}
       {recordingConfig() ? <CookieConsent marketing={!!marketingConfig()} recording /> : null}
     </div>
   );

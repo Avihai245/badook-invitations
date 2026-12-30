@@ -1,10 +1,9 @@
 /**
  * The visitor's cookie choice, kept for a year in the first-party `cookie_consent` cookie (the banner:
- * CookieConsent.client.tsx). External content is on until the visitor turns it off; marketing measurement
- * (features/marketing) is the other way round — off until the visitor allows it. A choice made before
- * marketing measurement was offered has no `marketing`: the banner asks again, and until then it is off.
- * Session recording (features/recording) works the same way, with `recording`; guests' pages ask about it
- * alone (GuestNotice.client.tsx).
+ * CookieConsent.client.tsx). External content is on until the visitor turns it off. Marketing measurement
+ * (features/marketing) and session recordings (features/recording) run without a choice, and the notice says
+ * so once (`seen`); only where a permission is needed first (region.ts) do `marketing` and `recording` count,
+ * and are off until the visitor allows them.
  */
 export interface Consent {
   v: 2;
@@ -13,6 +12,8 @@ export interface Consent {
   marketing?: boolean;
   /** session recording was allowed (true) or refused (false); missing: never asked */
   recording?: boolean;
+  /** the short notice was closed: the site uses cookies, also to measure */
+  seen?: true;
   /** ISO date of the choice */
   at: string;
 }
@@ -30,6 +31,7 @@ export function parseConsent(raw: string | undefined): Consent | null {
       media: value.media,
       ...(typeof value.marketing === 'boolean' ? { marketing: value.marketing } : {}),
       ...(typeof value.recording === 'boolean' ? { recording: value.recording } : {}),
+      ...(value.seen === true ? { seen: true as const } : {}),
       at: String(value.at ?? ''),
     };
   } catch {

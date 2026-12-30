@@ -4,7 +4,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { privacySignal } from '@/features/insights/client/beacon';
 import { dirOf } from '@/features/invitations/contracts/types';
 import { isLocale } from '@/features/invitations/lib/locales';
-import { mediaAllowed, readConsent, saveConsent, useConsent } from '@/features/site/consent';
+import { mediaAllowed, measureAllowed, readConsent, saveConsent, useConsent } from '@/features/site/consent';
+import { asksFirst } from '@/features/site/region';
 import { GUEST_TEXT } from './guest-text';
 
 // its own colors and sizes: it sits on invitations of every design, and on pages with other stylesheets
@@ -34,9 +35,14 @@ const BUTTON: CSSProperties = {
   border: '1px solid #1c1917',
 };
 
-/** Asks a guest once whether the page may be recorded; records after a yes (GuestRecording.client.tsx). */
-export function GuestNotice({ projectId }: { projectId: string }) {
-  const allowed = useConsent()?.recording;
+/**
+ * Records a guest's page and says once that it uses cookies; where a permission is needed first
+ * (site/region.ts), asks for it and records after a yes (GuestRecording.client.tsx).
+ */
+export function GuestNotice({ projectId, opened }: { projectId: string; opened: boolean }) {
+  const consent = useConsent();
+  const ask = asksFirst();
+  const allowed = measureAllowed(consent, 'recording');
   const [lang, setLang] = useState(() => document.documentElement.lang);
   const quiet = privacySignal();
 
@@ -51,10 +57,35 @@ export function GuestNotice({ projectId }: { projectId: string }) {
     if (!quiet && allowed) void import('./recorder').then((r) => r.record(projectId));
   }, [allowed, quiet, projectId]);
 
-  if (quiet || allowed !== undefined) return null;
+  if (quiet || !opened || (ask ? consent?.recording !== undefined : consent?.seen)) return null;
   const locale = isLocale(lang) ? lang : 'he';
   const t = GUEST_TEXT[locale];
-  const choose = (recording: boolean) => saveConsent({ media: mediaAllowed(readConsent()), recording });
+  const media = () => mediaAllowed(readConsent());
+  const choose = (recording: boolean) => saveConsent({ media: media(), recording });
+  if (!ask)
+    return (
+      <section
+        role="region"
+        aria-label={t.label}
+        dir={dirOf(locale)}
+        data-testid="guest-recording"
+        style={{ ...BOX, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', maxWidth: 420 }}
+      >
+        <p style={{ margin: 0, flex: 1, fontSize: 13 }}>
+          {t.notice}{' '}
+          <a href="/cookies" target="_blank" rel="noopener" style={{ color: '#7a5230', fontWeight: 600 }}>
+            {t.more}
+          </a>
+        </p>
+        <button
+          type="button"
+          onClick={() => saveConsent({ media: media(), seen: true })}
+          style={{ ...BUTTON, padding: '0 10px', border: 0, background: 'transparent', color: '#1c1917' }}
+        >
+          {t.close}
+        </button>
+      </section>
+    );
   return (
     <section role="region" aria-label={t.label} dir={dirOf(locale)} data-testid="guest-recording" style={BOX}>
       <p style={{ margin: 0 }}>

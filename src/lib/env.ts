@@ -258,7 +258,7 @@ const ServerEnvSchema = z.object({
   INVITES_PARTNER_API_KEY: z.string().default(''),
 
   // ── marketing measurement (features/marketing, docs/marketing-tracking.md) ──
-  // the Google Tag Manager container the public site reports to, for visitors who allow it, and the ISO
+  // the Google Tag Manager container the public site reports to, and the ISO
   // date the policies that disclose it take effect; off unless both are set (a value that isn't one: off)
   INVITES_GTM_ID: z
     .string()
@@ -284,7 +284,7 @@ const ServerEnvSchema = z.object({
     .default(''),
 
   // ── session recordings (features/recording, docs/session-recording.md) ──
-  // the Microsoft Clarity project that recordings go to, for visitors who allow them, and the ISO date the
+  // the Microsoft Clarity project that recordings go to, and the ISO date the
   // policies that disclose them take effect; off unless both are set (a value that isn't one: off)
   INVITES_CLARITY_ID: z
     .string()
