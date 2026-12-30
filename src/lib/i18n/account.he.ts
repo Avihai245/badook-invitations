@@ -55,8 +55,6 @@ export const accountHe = {
     acceptTerms: 'תנאי השימוש',
     acceptPrivacy: 'מדיניות הפרטיות',
     newTab: '(נפתח בלשונית חדשה)',
-    googleElsewhere:
-      'נרשמתם עם Google? הכניסה עם Google חסומה בדפדפן של פייסבוק ואינסטגרם. פתחו את העמוד בכרום, או קבעו סיסמה ב"שכחתם סיסמה?".',
     /** the button in the sign-up and password reset emails */
     confirm: {
       title: 'רק רגע, מכניסים אתכם',

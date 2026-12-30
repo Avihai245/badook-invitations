@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { googleBlockedIn } from '@/lib/supabase/in-app-browser';
 import { emailsFor, linkFor } from '../../supabase/functions/send-auth-email/email';
 
-// The sign-up and password reset emails (supabase/functions/send-auth-email), and where "Continue with
-// Google" is left out.
+// The sign-up and password reset emails (supabase/functions/send-auth-email).
 
 const HASH = 'pkce_0123456789abcdef0123456789abcdef';
 const callback = (next: string) => `https://rsvp.badooks.com/auth/callback?next=${encodeURIComponent(next)}`;
@@ -49,23 +47,5 @@ describe('the emails', () => {
       ['b@example.com', '222222'],
     ]);
     expect(emailsFor({ user, email_data: { email_action_type: 'new_thing' } })).toEqual([]);
-  });
-});
-
-describe('Google sign-in in Facebook’s and Instagram’s browser', () => {
-  const android = 'Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 Version/4.0 Chrome/159.0.0.0';
-  const iphone =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/24B156';
-  it('left out on Android, where Google refuses; kept on iPhone and in real browsers', () => {
-    expect(googleBlockedIn(`${android} Mobile Safari/537.36 Instagram 461.0.0.0.0 Android (37/17)`)).toBe(
-      true,
-    );
-    expect(googleBlockedIn(`${android} Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/540.0.0.0.0;]`)).toBe(true);
-    expect(googleBlockedIn(`${iphone} Instagram 460.0.0.34.63 (iPhone15,4)`)).toBe(false);
-    expect(googleBlockedIn(`${iphone} [FBAN/FBIOS;FBAV/540.0.0.0.0]`)).toBe(false);
-    expect(googleBlockedIn('Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile Safari/537.36')).toBe(
-      false,
-    );
-    expect(googleBlockedIn(null)).toBe(false);
   });
 });

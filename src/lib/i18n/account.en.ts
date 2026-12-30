@@ -59,8 +59,6 @@ export const accountEn: typeof accountHe = {
     acceptTerms: 'Terms of use',
     acceptPrivacy: 'Privacy policy',
     newTab: '(opens in a new tab)',
-    googleElsewhere:
-      'Signed up with Google? Google blocks signing in from Facebook’s and Instagram’s browser. Open this page in Chrome, or set a password with “Forgot your password?”.',
     confirm: {
       title: 'One moment, signing you in',
       subtitle: 'If the page doesn’t move on by itself, press the button.',

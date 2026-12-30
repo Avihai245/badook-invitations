@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { getUi } from '@/lib/i18n/server';
-import { googleBlockedIn } from '@/lib/supabase/in-app-browser';
 import { googleSignInEnabled } from '@/lib/supabase/providers';
 import { safeNext } from '@/lib/supabase/session';
 import { LoginForm, type AuthNoticeKey } from '../AuthForms';
@@ -28,8 +26,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string; notice?: string; deleted?: string }>;
 }) {
-  const [sp, google, h] = await Promise.all([searchParams, googleSignInEnabled(), headers()]);
-  const googleBlocked = googleBlockedIn(h.get('user-agent'));
+  const [sp, google] = await Promise.all([searchParams, googleSignInEnabled()]);
   const initialError = ERRORS.find((e) => e === sp.error);
   // ?deleted=…: the account screen, after deleting the account (charge: its monthly charge is left
   // for support to stop)
@@ -41,13 +38,5 @@ export default async function LoginPage({
         : sp.notice === 'email_confirmed'
           ? 'email_confirmed'
           : undefined;
-  return (
-    <LoginForm
-      next={safeNext(sp.next)}
-      initialError={initialError}
-      notice={notice}
-      google={google}
-      googleBlocked={googleBlocked}
-    />
-  );
+  return <LoginForm next={safeNext(sp.next)} initialError={initialError} notice={notice} google={google} />;
 }
