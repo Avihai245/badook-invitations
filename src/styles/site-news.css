@@ -1,0 +1,738 @@
+/* The home page's "what's new" section (features/site/news). As in site-home.css: every element's resting
+   style is its final state and the keyframes only lead into it, so with reduced motion each scene shows
+   complete; the scenes pause off screen (.hs, Play). */
+
+.nx-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.nx-card {
+  display: grid;
+  overflow: hidden;
+  border-radius: 32px;
+  box-shadow: 0 -18px 50px -20px rgba(0, 0, 0, 0.55);
+}
+.nx-text {
+  padding: 32px 24px 8px;
+}
+.nx-name {
+  display: inline-block;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.nx-scene {
+  position: relative;
+  min-width: 0;
+  padding: 20px 16px 28px;
+}
+.nx-scene svg {
+  display: block;
+}
+.nx-seating {
+  background: linear-gradient(150deg, #fdf8f1, #f1dfc8);
+  color: #2b2019;
+}
+.nx-seating .nx-name {
+  background: #7a5230;
+  color: #fff;
+}
+.nx-gallery {
+  background:
+    radial-gradient(90% 120% at 100% 0%, #6d28b8, transparent 60%), linear-gradient(140deg, #a81f66, #b0302f);
+  color: #fff;
+}
+.nx-gallery .nx-name,
+.nx-way .nx-name {
+  background: rgba(255, 255, 255, 0.95);
+  color: #8c1b56;
+}
+.nx-way {
+  background: radial-gradient(80% 100% at 20% 10%, #14655f, transparent 65%), #0b2f35;
+  color: #fff;
+}
+.nx-way .nx-name {
+  color: #0b4a4a;
+}
+@media (min-width: 1024px) {
+  .nx-card {
+    grid-template-columns: 5fr 7fr;
+    align-items: center;
+    height: 620px;
+  }
+  .nx-text {
+    padding: 48px 56px;
+    padding-inline-end: 24px;
+  }
+  .nx-scene {
+    padding: 28px;
+  }
+}
+/* stacked: each card stops under the header and the next slides over it */
+@media (min-width: 1024px) and (min-height: 740px) {
+  .nx-card {
+    position: sticky;
+    top: 84px;
+  }
+  .nx-card:nth-child(2) {
+    top: 98px;
+  }
+  .nx-card:nth-child(3) {
+    top: 112px;
+  }
+}
+
+/* ── seating ──────────────────────────────────────────────────────────────────────────────────── */
+.nx-seat {
+  --nx-loop: 12s;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.nx-ask {
+  display: flex;
+  gap: 10px;
+  min-height: 62px;
+  padding: 13px 16px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px #e0b98d,
+    0 18px 40px -20px rgba(90, 55, 20, 0.6);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.nx-ask svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: #a0703f;
+}
+.nx-word {
+  animation: nx-word var(--nx-loop) linear calc(var(--i) * 0.17s) infinite both;
+}
+@keyframes nx-word {
+  0%,
+  2% {
+    opacity: 0;
+  }
+  3%,
+  84% {
+    opacity: 1;
+  }
+  87%,
+  100% {
+    opacity: 0;
+  }
+}
+.nx-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.nx-rules span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #17613a;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  animation: nx-rule var(--nx-loop) var(--hx-ease) calc(var(--i) * 0.25s) infinite both;
+}
+.nx-rules svg {
+  width: 13px;
+  height: 13px;
+}
+@keyframes nx-rule {
+  0%,
+  23% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+  27%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+  }
+}
+.nx-hall {
+  padding-bottom: 14px;
+  border-radius: 22px;
+  background: #fffdf9;
+  box-shadow: 0 26px 50px -28px rgba(90, 55, 20, 0.7);
+}
+.nx-hall text {
+  text-anchor: middle;
+  font-weight: 700;
+}
+.nx-room rect {
+  fill: #f6ede1;
+  stroke: #dcc19c;
+  stroke-width: 1.5;
+}
+.nx-room text {
+  fill: #7a5230;
+  font-size: 17px;
+}
+.nx-chair {
+  fill: #fff;
+  stroke: #d6d3d1;
+  stroke-width: 1.5;
+}
+.nx-table {
+  fill: #fff;
+  stroke: #cbb08c;
+  stroke-width: 2;
+}
+.nx-num {
+  font-size: 18px;
+  fill: #1c1917;
+}
+.nx-guest {
+  animation: nx-guest var(--nx-loop) cubic-bezier(0.5, 0, 0.2, 1) calc(var(--i) * 0.16s) infinite both;
+}
+@keyframes nx-guest {
+  0%,
+  32% {
+    transform: translate(var(--dx), var(--dy));
+  }
+  44%,
+  88% {
+    transform: none;
+  }
+  96%,
+  100% {
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+.nx-tag {
+  animation: nx-late var(--nx-loop) ease infinite both;
+}
+.nx-tag circle {
+  fill: none;
+  stroke: #1c1917;
+  stroke-width: 2.5;
+}
+.nx-tag text {
+  font-size: 17px;
+  fill: #1c1917;
+  stroke: #fffdf9;
+  stroke-width: 5px;
+  paint-order: stroke;
+}
+.nx-done {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: #1c1917;
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: nx-late var(--nx-loop) var(--hx-ease) infinite both;
+}
+.nx-done svg {
+  width: 15px;
+  height: 15px;
+  color: #86efac;
+}
+@keyframes nx-late {
+  0%,
+  52% {
+    opacity: 0;
+  }
+  57%,
+  86% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── the event's Instagram ────────────────────────────────────────────────────────────────────── */
+.nx-insta,
+.nx-walk {
+  position: relative;
+  max-width: 560px;
+  margin-inline: auto;
+}
+.nx-phone {
+  z-index: 1;
+  max-width: 262px;
+}
+.nx-feed {
+  display: flex;
+  flex-direction: column;
+  padding-top: 38px;
+  background: #fff;
+  color: #1c1917;
+}
+.nx-feed-name {
+  padding: 4px 14px;
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+.nx-stories {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.nx-stories span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.nx-stories i {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  padding: 3px;
+  border-radius: 50%;
+}
+.nx-me {
+  background: #f5f5f4;
+}
+.nx-me svg {
+  width: 20px;
+  height: 20px;
+  color: #c13584;
+}
+.nx-ring {
+  background: linear-gradient(45deg, #f9ce34, #f58529 22%, #ee2a7b 55%, #c13584 78%, #6228d7);
+  animation: nx-new 9s var(--hx-ease) calc(var(--i) * 0.4s) infinite both;
+}
+@keyframes nx-new {
+  0% {
+    transform: scale(0);
+  }
+  6%,
+  100% {
+    transform: none;
+  }
+}
+.nx-ring {
+  position: relative;
+}
+.nx-ring img {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 80%;
+}
+.nx-post {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+.nx-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 90%;
+}
+.nx-shot-1 {
+  animation: nx-shot-1 9s ease infinite both;
+}
+.nx-shot-2 {
+  animation: nx-shot-2 9s ease infinite both;
+}
+@keyframes nx-shot-1 {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  35%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes nx-shot-2 {
+  0%,
+  63% {
+    opacity: 0;
+  }
+  68%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.nx-scene .nx-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+  color: #fff;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.4));
+  animation: nx-burst 3s ease-out infinite both;
+}
+@keyframes nx-burst {
+  0%,
+  45% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  54% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  60%,
+  74% {
+    opacity: 1;
+    transform: none;
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+.nx-likes {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 11px 14px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.nx-likes svg {
+  width: 19px;
+  height: 19px;
+  color: #ed1c5b;
+}
+.nx-likes .hx-num {
+  animation: nx-likes 9s steps(1) infinite both;
+}
+@keyframes nx-likes {
+  0%,
+  16% {
+    --hx-n: 125;
+  }
+  17%,
+  49% {
+    --hx-n: 126;
+  }
+  50%,
+  82% {
+    --hx-n: 127;
+  }
+  83%,
+  100% {
+    --hx-n: 128;
+  }
+}
+.nx-caption {
+  margin-inline-start: auto;
+  font-weight: 500;
+}
+.nx-print {
+  position: absolute;
+  top: 4%;
+  left: 0;
+  width: 27%;
+  padding: 5px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 26px 44px -18px rgba(30, 0, 30, 0.7);
+  rotate: -8deg;
+  animation: nx-float 6s ease-in-out infinite alternate;
+}
+.nx-print:nth-child(2) {
+  top: 12%;
+  left: 73%;
+  rotate: 7deg;
+  animation-delay: -2s;
+}
+.nx-print:nth-child(3) {
+  top: 56%;
+  left: 2%;
+  rotate: 5deg;
+  animation-delay: -4s;
+}
+.nx-print img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: 50% 85%;
+}
+.nx-print:nth-child(2) img {
+  object-position: 50% 5%;
+}
+.nx-print svg {
+  position: absolute;
+  bottom: -9px;
+  right: -7px;
+  width: 30px;
+  height: 30px;
+  color: #ff3b77;
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+}
+.nx-print:not(:nth-child(2)) svg {
+  right: auto;
+  left: -9px;
+}
+@keyframes nx-float {
+  from {
+    transform: translateY(9px);
+  }
+  to {
+    transform: translateY(-9px);
+  }
+}
+.nx-scan {
+  position: absolute;
+  z-index: 2;
+  bottom: 15%;
+  left: 70%;
+  width: 27%;
+  max-width: 132px;
+  padding: 10px;
+  border-radius: 16px;
+  background: #fff;
+  color: #1c1917;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 26px 44px -18px rgba(30, 0, 30, 0.7);
+}
+.nx-scan svg {
+  width: 100%;
+  margin-bottom: 7px;
+}
+
+/* ── the way to the table ─────────────────────────────────────────────────────────────────────── */
+.nx-ground {
+  position: absolute;
+  bottom: -4%;
+  left: 50%;
+  width: 118%;
+  opacity: 0.5;
+  transform: translateX(-50%) perspective(900px) rotateX(52deg);
+  transform-origin: 50% 100%;
+}
+.nx-ground text {
+  font-size: 13px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #d5fff5;
+}
+.nx-ground .nx-here-text {
+  display: none;
+}
+.nx-ground :is(.nx-floor, .nx-spot, .nx-other) {
+  fill: rgba(160, 255, 235, 0.08);
+  stroke: rgba(160, 255, 235, 0.6);
+}
+.nx-ground .nx-route {
+  stroke: #7df5dc;
+}
+.nx-ground :is(.nx-mine, .nx-pulse) {
+  fill: #7df5dc;
+}
+.nx-ground .nx-mine-num {
+  fill: #0b2f35;
+}
+.nx-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 42px 8px 0;
+  background: #fff;
+  color: #1c1917;
+  text-align: center;
+}
+.nx-hello {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.nx-label {
+  font-size: 12.5px;
+  color: #6d6660;
+}
+.nx-big {
+  font-family: var(--font-display);
+  font-size: 62px;
+  line-height: 1;
+  color: #0f766e;
+}
+.nx-guide svg {
+  width: 100%;
+  min-height: 0;
+  margin-top: 8px;
+  flex: 1;
+}
+.nx-guide text {
+  font-size: 13px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #57534e;
+}
+.nx-guide .nx-small {
+  font-size: 11px;
+}
+.nx-guide .nx-here-text {
+  font-size: 13px;
+  fill: #1c1917;
+}
+.nx-floor {
+  fill: #f6f4ef;
+  stroke: #d6d3d1;
+}
+.nx-spot {
+  fill: #eadfce;
+}
+.nx-other {
+  fill: #fff;
+  stroke: #a8a29e;
+}
+.nx-route {
+  fill: none;
+  stroke: #0f766e;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: nx-route 7s ease-in-out infinite both;
+}
+@keyframes nx-route {
+  0%,
+  8% {
+    stroke-dashoffset: 1;
+  }
+  45%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+.nx-walker {
+  fill: #fff;
+  stroke: #0f766e;
+  stroke-width: 3.5;
+  offset-distance: 100%;
+  opacity: 0;
+  animation: nx-walker 7s ease-in-out infinite both;
+}
+@keyframes nx-walker {
+  0%,
+  8% {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  45% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+  50%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+.nx-mine {
+  fill: #0f766e;
+}
+.nx-guide .nx-mine-num {
+  font-size: 20px;
+  fill: #fff;
+}
+.nx-pulse {
+  fill: #0f766e;
+  opacity: 0.25;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1.35);
+  animation: nx-pulse 1.75s ease-out infinite;
+}
+@keyframes nx-pulse {
+  from {
+    opacity: 0.6;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+.nx-here {
+  fill: #1c1917;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.nx-dist {
+  position: absolute;
+  z-index: 2;
+  top: 21%;
+  right: 4%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b4a4a;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 20px 40px -14px rgba(0, 0, 0, 0.6);
+}
+.nx-dist svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 639px) {
+  .nx-dist {
+    top: auto;
+    right: auto;
+    bottom: -12px;
+    left: 50%;
+    translate: -50% 0;
+  }
+  /* the hall is drawn at half its size there: its words and numbers larger */
+  .nx-hall text {
+    font-size: 23px;
+  }
+  .nx-hall .nx-tag text {
+    font-size: 21px;
+  }
+}
+@supports not (offset-path: path('M0 0H1')) {
+  .nx-walker {
+    display: none;
+  }
+}

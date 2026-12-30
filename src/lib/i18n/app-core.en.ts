@@ -163,7 +163,6 @@ export const enCore: SiteDict = {
   },
   home: {
     soon: 'Coming soon: digital invitations with RSVPs — in Hebrew and English.',
-    badge: 'Digital invitations in Hebrew and English',
     title: 'Digital invitations',
     titleAccent: 'your guests will love',
     subtitle:

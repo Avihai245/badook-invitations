@@ -5,6 +5,7 @@ export const siteEn: typeof siteHe = {
   nav: {
     label: 'Main navigation',
     sample: 'Live sample',
+    new: 'New',
     designs: 'Designs',
     how: 'How it works',
     pricing: 'Pricing',
@@ -14,6 +15,8 @@ export const siteEn: typeof siteHe = {
   },
   hero: {
     startFree: 'Create an invitation for free',
+    /** over the title: leads to the new things (#new) */
+    news: 'New: seating with AI and more',
     pauseVideo: 'Pause the background video',
     playVideo: 'Play the background video',
     scroll: 'Scroll on',

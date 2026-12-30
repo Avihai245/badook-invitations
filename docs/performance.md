@@ -162,6 +162,8 @@ What is not within the budget yet:
   picture kept sharp) come from `scripts/encode-site-video.mjs` (content-hashed names).
 - The background YouTube video: the still (chosen on the server, `hero-still.ts`) through the optimizer,
   preloaded with its priority; the player after the visitor's first interaction (or the play button).
+- "What's new" (`features/site/news`): three cards whose scenes are markup and CSS (`site-news.css`), no script of
+  their own; the stacking is `position: sticky`, the pictures are lazy and optimized, the texts stay on the server.
 - The sample invitation in a phone loads when the visitor scrolls toward it.
 - The logo: AVIF / WebP at 2× and 3× of its size; the footer's loads when it is near. The favicon is 96 px.
 

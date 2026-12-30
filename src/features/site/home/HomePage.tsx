@@ -38,6 +38,7 @@ import { INITIAL_DESIGNS, listedDesigns } from '@/features/site/home/designs';
 import { HowItWorks } from '@/features/site/home/HowItWorks';
 import { Journey } from '@/features/site/home/Journey';
 import type { FeatureKey, MomentKey } from '@/features/site/home/scenes';
+import { WhatsNew } from '@/features/site/news/WhatsNew';
 import { Petals } from '@/features/site/Petals';
 import { PlanCards } from '@/features/site/PlanCards';
 import { PriceCompare } from '@/features/site/PriceCompare';
@@ -205,13 +206,14 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
           <Petals />
           <div className="mx-auto grid w-full max-w-[1200px] items-center gap-12 px-5 pt-28 pb-24 sm:px-6 lg:grid-cols-[1.08fr_1fr] lg:gap-8 lg:pt-32">
             <div className="text-center lg:text-start">
-              <span
-                className="site-rise inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur"
+              <a
+                href="#new"
+                className="site-rise inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur transition-colors hover:bg-white/20"
                 style={{ '--rise-delay': '80ms' } as CSSProperties}
               >
                 <Sparkles aria-hidden className="size-3.5 text-[#f3c9a0]" />
-                {h.badge}
-              </span>
+                {s.hero.news}
+              </a>
               <h1
                 className="site-rise mt-6 font-display text-[40px] leading-[1.05] font-bold tracking-[-0.015em] text-balance drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)] sm:text-[64px]"
                 style={{ '--rise-delay': '180ms' } as CSSProperties}
@@ -333,6 +335,18 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
             </Reveal>
           </div>
         </section>
+
+        {/* ── what's new: AI seating, the event's Instagram, the way to the table (dark band) ── */}
+        <Suspense fallback={null}>
+          <section
+            id="new"
+            className="site-deferred relative isolate scroll-mt-16 bg-[#17100c] text-white [--cv-size:3520px] lg:[--cv-size:2480px]"
+          >
+            <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 lg:py-28">
+              <WhatsNew t={t} locale={locale} />
+            </div>
+          </section>
+        </Suspense>
 
         {/* ── how it works: three live scenes along a path ──────────────────────────────────── */}
         {/* each deferred section's --cv-size is its measured height by screen width, between the Hebrew
