@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { marketing } from '@/features/marketing/events';
-import { AreaHelp, Badge, Button, Card, Dialog, Hint, KpiCard, PageTitle, useToast } from '@/components/app';
+import { AreaHelp, Badge, Button, Card, Dialog, Hint, PageTitle, useToast } from '@/components/app';
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
 import { GIFT_PROVIDER, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
@@ -553,11 +553,11 @@ export function BillingScreen({
         </p>
       ) : null}
 
-      <Card padding="lg" className="mt-6" data-testid="current-plan">
+      <Card padding="md" className="mt-4" data-testid="current-plan">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[13px] font-semibold text-muted">{b.current}</p>
-            <p className="mt-1 flex items-center gap-2 text-[26px] font-bold">
+            <p className="mt-1 flex items-center gap-2 text-[22px] font-bold">
               {t.site.plans.names[a.effective]}
               {gift ? (
                 <Badge variant="live" data-testid="plan-gift">
@@ -608,24 +608,31 @@ export function BillingScreen({
             ) : null}
           </div>
         </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <KpiCard
-            label={b.usage.invitations}
-            value={
-              a.limits.activeInvitations === null
-                ? fmt(b.usage.unlimited, { used: number(a.activeInvitations) })
-                : fmt(b.usage.of, {
-                    used: number(a.activeInvitations),
-                    limit: number(a.limits.activeInvitations),
-                  })
-            }
-          />
-          <KpiCard label={b.usage.guests} value={number(a.limits.guestsPerInvitation)} />
-          <KpiCard label={b.usage.credits} value={number(a.credits)} sub={b.usage.creditsHint} />
+        <div className="mt-3 grid gap-x-6 gap-y-2 border-t border-line pt-3 sm:grid-cols-3">
+          {[
+            {
+              label: b.usage.invitations,
+              value:
+                a.limits.activeInvitations === null
+                  ? fmt(b.usage.unlimited, { used: number(a.activeInvitations) })
+                  : fmt(b.usage.of, {
+                      used: number(a.activeInvitations),
+                      limit: number(a.limits.activeInvitations),
+                    }),
+            },
+            { label: b.usage.guests, value: number(a.limits.guestsPerInvitation) },
+            { label: b.usage.credits, value: number(a.credits), sub: b.usage.creditsHint },
+          ].map((u) => (
+            <dl key={u.label}>
+              <dt className="text-[13px] text-muted">{u.label}</dt>
+              <dd className="text-[18px] font-bold tabular-nums">{u.value}</dd>
+              {u.sub ? <dd className="text-[12px] text-muted">{u.sub}</dd> : null}
+            </dl>
+          ))}
         </div>
       </Card>
 
-      <h2 className="mt-10 text-[20px] font-bold">{b.plans}</h2>
+      <h2 className="mt-6 text-[20px] font-bold">{b.plans}</h2>
       {discount ? (
         <div
           data-testid="discount"
@@ -650,6 +657,7 @@ export function BillingScreen({
       ) : null}
       <div className="mt-4">
         <PlanCards
+          compact
           t={t}
           locale={locale}
           prices={discount?.prices ?? data.prices}
