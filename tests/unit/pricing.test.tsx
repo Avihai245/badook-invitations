@@ -2,26 +2,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PlanCards } from '@/features/site/PlanCards';
 import { PriceCompare } from '@/features/site/PriceCompare';
-import { addedBy, cheapestPacks, ourEventPrice, packPrices } from '@/features/site/pricing';
+import { addedBy, planOfRow } from '@/features/site/pricing';
 import { dictFor } from '@/lib/i18n/dict';
 
 const PRICES = { free: 0, pro: 49, business: 149 };
-const packs = packPrices(0.0353, 3.7);
 
 describe('the pricing section', () => {
-  it('buys the cheapest packs that cover the messages', () => {
-    expect(packs).toEqual({ 100: 16, 300: 48, 1000: 160 });
-    expect(cheapestPacks(0, packs)).toBe(0);
-    expect(cheapestPacks(1, packs)).toBe(16);
-    expect(cheapestPacks(550, packs)).toBe(96);
-    // a big pack that is worth it covers a smaller need
-    expect(cheapestPacks(550, { 100: 25, 300: 70, 1000: 90 })).toBe(90);
-  });
-
-  it('prices the compared event from the plan and the packs', () => {
-    expect(ourEventPrice(49, packs)).toEqual({ messages: 600, packs: 96, total: 145 });
-  });
-
   it('explains each capability once, on the plan that first has it', () => {
     expect(addedBy('free')).toEqual([]);
     expect(addedBy('pro')).toEqual([
@@ -42,12 +28,11 @@ describe('the pricing section', () => {
     const html = renderToStaticMarkup(
       <>
         <PlanCards t={t} locale={locale} prices={PRICES} />
-        <PriceCompare t={t} locale={locale} prices={PRICES} packs={packs} />
+        <PriceCompare t={t} locale={locale} prices={PRICES} />
       </>,
     );
     expect(html).not.toMatch(/\{\w+\}/);
-    expect(html).toContain('145');
-    expect(html).toContain('196');
-    expect(html).toContain('479');
+    expect(html).toContain(locale === 'he' ? 'בחינם' : 'Free');
+    expect(planOfRow('invitation')).toBe('free');
   });
 });

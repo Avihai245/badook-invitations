@@ -1,52 +1,36 @@
 import { Check, Minus, Sparkles } from 'lucide-react';
-import type { CreditPack, PlanId } from '@/features/billing/plans';
+import { PLAN_LIMITS, type PlanId } from '@/features/billing/plans';
 import { fmt, type AppDict, type UiLocale } from '@/lib/i18n/app';
-import {
-  COMPARED_EVENT,
-  COMPARE_ROWS,
-  OTHERS_EVENT_PRICE,
-  money,
-  ourEventPrice,
-  planOfRow,
-  pricingDict,
-} from './pricing';
+import { COMPARE_ROWS, OTHERS_INVITATION_FROM, money, planOfRow, pricingDict } from './pricing';
 
 /**
- * Badook beside other RSVP services (home page, under the plans): the price of the same event, then what
- * each side has. Our prices and plans come from the configuration and the plans' tables; the others' are
+ * Badook beside other RSVP services (home page, under the plans): the price of a digital invitation,
+ * then what each side has. Our prices and plans come from the configuration and the plans' tables; the others' are
  * in pricing.ts, unnamed, with how they were checked said under the table.
  */
 export function PriceCompare({
   t,
   locale,
   prices,
-  packs,
 }: {
   t: AppDict;
   locale: UiLocale;
   prices: Record<PlanId, number>;
-  packs: Record<CreditPack, number>;
 }) {
   const c = pricingDict(locale).compare;
   const names = t.site.plans.names;
-  const ours = ourEventPrice(prices.pro, packs);
   const number = (v: number) => new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-GB').format(v);
-  const { low, high } = OTHERS_EVENT_PRICE;
   return (
     <div data-testid="price-compare" className="overflow-hidden rounded-[22px] border border-line bg-surface">
       <div className="p-5 sm:p-7">
-        <p className="text-center text-[15px] font-semibold text-balance">
-          {fmt(c.event, { phones: number(COMPARED_EVENT.phones) })}
-        </p>
+        <p className="text-center text-[15px] font-semibold text-balance">{c.product}</p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-[16px] bg-brand-strong p-5 text-center text-white">
             <dt className="text-[14px] font-semibold">{c.ours}</dt>
             <dd>
-              <span className="mt-1 block font-display text-[44px] leading-tight font-bold">
-                {money(locale, ours.total)}
-              </span>
+              <span className="mt-1 block font-display text-[44px] leading-tight font-bold">{c.free}</span>
               <span className="mt-1 block text-[13px]">
-                {fmt(c.oursNote, { plan: money(locale, prices.pro), packs: money(locale, ours.packs) })}
+                {fmt(c.oursNote, { guests: number(PLAN_LIMITS.free.guestsPerInvitation) })}
               </span>
             </dd>
           </div>
@@ -54,7 +38,7 @@ export function PriceCompare({
             <dt className="text-[14px] font-semibold text-muted">{c.others}</dt>
             <dd>
               <span className="mt-1 block font-display text-[32px] leading-[55px] font-bold text-muted">
-                {fmt(c.range, { low: money(locale, low), high: money(locale, high) })}
+                {fmt(c.from, { price: money(locale, OTHERS_INVITATION_FROM) })}
               </span>
               <span className="mt-1 block text-[13px] text-muted">{c.othersNote}</span>
             </dd>
@@ -112,7 +96,7 @@ export function PriceCompare({
       <p className="px-4 py-4 text-[13px] text-pretty text-muted sm:px-7">
         {fmt(c.note, {
           date: c.date,
-          messages: number(ours.messages),
+          pro: money(locale, prices.pro),
           business: money(locale, prices.business),
         })}
       </p>
