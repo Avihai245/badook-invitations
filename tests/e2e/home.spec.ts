@@ -38,10 +38,15 @@ test('a visitor sees the pitch and the way in; a signed-in host goes to the invi
     'ניירת זהב',
     'חוף קיסריה',
     'רמון בשקיעה',
-    'עטרה',
-    'ניצן',
-    'גג בשקיעה',
-    'אחו הדבש',
+    // the second and third rows: the special designs
+    'פריחת לילה',
+    'ניאון',
+    'מרקש',
+    'חד־קרן',
+    'גטסבי',
+    'קלף',
+    'בלט',
+    'בציר',
   ])
     await expect(main.getByText(name, { exact: true })).toBeAttached();
   // the plans, with their prices
@@ -210,7 +215,8 @@ test('the designs show three rows at a time; the button opens three more, until 
   await more.click();
   await expect.poll(shown).toBe(2 * step);
   // a card that opened gets its poster
-  const opened = cards.nth(step);
+  // (a phone shows cards 3 and 4 last of the first twelve: designs-rows.ts)
+  const opened = cards.nth(step === 6 ? 8 : step);
   await opened.scrollIntoViewIfNeeded();
   await expect
     .poll(() => opened.locator('[data-poster]').evaluate((p) => p.childElementCount))
