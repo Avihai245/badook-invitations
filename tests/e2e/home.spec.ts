@@ -251,6 +251,9 @@ test('the designs show three rows at a time; the button opens three more, until 
   await more.scrollIntoViewIfNeeded();
   await expect.poll(shown).toBe(2 * step);
 
+  // the rest of the cards are in again (a phone's first two steps are in the page's own HTML)
+  await expect.poll(() => cards.count()).toBe(total);
+
   // from the keyboard: the focus goes on to the first card that opened
   await more.focus();
   await page.keyboard.press('Enter');
