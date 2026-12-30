@@ -1,9 +1,11 @@
 import 'server-only';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { marketingConfig } from '@/features/marketing/config';
 import { getUi } from '@/lib/i18n/server';
-import { effectiveOf, legalContext, legalStatus } from './context';
+import { effectiveOf, formatDate, legalContext, legalStatus } from './context';
 import { LegalPage, legalMetadata, type LegalVersionInfo } from './LegalPage';
+import { withMarketing } from './marketing';
 import { LEGAL_VERSIONS, versionInForce, visibleVersions } from './registry';
 import type { LegalDocKey } from './types';
 
@@ -75,6 +77,20 @@ export async function LegalDocPage({ docKey, version }: { docKey: LegalDocKey; v
     })),
     related: chosen.version === '1' ? [] : RELATED[docKey],
   };
+  // the stable route (no version asked for) also says what campaign measurement adds, while it is on
+  const marketing = version || (docKey !== 'cookies' && docKey !== 'privacy') ? null : marketingConfig();
+  const doc = chosen.build(context);
   // while version 2 is not in force the page looks exactly as it always did ("last updated", no history)
-  return <LegalPage t={t} doc={chosen.build(context)} context={context} info={active ? info : undefined} />;
+  return (
+    <LegalPage
+      t={t}
+      doc={marketing ? withMarketing(docKey, doc, context) : doc}
+      context={
+        marketing && marketing.effective > effectiveOf(chosen.version)
+          ? { ...context, updated: formatDate(marketing.effective, locale) }
+          : context
+      }
+      info={active ? info : undefined}
+    />
+  );
 }

@@ -3,6 +3,7 @@
 import { RotateCcw, WandSparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { marketing } from '@/features/marketing/events';
 import { Button, Dialog, Field, Hint, Input, Select, Skeleton, cn, rovingKeyDown } from '@/components/app';
 import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { HelpFor } from '@/features/invitations/app/HelpFor';
@@ -183,6 +184,7 @@ export function StudioWizard({
         if (!res.ok || !body?.ok || !body.id) throw new Error(`create: ${res.status}`);
         id = body.id;
         created.current = id;
+        marketing('inv_create_invitation');
       }
       // the photos this concept shows, uploaded to the new invitation
       const used = usedPhotos(concept, cinematic);

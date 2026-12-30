@@ -90,7 +90,8 @@ export const usersHe = {
     price: 'מחיר חודשי',
     provider: 'גובה התשלום',
     providers2: {
-      tranzila: 'טרנזילה',
+      stripe: 'Stripe',
+      stripe_test: 'Stripe (בדיקה)',
       payplus: 'PayPlus',
       test: 'תשלום בדיקה',
       gift: 'מתנה מהצוות',

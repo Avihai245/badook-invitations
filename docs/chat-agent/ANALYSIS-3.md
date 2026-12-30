@@ -73,8 +73,8 @@ agent calls `change_template`, which keeps the host's content and dresses it on 
 
 ### 5. A stronger model
 
-On OpenAI's key the agent defaults to `gpt-5` (env `INVITES_AGENT_EXEC_MODEL_OPENAI` still wins), and
-falls back to `gpt-5-mini` once if the account refuses the model.
+On OpenAI's key the agent defaults to `gpt-6-luna` (since 2026-12-29; it was `gpt-5`) (env `INVITES_AGENT_EXEC_MODEL_OPENAI` still wins), and
+falls back to the site's OpenAI model once if the account refuses the model.
 
 ## Not in this round
 

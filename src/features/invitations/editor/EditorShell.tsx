@@ -10,6 +10,8 @@ import { useUi } from '@/lib/i18n/client';
 import type { InvitationDocument } from '../contracts/types';
 import { loginUrl } from '../app/api';
 import { fontFaceCss, templateFontFamilies } from '../fonts';
+import { AiUpsellDialog } from '@/features/billing/AiUpsell.client';
+import { hostsLine } from '@/features/invitations/lib/text';
 import type { EditResult } from '../assist/edits';
 import { AssistBar } from './AssistBar';
 import { AssistDialog } from './AssistDialog';
@@ -115,7 +117,7 @@ export function EditorShell({
   // one gives the focus back to the button it came from (a pin's: the preview it was in).
   const drawerOpener = useRef<HTMLElement | null>(null);
   const channel = usePreviewChannel(frame, {
-    doc,
+    doc: editor.guestDoc,
     locale,
     cinematic: editor.features.cinematic ?? true,
     // the family's comments as numbered pins; a click on one opens it in the comments drawer
@@ -417,7 +419,14 @@ export function EditorShell({
               onPublished={autosave.touched}
             />
           ) : null}
-          {assisting ? (
+          {assisting && editor.features.assistLocked ? (
+            <AiUpsellDialog
+              tool="edit"
+              newTab
+              onClose={() => setAssisting(false)}
+              event={{ name: hostsLine(doc.hosts, locale), date: doc.event.date }}
+            />
+          ) : assisting ? (
             <AssistDialog
               text={asked}
               onText={setAsked}

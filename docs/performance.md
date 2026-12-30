@@ -130,8 +130,9 @@ What is not within the budget yet:
   fan, the sign-in panel's two) are pre-rendered at build time (`npm run poster-art`,
   `scripts/build-poster-art.tsx` → `public/poster-art/<hash>/`): the page carries each poster's frame
   and fetches its contents and fonts as it nears the screen (`LazyTemplatePoster`, `PosterArtLoader`).
-  Of the designs' grid only the first eight are in the page; the rest come as a pre-rendered fragment
-  (`designs-more.html`, `DesignsMore`) once the visitor is near. Below the first screen, sections are
+  Of the designs' grid only the first twelve are in the page; the rest come as a pre-rendered fragment
+  (`designs-more.html`, `DesignsMore`) once the visitor is near. Three rows show, and
+  a button opens three more each time (`designs-rows.ts`); a hidden card's poster isn't fetched. Below the first screen, sections are
   `content-visibility: auto` (not laid out or animated until near); their entrances run from one
   `IntersectionObserver` (`RevealWatcher`) with no layout reads.
 - **CSS.** Tailwind scans the whole repository, so one sheet carried the utilities of every screen of the
@@ -161,6 +162,8 @@ What is not within the budget yet:
   picture kept sharp) come from `scripts/encode-site-video.mjs` (content-hashed names).
 - The background YouTube video: the still (chosen on the server, `hero-still.ts`) through the optimizer,
   preloaded with its priority; the player after the visitor's first interaction (or the play button).
+- "What's new" (`features/site/news`): three cards whose scenes are markup and CSS (`site-news.css`), no script of
+  their own; the stacking is `position: sticky`, the pictures are lazy and optimized, the texts stay on the server.
 - The sample invitation in a phone loads when the visitor scrolls toward it.
 - The logo: AVIF / WebP at 2× and 3× of its size; the footer's loads when it is near. The favicon is 96 px.
 

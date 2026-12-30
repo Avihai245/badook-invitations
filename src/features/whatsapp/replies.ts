@@ -10,6 +10,7 @@ import { postSession, type InboundMessage, type SendResult } from './cloud-api';
 import { guestLocale } from './languages';
 import { parseCountReply } from './count-reply';
 import { isStopRequest } from './opt-out';
+import { guestDocument } from '@/features/invitations/server/rsvp-access';
 import { parseReplyPayload, withAnswerButtons, type RsvpAnswer } from './rsvp-buttons';
 
 /**
@@ -186,6 +187,8 @@ export interface ReplyDeps {
   optOut: (phone: string) => Promise<void>;
   notify: (saved: Parameters<typeof notifyReply>[0]) => Promise<void>;
   now: () => number;
+  /** the document as the event's guests get it: no RSVP form when its plan doesn't take replies */
+  guestDoc?: typeof guestDocument;
 }
 
 const defaultDeps = (optOut: (phone: string) => Promise<void>): ReplyDeps => ({
@@ -198,6 +201,7 @@ const defaultDeps = (optOut: (phone: string) => Promise<void>): ReplyDeps => ({
       new Promise<void>((resolve) => setTimeout(resolve, 2500)),
     ]).then(() => undefined),
   now: () => Date.now(),
+  guestDoc: guestDocument,
 });
 
 /** A tap on an answer button: recorded (when the RSVP is open), and the guest told what was noted. */
@@ -208,8 +212,9 @@ async function answerTap(m: InboundMessage, answer: RsvpAnswer, token: string, d
     await deps.send(m.from, { text: `${REPLY_TEXT.he.gone}\n${REPLY_TEXT.en.gone}` });
     return;
   }
-  const doc = migrateDocument(g.document);
-  // the RSVP turned off in the invitation: the form takes no answers, nor do the buttons
+  const stored = migrateDocument(g.document);
+  const doc = (await deps.guestDoc?.(g.invitationId, stored)) ?? stored;
+  // the RSVP turned off (or not in the event's plan) in the invitation: the form takes no answers, nor do the buttons
   if (!doc.sections.some((s) => s.type === 'rsvp' && s.enabled)) {
     await deps.send(m.from, { text: textOf(guestLocale(g.language, doc)).gone });
     return;
@@ -524,7 +529,8 @@ async function handleOne(m: InboundMessage, deps: ReplyDeps): Promise<'handled' 
   if (g.countAsked && g.invitationId) {
     const count = parseCountReply(m.text);
     if (count) {
-      await countReply(m, count, { ...g, invitationId: g.invitationId }, doc, deps);
+      const guests = (await deps.guestDoc?.(g.invitationId, doc)) ?? doc;
+      await countReply(m, count, { ...g, invitationId: g.invitationId }, guests, deps);
       return 'handled';
     }
   }

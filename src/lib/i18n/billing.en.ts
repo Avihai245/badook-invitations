@@ -1,4 +1,5 @@
 import type { billingHe } from './billing.he';
+import { upsellEn } from './upsell.en';
 
 /** The billing screen (/app/billing) and the upgrade prompts — English. */
 export const billingEn: typeof billingHe = {
@@ -124,6 +125,9 @@ export const billingEn: typeof billingHe = {
     renews: 'The plan renews automatically every month on the same date until you cancel.',
     cancel:
       'To cancel: {where} → {button}. Cancelling takes effect immediately and stops future charges; the plan stays active until the end of the period you paid for.',
+    /** through Stripe no VAT is added or included */
+    priceNoVat: '{product}: {price} a month.',
+    packNoVat: '{product}: {price}. Paid once; the credits don’t expire.',
     pack: '{product}: {price}, VAT included. A one-time purchase; credits do not expire.',
     read: 'You can read:',
     terms: 'Terms of use',
@@ -136,13 +140,15 @@ export const billingEn: typeof billingHe = {
     back: 'Back',
   },
   going: 'Going to payment…',
-  pay: {
-    title: 'Secure payment',
-    body: '{product}: {price}. Type your card details in Tranzila’s secure form; the charge is made right after.',
-    frame: 'Tranzila’s payment form',
-    secure: 'Payments are secured by Tranzila. Card details never reach us.',
-  },
   secure: 'You pay on PayPlus’s secure page. Card details never reach us.',
+  /** Stripe's payment page and its customer portal */
+  stripe: {
+    secure: 'You pay in shekels on Stripe’s secure page. Card details never reach us.',
+    test: 'Stripe test mode: no card is charged. Only the platform’s admins see this.',
+    card: 'Card and invoices',
+    cardHelp:
+      'Opens Stripe’s secure page: change the card your plan renews with, and see the monthly charges’ invoices.',
+  },
   help: {
     choose:
       'Opens a secure payment page. The plan starts right after payment and renews every month until you cancel.',
@@ -190,4 +196,5 @@ export const billingEn: typeof billingHe = {
     planNames: { free: 'Free', pro: 'Pro', business: 'Business' },
     to: 'Upgrade to {plan}',
   },
+  aiUpsell: upsellEn,
 };

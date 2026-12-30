@@ -157,19 +157,24 @@ function page(
     discount: null,
     packs: [{ count: 100, product: 'credits_100', price: 15.84 }],
     messagePrice: 0.1584,
-    mode: 'tranzila',
+    mode: 'payplus',
+    stripeTest: false,
     history: { checkouts: [], renewals: [], credits: [] },
     returned: null,
     ...more,
   };
 }
 
+/** the browser going to the payment page */
+const assign = vi.fn();
 function answerCheckout(body: Record<string, unknown>, status = 200) {
   const fetchMock = vi.fn(
     async (_url: string, _init: RequestInit) =>
       ({ ok: status < 400, status, json: async () => body }) as Response,
   );
   vi.stubGlobal('fetch', fetchMock);
+  assign.mockClear();
+  vi.stubGlobal('location', { ...window.location, assign });
   return fetchMock;
 }
 const sent = (f: ReturnType<typeof answerCheckout>) =>
@@ -177,7 +182,7 @@ const sent = (f: ReturnType<typeof answerCheckout>) =>
 
 describe('billing screen: before paying', () => {
   it('not in force: the button goes straight to the payment, as before', async () => {
-    const f = answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 49 });
+    const f = answerCheckout({ ok: true, url: 'https://pay.test' });
     render(inUi('en', <BillingScreen data={page()} status={null} />));
     fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
     await waitFor(() => expect(f).toHaveBeenCalledTimes(1));
@@ -188,7 +193,7 @@ describe('billing screen: before paying', () => {
   });
 
   it('in force, a plan: the disclosure is shown and nothing is sent until the box is ticked', async () => {
-    const f = answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 49 });
+    const f = answerCheckout({ ok: true, url: 'https://pay.test' });
     render(inUi('en', <BillingScreen data={page()} status={null} legal />));
     fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
     const review = await screen.findByTestId('purchase-review');
@@ -214,18 +219,16 @@ describe('billing screen: before paying', () => {
     expect(box.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(box);
     expect(f).not.toHaveBeenCalled();
-    // tick, continue: the request carries the acceptance, and the card form opens
+    // tick, continue: the request carries the acceptance, and the payment page opens
     fireEvent.click(box);
     fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }));
-    await waitFor(() => expect(screen.getByTestId('payment-frame')).toBeTruthy());
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://pay.test'));
     expect(sent(f)).toEqual([['/api/billing/checkout', { product: 'pro', accepted: true }]]);
     expect(screen.queryByTestId('purchase-review')).toBeNull();
   });
 
   it('in force, a pack: one-time purchase, credits do not expire, no renewal text', async () => {
     const f = answerCheckout({ ok: true, url: 'https://pay.test' });
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
     render(inUi('en', <BillingScreen data={page()} status={null} legal />));
     // the pack’s price as it is charged, not rounded to whole shekels
     expect(screen.getByText('₪15.84')).toBeTruthy();
@@ -243,7 +246,7 @@ describe('billing screen: before paying', () => {
   });
 
   it('in force, with a partner’s discount: the discounted price that is shown', async () => {
-    answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 39.2 });
+    answerCheckout({ ok: true, url: 'https://pay.test' });
     const discount = {
       percent: 20,
       until: null,
@@ -256,7 +259,7 @@ describe('billing screen: before paying', () => {
   });
 
   it('in force: the plan chosen on the home page (?plan=) opens the disclosure instead of paying', async () => {
-    const f = answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 49 });
+    const f = answerCheckout({ ok: true, url: 'https://pay.test' });
     render(inUi('en', <BillingScreen data={page()} status={null} start="pro" legal />));
     expect(await screen.findByTestId('purchase-review')).toBeTruthy();
     expect(f).not.toHaveBeenCalled();
@@ -291,7 +294,7 @@ const proPage = (over: Partial<BillingPageData['account']> = {}) =>
     plan: 'pro',
     planStatus: 'active',
     planRenewsAt: new Date(NOW + 16 * DAY).toISOString(),
-    billingProvider: 'tranzila',
+    billingProvider: 'stripe',
     hasSubscription: true,
     ...over,
   });
@@ -364,27 +367,16 @@ describe('billing screen: closing a dialog gives the focus back to its button', 
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Upgrade to Pro' })),
     );
   });
-
-  it('Tranzila’s card form, closed before paying: back on the button, drawn again once it is free', async () => {
-    answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 15.84 });
-    render(inUi('en', <BillingScreen data={page()} status={null} />));
-    press(screen.getByRole('button', { name: 'Buy' }));
-    await screen.findByTestId('payment-frame');
-    // while the purchase is open the buttons are off (and drawn anew: a disabled one gets a wrapper)
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByTestId('payment-frame')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Buy' })));
-  });
 });
 
 // ─── buying a canceled plan again (m86-d3) ───────────────────────────────────────────────────────
 
 describe('billing screen: a canceled plan, still in force', () => {
   it('“Renew Pro (new payment)” opens a purchase of the same plan', async () => {
-    const f = answerCheckout({ ok: true, iframe: 'https://tz.test/form', amount: 49 });
+    const f = answerCheckout({ ok: true, url: 'https://pay.test' });
     render(inUi('en', <BillingScreen data={proPage({ planStatus: 'canceled' })} status={null} />));
     fireEvent.click(screen.getByRole('button', { name: 'Renew Pro (new payment)' }));
-    await screen.findByTestId('payment-frame');
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://pay.test'));
     expect(sent(f)).toEqual([['/api/billing/checkout', { product: 'pro' }]]);
   });
 

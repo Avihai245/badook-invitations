@@ -206,11 +206,6 @@ const nextConfig: NextConfig = {
           destination: '/i/:slug/:lang',
         },
         { source: '/i/:slug', destination: '/i/:slug/default' },
-        // Apple Pay's domain file (Apple Pay in Tranzila's form): a route, since the file is Tranzila's
-        {
-          source: '/.well-known/apple-developer-merchantid-domain-association',
-          destination: '/api/billing/tranzila/apple-pay-domain',
-        },
       ],
     };
   },
@@ -226,7 +221,7 @@ const nextConfig: NextConfig = {
           // a link's address (personal tokens: ?g=, ?t=, ?a=) never leaves for another site, only the origin
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // powers the app never uses, off for every page and every frame in it (the camera is the
-          // station's scanner and the face search; payment stays the default, for Tranzila's frame).
+          // station's scanner and the face search).
           // Only features browsers know: an unknown one (e.g. bluetooth) is a console warning on every load.
           {
             key: 'Permissions-Policy',
@@ -237,9 +232,8 @@ const nextConfig: NextConfig = {
       },
       {
         // No page is framed by another site (the editor's preview, the home page's sample and the
-        // template previews are this origin's own): clickjacking is off. Tranzila's return page is the
-        // one exception — it opens inside Tranzila's payment frame and only sends the top window on.
-        source: '/((?!api/billing/tranzila/return).*)',
+        // template previews are this origin's own): clickjacking is off.
+        source: '/:path*',
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           {

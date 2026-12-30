@@ -1,3 +1,5 @@
+import { upsellHe } from './upsell.he';
+
 /** The billing screen (/app/billing) and the upgrade prompts — Hebrew. */
 export const billingHe = {
   metaTitle: 'חבילה וחיובים',
@@ -124,6 +126,9 @@ export const billingHe = {
     renews: 'החבילה מתחדשת אוטומטית כל חודש, באותו תאריך, עד שתבטלו.',
     cancel:
       'איך מבטלים: {where} ← {button}. הביטול נכנס לתוקף מיד ומפסיק את החיובים הבאים, והחבילה נשארת פעילה עד סוף התקופה ששולמה.',
+    /** through Stripe no VAT is added or included */
+    priceNoVat: '{product}: {price} לחודש.',
+    packNoVat: '{product}: {price}. קנייה חד־פעמית, והקרדיטים לא פגים.',
     pack: '{product}: {price}, כולל מע״מ. קנייה חד־פעמית, והקרדיטים לא פגים.',
     read: 'אפשר לקרוא:',
     terms: 'תנאי השימוש',
@@ -136,14 +141,14 @@ export const billingHe = {
     back: 'חזרה',
   },
   going: 'מעביר לתשלום…',
-  /** Tranzila's card form, in a dialog on this screen */
-  pay: {
-    title: 'תשלום מאובטח',
-    body: '{product}: {price}. מקלידים את פרטי הכרטיס בטופס המאובטח של טרנזילה, והחיוב מתבצע מיד אחריו.',
-    frame: 'טופס התשלום של טרנזילה',
-    secure: 'הסליקה מאובטחת על ידי טרנזילה. פרטי הכרטיס לא מגיעים אלינו.',
-  },
   secure: 'התשלום מתבצע בעמוד מאובטח של PayPlus. פרטי הכרטיס לא מגיעים אלינו.',
+  /** Stripe's payment page and its customer portal */
+  stripe: {
+    secure: 'התשלום מתבצע בשקלים, בעמוד מאובטח של Stripe. פרטי הכרטיס לא מגיעים אלינו.',
+    test: 'מצב בדיקה של Stripe: שום כרטיס לא מחויב. רק מנהלי המערכת רואים את זה.',
+    card: 'כרטיס וחשבוניות',
+    cardHelp: 'פותח עמוד מאובטח של Stripe: החלפת כרטיס האשראי של המנוי, והחשבוניות של החיובים החודשיים.',
+  },
   help: {
     choose: 'פותח עמוד תשלום מאובטח. החבילה מתחילה מיד אחרי התשלום ומתחדשת כל חודש עד שתבטלו.',
     cancel: 'מפסיק את החיובים החודשיים. החבילה נשארת עד סוף התקופה ששולמה.',
@@ -190,4 +195,6 @@ export const billingHe = {
     planNames: { free: 'חינם', pro: 'Pro', business: 'Business' },
     to: 'שדרוג ל־{plan}',
   },
+  /** the AI tools and the event's screens the free plan doesn't include (billing/AiUpsell) */
+  aiUpsell: upsellHe,
 };

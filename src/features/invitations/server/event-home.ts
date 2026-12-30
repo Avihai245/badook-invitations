@@ -10,7 +10,8 @@ import { dueWithin, nextTask } from '@/features/planning/model/week';
 import type { PlanTask } from '@/features/planning/model/plan';
 import type { HomeFacts } from '../app/home/journey';
 import type { ToolKey } from '../lib/tools';
-import { toolsView } from './tools';
+import { rsvpOffer } from './rsvp-access';
+import { insightsOffer, toolsView } from './tools';
 import type { WorkspaceCaps } from '../app/workspace/stages';
 import { rsvpSummary, type RsvpSummary } from '../lib/rsvp-summary';
 import { guestsDb } from './guests';
@@ -93,13 +94,17 @@ export async function loadEventHome(
   const offer = (why: ReturnType<typeof whyOff> | 'unavailable') =>
     why === null ? ('on' as const) : why === 'plan' ? ('plan' as const) : null;
   const features = deploymentFeatures();
-  const planningOn = !!input && item.eventType !== 'save_the_date' && whyOff('planning', input) === null;
+  const planningOffer =
+    item.eventType === 'save_the_date' || !input ? null : offer(whyOff('planning', input));
+  const planningOn = planningOffer === 'on';
   const offered = {
-    planning: planningOn,
+    planning: planningOffer,
     seating: offer(input ? whyOff('seating', input) : 'unavailable'),
     eventDay: offer(input ? whyOff('checkin', input) : 'unavailable'),
     gallery: features.has('live_gallery'),
-    insights: features.has('analytics'),
+    // switched off by the host it stays in the navigation: its page switches it back on
+    insights: insightsOffer(input),
+    rsvp: rsvpOffer(input),
   };
 
   let planning: EventHomeData['planning'] = null;
@@ -197,6 +202,8 @@ export async function loadEventHome(
     gallery: caps.gallery,
     rsvpClosed,
     film,
+    insights: caps.insights === 'on',
+    rsvp: caps.rsvp !== 'plan',
   };
   return {
     item,

@@ -152,6 +152,8 @@ async function eventWithTables(page: Page, prefix: string, plan: Plan, credits =
     `update invitations set status = 'published', published = draft, published_at = now() where id = $1`,
     [inv.id],
   );
+  // the seating is part of Pro: a free event has it as one that used it before
+  if (plan === 'free') await sql(`select public.invitation_feature_grant($1, 'seating', true)`, [inv.id]);
   // the tables and who sits where: the seating screen's own save
   const seated = await page.evaluate(
     async ({ id, seats }) => {
@@ -603,7 +605,7 @@ test('without the package the event day is offered, switched off it is gone, and
       count: 1,
     }),
   ).toMatchObject(refused);
-  // the seating's own history stays (every package has seating)
+  // the seating's own history stays (this event has the seating)
   expect((await api(page, `/api/invitations/${ev.id}/seating/changes`)).status).toBe(200);
   // the guest's guide isn't there
   await page.goto(`/e/${ev.slug}/table?g=${cohen!.token}`);

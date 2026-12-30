@@ -112,6 +112,7 @@ function deps(over: Partial<AssistantDeps> = {}): AssistantDeps {
   return {
     template: getTemplate,
     admin: false,
+    allowed: async () => true,
     rateHit: vi.fn(async () => true),
     rateKey: (scope, value) => `${scope}:${value}`,
     ask: null,
@@ -402,12 +403,21 @@ describe('through OpenAI', () => {
     });
   });
 
+  it('a plan without the AI tools: refused before anything is asked or counted', async () => {
+    const ask = vi.fn();
+    const rateHit = vi.fn(async () => true);
+    const r = await assistantTurn(USER, turn(), deps({ allowed: async () => false, ask, rateHit }));
+    expect(r).toEqual({ status: 402, body: { ok: false, code: 'plan' } });
+    expect(ask).not.toHaveBeenCalled();
+    expect(rateHit).not.toHaveBeenCalled();
+  });
+
   it('the questionnaire takes Anthropic when it is set up, else OpenAI with its key alone', async () => {
     const depsWith = async (env: Record<string, string>) => {
       for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
       vi.resetModules(); // serverEnv() reads the environment once
       const { assistantDeps: fresh } = await import('@/features/invitations/assistant/server/deps');
-      return fresh({ email: null });
+      return fresh({ id: 'u1', email: null });
     };
     const none = {
       ANTHROPIC_API_KEY: '',

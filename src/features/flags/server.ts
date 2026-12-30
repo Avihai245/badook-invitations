@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { revalidateInvitationPageById } from '@/features/invitations/server/revalidate';
 import { isAdminEmail, loadAccount } from '@/features/billing/server/account';
 import { effectivePlan, isPlanId, type AccountPlanState, type PlanId } from '@/features/billing/plans';
+import { DEMO_OWNER_ID } from '@/features/invitations/templates/demo-owner';
 import { readTools, type ToolKey } from '@/features/invitations/lib/tools';
 import { serverEnv, type ServerEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
@@ -50,20 +51,34 @@ type Row = {
   plan: string;
   planStatus: AccountPlanState['planStatus'];
   planRenewsAt: string | null;
+  /** the venue's gift on this event, while it is in force */
+  gift?: EventGift | null;
 };
+
+/** A venue's gift in force on an event: who gave it, and the moment it ends. */
+export interface EventGift {
+  venue: string;
+  until: string;
+}
 
 /**
  * An event's inputs: its owner's plan in force, the event's overrides, this deployment (null: no event) —
- * and, beside them, the tools the host chose for the event (invitations/lib/tools; null: never chose).
+ * and, beside them, the tools the host chose for the event (invitations/lib/tools; null: never chose) and
+ * the venue's gift it has (null: none, or it ended).
  */
 export async function featureInput(
   invitationId: string,
-): Promise<(FeatureInput & { ownerId: string; tools: ToolKey[] | null }) | null> {
+): Promise<
+  (FeatureInput & { ownerId: string; tools: ToolKey[] | null; eventGift?: EventGift | null }) | null
+> {
   const { data, error } = await serviceDb().rpc('invitation_features', { p_id: invitationId });
   if (error) throw new Error(`invitation_features: ${error.message}`);
   if (!data) return null;
   const r = data as Row;
   const admin = isAdminEmail(r.ownerEmail);
+  const overrides = readOverrides(r.overrides);
+  // the site's sample invitations show the whole product, the RSVP form too
+  if (r.ownerId === DEMO_OWNER_ID) overrides.grant = [...new Set([...overrides.grant, 'rsvp' as const])];
   const plan = effectivePlan(
     { plan: isPlanId(r.plan) ? r.plan : 'free', planStatus: r.planStatus, planRenewsAt: r.planRenewsAt },
     Date.now(),
@@ -73,7 +88,9 @@ export async function featureInput(
     ownerId: r.ownerId,
     plan,
     admin,
-    overrides: readOverrides(r.overrides),
+    overrides,
+    gift: !!r.gift,
+    eventGift: r.gift ?? null,
     available: deploymentFeatures(),
     tools: readTools(
       r.overrides && typeof r.overrides === 'object' ? (r.overrides as Record<string, unknown>).tools : null,
@@ -107,6 +124,10 @@ export const featuresFor = cache(async (invitationId: string): Promise<Set<Featu
   const input = await featureInput(invitationId);
   return input ? effectiveFeatures(input) : new Set();
 });
+
+/** Whether an event has a venue's gift in force (its limits: billing/plans eventLimits). */
+export const giftOn = async (invitationId: string): Promise<boolean> =>
+  !!(await featureInput(invitationId))?.gift;
 
 /** A feature changed: the event's cached guest page shows the change now, not when its cache ends. */
 function refreshGuestPage(invitationId: string) {

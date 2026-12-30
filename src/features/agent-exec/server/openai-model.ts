@@ -216,7 +216,10 @@ const uniqueId = (id: string | undefined, seen: Set<string>): string => {
 /** gpt-4* and gpt-3.5* take max_tokens; the reasoning families take max_completion_tokens. */
 const tokenParamFor = (model: string): 'max_tokens' | 'max_completion_tokens' =>
   /^(gpt-4|gpt-3\.5)/i.test(model) ? 'max_tokens' : 'max_completion_tokens';
-const reasons = (model: string) => /^(gpt-5|o\d)/i.test(model);
+const reasons = (model: string) => /^(gpt-[5-9]|o\d)/i.test(model);
+
+/** The GPT-6 models take tools on Chat Completions only with no reasoning (they refuse any other effort). */
+const toolsWithoutEffort = (model: string) => /^gpt-6/i.test(model);
 
 /** What this server learned the model refuses (the token parameter's name, the reasoning effort). */
 const learned = {
@@ -266,7 +269,9 @@ export function openAiModel(config: OpenAiConfig, fetchImpl: typeof fetch = fetc
           [tokenParam]: MAX_COMPLETION_TOKENS,
           messages: chat,
           ...(functions.length ? { tools: functions } : {}),
-          ...(effort ? { reasoning_effort: config.effort } : {}),
+          ...(effort
+            ? { reasoning_effort: functions.length && toolsWithoutEffort(model) ? 'none' : config.effort }
+            : {}),
         }),
         signal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
       });

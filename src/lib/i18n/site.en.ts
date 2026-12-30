@@ -5,6 +5,7 @@ export const siteEn: typeof siteHe = {
   nav: {
     label: 'Main navigation',
     sample: 'Live sample',
+    new: 'New',
     designs: 'Designs',
     how: 'How it works',
     pricing: 'Pricing',
@@ -14,6 +15,8 @@ export const siteEn: typeof siteHe = {
   },
   hero: {
     startFree: 'Create an invitation for free',
+    /** over the title: leads to the new things (#new) */
+    news: 'New: seating with AI and more',
     pauseVideo: 'Pause the background video',
     playVideo: 'Play the background video',
     scroll: 'Scroll on',
@@ -133,7 +136,7 @@ export const siteEn: typeof siteHe = {
     current: 'Your plan',
     names: { free: 'Free', pro: 'Pro', business: 'Business' },
     blurbs: {
-      free: 'For one event, with everything you need',
+      free: 'A digital invitation for one event',
       pro: 'For couples and families who want it all',
       business: 'For planners, venues and businesses',
     },
@@ -148,16 +151,17 @@ export const siteEn: typeof siteHe = {
       premium: 'All designs, including premium',
       branding: 'No “Made with Badook” at the bottom',
       priority: 'Priority support',
-      rsvp: 'RSVPs, personal links and Excel export',
+      photos: 'Photos are kept for two months after the event',
+      links: 'A guest list, with a personal link for each guest',
+      rsvp: 'RSVPs, with Excel export',
     },
-    extra: 'Need more messages? Packs of 100, 300 or 1,000 messages, at WhatsApp’s marketing-message rate.',
   },
   faq: {
     title: 'Questions & answers',
     items: [
       {
         q: 'How much does it cost?',
-        a: 'You can start for free: one active invitation, up to 150 guests and unlimited RSVPs. Pro and Business add more invitations, premium designs and WhatsApp messages, billed monthly, cancel any time.',
+        a: 'You can start for free: one active invitation, up to 150 guests, each with a personal link. Pro and Business add RSVPs, more invitations, premium designs, planning, seating and WhatsApp messages, billed monthly, cancel any time.',
       },
       {
         q: 'Do guests need an app?',
@@ -193,6 +197,8 @@ export const siteEn: typeof siteHe = {
     label: 'Cookie notice',
     title: 'We use cookies',
     body: 'Essential cookies run the site (sign-in, language and security). The site’s videos play from YouTube in its privacy-enhanced mode, and you can turn external content off at any time.',
+    bodyMarketing:
+      'Essential cookies run the site (sign-in, language and security). With your permission we also use marketing cookies, to measure our advertising and make it more relevant. Videos play from YouTube in its privacy-enhanced mode, and you can change your choice at any time.',
     policy: 'Cookie policy',
     acceptAll: 'Accept all',
     necessaryOnly: 'Essential only',
@@ -208,6 +214,10 @@ export const siteEn: typeof siteHe = {
       media: {
         title: 'External content',
         body: 'YouTube (privacy-enhanced mode) and Vimeo videos and Google Maps on the site. On by default; when it’s off, a still image shows instead of the video. These providers may set cookies of their own.',
+      },
+      marketing: {
+        title: 'Measurement and advertising',
+        body: 'Google Tag Manager and Meta (Facebook and Instagram) measure which ads led to a visit, a sign-up or a purchase, and help show you relevant ads of ours. Off until you allow it. Never used on the invitation pages guests see.',
       },
     },
     blocked: 'You turned external content off, so this YouTube video isn’t shown here.',

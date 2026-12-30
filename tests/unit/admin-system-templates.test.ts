@@ -9,10 +9,6 @@ import { systemHe } from '@/features/admin/i18n/system.he';
 vi.mock('server-only', () => ({}));
 vi.mock('@/features/billing/server/billing', () => ({ billingMode: async () => 'live' }));
 vi.mock('@/features/billing/server/payplus', () => ({ payplusConfigured: () => false }));
-vi.mock('@/features/billing/server/tranzila', () => ({
-  tranzilaKeys: async () => null,
-  walletsEnabled: () => ({ applePay: false, googlePay: false }),
-}));
 vi.mock('@/features/invitations/templates/seed-data', () => ({ seedVersion: () => 'seed-1' }));
 vi.mock('@/features/support/chat', () => ({ chatProvider: () => null }));
 vi.mock('@/features/whatsapp/cloud-api', () => ({ cloudApiConfigured: () => true }));

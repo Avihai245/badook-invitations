@@ -214,6 +214,16 @@ describe('agent chat on OpenAI', () => {
     expect(sent[1]!.reasoning_effort).toBeUndefined();
   });
 
+  it('a GPT-6 model gets its tools with no reasoning (it refuses any other effort beside them)', async () => {
+    const answer = { body: { choices: [{ finish_reason: 'stop', message: { content: 'x' } }] } };
+    const { fn, sent } = fakeFetch(answer, answer);
+    const call = openAiModel({ ...config, model: 'gpt-6-luna' }, fn);
+    const messages = [{ role: 'user' as const, content: 'hi' }];
+    await call({ system: 's', tools: [tool('get_colors')], messages, timeoutMs: 30_000 });
+    await call({ system: 's', tools: [], messages, timeoutMs: 30_000 });
+    expect(sent.map((b) => b.reasoning_effort)).toEqual(['none', 'low']);
+  });
+
   it('an auth error is thrown without the API’s words (they quote part of the key)', async () => {
     const { fn } = fakeFetch({
       status: 401,

@@ -120,13 +120,11 @@ export function SystemScreen({ state, deployment: dep }: { state: SystemState; d
     [S.services.names.templateAlbum, dep.services.templates.album],
     [S.services.names.templateHostAlert, dep.services.templates.hostAlert],
     [
-      dep.services.tranzila
-        ? `${S.services.names.tranzila} · ${S.services.keySource[dep.services.tranzila]}`
-        : S.services.names.tranzila,
-      !!dep.services.tranzila,
+      dep.services.stripe
+        ? `${S.services.names.stripe} · ${S.services.stripeState[dep.services.stripe.provider]} · ${S.services.keySource[dep.services.stripe.source]}`
+        : S.services.names.stripe,
+      !!dep.services.stripe,
     ],
-    [S.services.names.applePay, dep.services.applePay],
-    [S.services.names.googlePay, dep.services.googlePay],
     [S.services.names.payplus, dep.services.payplus],
     [S.services.names.email, dep.services.email],
     [S.services.names.supportEmail, dep.services.supportEmail],

@@ -126,6 +126,10 @@ export async function entitlementsFor(user: Pick<User, 'id' | 'email'>): Promise
   };
 }
 
+/** Whether the user's plan has the AI tools (PlanLimits.aiTools): every endpoint behind them asks this. */
+export const aiToolsAllowed = async (user: Pick<User, 'id' | 'email'>): Promise<boolean> =>
+  (await loadAccount(user)).limits.aiTools;
+
 /** Monthly plan prices (shekels incl. VAT) from the configuration. */
 export function planPrices(): Record<PlanId, number> {
   const env = serverEnv();

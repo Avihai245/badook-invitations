@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LOCAL, api, newHost, open, setPlan, sql, type Host } from '../support/phase5b';
+import { LOCAL, api, keepsTool, newHost, open, setPlan, sql, type Host } from '../support/phase5b';
 
 // Event planning, the budget, the vendors and the ideas board in a browser: the budget follows the guest
 // list and the replies (and stops when the link is switched off), a new expense, a vendor closed with its
@@ -20,7 +20,8 @@ async function planned(
     mode?: 'standalone' | 'recommended' | 'full';
   } = {},
 ) {
-  const host = await newHost(page, prefix, opts.plan ?? 'free', { date: day(opts.days ?? 120) });
+  const host = await newHost(page, prefix, opts.plan ?? 'pro', { date: day(opts.days ?? 120) });
+  if (opts.plan === 'free') await keepsTool(host.id, 'planning');
   const res = await api(page, planning(host), 'POST', {
     op: 'init',
     template: 'wedding',

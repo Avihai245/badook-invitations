@@ -53,12 +53,14 @@ export const waMessagesEn: WaMessagesDict = {
     pending: 'Awaiting WhatsApp’s approval',
     albumPlan: 'In a plan with the album',
     albumOff: 'When the album is on',
+    rsvpPlan: 'In a plan with RSVPs',
     preview: 'Preview',
     chosen: 'Chosen',
     fixed:
       'The wording is fixed and approved by WhatsApp (that’s how WhatsApp lets businesses reach guests). The name, the date and the personal link are filled in for each guest.',
     unavailable: 'This message can’t be sent from the official number yet.',
     albumPlanBlocked: 'The thank-you with the album’s link comes with the {plan} plan, with the album.',
+    rsvpPlanBlocked: 'This message asks for an RSVP, and RSVPs come with the {plan} plan.',
     albumOffBlocked: 'The album is off. Open it in the gallery tab to send this message.',
   },
   preview: {

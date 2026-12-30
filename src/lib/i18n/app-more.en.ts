@@ -378,6 +378,16 @@ export const enMore: Pick<AppDict, MoreKey> = {
             body: 'Look back at the replies and the event’s numbers.',
             cta: 'Insights',
           },
+          overReplies: {
+            title: 'The event took place',
+            body: 'Look back at the replies and good wishes.',
+            cta: 'RSVPs',
+          },
+          overGuests: {
+            title: 'The event took place',
+            body: 'Your guest list stays here.',
+            cta: 'To the guest list',
+          },
         },
       },
     },
@@ -396,8 +406,8 @@ export const enMore: Pick<AppDict, MoreKey> = {
       chosen: 'Chosen',
       items: {
         invite: {
-          title: 'Digital invitation & RSVPs',
-          body: 'An animated design, a guest list, sending on WhatsApp and seeing who’s coming.',
+          title: 'Digital invitation & guests',
+          body: 'An animated design, a guest list and a personal link for each guest. RSVPs from Pro.',
         },
         plan: { title: 'Event planning', body: 'Tasks on a timeline, a budget and vendors.' },
         seating: { title: 'Seating', body: 'Tables, auto-seating and printing.' },

@@ -1,4 +1,5 @@
 import 'server-only';
+import { withoutRsvp } from '@/features/invitations/lib/rsvp-access';
 import { z } from 'zod';
 import { safeMigrateDocument } from '@/features/invitations/contracts/migrate';
 import { getTemplate } from '@/features/invitations/templates/registry';
@@ -38,7 +39,7 @@ const Name = z.string().trim().min(1).max(REVIEW.nameMax);
 const Body = z.string().trim().min(1).max(REVIEW.bodyMax);
 
 type Resolved =
-  | { status: 'ok'; invitationId: string; channel: string; hash: string; cinematic: boolean }
+  | { status: 'ok'; invitationId: string; channel: string; hash: string; cinematic: boolean; rsvp: boolean }
   | { status: 'gone'; state: 'expired' | 'revoked' }
   | null;
 
@@ -56,6 +57,7 @@ async function resolve(token: string, deps: ReviewGuestDeps): Promise<Resolved> 
     channel: link.channel,
     hash,
     cinematic: features.has('cinematic'),
+    rsvp: features.has('rsvp'),
   };
 }
 
@@ -87,7 +89,8 @@ export async function openReview(
   return {
     status: 'ok',
     state: {
-      draft: draft.data,
+      // as the guests will see it: without the RSVP form where the plan doesn't include it
+      draft: r.rsvp ? draft.data : withoutRsvp(draft.data),
       templateId: draft.data.templateId,
       template: entry.manifest,
       updatedAt: row.updatedAt,

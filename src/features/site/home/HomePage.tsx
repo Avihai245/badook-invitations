@@ -20,6 +20,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { Button } from '@/components/app/Button';
+import { CREDIT_PACKS } from '@/features/billing/plans';
 import { planPrices } from '@/features/billing/server/account';
 import { designsMoreUrl, posterFontsUrl } from '@/features/invitations/app/poster-art';
 import { PosterArtLoader } from '@/features/invitations/app/PosterArtLoader.client';
@@ -37,8 +38,11 @@ import { INITIAL_DESIGNS, listedDesigns } from '@/features/site/home/designs';
 import { HowItWorks } from '@/features/site/home/HowItWorks';
 import { Journey } from '@/features/site/home/Journey';
 import type { FeatureKey, MomentKey } from '@/features/site/home/scenes';
+import { WhatsNew } from '@/features/site/news/WhatsNew';
 import { Petals } from '@/features/site/Petals';
 import { PlanCards } from '@/features/site/PlanCards';
+import { PriceCompare } from '@/features/site/PriceCompare';
+import { money, packPrices, pricingDict } from '@/features/site/pricing';
 import { Reveal } from '@/features/site/Reveal';
 import { RevealWatcher } from '@/features/site/RevealWatcher.client';
 import { SectionJump } from '@/features/site/home/SectionJump.client';
@@ -136,6 +140,9 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
   const t = dictFor(locale);
   const h = t.home;
   const s = t.site;
+  const pricing = pricingDict(locale);
+  const env = serverEnv();
+  const packs = packPrices(env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS);
   if (!invitationsEnabled()) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 px-6 text-center">
@@ -163,7 +170,8 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
   // the public designs (an unlisted one — manifest `listed: false` — isn't offered here)
   const designs = listedDesigns();
   // the first designs are in the page; the rest come as a pre-rendered fragment as the section nears
-  // the screen (DesignsMore) — without a build's fragment (no `npm run poster-art`), all of them are here
+  // the screen, shown three rows at a time (DesignsMore) — without a build's fragment (no `npm run
+  // poster-art`), all of them are here
   const moreUrl = designsMoreUrl(locale);
   const inline = moreUrl ? designs.slice(0, INITIAL_DESIGNS) : designs;
   const cardLabels = { sample: h.sample, liveDemo: t.gallery.preview.liveDemo, eventTypes: t.eventTypes };
@@ -198,13 +206,14 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
           <Petals />
           <div className="mx-auto grid w-full max-w-[1200px] items-center gap-12 px-5 pt-28 pb-24 sm:px-6 lg:grid-cols-[1.08fr_1fr] lg:gap-8 lg:pt-32">
             <div className="text-center lg:text-start">
-              <span
-                className="site-rise inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur"
+              <a
+                href="#new"
+                className="site-rise inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur transition-colors hover:bg-white/20"
                 style={{ '--rise-delay': '80ms' } as CSSProperties}
               >
                 <Sparkles aria-hidden className="size-3.5 text-[#f3c9a0]" />
-                {h.badge}
-              </span>
+                {s.hero.news}
+              </a>
               <h1
                 className="site-rise mt-6 font-display text-[40px] leading-[1.05] font-bold tracking-[-0.015em] text-balance drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)] sm:text-[64px]"
                 style={{ '--rise-delay': '180ms' } as CSSProperties}
@@ -327,6 +336,18 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
           </div>
         </section>
 
+        {/* ── what's new: AI seating, the event's Instagram, the way to the table (dark band) ── */}
+        <Suspense fallback={null}>
+          <section
+            id="new"
+            className="site-deferred relative isolate scroll-mt-16 bg-[#17100c] text-white [--cv-size:3520px] lg:[--cv-size:2480px]"
+          >
+            <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 lg:py-28">
+              <WhatsNew t={t} locale={locale} />
+            </div>
+          </section>
+        </Suspense>
+
         {/* ── how it works: three live scenes along a path ──────────────────────────────────── */}
         {/* each deferred section's --cv-size is its measured height by screen width, between the Hebrew
             and the English page: a far estimate moved everything below it once the section was drawn */}
@@ -370,7 +391,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
           <PosterArtLoader fontsUrl={posterFontsUrl()} within="designs" />
           <section
             id="designs"
-            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:9000px] sm:px-6 sm:[--cv-size:5000px] lg:py-24 lg:[--cv-size:3400px]"
+            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:1540px] sm:px-6 sm:[--cv-size:1880px] lg:py-24 lg:[--cv-size:2070px]"
           >
             <div className="flex flex-wrap items-end justify-between gap-4">
               <SectionTitle title={h.designs.title} subtitle={h.designs.subtitle} />
@@ -396,7 +417,12 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
                 />
               ))}
             </ul>
-            {moreUrl && designs.length > INITIAL_DESIGNS ? <DesignsMore url={moreUrl} /> : null}
+            {/* three rows at a time; the button opens three more */}
+            <DesignsMore
+              url={designs.length > inline.length ? moreUrl : null}
+              total={designs.length}
+              label={h.designs.more}
+            />
           </section>
         </Suspense>
 
@@ -439,7 +465,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
         <Suspense fallback={null}>
           <section
             id="pricing"
-            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:1600px] sm:px-6 md:[--cv-size:780px] lg:py-24 lg:[--cv-size:710px]"
+            className="site-deferred mx-auto max-w-[1200px] scroll-mt-16 px-5 py-20 [--cv-size:4330px] sm:px-6 md:[--cv-size:2950px] lg:py-24 lg:[--cv-size:2570px]"
           >
             <SectionTitle
               title={s.plans.title}
@@ -450,8 +476,24 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               <PlanCards t={t} locale={locale} prices={planPrices()} />
             </Reveal>
             <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] text-muted">
-              {s.plans.extra} {s.plans.vat}
+              {fmt(pricing.packs, {
+                packs: CREDIT_PACKS.map((n) =>
+                  fmt(pricing.packItem, {
+                    n: number(n),
+                    price: money(locale, packs[n]),
+                  }),
+                ).join(' · '),
+              })}{' '}
+              {s.plans.vat}
             </p>
+            <SectionTitle
+              title={pricing.compare.title}
+              subtitle={pricing.compare.subtitle}
+              className="mx-auto mt-20 max-w-2xl text-center"
+            />
+            <Reveal className="mx-auto mt-10 max-w-[900px]" delay={100}>
+              <PriceCompare t={t} locale={locale} prices={planPrices()} packs={packs} />
+            </Reveal>
           </section>
         </Suspense>
 

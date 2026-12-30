@@ -1,5 +1,6 @@
 'use client';
 
+import { marketing } from '@/features/marketing/events';
 import { frozenChanges, type ToldMap } from '@/features/event-day/freeze';
 import type { NoticeRow } from '@/features/event-day/model';
 import { hostApi } from '@/features/invitations/app/api';
@@ -108,17 +109,23 @@ export async function undoEdit(
 }
 
 export async function publishNow(id: string): Promise<Outcome<{ slug: string }>> {
-  const res = await hostApi<Body & { slug?: string }>(`/api/invitations/${id}/publish`, {
+  const res = await hostApi<Body & { slug?: string; version?: number }>(`/api/invitations/${id}/publish`, {
     method: 'POST',
     body: {},
   });
-  if (res.ok && res.body?.slug) return { ok: true, result: { slug: res.body.slug } };
+  if (res.ok && res.body?.slug) {
+    if (res.body.version === 1) marketing('inv_publish_invitation');
+    return { ok: true, result: { slug: res.body.slug } };
+  }
   return refusal(res);
 }
 
 export async function createEvent(body: Record<string, unknown>): Promise<Outcome<{ id: string }>> {
   const res = await hostApi<Body & { id?: string }>('/api/invitations', { method: 'POST', body });
-  if (res.ok && res.body?.id) return { ok: true, result: { id: res.body.id } };
+  if (res.ok && res.body?.id) {
+    marketing('inv_create_invitation');
+    return { ok: true, result: { id: res.body.id } };
+  }
   return refusal(res);
 }
 

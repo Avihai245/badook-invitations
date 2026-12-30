@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/app/Button';
 import { PHONE_VIEWPORT, PhoneFrame } from '@/components/app/PhoneFrame';
 import { Segmented } from '@/components/app/Segmented';
-import { mediaAllowed, saveConsent, useConsent } from './CookieConsent.client';
+import { mediaAllowed, saveConsent, useConsent } from './consent';
 import { useFirstInteraction } from './first-interaction';
 
 export type SampleKind = 'classic' | 'video';
@@ -137,7 +137,7 @@ export function SampleShowcase({
                   <Play className="size-7" />
                 </span>
                 <p className="text-[19px] leading-snug text-pretty">{labels.blocked}</p>
-                <Button size="lg" variant="secondary" onClick={() => saveConsent(true)}>
+                <Button size="lg" variant="secondary" onClick={() => saveConsent({ media: true })}>
                   {labels.allow}
                 </Button>
               </div>

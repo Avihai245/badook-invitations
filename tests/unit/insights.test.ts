@@ -368,7 +368,7 @@ describe('the host’s report', () => {
     db: { report: vi.fn(async () => raw) },
     featureInput: vi.fn(async () => ({
       ownerId: OWNER,
-      plan: 'free' as const,
+      plan: 'pro' as const,
       admin: false,
       overrides: NO_OVERRIDES,
       available: new Set(FEATURES),

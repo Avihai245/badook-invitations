@@ -100,7 +100,7 @@ export function privacyDoc(c: LegalContext): LegalDoc {
                 'Supabase — database, sign-in and file storage (servers in the European Union, Frankfurt);',
                 'Amazon Web Services (AWS Amplify) — hosting the website;',
                 'Meta (WhatsApp Business Platform) — when a host sends messages on WhatsApp: the guest’s phone number, name and the message’s link;',
-                'Tranzila and PayPlus — payment providers: processing payments (Tranzila for current purchases; PayPlus for subscriptions that began with it) and issuing receipts and invoices;',
+                'Stripe and PayPlus — payment providers: processing payments and monthly charges;',
                 'Resend — sending emails;',
                 'Anthropic — answering questions in the support assistant (the text of the question only); the smart agent and “write what to change” (what the host writes and a summary of the event, section 15); when the host’s plan includes it, the automatic check of photos uploaded to an event’s gallery (a small thumbnail of the photo only) and design suggestions from the host’s chosen photos (small copies, section 15); and, when a host asks for automatic translation or planning drafts, the texts concerned (nothing about guests is sent);',
                 'OpenAI — when the host’s plan includes AI photos with the people of honor: the photos of the people of honor the host uploaded, a guest’s photo and their request, with the names, roles and description the host typed for the people of honor and the event type, to create the picture (section 10); and, where the site uses it instead of Anthropic, answering in the support assistant and in the quick questionnaire for a new invitation (the text only);',
@@ -150,6 +150,7 @@ export function privacyDoc(c: LegalContext): LegalDoc {
               list: [
                 'Account information: as long as the account is open. Records of what the account accepted: with the account.',
                 'Invitations, guest lists and RSVPs: until the host deletes them, or deletes the account. Hosts can delete a guest, a reply or a whole invitation at any time.',
+                'Files the host uploads to an invitation (photos, videos and music), on the free plan: up to two months after the event’s date, and then they are deleted. The invitation itself, the guest list and the replies stay.',
                 'After an account is deleted its information is erased within 30 days. Copies in our database provider’s backups expire by themselves in the ordinary course according to the provider’s backup schedule, so deleted information can remain in a backup until then; it is not restored into the live system except to recover from a failure.',
                 'Payment and invoice records: kept as tax law requires (seven years), by the payment provider that issued them; in our own system, the payment records are detached from the account when it is deleted (no longer linked to a person) and kept as records of the payments.',
                 'Automatic translations: the translated texts, and whether the host approved them, are kept with the invitation until the host deletes it or the account; the record of each translation run (kept for the daily limit) is erased after two days.',
@@ -432,7 +433,7 @@ export function privacyDoc(c: LegalContext): LegalDoc {
               'Supabase: מסד הנתונים, ההתחברות ואחסון הקבצים (שרתים באיחוד האירופי, פרנקפורט);',
               'Amazon Web Services (AWS Amplify): אירוח האתר;',
               'Meta (WhatsApp Business Platform): כשמארח שולח הודעות בוואטסאפ, מועברים מספר הטלפון של המוזמן, השם שלו והקישור שבהודעה;',
-              'Tranzila ו־PayPlus — חברות תשלומים: סליקת תשלומים (Tranzila ברכישות הנוכחיות; PayPlus במנויים שהתחילו אצלה) והפקת קבלות וחשבוניות;',
+              'Stripe ו־PayPlus — חברות תשלומים: סליקת התשלומים והחיובים החודשיים;',
               'Resend: שליחת מיילים;',
               'Anthropic: מענה לשאלות בעוזר התמיכה (רק טקסט השאלה); הסוכן החכם ו״כתבו מה לשנות״ (מה שהמארח כותב ותקציר של האירוע, סעיף 15); כשהחבילה של המארח כוללת את זה, הבדיקה האוטומטית של תמונות שמועלות לגלריה החיה של אירוע (רק תמונה ממוזערת של התמונה) והצעות עיצוב מהתמונות שהמארח בחר (עותקים מוקטנים, סעיף 15); וכשמארח מבקש תרגום אוטומטי או טיוטות תכנון, הטקסטים הנוגעים לכך (שום דבר על המוזמנים לא נשלח);',
               'OpenAI: כשהחבילה של המארח כוללת צילומי AI עם בעלי השמחה — התמונות של בעלי השמחה שהמארח העלה, תמונה של אורח והבקשה שלו, יחד עם השמות, התפקידים והתיאור שהמארח הקליד על בעלי השמחה וסוג האירוע, כדי ליצור את התמונה (סעיף 10); וכשהאתר משתמש בה במקום Anthropic — מענה בעוזר התמיכה ובשאלון הקצר להזמנה חדשה (רק הטקסט);',
@@ -482,6 +483,7 @@ export function privacyDoc(c: LegalContext): LegalDoc {
             list: [
               'פרטי החשבון: כל עוד החשבון פתוח. רישומי מה שהחשבון אישר: עם החשבון.',
               'הזמנות, רשימות מוזמנים ואישורי הגעה: עד שהמארח מוחק אותם או את החשבון. אפשר למחוק מוזמן, תשובה או הזמנה שלמה בכל רגע.',
+              'קבצים שהמארח מעלה להזמנה (תמונות, סרטונים ומוזיקה), בחבילה החינמית: עד חודשיים אחרי מועד האירוע, ואז הם נמחקים. ההזמנה עצמה, רשימת המוזמנים והתשובות נשארות.',
               'אחרי מחיקת חשבון, המידע שלו נמחק תוך 30 יום. עותקים בגיבויים של ספק מסד הנתונים שלנו פוקעים מעצמם במהלך הרגיל לפי לוח הגיבויים של הספק, ולכן מידע שנמחק יכול להישאר בגיבוי עד אז; הוא אינו משוחזר למערכת החיה אלא כדי להתאושש מתקלה.',
               'רישומי תשלומים וחשבוניות: נשמרים כפי שדיני המס מחייבים (שבע שנים), אצל חברת התשלומים שהפיקה אותם; במערכת שלנו רישומי התשלומים מנותקים מהחשבון כשהוא נמחק (כבר לא קשורים לאדם) ונשמרים כרישום של התשלומים.',
               'תרגומים אוטומטיים: הטקסטים המתורגמים, והאם המארח אישר אותם, נשמרים עם ההזמנה עד שהמארח מוחק אותה או את החשבון; הרישום של כל הפעלת תרגום (בשביל המגבלה היומית) נמחק אחרי יומיים.',

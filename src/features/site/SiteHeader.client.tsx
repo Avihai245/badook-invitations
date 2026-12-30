@@ -10,7 +10,7 @@ import { UiLanguageToggle } from '@/app/(site)/UiLanguageToggle';
 import { useUi } from '@/lib/i18n/client';
 import { HOME_PATH, SIGNED_IN_COOKIE } from '@/lib/supabase/auth-paths';
 
-const SECTIONS = ['sample', 'how', 'designs', 'pricing', 'faq'] as const;
+const SECTIONS = ['sample', 'new', 'how', 'designs', 'pricing', 'faq'] as const;
 const SIGNED_IN = new RegExp(`(?:^|; )${SIGNED_IN_COOKIE}=1(?:;|$)`);
 
 /**
@@ -68,7 +68,14 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
 
   const light = overHero && !scrolled && !open;
   const href = (id: (typeof SECTIONS)[number]) => (overHero ? `#${id}` : `${home}#${id}`);
-  const label = { sample: s.sample, designs: s.designs, how: s.how, pricing: s.pricing, faq: s.faq };
+  const label = {
+    sample: s.sample,
+    new: s.new,
+    designs: s.designs,
+    how: s.how,
+    pricing: s.pricing,
+    faq: s.faq,
+  };
 
   return (
     <header
@@ -98,7 +105,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
                 <a
                   href={href(id)}
                   className={cn(
-                    'rounded-btn px-3 py-2 text-[14px] font-medium transition-colors',
+                    'rounded-btn px-2 py-2 text-[14px] font-medium whitespace-nowrap transition-colors xl:px-3',
                     light
                       ? 'text-white/85 hover:bg-white/10 hover:text-white'
                       : 'text-muted hover:bg-subtle hover:text-ink',
@@ -121,7 +128,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
               <Link
                 href="/login"
                 className={cn(
-                  'rounded-btn px-3 py-2 text-[14px] font-semibold max-sm:hidden',
+                  'rounded-btn px-3 py-2 text-[14px] font-semibold whitespace-nowrap max-sm:hidden',
                   light ? 'hover:bg-white/10' : 'hover:bg-subtle',
                 )}
               >

@@ -18,7 +18,7 @@ import {
 import { shapeArabic } from '@/features/invitations/lib/arabic-shape';
 import { visualLine } from '@/features/invitations/lib/bidi';
 import { formatDate, formatTime, INTL_LOCALE, resolveTimeFormat } from '@/features/invitations/lib/dates';
-import { EVENT_PHRASE, GUEST_MESSAGE } from '@/features/invitations/lib/event-phrases';
+import { EVENT_PHRASE, GUEST_MESSAGE, GUEST_MESSAGE_NO_RSVP } from '@/features/invitations/lib/event-phrases';
 import { formatHebrewDate, showsHebrewDate } from '@/features/invitations/lib/hebrew-date';
 import { parseLanguage } from '@/features/invitations/lib/language-names';
 import {
@@ -219,6 +219,7 @@ describe('messages in each language', () => {
     for (const l of LOCALES) {
       for (const type of EVENT_TYPES) expect(EVENT_PHRASE[l][type]?.trim(), `${l} ${type}`).toBeTruthy();
       expect(placeholders(GUEST_MESSAGE[l]), l).toEqual(['date', 'event', 'hosts', 'name', 'url']);
+      expect(placeholders(GUEST_MESSAGE_NO_RSVP[l]), l).toEqual(['date', 'event', 'hosts', 'name', 'url']);
     }
   });
 
