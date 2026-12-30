@@ -27,6 +27,7 @@ const state = {
   applied: [] as Record<string, unknown>[],
   customers: new Map<string, string>(),
   vault: {} as Record<string, string>,
+  staff: null as string | null,
   deleted: false,
 };
 /** what billing_apply does with a patch and credits */
@@ -57,6 +58,8 @@ const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
         });
       case 'billing_secrets':
         return state.vault;
+      case 'admin_whoami':
+        return state.staff && { role: state.staff, email: DANA.email };
       case 'stripe_customer_get':
         return state.customers.get(String(a.p_provider)) ?? null;
       case 'stripe_customer_save': {
@@ -143,6 +146,7 @@ beforeEach(() => {
     applied: [],
     customers: new Map(),
     vault: {},
+    staff: null,
     deleted: false,
     account: {
       userId: DANA.id,
@@ -230,6 +234,21 @@ describe('who pays through Stripe', () => {
     env({ INVITES_STRIPE_SECRET_KEY: '' });
     state.vault = { INVITES_STRIPE_SECRET_KEY: MOCK_KEY, INVITES_STRIPE_WEBHOOK_SECRET: MOCK_WEBHOOK_SECRET };
     expect(await mode(true)).toBe('stripe');
+  });
+  it('an owner or admin added in the console tries it too; other staff and customers do not', async () => {
+    env(PUBLIC);
+    const { loadBillingPage, startCheckout } = await billing();
+    for (const [staff, sees] of [
+      [null, 'off'],
+      ['support', 'off'],
+      ['admin', 'stripe'],
+      ['owner', 'stripe'],
+    ] as const) {
+      state.staff = staff;
+      expect((await loadBillingPage(DANA, null, null)).mode).toBe(sees);
+      const res = await startCheckout(DANA, { product: 'credits_100' }, 'he');
+      expect(res.status).toBe(sees === 'stripe' ? 200 : 503);
+    }
   });
 });
 
