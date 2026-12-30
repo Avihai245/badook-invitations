@@ -89,6 +89,8 @@ export const billingEn: typeof billingHe = {
     none: 'No payments yet.',
     noCredits: 'No credit movements yet.',
     renewal: 'Monthly renewal',
+    invoice: 'Invoice',
+    invoiceOf: 'Invoice: {item}, {date} (PDF, opens in a new tab)',
     date: 'Date',
     item: 'Item',
     amount: 'Amount',
@@ -163,7 +165,7 @@ export const billingEn: typeof billingHe = {
     usage:
       'The cards under your plan: how many invitations are active out of what the plan allows (archiving one frees a place), how many guests each invitation’s list can have, and how many credits are left for sending on WhatsApp (one message = one credit).',
     history:
-      'Payments: every purchase and monthly charge, with its amount and status. Credit movements: credits added (purchases, the plan’s monthly credits) and used (messages you sent, refunds for messages that weren’t sent).',
+      'Payments: every purchase and monthly charge, with its amount, status and invoice to download. Credit movements: credits added (purchases, the plan’s monthly credits) and used (messages you sent, refunds for messages that weren’t sent).',
   },
   disabled: {
     off: 'These buttons work once online payment is enabled. Until then, write to us to upgrade or buy credits.',

@@ -52,6 +52,7 @@ function page(
     mode: 'test',
     stripeTest: false,
     history: { checkouts: [], renewals: [], credits: [] },
+    documents: {},
     returned: null,
     ...more,
   };
@@ -110,6 +111,35 @@ describe('a plan the Badook team gave as a gift', () => {
     expect(html).not.toContain('Canceled');
     expect(html).not.toContain('data-testid="plan-price"');
     expect(html).not.toContain('Cancel subscription');
+  });
+});
+
+describe('invoices', () => {
+  it('a payment with an invoice links to it; one without doesn’t', () => {
+    const checkout = (id: string) => ({
+      id,
+      userId: 'u',
+      product: 'credits_100' as const,
+      amount: 16,
+      provider: 'stripe',
+      providerRef: null,
+      status: 'paid' as const,
+      createdAt: '2026-12-30T10:00:00Z',
+      completedAt: '2026-12-30T10:01:00Z',
+    });
+    const html = render(
+      page(
+        {},
+        {
+          history: { checkouts: [checkout('a'), checkout('b')], renewals: [], credits: [] },
+          documents: { a: 'https://pay.stripe.com/invoice/a/pdf' },
+        },
+      ),
+    );
+    expect(html.match(/href="https:\/\/pay\.stripe\.com[^"]*"/g)).toEqual([
+      'href="https://pay.stripe.com/invoice/a/pdf"',
+    ]);
+    expect(html).toContain('aria-label="Invoice: 100 WhatsApp messages, ');
   });
 });
 

@@ -6,6 +6,7 @@ import {
   CircleArrowDown,
   Coins,
   CreditCard,
+  FileText,
   Gauge,
   History,
   PercentCircle,
@@ -466,6 +467,7 @@ export function BillingScreen({
       amount: Number(c.amount) as number | null,
       status: c.status,
       at: c.completedAt ?? c.createdAt,
+      document: data.documents[c.id],
     })),
     ...data.history.renewals.map((r, i) => ({
       key: `renewal-${i}`,
@@ -474,6 +476,7 @@ export function BillingScreen({
       amount: r.amount === null ? null : Number(r.amount),
       status: r.status,
       at: r.at,
+      document: data.documents[r.at],
     })),
   ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
   // credit movements: a renewal's monthly credits named as the plan's, not as a purchase
@@ -752,6 +755,21 @@ export function BillingScreen({
                         {p.renewal ? `${b.history.renewal} · ` : ''}
                         {date(p.at, { day: 'numeric', month: 'short', year: 'numeric' })}
                       </p>
+                      {p.document ? (
+                        <a
+                          href={p.document}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex min-h-6 items-center gap-1 text-[13px] underline underline-offset-2"
+                          aria-label={fmt(b.history.invoiceOf, {
+                            item: p.label,
+                            date: date(p.at, { day: 'numeric', month: 'long', year: 'numeric' }),
+                          })}
+                        >
+                          <FileText aria-hidden className="size-3.5" />
+                          {b.history.invoice}
+                        </a>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {p.amount !== null ? <span className="tabular-nums">{money(p.amount, 2)}</span> : null}
