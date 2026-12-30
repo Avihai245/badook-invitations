@@ -48,6 +48,7 @@ function page(
     prices: { free: 0, pro: 49, business: 149 },
     discount: null,
     packs: [],
+    packsNeedPlan: false,
     messagePrice: 0.16,
     mode: 'test',
     stripeTest: false,

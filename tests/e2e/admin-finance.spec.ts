@@ -191,7 +191,7 @@ test.describe('the cash flow', () => {
     await expect(page.getByTestId('finance-export')).toBeDisabled();
     await page.evaluate(() => ((window as unknown as { __stay: boolean }).__stay = true));
 
-    // a host buys 100 WhatsApp messages in another browser
+    // a host on Pro (Free can't buy messages) buys 100 WhatsApp messages in another browser
     const other = await browser.newContext();
     const buyer = await other.newPage();
     await buyer.goto('/signup');
@@ -199,6 +199,11 @@ test.describe('the cash flow', () => {
     await buyer.fill('input[name=password]', 'a-good-password');
     await buyer.click('form:has(input[name=password]) button[type=submit]');
     await buyer.waitForURL(/\/app\/invitations$/);
+    await sql(
+      `update public.accounts set plan = 'pro', plan_status = 'active', plan_renews_at = now() + interval '20 days'
+       where user_id = (select id from auth.users where email = $1)`,
+      [host],
+    );
     await buyer.goto('/app/billing');
     await hydrated(buyer);
     await buyer.locator('[data-pack="100"]').getByRole('button', { name: 'קנייה' }).click();

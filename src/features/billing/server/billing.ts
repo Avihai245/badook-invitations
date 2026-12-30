@@ -29,6 +29,7 @@ import {
   type BillingPatch,
 } from './account';
 import { alertSupport, alertSupportThrottled } from './alert';
+import { packsUsable } from './packs';
 import {
   cancelRecurring,
   confirmPayment,
@@ -216,6 +217,8 @@ export async function startCheckout(
   const running = account.planStatus === 'active' || account.planStatus === 'trialing';
   if (isPlan(product) && account.effective === product && running && !account.admin)
     return fail(409, 'already');
+  // messages that the plan wouldn't let them send aren't sold
+  if (packOf(product) && !(await packsUsable(account))) return fail(402, 'needs_plan');
   // the partner's discount, while it is in force: the monthly charge keeps this price
   const amount = productPrice(product, account.discount);
   if (!(amount > 0)) return fail(503, 'not_configured');
@@ -812,6 +815,8 @@ export interface BillingPageData {
   /** the partner's discount while a purchase gets it, and the plans' prices with it */
   discount: { percent: number; until: string | null; source: string; prices: Record<PlanId, number> } | null;
   packs: { count: number; product: Product; price: number }[];
+  /** Free, and no event that could send them: a pack is sold after an upgrade (packs.ts) */
+  packsNeedPlan: boolean;
   messagePrice: number;
   mode: BillingMode;
   /** Stripe's test environment: no money moves (shown to the admin trying it) */
@@ -917,6 +922,7 @@ export async function loadBillingPage(
       product: `credits_${count}` as Product,
       price: packPriceIls(count, env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS),
     })),
+    packsNeedPlan: !(await packsUsable(account)),
     messagePrice: messagePriceIls(env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS),
     mode,
     stripeTest: mode === 'stripe' && (await stripeKeys())?.provider === 'stripe_test',

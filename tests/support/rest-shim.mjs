@@ -3,6 +3,7 @@
 //     keys (publishable → anon, secret → service_role), so grants and RLS are enforced by Postgres;
 //   · REST  GET /rest/v1/<table> — table reads the way PostgREST answers them (select with JSON paths,
 //     filters, or=, order, limit/offset, a single object on request), with the same role mapping;
+//     PATCH /rest/v1/<table> — an update of the rows its filters match, with the same role mapping;
 //   · Auth  /auth/v1 — email + password sign-up (auto-confirmed), password / refresh-token grants,
 //     GET/PUT /user, logout, recover; HS256 access tokens; users live in auth.users; "Continue with
 //     Google" through a stand-in account chooser (authorize → code → the PKCE grant); /settings;
@@ -692,9 +693,48 @@ function tableQuery(table, params) {
   return { sql, values };
 }
 
+/** PATCH on a table with filters: the matching rows get the body's columns (no rows returned). */
+async function tableUpdate(req, res, table, params) {
+  const role = ROLES[req.headers.apikey];
+  if (!role) return send(res, 401, { message: 'invalid api key' });
+  const body = await readBody(req);
+  const values = [];
+  let sql;
+  try {
+    if (!COLUMN.test(table)) throw new BadQuery(`bad table: ${table}`);
+    const set = Object.entries(body).map(([column, value]) => {
+      values.push(value);
+      return `${quoted(column)} = $${values.length}`;
+    });
+    const where = [...params].map(([column, rest]) => condition(column, rest, values));
+    if (!set.length || !where.length) throw new BadQuery('an update needs columns and a filter');
+    sql = `update public."${table}" set ${set.join(', ')} where ${where.join(' and ')}`;
+  } catch (err) {
+    if (err instanceof BadQuery) return send(res, 400, { code: 'PGRST100', message: err.message });
+    throw err;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query(`set local role ${role}`);
+    await client.query(sql, values);
+    await client.query('commit');
+    res.writeHead(204, CORS);
+    res.end();
+  } catch (err) {
+    await client.query('rollback').catch(() => {});
+    send(res, /permission denied/.test(err.message) ? 403 : 400, { code: err.code, message: err.message });
+  } finally {
+    client.release();
+  }
+}
+
 async function tableRead(req, res, table, params) {
+  if (req.method === 'PATCH') return tableUpdate(req, res, table, params);
   if (req.method !== 'GET' && req.method !== 'HEAD')
-    return send(res, 405, { message: 'the local shim reads tables only (writes go through RPCs)' });
+    return send(res, 405, {
+      message: 'the local shim reads and updates tables only (other writes go through RPCs)',
+    });
   const role = ROLES[req.headers.apikey];
   if (!role) return send(res, 401, { message: 'invalid api key' });
   let query;

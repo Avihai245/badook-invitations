@@ -15,6 +15,9 @@ vi.mock('@/features/invitations/server/email', () => ({
   sendEmail: (email: { subject: string }) => sendEmail(email),
 }));
 vi.mock('@/features/invitations/server/host-db', () => ({ hostDb: { list: async () => [] } }));
+// who may buy a message pack is packs.test.ts's; here the buyer may, unless a test says otherwise
+const packsUsable = vi.fn(async () => true);
+vi.mock('@/features/billing/server/packs', () => ({ packsUsable: () => packsUsable() }));
 
 const DANA = { id: '11111111-1111-4111-8111-111111111111', email: 'dana@example.com', user_metadata: {} };
 const ADMIN = { ...DANA, email: 'boss@example.com' };
@@ -259,6 +262,24 @@ describe('who pays through Stripe', () => {
 });
 
 describe('the payment page', () => {
+  it('a message pack the plan can’t send isn’t sold; the plans are', async () => {
+    const { loadBillingPage, startCheckout } = await billing();
+    expect((await loadBillingPage(DANA, null)).packsNeedPlan).toBe(false);
+    packsUsable.mockResolvedValue(false);
+    try {
+      expect(await startCheckout(DANA, { product: 'credits_100' }, 'he')).toEqual({
+        status: 402,
+        body: { ok: false, code: 'needs_plan' },
+      });
+      expect(state.checkouts.size).toBe(0);
+      expect(stripe.requests).toHaveLength(0);
+      expect((await loadBillingPage(DANA, null)).packsNeedPlan).toBe(true);
+      await open('pro');
+    } finally {
+      packsUsable.mockResolvedValue(true);
+    }
+  });
+
   it('a plan: monthly, our price in shekels, Hebrew, tagged rsvp everywhere', async () => {
     const p = await open('pro');
     const [{ params, headers }] = created('checkout/sessions');

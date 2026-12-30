@@ -20,7 +20,7 @@ import { marketing } from '@/features/marketing/events';
 import { AreaHelp, Badge, Button, Card, Dialog, Hint, PageTitle, useToast } from '@/components/app';
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
-import { GIFT_PROVIDER, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
+import { GIFT_PROVIDER, PLAN_LIMITS, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
 import type { BillingPageData } from './server/billing';
 
 const DAY = 86_400_000;
@@ -332,7 +332,9 @@ export function BillingScreen({
               ? b.errors.provider_unavailable
               : res.body?.code === 'terms_not_accepted'
                 ? b.errors.terms_not_accepted
-                : b.errors.server,
+                : res.body?.code === 'needs_plan'
+                  ? b.errors.needs_plan
+                  : b.errors.server,
       variant: 'danger',
     });
   };
@@ -635,7 +637,9 @@ export function BillingScreen({
         </div>
       </Card>
 
-      <h2 className="mt-6 text-[20px] font-bold">{b.plans}</h2>
+      <h2 id="plans" className="mt-6 scroll-mt-20 text-[20px] font-bold">
+        {b.plans}
+      </h2>
       {discount ? (
         <div
           data-testid="discount"
@@ -704,6 +708,15 @@ export function BillingScreen({
       <section id="credits" className="mt-12 scroll-mt-20">
         <h2 className="text-[20px] font-bold">{b.packs.title}</h2>
         <p className="mt-1 text-[14px] text-muted">{b.packs.subtitle}</p>
+        {data.packsNeedPlan ? (
+          // why the buttons are off
+          <p className="mt-2 text-[14px]" data-testid="packs-need-plan">
+            {fmt(b.packs.needPlan, { n: number(PLAN_LIMITS.pro.monthlyCredits) })}{' '}
+            <a href="#plans" className="font-medium underline underline-offset-2 hover:text-brand-deep">
+              {b.packs.seePlans}
+            </a>
+          </p>
+        ) : null}
         <ul className="mt-4 grid gap-4 sm:grid-cols-3">
           {data.packs.map((p) => (
             <li key={p.product}>
@@ -722,7 +735,7 @@ export function BillingScreen({
                   <Button
                     className="mt-auto"
                     variant="secondary"
-                    disabled={off || busy !== null}
+                    disabled={off || data.packsNeedPlan || busy !== null}
                     loading={busy === p.product}
                     data-opener={p.product}
                     onClick={() => choose(p.product)}
