@@ -45,6 +45,8 @@ import { PriceCompare } from '@/features/site/PriceCompare';
 import { money, packPrices, pricingDict } from '@/features/site/pricing';
 import { Reveal } from '@/features/site/Reveal';
 import { RevealWatcher } from '@/features/site/RevealWatcher.client';
+import { SIGNUP_BAR_FROM, SIGNUP_BAR_UNTIL } from '@/features/site/home/signup-bar';
+import { SignupBar } from '@/features/site/home/SignupBar.client';
 import { SectionJump } from '@/features/site/home/SectionJump.client';
 import { SampleShowcase } from '@/features/site/SampleShowcase.client';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
@@ -232,7 +234,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
                 style={{ '--rise-delay': '420ms' } as CSSProperties}
               >
                 <Button asChild size="lg" variant="secondary">
-                  <Link href="/signup">
+                  <Link id={SIGNUP_BAR_FROM} href="/signup">
                     {s.hero.startFree}
                     <ArrowRight className="icon-dir" aria-hidden />
                   </Link>
@@ -527,7 +529,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
 
         {/* ── last call ─────────────────────────────────────────────────────────────────────── */}
         <Suspense fallback={null}>
-          <section className="site-deferred px-5 py-20 [--cv-size:350px] sm:px-6">
+          <section id={SIGNUP_BAR_UNTIL} className="site-deferred px-5 py-20 [--cv-size:350px] sm:px-6">
             <Reveal className="relative isolate mx-auto max-w-[1100px] overflow-hidden rounded-[28px] bg-inverse px-6 py-16 text-center text-white sm:py-20">
               <div
                 aria-hidden
@@ -553,6 +555,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
         </Suspense>
       </main>
 
+      <SignupBar />
       <Suspense fallback={null}>
         <SiteFooter t={t} onHome />
       </Suspense>
