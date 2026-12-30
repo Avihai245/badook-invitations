@@ -12,7 +12,14 @@ const env = {
 };
 vi.mock('@/lib/env', () => ({ serverEnv: () => env }));
 const rpc = vi.fn();
-vi.mock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc }) }));
+/** the direct updates of a table: [table, columns, id] */
+const updated: unknown[][] = [];
+const from = (table: string) => ({
+  update: (columns: unknown) => ({
+    eq: async (_column: string, id: string) => (updated.push([table, columns, id]), { error: null }),
+  }),
+});
+vi.mock('@/lib/supabase/server', () => ({ serviceDb: () => ({ rpc, from }) }));
 const sendEmail = vi.fn(
   async (_: { to: string; subject: string; html: string; text: string; replyTo?: string }) => true,
 );
@@ -32,6 +39,7 @@ const { TicketDbError } = await import('@/features/support/tickets/server/db');
 const api = await import('@/features/support/tickets/server/api');
 const adminApi = await import('@/features/support/tickets/server/admin-api');
 const { customerReplyEmail, teamTicketEmail } = await import('@/features/support/tickets/email');
+const { prioritize } = await import('@/features/support/tickets/server/priority');
 const { subjectFrom } = await import('@/features/support/tickets/config');
 const { inboxHref, parseInboxQuery } = await import('@/features/support/tickets/admin/query');
 
@@ -77,6 +85,7 @@ function customerDeps() {
     rateHit: vi.fn(async () => true),
     realtime: (channel: string) => ({ url: 'https://rt.example.com', key: 'k', channel }),
     later: (job: () => Promise<unknown>) => void later.push(job),
+    prioritize: vi.fn(async () => undefined),
     notifyTeam: vi.fn(async () => undefined),
     nudge: vi.fn(async () => undefined),
     broadcast: vi.fn(async () => true),
@@ -121,6 +130,38 @@ describe('the customer’s tickets API', () => {
     await runLater();
     expect(deps.notifyTeam).toHaveBeenCalledWith(TICKET, 'opened');
     expect(deps.nudge).toHaveBeenCalledTimes(1);
+    // the console refreshes after the priority is set
+    expect(deps.prioritize).toHaveBeenCalledWith(USER, TICKET);
+    expect(deps.prioritize.mock.invocationCallOrder[0]).toBeLessThan(deps.nudge.mock.invocationCallOrder[0]!);
+  });
+
+  it('priority support: a ticket is urgent only while the customer’s plan in force is Business', async () => {
+    const day = 86_400_000;
+    const inDays = (n: number) => new Date(Date.now() + n * day).toISOString();
+    const marks = async (account: unknown) => {
+      updated.length = 0;
+      rpc.mockResolvedValueOnce({ data: account, error: null });
+      await prioritize(USER, TICKET);
+      return updated;
+    };
+    const urgent = [['support_tickets', { priority: 'high' }, TICKET]];
+    const business = { plan: 'business', planStatus: 'active', planRenewsAt: inDays(20) };
+    expect(await marks(business)).toEqual(urgent);
+    // canceled, until the paid period ends (and a gift, kept the same way)
+    expect(await marks({ ...business, planStatus: 'canceled' })).toEqual(urgent);
+    expect(await marks({ ...business, planStatus: 'canceled', planRenewsAt: inDays(-1) })).toEqual([]);
+    expect(await marks({ ...business, plan: 'pro' })).toEqual([]);
+    expect(await marks({ plan: 'free', planStatus: 'active', planRenewsAt: null })).toEqual([]);
+    expect(await marks(null)).toEqual([]);
+    // a visitor of the contact form has no plan
+    rpc.mockClear();
+    await prioritize(null, TICKET);
+    expect(rpc).not.toHaveBeenCalled();
+    // the ticket is open anyway: a failure is only logged
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'down' } });
+    await expect(prioritize(USER, TICKET)).resolves.toBeUndefined();
+    error.mockRestore();
   });
 
   it('refuses what is wrong, in fields; the limit; the database’s rules', async () => {

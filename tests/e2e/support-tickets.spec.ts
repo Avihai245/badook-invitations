@@ -165,6 +165,12 @@ test.describe('support tickets', () => {
     const customerEmail = unique(`adm-b-customer-${testInfo.project.name}`);
     await signUpAs(page, customerEmail);
     await createInvitation(page);
+    // on Business: priority support
+    await sql(
+      `update public.accounts set plan = 'business', plan_status = 'active', plan_renews_at = now() + interval '20 days'
+       where user_id = (select id from auth.users where email = $1)`,
+      [customerEmail],
+    );
     // (support is in the account menu, at the sidebar's foot or the phone's top bar)
     void mobile;
     await page.getByTestId('user-menu').filter({ visible: true }).first().click();
@@ -199,6 +205,7 @@ test.describe('support tickets', () => {
     const row = agent.getByTestId(mobile ? 'inbox-card' : 'inbox-row').filter({ hasText: subject });
     await expect(row).toBeVisible({ timeout: 20_000 });
     await expect(row).toContainText('ממתינה לצוות');
+    await expect(row).toContainText('דחופה');
     expect(await sameDocument(agent)).toBe(true);
     await shot(agent, 'console-inbox-he');
 
