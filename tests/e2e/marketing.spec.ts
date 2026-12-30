@@ -252,4 +252,21 @@ test.describe('in Israel', () => {
     await expect(banner(page)).toContainText('מדידה, הקלטה ופרסום');
     await expect(banner(page).getByRole('switch')).toHaveCount(1);
   });
+
+  test('on the sign-up page nothing covers the notice, wide screens’ side panel included', async ({
+    page,
+    context,
+  }) => {
+    await container(context);
+    if (test.info().project.name === 'desktop') await page.setViewportSize({ width: 1904, height: 905 });
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path);
+      await ready(page);
+      await banner(page).getByRole('link').click({ trial: true });
+      await banner(page).getByRole('button', { name: 'הבנתי' }).click({ trial: true });
+    }
+    await page.screenshot({ path: test.info().outputPath('notice.png') });
+    await banner(page).getByRole('button', { name: 'הבנתי' }).click();
+    await expect(banner(page)).toHaveCount(0);
+  });
 });
