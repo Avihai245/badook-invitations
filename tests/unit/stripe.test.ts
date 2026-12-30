@@ -264,6 +264,7 @@ describe('the payment page', () => {
       'line_items[0][price_data][product]': 'rsvp_pro',
       'line_items[0][price_data][recurring][interval]': 'month',
       'adaptive_pricing[enabled]': 'false',
+      'managed_payments[enabled]': 'false',
       'metadata[app]': 'rsvp',
       'metadata[checkout_id]': p.id,
       'subscription_data[metadata][app]': 'rsvp',

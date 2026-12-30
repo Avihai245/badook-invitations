@@ -263,6 +263,9 @@ export async function openStripeCheckout(p: StripePurchase): Promise<{ id: strin
         allowed_payment_method_types: ['card'],
         // the shekel price as it is, never another currency worked out by Stripe
         adaptive_pricing: { enabled: false },
+        // we are the seller: not Stripe's Managed Payments (on by default in the live account), which adds
+        // a fee and its own tax, and refuses the card-only choice above
+        managed_payments: { enabled: false },
         locale: p.locale,
         success_url: p.urls.success,
         cancel_url: p.urls.cancel,

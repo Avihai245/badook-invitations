@@ -22,7 +22,7 @@ export const sign = (raw, secret = MOCK_WEBHOOK_SECRET, t = Math.floor(Date.now(
   `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex')}`;
 
 const SESSION_FIELDS =
-  /^(mode|customer|client_reference_id|locale|success_url|cancel_url|expires_at|adaptive_pricing\[enabled\]|allowed_payment_method_types\[0\]|line_items\[0\]\[(quantity|price_data\]\[(currency|unit_amount|product|recurring\]\[interval))\]|((subscription_data|payment_intent_data)\[)?metadata\]?\[\w+\]|payment_intent_data\[statement_descriptor_suffix\])$/;
+  /^(mode|customer|client_reference_id|locale|success_url|cancel_url|expires_at|adaptive_pricing\[enabled\]|managed_payments\[enabled\]|allowed_payment_method_types\[0\]|line_items\[0\]\[(quantity|price_data\]\[(currency|unit_amount|product|recurring\]\[interval))\]|((subscription_data|payment_intent_data)\[)?metadata\]?\[\w+\]|payment_intent_data\[statement_descriptor_suffix\])$/;
 
 const metadataOf = (p, prefix = '') =>
   Object.fromEntries(
