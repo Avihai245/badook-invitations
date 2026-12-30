@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { navTo } from '../support/event-nav';
 import { xlsx } from '../support/xlsx';
-import { takesReplies } from '../support/phase5b';
+import { keepsTool, takesReplies } from '../support/phase5b';
 
 // The guest list: upload it from Excel (and again, without doubling anyone), a personal link per
 // guest (their name greets them, the RSVP form comes prefilled, the reply is linked to them and
@@ -468,6 +468,9 @@ test.describe('guest list', () => {
     const errors = collectErrors(page);
     await signUp(page);
     const { id } = await createInvitation(page);
+    // the replies and the seating, both read below, are the plan's
+    await takesReplies(id);
+    await keepsTool(id, 'seating');
     expect(
       await addGuests(page, id, [{ name: 'משפחת אלון' }, { name: 'משפחת ברק' }, { name: 'משפחת גל' }]),
     ).toBe(200);
