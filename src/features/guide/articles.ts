@@ -13,8 +13,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
     section: 'start',
     title: { he: 'מתחילים אירוע חדש', en: 'Start a new event' },
     what: {
-      he: 'אשף קצר של שלושה מסכים: איזה אירוע חוגגים, מה אתם צריכים לאירוע, וכמה פרטים. בוחרים רק את מה שרלוונטי — הזמנה דיגיטלית, תכנון, סידור שולחנות או יום האירוע.',
-      en: 'A short three-screen wizard: what you’re celebrating, what you need for it, and a few details. Pick only what’s relevant — a digital invitation, planning, seating or the event day.',
+      he: 'אשף קצר: איזה אירוע חוגגים, מה אתם צריכים לאירוע (במסלול החינם מדלגים על השאלה הזאת — ההזמנה הדיגיטלית כבר בפנים), וכמה פרטים. בוחרים רק את מה שרלוונטי — הזמנה דיגיטלית, תכנון, סידור שולחנות או יום האירוע.',
+      en: 'A short wizard: what you’re celebrating, what you need for it (the free plan skips this one — the digital invitation is already in), and a few details. Pick only what’s relevant — a digital invitation, planning, seating or the event day.',
     },
     why: {
       he: 'לא כל אירוע צריך הכול. מי שרוצה רק הזמנה דיגיטלית ומוזמנים רואה רק את זה — בלי משימות ותקציב. אפשר להוסיף כלי בכל רגע.',
@@ -30,8 +30,8 @@ export const GUIDE_ARTICLES: GuideArticle[] = [
         en: 'In “What are you celebrating?” pick the kind of event — a wedding, a bar mitzvah, a birthday and more.',
       },
       {
-        he: 'ב"מה אתם צריכים לאירוע?" מסמנים את מה שצריך: "הזמנה דיגיטלית ומוזמנים", "תכנון האירוע", "סידור שולחנות", "יום האירוע" — אחד או כמה — ולוחצים "המשך".',
-        en: 'In “What do you need for your event?” tick what you need: “Digital invitation & guests”, “Event planning”, “Seating”, “The event day” — one or more — and click “Next”.',
+        he: 'בחבילות Pro ו־Business: ב"מה אתם צריכים לאירוע?" מסמנים את מה שצריך: "הזמנה דיגיטלית ומוזמנים", "תכנון האירוע", "סידור שולחנות", "יום האירוע" — אחד או כמה — ולוחצים "המשך".',
+        en: 'On Pro and Business: in “What do you need for your event?” tick what you need: “Digital invitation & guests”, “Event planning”, “Seating”, “The event day” — one or more — and click “Next”.',
       },
       {
         he: 'ב"ספרו לנו קצת" ממלאים שמות, תאריך וכמה אורחים בערך (ותקציב משוער — רק אם בחרתם בתכנון), ולוחצים "יוצאים לדרך".',

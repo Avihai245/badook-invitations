@@ -55,7 +55,11 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
     const locked = (['planning', 'seating'] as const)
       .filter((f) => account && offered.has(f) && !account.features.has(f))
       .map((f) => (f === 'planning' ? ('plan' as const) : f));
-    return <StartWizard agent={(await agentHere()) !== 'off'} locked={locked} />;
+    // the free plan is the invitation alone: with nothing else to choose, the wizard doesn't ask
+    const inviteOnly =
+      !!account &&
+      !(['planning', 'seating', 'live_gallery', 'checkin'] as const).some((f) => account.features.has(f));
+    return <StartWizard agent={(await agentHere()) !== 'off'} locked={locked} inviteOnly={inviteOnly} />;
   }
   // languages beyond Hebrew and English (feature `languages`)
   const moreLanguages = (account ? account.features : deploymentFeatures()).has('languages');

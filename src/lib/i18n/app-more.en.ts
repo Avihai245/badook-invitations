@@ -136,7 +136,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
     skip: 'Skip to the design gallery',
     back: 'Back',
     next: 'Next',
-    progress: 'Step {n} of 3',
+    progress: 'Step {n} of {total}',
     type: {
       title: 'What are you celebrating?',
       body: 'We’ll fit the designs, tasks and budget to your kind of event.',

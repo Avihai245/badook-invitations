@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Pencil, Sparkles } from 'lucide-react';
+import { Crown, ExternalLink, Pencil, Sparkles } from 'lucide-react';
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { Button, Dialog, PhoneFrame, Segmented, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -48,6 +48,7 @@ export function PreviewDialog({
   onClose,
   onUse,
   ai = false,
+  aiLocked = false,
   returnFocus,
 }: {
   templateId: string;
@@ -56,6 +57,9 @@ export function PreviewDialog({
   onClose: () => void;
   onUse: (choice: DesignChoice, mode: CreateMode) => void;
   ai?: boolean;
+  /** the host's plan doesn't include the questionnaire: filling in by hand is the main button, and the AI's
+   *  (its crown says it is an upgrade) opens the pitch beside it */
+  aiLocked?: boolean;
   /** the card it was opened from (Dialog's `returnFocus`) */
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
@@ -215,22 +219,18 @@ export function PreviewDialog({
         className="sticky -bottom-4 z-10 -mx-5 mt-6 -mb-5 flex flex-wrap items-center justify-end gap-2 rounded-b-dialog border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         {ai ? (
-          <>
+          // the main button is last, and is always one this host can use
+          (aiLocked ? (['ai', 'manual'] as const) : (['manual', 'ai'] as const)).map((how, i) => (
             <Button
-              variant="secondary"
-              icon={<Pencil />}
-              onClick={() => onUse({ paletteId, fontPairId }, 'manual')}
+              key={how}
+              variant={i === 0 ? 'secondary' : 'primary'}
+              icon={how === 'manual' ? <Pencil /> : aiLocked ? <Crown /> : <Sparkles />}
+              title={how === 'ai' ? t.gallery.preview.useAiHint : undefined}
+              onClick={() => onUse({ paletteId, fontPairId }, how)}
             >
-              {t.gallery.preview.useManual}
+              {how === 'ai' ? t.gallery.preview.useAi : t.gallery.preview.useManual}
             </Button>
-            <Button
-              icon={<Sparkles />}
-              title={t.gallery.preview.useAiHint}
-              onClick={() => onUse({ paletteId, fontPairId }, 'ai')}
-            >
-              {t.gallery.preview.useAi}
-            </Button>
-          </>
+          ))
         ) : (
           <Button onClick={() => onUse({ paletteId, fontPairId }, 'manual')}>{t.gallery.preview.use}</Button>
         )}
