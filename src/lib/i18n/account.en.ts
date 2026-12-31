@@ -59,6 +59,12 @@ export const accountEn: typeof accountHe = {
     acceptTerms: 'Terms of use',
     acceptPrivacy: 'Privacy policy',
     newTab: '(opens in a new tab)',
+    confirm: {
+      title: 'One moment, signing you in',
+      subtitle: 'If the page doesn’t move on by itself, press the button.',
+      button: 'Continue to Badook',
+      recoveryButton: 'Choose a new password',
+    },
     continue: {
       title: 'Sign in to Badook',
       subtitle: 'Your link from Badook Events is ready. Click to go to your invitations.',

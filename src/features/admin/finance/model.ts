@@ -78,7 +78,7 @@ export interface FinanceOverviewRaw {
   months: FinanceMonthRaw[];
   days: { day: string; total: number }[];
   whatsappUsdMonth: number;
-  subscriptions: { pro: PlanSubscriptions; business: PlanSubscriptions };
+  subscriptions: { pro: PlanSubscriptions; business: PlanSubscriptions; memories?: PlanSubscriptions };
   creditsSoldMonth: number;
   pastDue: { count: number; monthly: number };
   late: { count: number; monthly: number };
@@ -200,8 +200,8 @@ export function withNoticeCosts(
 export function financeView(raw: FinanceOverviewRaw, usdRate: number): FinanceView {
   const { net: incomeNet, vat: incomeVat } = splitVat(raw.thisMonth.total);
   const whatsappIls = usdToIls(raw.whatsappUsdMonth, usdRate);
-  const { pro, business } = raw.subscriptions;
-  const mrr = round2(pro.mrr + business.mrr);
+  const { pro, business, memories } = raw.subscriptions;
+  const mrr = round2(pro.mrr + business.mrr + (memories?.mrr ?? 0));
   const months = raw.months.map((m) => monthOf(m, usdRate));
   const sum = (k: 'newPlans' | 'renewals' | 'packs' | 'total' | 'payments' | 'whatsappUsd') =>
     raw.months.reduce((a, m) => a + m[k], 0);
@@ -229,7 +229,7 @@ export function financeView(raw: FinanceOverviewRaw, usdRate: number): FinanceVi
       incomeChange: change(raw.thisMonth.total, raw.lastMonth.toDate),
       mrr,
       mrrNet: splitVat(mrr).net,
-      subscriptions: pro.count + business.count,
+      subscriptions: pro.count + business.count + (memories?.count ?? 0),
       arpu: raw.thisMonth.customers > 0 ? round2(raw.thisMonth.total / raw.thisMonth.customers) : null,
       payingCustomers: raw.thisMonth.customers,
       creditsSold: raw.creditsSoldMonth,

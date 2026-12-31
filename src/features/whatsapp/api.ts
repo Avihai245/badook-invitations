@@ -2,7 +2,9 @@ import 'server-only';
 import { z } from 'zod';
 import { accountDb, loadAccount } from '@/features/billing/server/account';
 import type { ApiResult } from '@/features/invitations/server/host-api';
+import { featureInput } from '@/features/flags/server';
 import { hostDb, isUuid } from '@/features/invitations/server/host-db';
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import { serverEnv } from '@/lib/env';
 import { getSessionUser } from '@/lib/supabase/session';
 import { cloudApiConfigured } from './cloud-api';
@@ -39,6 +41,9 @@ export async function sendInvitations(userId: string, id: string, raw: unknown):
   const inv = await hostDb.get(id, userId);
   if (!inv) return fail(404, 'not_found');
   if (inv.status !== 'published') return fail(409, 'not_published');
+  // its approved words ask the guest to answer: not for an event that takes no replies
+  if (rsvpOffer(await featureInput(id)) === 'plan')
+    return fail(403, 'feature_off', { feature: 'rsvp', reason: 'plan' });
   const user = await getSessionUser();
   const account = await loadAccount({ id: userId, email: user?.id === userId ? user.email : undefined });
   const needed = parsed.data.guestIds.length;

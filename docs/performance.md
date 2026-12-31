@@ -130,8 +130,9 @@ What is not within the budget yet:
   fan, the sign-in panel's two) are pre-rendered at build time (`npm run poster-art`,
   `scripts/build-poster-art.tsx` → `public/poster-art/<hash>/`): the page carries each poster's frame
   and fetches its contents and fonts as it nears the screen (`LazyTemplatePoster`, `PosterArtLoader`).
-  Of the designs' grid only the first eight are in the page; the rest come as a pre-rendered fragment
-  (`designs-more.html`, `DesignsMore`) once the visitor is near. Below the first screen, sections are
+  Of the designs' grid only the first twelve are in the page; the rest come as a pre-rendered fragment
+  (`designs-more.html`, `DesignsMore`) once the visitor is near. Three rows show, and
+  a button opens three more each time (`designs-rows.ts`); a hidden card's poster isn't fetched. Below the first screen, sections are
   `content-visibility: auto` (not laid out or animated until near); their entrances run from one
   `IntersectionObserver` (`RevealWatcher`) with no layout reads.
 - **CSS.** Tailwind scans the whole repository, so one sheet carried the utilities of every screen of the
@@ -156,11 +157,15 @@ What is not within the budget yet:
   files** (before: four), both preloaded; the combined face is declared after the whole Latin one, so it
   wins for the ASCII part (the shaping of the text is identical, checked with HarfBuzz on both).
 - The demo video: the poster is a preloaded, optimized image (`fetchpriority=high`); the video (≤ 720p
-  H.264, < 800 KB, one file per screen shape through `<source media>`) loads once it is in view and the
-  visitor has done something. Its files and the narrated tour's (13 → 6 MB at 720p, captions in the
+  H.264, < 800 KB, one file per screen shape through `<source media>`) is in the home page's HTML and plays
+  by itself, before the scripts are here (elsewhere: once in view and the visitor has done something). Its files and the narrated tour's (13 → 6 MB at 720p, captions in the
   picture kept sharp) come from `scripts/encode-site-video.mjs` (content-hashed names).
 - The background YouTube video: the still (chosen on the server, `hero-still.ts`) through the optimizer,
-  preloaded with its priority; the player after the visitor's first interaction (or the play button).
+  preloaded with its priority; the player starts by itself once the page has loaded (it used to wait for the visitor's first touch). Its
+  ~1 MB of script counts in the budget and in PageSpeed Insights: CI measured the home page at 72 with it, 89
+  before (one run each). A short self-hosted loop in its place would win that back.
+- "What's new" (`features/site/news`): three cards whose scenes are markup and CSS (`site-news.css`), no script of
+  their own; the stacking is `position: sticky`, the pictures are lazy and optimized, the texts stay on the server.
 - The sample invitation in a phone loads when the visitor scrolls toward it.
 - The logo: AVIF / WebP at 2× and 3× of its size; the footer's loads when it is near. The favicon is 96 px.
 

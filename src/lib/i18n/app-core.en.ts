@@ -112,7 +112,7 @@ export const enCore: SiteDict = {
   },
   auth: {
     panelTitle: 'Invitations your guests will love',
-    panelBody: 'Design, music and RSVPs — all in one place, in Hebrew and English.',
+    panelBody: 'Design, music and a guest list — all in one place, in Hebrew and English.',
     loginTitle: 'Sign in',
     loginSubtitle: 'Welcome back! Sign in to edit and share your invitations.',
     signupTitle: 'Create an account',
@@ -142,7 +142,8 @@ export const enCore: SiteDict = {
     toAccount: 'Back to the account',
     newLink: 'Ask for a new link',
     checkEmailTitle: 'Check your inbox',
-    checkEmail: 'We sent a confirmation link to {email}. Click it to get started.',
+    checkEmail:
+      'We sent an email to {email}. Press the button in it and you’re in. Can’t see it? Check your spam folder.',
     google: 'Continue with Google',
     orEmail: 'or with email',
     errors: {
@@ -163,15 +164,14 @@ export const enCore: SiteDict = {
   },
   home: {
     soon: 'Coming soon: digital invitations with RSVPs — in Hebrew and English.',
-    badge: 'Digital invitations in Hebrew and English',
     title: 'Digital invitations',
     titleAccent: 'your guests will love',
     subtitle:
-      'Pick a design, add your details and send it on WhatsApp — with an animated opening, music and RSVPs in one place.',
+      'Free: a designed invitation with an animated opening and music, up to 150 guests, sent from your own WhatsApp. RSVPs come with Pro.',
     start: 'Create an invitation',
     login: 'Sign in',
     sample: 'See a sample invitation',
-    trust: ['Animated opening & music', 'RSVPs in one place', 'Send on WhatsApp'],
+    trust: ['Animated opening & music', 'Up to 150 guests for free', 'Send on WhatsApp'],
     how: {
       title: 'How it works',
       steps: [
@@ -185,7 +185,7 @@ export const enCore: SiteDict = {
         },
         {
           title: 'Send it, get replies',
-          body: 'A WhatsApp link with a beautiful preview, and the RSVPs come straight to you.',
+          body: 'A WhatsApp link with a beautiful preview. With Pro, the RSVPs come straight to you too.',
         },
       ],
     },
@@ -193,6 +193,7 @@ export const enCore: SiteDict = {
       title: 'Designs for every occasion',
       subtitle: 'Each comes with an animated opening, music and ready-made texts — all of it editable.',
       cta: 'See all designs',
+      more: 'Show more designs',
     },
     features: {
       title: 'Everything an invitation needs',
@@ -202,7 +203,7 @@ export const enCore: SiteDict = {
       },
       rsvp: {
         title: 'RSVPs in one place',
-        body: 'Who is coming, how many children, dietary needs — and an Excel export in one click.',
+        body: 'Who is coming, how many children, dietary needs — and an Excel export in one click. With Pro.',
       },
       share: {
         title: 'Send on WhatsApp',

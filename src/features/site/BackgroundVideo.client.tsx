@@ -7,7 +7,7 @@ import { cn } from '@/components/app/utils';
 import { videoEmbedUrl, type VideoLink } from '@/features/invitations/lib/video-links';
 import { imageSet } from '@/features/invitations/renderer/images';
 import { mediaAllowed, useConsent } from './consent';
-import { useFirstInteraction } from './first-interaction';
+import { usePageLoaded } from './first-interaction';
 
 const PLAYER = 'https://www.youtube-nocookie.com';
 
@@ -42,8 +42,9 @@ function read(data: unknown): { event: string | null; state: number | null } {
  *
  * The still (`still`, picked on the server: hero-still.ts) is the first screen's largest picture: it
  * comes through the image optimizer, preloaded — without a priority of its own: it sits under the gradient
- * and the text, and the demo video's poster (DemoVideo) is the picture a phone waits for. The YouTube player (~1 MB of script) loads only once
- * the visitor does something on the page (or presses play) — never on its own with the first paint.
+ * and the text, and the demo video's poster (DemoVideo) is the picture a phone waits for. The YouTube
+ * player (~1 MB of script) starts by itself as soon as the page has loaded (sooner if the visitor touches
+ * the page or presses play) — never ahead of the first paint.
  */
 export function BackgroundVideo({
   link,
@@ -63,7 +64,7 @@ export function BackgroundVideo({
   const [playing, setPlaying] = useState(false);
   // null: nobody chose yet — plays unless external content is off; true/false: the button's choice
   const [wanted, setWanted] = useState<boolean | null>(null);
-  const engaged = useFirstInteraction();
+  const loaded = usePageLoaded();
   // the still, a plain <img> over the optimizer's widths (renderer/images.ts — next/image would add its
   // runtime); preloaded at the default priority, so the poster's high one is served first
   const set = still ? imageSet(still, '100vw', 60) : null;
@@ -83,8 +84,8 @@ export function BackgroundVideo({
   }, []);
 
   const paused = wanted === null ? !mediaAllowed(consent) : !wanted;
-  // the player: once the visitor is here (did anything) or asked for it (the play button)
-  const live = !!origin && !paused && (engaged || wanted === true);
+  // the player: once the page has loaded (or the visitor did anything), or they asked for it (the play button)
+  const live = !!origin && !paused && (loaded || wanted === true);
 
   useEffect(() => {
     if (!live) return;

@@ -5,6 +5,7 @@ export const siteEn: typeof siteHe = {
   nav: {
     label: 'Main navigation',
     sample: 'Live sample',
+    new: 'New',
     designs: 'Designs',
     how: 'How it works',
     pricing: 'Pricing',
@@ -14,6 +15,10 @@ export const siteEn: typeof siteHe = {
   },
   hero: {
     startFree: 'Create an invitation for free',
+    /** phones: the button that stays at the bottom of the screen while scrolling (SignupBar) */
+    stickyStart: 'Create your free invitation',
+    /** over the title: leads to the new things (#new) */
+    news: 'New: seating with AI and more',
     pauseVideo: 'Pause the background video',
     playVideo: 'Play the background video',
     scroll: 'Scroll on',
@@ -39,7 +44,7 @@ export const siteEn: typeof siteHe = {
       classic: [
         'An envelope that opens with a tap, and a song of your choice that starts with it',
         'Venue, schedule, directions in Waze and Google Maps, add to calendar',
-        'RSVP in a few seconds, straight into your list',
+        'RSVP in a few seconds, straight into your list (with Pro)',
       ],
       video: [
         'A YouTube, Vimeo or your own video plays behind the names',
@@ -50,7 +55,7 @@ export const siteEn: typeof siteHe = {
   },
   more: {
     title: 'From the invitation to the big day',
-    subtitle: 'Not just a beautiful invitation: guest list, sending, tracking and replies, all in one place.',
+    subtitle: 'Not just a beautiful invitation: a guest list and sending for free, RSVPs with Pro.',
     items: {
       guests: {
         title: 'Guest list from Excel',
@@ -58,15 +63,15 @@ export const siteEn: typeof siteHe = {
       },
       personal: {
         title: 'A personal link with their name',
-        body: 'Every guest meets an invitation that greets them by name, with the form already filled in.',
+        body: 'Every guest meets an invitation that greets them by name.',
       },
       whatsapp: {
         title: 'Send to the whole list on WhatsApp',
-        body: 'From Badook’s official number in one click, or from your own WhatsApp.',
+        body: 'From your own WhatsApp for free, or in one click from Badook’s official number with Pro.',
       },
       statuses: {
         title: 'Know who got it and who replied',
-        body: 'Sent, delivered, read, opened, coming or not. It all updates by itself.',
+        body: 'See who opened the invitation. With Pro, also who got it and who is coming, updated by itself.',
       },
       assistant: {
         title: 'A smart assistant, right away',
@@ -128,12 +133,12 @@ export const siteEn: typeof siteHe = {
     subtitle: 'Start for free and upgrade only when you need to. No commitment, cancel any time.',
     perMonth: '/month',
     freePrice: '₪0',
-    vat: 'Prices include VAT.',
+    vat: 'Prices are final: no VAT is added.',
     popular: 'Most popular',
     current: 'Your plan',
     names: { free: 'Free', pro: 'Pro', business: 'Business' },
     blurbs: {
-      free: 'A digital invitation and RSVPs for one event',
+      free: 'A digital invitation for one event',
       pro: 'For couples and families who want it all',
       business: 'For planners, venues and businesses',
     },
@@ -148,19 +153,17 @@ export const siteEn: typeof siteHe = {
       premium: 'All designs, including premium',
       branding: 'No “Made with Badook” at the bottom',
       priority: 'Priority support',
-      ai: 'Quick create with AI, and editing in your own words',
-      tools: 'Event planning, seating and insights',
       photos: 'Photos are kept for two months after the event',
-      rsvp: 'RSVPs, personal links and Excel export',
+      links: 'A guest list, with a personal link for each guest',
+      rsvp: 'RSVPs, with Excel export',
     },
-    extra: 'Need more messages? Packs of 100, 300 or 1,000 messages, at WhatsApp’s marketing-message rate.',
   },
   faq: {
     title: 'Questions & answers',
     items: [
       {
         q: 'How much does it cost?',
-        a: 'You can start for free: one active invitation, up to 150 guests and unlimited RSVPs. Pro and Business add more invitations, premium designs, planning, seating and WhatsApp messages, billed monthly, cancel any time.',
+        a: 'You can start for free: one active invitation, up to 150 guests, each with a personal link. Pro and Business add RSVPs, more invitations, premium designs, planning, seating and WhatsApp messages, billed monthly, cancel any time.',
       },
       {
         q: 'Do guests need an app?',
@@ -176,7 +179,7 @@ export const siteEn: typeof siteHe = {
       },
       {
         q: 'How do we see who is coming?',
-        a: 'In the RSVP dashboard: who is coming, how many adults and children, dietary needs and messages. The guest list also shows who got it, who opened it and who hasn’t replied. Get an email for every reply or a daily summary, and export everything to Excel.',
+        a: 'On Pro and Business, in the RSVP dashboard: who is coming, how many adults and children, dietary needs and messages. The guest list also shows who got it, who opened it and who hasn’t replied. Get an email for every reply or a daily summary, and export everything to Excel.',
       },
       {
         q: 'Can the invitation be in Hebrew and English?',
@@ -195,9 +198,13 @@ export const siteEn: typeof siteHe = {
   cookies: {
     label: 'Cookie notice',
     title: 'We use cookies',
+    notice: 'This site uses cookies, also for measurement and advertising.',
+    gotIt: 'Got it',
     body: 'Essential cookies run the site (sign-in, language and security). The site’s videos play from YouTube in its privacy-enhanced mode, and you can turn external content off at any time.',
     bodyMarketing:
-      'Essential cookies run the site (sign-in, language and security). With your permission we also use marketing cookies, to measure our advertising and make it more relevant. Videos play from YouTube in its privacy-enhanced mode, and you can change your choice at any time.',
+      'Essential cookies run the site (sign-in, language and security). With your permission we also use marketing cookies, to measure how the site is used and our advertising, and make it more relevant. Videos play from YouTube in its privacy-enhanced mode, and you can change your choice at any time.',
+    bodyRecording:
+      'With your permission we also record how the site is used (movements, scrolling and clicks) with Microsoft Clarity, to improve it. What you type and guests’ details are hidden.',
     policy: 'Cookie policy',
     acceptAll: 'Accept all',
     necessaryOnly: 'Essential only',
@@ -214,9 +221,17 @@ export const siteEn: typeof siteHe = {
         title: 'External content',
         body: 'YouTube (privacy-enhanced mode) and Vimeo videos and Google Maps on the site. On by default; when it’s off, a still image shows instead of the video. These providers may set cookies of their own.',
       },
+      measurement: {
+        title: 'Measurement, recordings and advertising',
+        body: 'Google, Meta (Facebook and Instagram) and Microsoft Clarity show us how the site is used and which ads work. What you type and guests’ details are hidden in recordings.',
+      },
       marketing: {
         title: 'Measurement and advertising',
-        body: 'Google Tag Manager and Meta (Facebook and Instagram) measure which ads led to a visit, a sign-up or a purchase, and help show you relevant ads of ours. Off until you allow it. Never used on the invitation pages guests see.',
+        body: 'Google (Tag Manager and Analytics) and Meta (Facebook and Instagram) measure how the site is used and which ads led to a visit, a sign-up or a purchase, and help show you relevant ads of ours. Off until you allow it. Never used on the invitation pages guests see.',
+      },
+      recording: {
+        title: 'Recordings of how the site is used',
+        body: 'Microsoft Clarity records how the site, the app and guests’ pages are used, so that we can find problems and improve. What you type is hidden, and so are the texts and pictures in the app and on guests’ pages. Off until you allow it.',
       },
     },
     blocked: 'You turned external content off, so this YouTube video isn’t shown here.',
@@ -303,9 +318,10 @@ export const siteEn: typeof siteHe = {
     },
   },
   footer: {
-    tagline: 'Digital invitations with RSVPs, in Hebrew and English.',
+    tagline: 'Digital invitations for every event, in Hebrew and English.',
     product: 'Product',
     legal: 'Policies',
+    help: 'Help',
     contact: 'Contact',
     privacy: 'Privacy policy',
     terms: 'Terms of use',

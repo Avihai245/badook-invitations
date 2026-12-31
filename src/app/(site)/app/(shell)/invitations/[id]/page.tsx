@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { isStarting } from '@/features/billing/server/starting';
+import { featureInput } from '@/features/flags/server';
+import { GiftNotice } from '@/features/gifts/GiftNotice';
 import { EventHome } from '@/features/invitations/app/home/EventHome';
 import { ItemPoster } from '@/features/invitations/app/ItemPoster';
 import { TOUR_DONE_META } from '@/features/invitations/app/home/tour-meta';
@@ -33,22 +36,28 @@ export default async function EventHomePage({ params }: { params: Params }) {
   const user = await requireUser(`/app/invitations/${id}`);
   const item = await ownerInvitation(user.id, id);
   if (!item) notFound();
-  const data = await loadEventHome(user.id, item, await requestBaseUrl());
+  const [data, input] = await Promise.all([
+    loadEventHome(user.id, item, await requestBaseUrl(), Date.now(), await isStarting(user)),
+    featureInput(id).catch(() => null),
+  ]);
   if (!data) notFound();
   const { t, locale } = await getUi();
   const tourDone = (user.user_metadata as Record<string, unknown> | null)?.[TOUR_DONE_META] === true;
   return (
-    <EventHome
-      data={data}
-      tourDone={tourDone}
-      poster={
-        <ItemPoster
-          item={item}
-          uiLocale={locale}
-          fallbackName={hostsLine(item.hosts, item.defaultLocale) || t.eventTypes[item.eventType]}
-          className="w-[72px] shrink-0 rotate-[-3deg] rounded-[12px]! shadow-[0_18px_32px_-18px_rgba(60,35,15,0.75)]! ring-4 ring-white/85 sm:w-[96px] dark:ring-line-strong"
-        />
-      }
-    />
+    <>
+      {input?.eventGift ? <GiftNotice gift={input.eventGift} locale={locale} /> : null}
+      <EventHome
+        data={data}
+        tourDone={tourDone}
+        poster={
+          <ItemPoster
+            item={item}
+            uiLocale={locale}
+            fallbackName={hostsLine(item.hosts, item.defaultLocale) || t.eventTypes[item.eventType]}
+            className="w-[72px] shrink-0 rotate-[-3deg] rounded-[12px]! shadow-[0_18px_32px_-18px_rgba(60,35,15,0.75)]! ring-4 ring-white/85 sm:w-[96px] dark:ring-line-strong"
+          />
+        }
+      />
+    </>
   );
 }

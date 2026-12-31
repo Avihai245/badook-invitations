@@ -51,6 +51,11 @@ export function signedInCookie(on: boolean, secure: boolean) {
     : { value: '', options: { path: '/', maxAge: 0 } };
 }
 
+/** The kinds of link our own emails carry to /auth/confirm. */
+export type EmailLinkType = 'signup' | 'recovery';
+export const emailLinkType = (value: unknown): EmailLinkType | null =>
+  value === 'signup' || value === 'recovery' ? value : null;
+
 /** Relative in-app paths only — never an open redirect to another origin. */
 export function safeNext(next: unknown, fallback = HOME_PATH): string {
   const value = typeof next === 'string' ? next : '';

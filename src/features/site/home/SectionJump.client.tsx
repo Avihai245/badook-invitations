@@ -17,8 +17,8 @@ function release() {
  * where the estimates put the section, and it slid away as the ones above took their real size. While
  * the browser jumps, every section is laid out (SECTION_JUMP_ATTR), and each keeps its size after.
  * An address that comes with a #section gets the attribute in <head> (home-boot.ts) until it loads.
- * The visitor's place is kept for Back and a reload, and a #section reached once its section is in
- * (place.ts).
+ * The page opens at its top; the visitor's place is kept for Back after a link, and a #section reached
+ * once its section is in (place.ts).
  */
 export function SectionJump() {
   useEffect(() => keepHomePlace(), []);

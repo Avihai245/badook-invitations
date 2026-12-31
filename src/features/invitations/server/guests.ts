@@ -1,8 +1,10 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { messagePriceIls, type PlanId } from '@/features/billing/plans';
+import { eventLimits, messagePriceIls, type PlanId, type PlanLimits } from '@/features/billing/plans';
+import { giftOn } from '@/features/flags/server';
 import { loadAccount } from '@/features/billing/server/account';
+import { featureInput } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/supabase/session';
@@ -13,6 +15,7 @@ import { MAX_IMPORT_ROWS, NAME_MAX, normalizeGuestPhone, phoneFills } from '../l
 import { hostsLine } from '../lib/text';
 import type { ApiResult } from './host-api';
 import { hostDb, isUuid } from './host-db';
+import { rsvpOffer, rsvpOpen } from './rsvp-access';
 
 /**
  * The guest list of an invitation (supabase/migrations/*_guests_accounts_messaging.sql): import from
@@ -216,6 +219,10 @@ async function accountOf(userId: string) {
   return loadAccount({ id: userId, email: user?.id === userId ? user.email : undefined });
 }
 
+/** The size of one event's guest list: its owner's plan, or a venue's gift that allows more. */
+const guestsMax = async (limits: PlanLimits, id: string) =>
+  eventLimits(limits, await giftOn(id).catch(() => false)).guestsPerInvitation;
+
 export async function listGuests(userId: string, id: string): Promise<ApiResult> {
   if (!isUuid(id)) return fail(404, 'not_found');
   const guests = await guestsDb.list(id, userId);
@@ -304,9 +311,9 @@ export async function importGuests(userId: string, id: string, raw: unknown): Pr
     rows.push({ ...c, token: newGuestToken() });
   }
   const account = await accountOf(userId);
-  const max = account.limits.guestsPerInvitation;
   const filled = await fillPhones(userId, id, rows);
   if (!filled) return fail(404, 'not_found');
+  const max = await guestsMax(account.limits, id);
   // all or nothing: an import that fails (the plan's list size) rolls back its own rows, and the phones
   // written onto guests for it go back too
   let result: Awaited<ReturnType<typeof guestsDb.import>>;
@@ -335,7 +342,7 @@ export async function addGuest(userId: string, id: string, raw: unknown): Promis
   const c = clean(parsed.data.guest);
   if ('error' in c) return fail(422, c.error);
   const account = await accountOf(userId);
-  const max = account.limits.guestsPerInvitation;
+  const max = await guestsMax(account.limits, id);
   try {
     const result = await guestsDb.add(id, userId, { ...c, token: newGuestToken() }, max);
     if (!result) return fail(404, 'not_found');
@@ -397,6 +404,8 @@ export async function setGuestAnswer(
   const parsed = AnswerSchema.safeParse(raw);
   if (!parsed.success) return fail(400, 'invalid');
   const a = parsed.data;
+  // following who is coming is the plan's, whether the guest says it or the host writes it down
+  if (!(await rsvpOpen(id))) return fail(403, 'feature_off', { feature: 'rsvp', reason: 'plan' });
   if (a.kind === 'answer' && a.attending && a.count === null) return fail(400, 'invalid');
   const result =
     a.kind === 'answer'
@@ -481,6 +490,8 @@ export interface GuestsPageData {
   locales: Locale[];
   publicBaseUrl: string;
   guests: GuestRecord[];
+  /** the event takes replies, or only its plan keeps them off (absent: on) */
+  rsvp?: 'on' | 'plan';
   /** every reply, lightly (the counts, and matching the general link's replies to guests: lib/rsvp-summary) */
   replies: GuestsPageReply[];
   /** the greeting line with {guest} as the guest will see it, or null when there is none */
@@ -518,11 +529,12 @@ export async function loadGuestsPage(
   publicBaseUrl?: string,
 ): Promise<GuestsPageData | null> {
   if (!isUuid(id)) return null;
-  const [inv, guests, account, replies] = await Promise.all([
+  const [inv, guests, account, replies, input] = await Promise.all([
     hostDb.get(id, user.id),
     guestsDb.list(id, user.id),
     loadAccount({ id: user.id, email: user.email ?? undefined }),
     hostDb.responses(id, user.id),
+    featureInput(id).catch(() => null),
   ]);
   if (!inv || !guests) return null;
   const doc = inv.published ?? inv.draft;
@@ -544,6 +556,7 @@ export async function loadGuestsPage(
     locales: [...doc.locales],
     publicBaseUrl: publicBaseUrl ?? env.INVITES_PUBLIC_BASE_URL,
     guests,
+    rsvp: rsvpOffer(input),
     replies: (replies?.responses ?? []).map((r) => ({
       id: r.id,
       name: r.name,
@@ -560,7 +573,7 @@ export async function loadGuestsPage(
     })),
     greeting: greeting || null,
     plan: account.effective,
-    maxGuests: account.limits.guestsPerInvitation,
+    maxGuests: await guestsMax(account.limits, id),
     credits: account.credits,
     unlimited: account.admin,
     own: Object.fromEntries(doc.locales.map((l) => [l, templateValues(doc, l)])),

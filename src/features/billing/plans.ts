@@ -55,6 +55,23 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   },
 };
 
+/** Guests in one event with a venue's gift in force (a plan that allows more keeps its own number). */
+export const GIFT_GUESTS = 300;
+
+/**
+ * An event's limits: its owner's plan, raised by the gift from a venue in Badook Events while it is in
+ * force (flags/features.ts GIFT_FEATURES) — 300 guests and every design. The "made with Badook" line,
+ * messages and the AI tools stay the plan's.
+ */
+export const eventLimits = (limits: PlanLimits, gift: boolean): PlanLimits =>
+  gift
+    ? {
+        ...limits,
+        guestsPerInvitation: Math.max(limits.guestsPerInvitation, GIFT_GUESTS),
+        premiumTemplates: true,
+      }
+    : limits;
+
 export const planRank = (p: PlanId) => PLAN_IDS.indexOf(p);
 export const isPlanId = (v: unknown): v is PlanId => PLAN_IDS.includes(v as PlanId);
 
@@ -122,8 +139,18 @@ export function discountedPrice(price: number, percent: number): number {
   return Math.round(Number((price * (100 - percent)).toFixed(6))) / 100;
 }
 
-/** The products sold: the two paid plans (monthly) and the message packs (once). */
-export const PRODUCTS = ['pro', 'business', 'credits_100', 'credits_300', 'credits_1000'] as const;
+/**
+ * The products sold: the two paid plans (monthly), the memories of an event that has been (monthly, only to
+ * a host who canceled a plan after it: server/memories.ts) and the message packs (once).
+ */
+export const PRODUCTS = [
+  'pro',
+  'business',
+  'memories',
+  'credits_100',
+  'credits_300',
+  'credits_1000',
+] as const;
 export type Product = (typeof PRODUCTS)[number];
 export const isProduct = (v: unknown): v is Product => PRODUCTS.includes(v as Product);
 export const packOf = (p: Product): CreditPack | null =>

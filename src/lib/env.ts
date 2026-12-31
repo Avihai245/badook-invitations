@@ -237,45 +237,30 @@ const ServerEnvSchema = z.object({
   INVITES_PAYPLUS_PAGE_UID: z.string().default(''),
   INVITES_PAYPLUS_SANDBOX: flag(false),
   INVITES_PAYPLUS_API_BASE: z.string().default(''),
-  // ── payments: Tranzila (docs/billing-setup.md): the card is typed in Tranzila's iframe on the
-  // iframe terminal, which hands back a token; the token terminal charges it (the first payment and
-  // every month) through the API. With the API keys set, new purchases go through Tranzila.
-  INVITES_TRANZILA_TERMINAL: z.string().trim().default('badookinvit'),
-  INVITES_TRANZILA_TOKEN_TERMINAL: z.string().trim().default('badookinvittok'),
-  INVITES_TRANZILA_APP_KEY: z.string().trim().default(''),
-  INVITES_TRANZILA_SECRET: z.string().trim().default(''),
-  // what the iframe does with the card: VK holds the sum (J5, which our server then takes) and makes a
-  // token; NK checks it (J2, nothing held) and makes a token; K only makes a token
-  INVITES_TRANZILA_TRANMODE: z.enum(['VK', 'NK', 'K']).default('VK'),
-  INVITES_TRANZILA_API_BASE: z
+  // ── payments: Stripe (docs/stripe-setup.md): Badook's one account, where this system is "rsvp". The two
+  // secrets are set here or in the Supabase Vault, under the same names.
+  INVITES_STRIPE_SECRET_KEY: z.string().trim().default(''),
+  INVITES_STRIPE_WEBHOOK_SECRET: z.string().trim().default(''),
+  // whose new purchases go through Stripe: off, the platform's admins (to try it), or all. A test key on a
+  // public address is for admins only, even with "all"
+  INVITES_STRIPE: z.preprocess((v) => v || undefined, z.enum(['off', 'admins', 'all']).default('admins')),
+  INVITES_STRIPE_API_BASE: z
     .url()
-    .default('https://api.tranzila.com')
+    .default('https://api.stripe.com')
     .transform((u) => u.replace(/\/+$/, '')),
-  INVITES_TRANZILA_IFRAME_BASE: z
-    .url()
-    .default('https://directng.tranzila.com')
-    .transform((u) => u.replace(/\/+$/, '')),
-  // Apple Pay and Google Pay buttons in the iframe (apple_pay=1, google_pay=1): on, now that Tranzila
-  // has enabled them on the iframe terminal; set to 0 to take a button off
-  INVITES_TRANZILA_APPLE_PAY: flag(true),
-  INVITES_TRANZILA_GOOGLE_PAY: flag(true),
-  // Apple Pay's domain file (/.well-known/apple-developer-merchantid-domain-association) as Tranzila
-  // gives it; empty: taken from Tranzila's public copy
-  INVITES_TRANZILA_APPLE_PAY_FILE: z.string().trim().default(''),
-  INVITES_TRANZILA_APPLE_PAY_FILE_URL: z
-    .url()
-    .default('https://api.tranzila.com/assets/apple_pay/merchant_authentication_file.zip'),
   // local / end-to-end tests only: a fake checkout page instead of PayPlus
   INVITES_BILLING_TEST_MODE: flag(false),
   // monthly plan prices in shekels, VAT included
   INVITES_PRICE_PRO: z.coerce.number().nonnegative().default(49),
   INVITES_PRICE_BUSINESS: z.coerce.number().nonnegative().default(149),
+  // keeping an event's memories after canceling a plan, a month in shekels (about $6.90); 0: not offered
+  INVITES_PRICE_MEMORIES: z.coerce.number().nonnegative().default(22.9),
 
   // ── partners: Badook Events opens users here (server to server) ──
   INVITES_PARTNER_API_KEY: z.string().default(''),
 
   // ── marketing measurement (features/marketing, docs/marketing-tracking.md) ──
-  // the Google Tag Manager container the public site reports to, for visitors who allow it, and the ISO
+  // the Google Tag Manager container the public site reports to, and the ISO
   // date the policies that disclose it take effect; off unless both are set (a value that isn't one: off)
   INVITES_GTM_ID: z
     .string()
@@ -284,7 +269,33 @@ const ServerEnvSchema = z.object({
     .or(z.literal(''))
     .catch('')
     .default(''),
+  // the Google Analytics stream counted beside it, for the same visitors; none when empty
+  INVITES_GA_ID: z
+    .string()
+    .trim()
+    .regex(/^G-[A-Z0-9]{6,14}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
   INVITES_MARKETING_EFFECTIVE: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
+
+  // ── session recordings (features/recording, docs/session-recording.md) ──
+  // the Microsoft Clarity project that recordings go to, and the ISO date the
+  // policies that disclose them take effect; off unless both are set (a value that isn't one: off)
+  INVITES_CLARITY_ID: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]{8,16}$/)
+    .or(z.literal(''))
+    .catch('')
+    .default(''),
+  INVITES_CLARITY_EFFECTIVE: z
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/)

@@ -136,7 +136,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
     skip: 'Skip to the design gallery',
     back: 'Back',
     next: 'Next',
-    progress: 'Step {n} of 3',
+    progress: 'Step {n} of {total}',
     type: {
       title: 'What are you celebrating?',
       body: 'We’ll fit the designs, tasks and budget to your kind of event.',
@@ -383,6 +383,11 @@ export const enMore: Pick<AppDict, MoreKey> = {
             body: 'Look back at the replies and good wishes.',
             cta: 'RSVPs',
           },
+          overGuests: {
+            title: 'The event took place',
+            body: 'Your guest list stays here.',
+            cta: 'To the guest list',
+          },
         },
       },
     },
@@ -401,8 +406,8 @@ export const enMore: Pick<AppDict, MoreKey> = {
       chosen: 'Chosen',
       items: {
         invite: {
-          title: 'Digital invitation & RSVPs',
-          body: 'An animated design, a guest list, sending on WhatsApp and seeing who’s coming.',
+          title: 'Digital invitation & guests',
+          body: 'An animated design, a guest list and a personal link for each guest. RSVPs from Pro.',
         },
         plan: { title: 'Event planning', body: 'Tasks on a timeline, a budget and vendors.' },
         seating: { title: 'Seating', body: 'Tables, auto-seating and printing.' },
@@ -671,6 +676,9 @@ export const enMore: Pick<AppDict, MoreKey> = {
     playPreview: 'Play the {name} preview',
     noResults: 'No designs for this event type yet.',
     premium: 'Premium',
+    premiumTitle: 'Premium designs',
+    premiumHint: 'Try and edit any of them. Publishing them is part of Pro.',
+    premiumNote: 'A premium design: editing is free, publishing it is part of Pro.',
     unlisted: 'Not in the public gallery',
     preview: {
       title: '{name}',

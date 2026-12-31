@@ -140,22 +140,26 @@ export function ManualSend({
   const a = availability(kind, hub);
   // the album's thank-you on a plan without the album: which plan has it, and the way there
   const albumPlan = planForPackage(packageFor('album'));
+  // the invitation and its reminder ask for an answer, on a plan without the replies
+  const rsvpPlan = planForPackage(packageFor('rsvp'));
   const blocked = !data.whatsapp.configured
     ? w.notConfigured
     : !data.published
       ? w.notPublished
       : a === 'albumPlan'
         ? fmt(w.template.albumPlanBlocked, { plan: t.billing.upgrade.planNames[albumPlan] })
-        : a === 'albumOff'
-          ? w.template.albumOffBlocked
-          : a !== 'approved'
-            ? w.template.unavailable
-            : !selected.size
-              ? w.manual.pick
-              : atPast
-                ? w.manual.warnPast
-                : null;
-  const upsell = data.whatsapp.configured && data.published && a === 'albumPlan';
+        : a === 'rsvpPlan'
+          ? fmt(w.template.rsvpPlanBlocked, { plan: t.billing.upgrade.planNames[rsvpPlan] })
+          : a === 'albumOff'
+            ? w.template.albumOffBlocked
+            : a !== 'approved'
+              ? w.template.unavailable
+              : !selected.size
+                ? w.manual.pick
+                : atPast
+                  ? w.manual.warnPast
+                  : null;
+  const upsell = data.whatsapp.configured && data.published && (a === 'albumPlan' || a === 'rsvpPlan');
   const languages = previewLanguages(data);
   const sample = chosen[0]?.name ?? null;
 
@@ -331,7 +335,11 @@ export function ManualSend({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-4 py-3">
             {upsell ? (
-              <PlanUpsell text={blocked} plan={albumPlan} testId="manual-blocked" />
+              <PlanUpsell
+                text={blocked}
+                plan={a === 'rsvpPlan' ? rsvpPlan : albumPlan}
+                testId="manual-blocked"
+              />
             ) : (
               <p className="text-[13px] font-medium text-muted" data-testid="manual-blocked">
                 {blocked ?? plural(w.manual.selected, selected.size, { n: number(selected.size) })}

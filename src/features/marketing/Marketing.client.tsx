@@ -3,8 +3,9 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { privacySignal } from '@/features/insights/client/beacon';
-import { useConsent } from '@/features/site/consent';
-import { marketing, startMarketing, stopMarketing } from './events';
+import { measureAllowed, useConsent } from '@/features/site/consent';
+import { analyticsLoaded, measured } from './analytics';
+import { marketing, startAnalytics, startMarketing, stopMarketing } from './events';
 import { trackedPath } from './paths';
 import { SIGNUP_COOKIE } from './signup';
 
@@ -48,26 +49,28 @@ function takeSignup(): string | null {
 }
 
 /**
- * Marketing measurement (docs/marketing-tracking.md): once the visitor allowed it in the cookie notice,
- * and only on the pages of paths.ts, loads Tag Manager and counts the page views; the other steps come
- * from where they happen (events.ts). Nothing at all is loaded, stored or sent before that, or under
- * Global Privacy Control or Do Not Track. Taking the permission back reloads the page without it.
+ * Marketing measurement (docs/marketing-tracking.md): from the first moment, and on the pages of paths.ts
+ * only, loads Tag Manager and counts the page views; the other steps come
+ * from where they happen (events.ts). Google Analytics, when this deployment has it, counts the host's app
+ * too (analytics.ts). Nothing is loaded, stored or sent under Global Privacy Control or
+ * Do Not Track, or before a yes where one is needed first (site/region.ts). Taking the permission back reloads the page without it.
  */
-export function Marketing({ gtmId }: { gtmId: string }) {
+export function Marketing({ gtmId, gaId = null }: { gtmId: string; gaId?: string | null }) {
   const pathname = usePathname();
   const consent = useConsent();
   const [mounted, setMounted] = useState(false);
   const counted = useRef<string | null>(null);
   useEffect(() => setMounted(true), []);
 
-  const refused = mounted && (consent?.marketing === false || privacySignal());
-  const allowed = mounted && !refused && consent?.marketing === true;
+  const allowed = mounted && !privacySignal() && measureAllowed(consent, 'marketing');
+  // not allowed, and not just "not answered yet" (its steps wait for the answer)
+  const refused = mounted && !allowed && (consent?.marketing === false || privacySignal());
   const tracked = trackedPath(pathname);
 
   useEffect(() => {
     if (!refused) return;
     stopMarketing();
-    if (loaded) window.location.reload();
+    if (loaded || analyticsLoaded()) window.location.reload();
   }, [refused]);
 
   useEffect(() => {
@@ -79,6 +82,10 @@ export function Marketing({ gtmId }: { gtmId: string }) {
     const method = takeSignup();
     if (method) marketing('inv_sign_up', { method });
   }, [allowed, tracked, pathname, gtmId]);
+
+  useEffect(() => {
+    if (allowed && gaId && measured(pathname)) startAnalytics(gaId, pathname);
+  }, [allowed, pathname, gaId]);
 
   // the home page's prices, once a visit to the page
   useEffect(() => {

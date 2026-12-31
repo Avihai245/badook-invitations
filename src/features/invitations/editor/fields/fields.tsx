@@ -493,7 +493,7 @@ export function DateField({
  * that has already passed is said here too — it is what replaces the guests' form with "closed".
  */
 export function RsvpDeadlineField() {
-  const { doc } = useEditor();
+  const { doc, guestDoc } = useEditor();
   const { t, date } = useUi();
   const ev = t.editor.f.event;
   const eventDate = date(doc.event.date);
@@ -504,7 +504,7 @@ export function RsvpDeadlineField() {
   const after = deadline !== null && deadline > doc.event.date;
   const passed = deadline !== null && today !== null && deadline < today;
   // while guests can answer, the form needs a day to close on: the date can be changed, not cleared
-  const required = doc.sections.some((s) => s.type === 'rsvp' && s.enabled);
+  const required = guestDoc.sections.some((s) => s.type === 'rsvp' && s.enabled);
   return (
     <DateField
       path="event.rsvpDeadline"

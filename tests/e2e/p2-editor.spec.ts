@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { takesReplies } from '../support/phase5b';
 
 // P2 done-when: "A new user creates, edits and publishes an invitation without touching code" —
 // sign up → gallery → preview → wizard → editor (edit, autosave, undo) → publish → the public page.
@@ -253,7 +254,10 @@ test.describe('hero background', () => {
     const video = frame.locator('.hero-media video');
     // the still goes up like any photo: WebP (JPEG where the browser can't write it) — as it is, or
     // through the image optimizer when the build allows the storage's host (a build with the Supabase URL)
-    await expect(video).toHaveAttribute('poster', /(?:\/|%2F)invitation-media(?:\/|%2F).+\.(?:webp|jpg)(?:$|&)/);
+    await expect(video).toHaveAttribute(
+      'poster',
+      /(?:\/|%2F)invitation-media(?:\/|%2F).+\.(?:webp|jpg)(?:$|&)/,
+    );
     await expect(video).toHaveAttribute('muted', '');
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
 
@@ -316,6 +320,7 @@ test.describe('switched off, and dates side by side', () => {
       });
       return (await res.json()) as { id: string };
     });
+    await takesReplies(created.id);
     await open(page, `/app/invitations/${created.id}/edit`);
 
     // gifts hidden, with a Bit item added and left empty: no "missing" dots, nothing to fix
@@ -381,6 +386,8 @@ test.describe('host editor on a phone', () => {
       });
       return (await res.json()) as { id: string };
     });
+    // the RSVP form is part of what is tried here: an event that takes replies
+    await takesReplies(created.id);
     await open(page, `/app/invitations/${created.id}/edit`);
     const tabs = page.getByRole('navigation', { name: 'מצב העורך' });
     await expect(tabs).toBeVisible();

@@ -14,13 +14,14 @@ and rendering, the editor, the experience (video-first cover, music, live langua
 link preview, share screen) and the dashboard & extras (responses dashboard, CSV export, email
 notifications, gallery, gifts, date reveal, the save-the-date flow, template preview videos). On top:
 the public site (home, policies, cookie consent, accessibility menu, contact), guest lists with
-personal links, WhatsApp sending from the official number, three plans with Tranzila (or PayPlus), the AI support
+personal links, WhatsApp sending from the official number, three plans paid through Stripe, the AI support
 assistant, sign in with Google, and the partner API for Badook Events.
 
 Setting up the outside services (each guide says what goes where):
-[WhatsApp](docs/whatsapp-setup.md) · [payments (Tranzila, PayPlus)](docs/billing-setup.md) ·
+[WhatsApp](docs/whatsapp-setup.md) · [payments (Stripe)](docs/stripe-setup.md) ·
 [sign in with Google](docs/google-sign-in.md) · [Badook Events partner API](docs/partner-api.md) ·
-[marketing measurement](docs/marketing-tracking.md).
+[marketing measurement](docs/marketing-tracking.md),
+[session recordings](docs/session-recording.md).
 
 ## Stack
 
@@ -79,7 +80,7 @@ Host app (sign-in required; Hebrew UI by default, English via the `עב | EN` to
 
 | Route                             | What                                                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `/signup` · `/login`              | Email + password (Supabase Auth); `/auth/forgot`, `/auth/update-password`, `/auth/callback`                         |
+| `/signup` · `/login`              | Email + password (Supabase Auth); `/auth/forgot`, `/auth/update-password`, `/auth/callback`, `/auth/confirm`        |
 | `/`                               | Home: what Badook is, how it works, every design as its invitation's first screen, sign up / sign in, a sample      |
 | `/app/invitations`                | The host's invitations (duplicate, archive; a save-the-date → its full invitation)                                  |
 | `/app/invitations/new`            | Template gallery (muted preview videos) → live preview → 3-step wizard                                              |

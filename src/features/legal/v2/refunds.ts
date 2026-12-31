@@ -30,11 +30,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
           body: [
             {
               list: [
-                `A monthly plan — Pro at ${money(c.prices.pro)} or Business at ${money(c.prices.business)} a month, VAT included. It renews every month, on the date it started, until you cancel.`,
+                `A monthly plan — Pro at ${money(c.prices.pro)} or Business at ${money(c.prices.business)} a month. It renews every month, on the date it started, until you cancel.`,
                 'A credit pack — a one-time purchase of credits for sending invitations from the Service’s official WhatsApp number. A credit is used when a message is sent, a message that fails returns its credit, and credits do not expire.',
               ],
             },
-            'The price you see before paying, with VAT, is the price you are charged. A partner discount (for example from Badook Events) is shown on the billing page; a plan bought with it renews at the same price until you cancel or replace it.',
+            'The price you see before paying is the full price you are charged: no VAT is added to it. A partner discount (for example from Badook Events) is shown on the billing page; a plan bought with it renews at the same price until you cancel or replace it.',
           ],
         },
         {
@@ -139,11 +139,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
         body: [
           {
             list: [
-              `חבילה חודשית — Pro ב־${money(c.prices.pro)} או Business ב־${money(c.prices.business)} לחודש, כולל מע״מ. היא מתחדשת בכל חודש, באותו תאריך שבו התחילה, עד שתבטלו.`,
+              `חבילה חודשית — Pro ב־${money(c.prices.pro)} או Business ב־${money(c.prices.business)} לחודש. היא מתחדשת בכל חודש, באותו תאריך שבו התחילה, עד שתבטלו.`,
               'חבילת קרדיטים — רכישה חד־פעמית של קרדיטים לשליחת הזמנות מהמספר הרשמי של השירות בוואטסאפ. קרדיט נוצל כשהודעה נשלחת, הודעה שנכשלה מחזירה את הקרדיט, וקרדיטים לא פגים.',
             ],
           },
-          'המחיר שמוצג לפני התשלום, כולל מע״מ, הוא המחיר שמחויבים בו. הנחת שותף (למשל מ־Badook Events) מופיעה בעמוד החיובים, וחבילה שנקנתה בה מתחדשת באותו מחיר עד שתבטלו או תחליפו אותה.',
+          'המחיר שמוצג לפני התשלום הוא המחיר המלא שמחויבים בו, ולא מתווסף עליו מע״מ. הנחת שותף (למשל מ־Badook Events) מופיעה בעמוד החיובים, וחבילה שנקנתה בה מתחדשת באותו מחיר עד שתבטלו או תחליפו אותה.',
         ],
       },
       {

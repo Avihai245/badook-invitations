@@ -88,17 +88,39 @@ describe('the registry', () => {
     expect([...LEGAL_DOC_KEYS]).toHaveLength(6);
     expect(LEGAL_VERSIONS.refunds.map((v) => v.version)).toEqual(['2']);
     expect(LEGAL_VERSIONS['gallery-rules'].map((v) => v.version)).toEqual(['2']);
-    for (const k of ['terms', 'privacy', 'cookies', 'accessibility'] as const)
+    for (const k of ['terms', 'privacy'] as const)
+      expect(LEGAL_VERSIONS[k].map((v) => v.version)).toEqual(['1', '1.1', '2']);
+    for (const k of ['cookies', 'accessibility'] as const)
       expect(LEGAL_VERSIONS[k].map((v) => v.version)).toEqual(['1', '2']);
   });
 
-  it('shows version 1 until version 2 is active, and nothing for a new document', () => {
-    expect(versionInForce('terms', false)?.version).toBe('1');
+  it('shows the newest version before 2 until version 2 is active, and nothing for a new document', () => {
+    expect(versionInForce('terms', false)?.version).toBe('1.1');
+    expect(versionInForce('cookies', false)?.version).toBe('1');
     expect(versionInForce('terms', true)?.version).toBe('2');
     expect(versionInForce('refunds', false)).toBeNull();
     expect(versionInForce('gallery-rules', true)?.version).toBe('2');
-    expect(visibleVersions('privacy', false).map((v) => v.version)).toEqual(['1']);
-    expect(visibleVersions('privacy', true).map((v) => v.version)).toEqual(['1', '2']);
+    expect(visibleVersions('privacy', false).map((v) => v.version)).toEqual(['1', '1.1']);
+    expect(visibleVersions('privacy', true).map((v) => v.version)).toEqual(['1', '1.1', '2']);
+  });
+
+  it('every version after 1 says how payments are: through Stripe, no VAT added, no PayPlus', () => {
+    for (const key of ['terms', 'privacy', 'refunds'] as const)
+      for (const v of LEGAL_VERSIONS[key].filter((x) => x.version !== '1'))
+        for (const l of ['he', 'en'] as const) {
+          const doc = text(v.build(ctx(l, { version: v.version })));
+          expect(doc, `${key} ${v.version} ${l}`).not.toMatch(/PayPlus|VAT included|with VAT|כולל מע״מ/);
+          if (key === 'privacy') expect(doc).toContain('Stripe');
+          else expect(doc).toMatch(/no VAT is added|לא מתווסף עליו מע״מ/);
+        }
+  });
+
+  it('version 1.1 keeps the sections of version 1', () => {
+    for (const key of ['terms', 'privacy'] as const)
+      for (const l of ['he', 'en'] as const) {
+        const [one, next] = LEGAL_VERSIONS[key].map((v) => v.build(ctx(l)));
+        expect(shape(next!)).toEqual(shape(one!));
+      }
   });
 
   it('has stable public routes', () => {
@@ -277,9 +299,8 @@ describe('documents agree with each other and with the product', () => {
     expect(he('refunds')).toMatch(/רק כשהחוק מתיר/);
   });
 
-  it('names the payment providers the code can use, not only the one it used to', () => {
-    expect(en('privacy')).toContain('Tranzila');
-    expect(en('privacy')).toContain('PayPlus');
+  it('names the payment provider', () => {
+    expect(en('privacy')).toContain('Stripe');
   });
 
   it('the privacy policy keeps the anchors the app links to', () => {
@@ -387,7 +408,7 @@ describe('the page', () => {
           checked++;
         }
     // version 1's terms, privacy and accessibility, and version 2's six documents, in both languages
-    expect(checked).toBe(18);
+    expect(checked).toBe(22);
   });
 
   it('links only the first words it finds, and leaves a text without them as it is', () => {

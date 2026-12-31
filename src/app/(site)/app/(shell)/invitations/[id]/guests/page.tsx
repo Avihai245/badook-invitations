@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { isStarting } from '@/features/billing/server/starting';
 import { featuresFor } from '@/features/flags/server';
 import { GuestsScreen } from '@/features/invitations/app/guests/GuestsScreen';
 import { hostsLine } from '@/features/invitations/lib/text';
@@ -43,5 +44,5 @@ export default async function GuestsPage({
   // "send guests their table" (the event day)
   const tables = (await featuresFor(id)).has('seating_guide');
   // the invitation's header and tabs come from the workspace layout ([id]/layout.tsx)
-  return <GuestsScreen data={data} open={open} tables={tables} />;
+  return <GuestsScreen data={data} open={open} tables={tables} starting={await isStarting(user)} />;
 }

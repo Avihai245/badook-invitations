@@ -37,7 +37,6 @@ export default async function EventAgentPage({ params }: { params: Params }) {
   if (!inv) notFound();
   const access = await agentHere();
   if (inv.status === 'archived' || access === 'off') redirect(`/app/invitations/${id}`);
-  if (access === 'plan') return <AiUpsellPage tool="agent" back={`/app/invitations/${id}`} />;
   const [{ t, locale }, input] = await Promise.all([
     getUi(),
     // what the preview shows (`cinematic`); a database hiccup: what this deployment offers
@@ -45,6 +44,15 @@ export default async function EventAgentPage({ params }: { params: Params }) {
   ]);
   const features = input ? effectiveFeatures(input) : deploymentFeatures();
   const l = inv.draft.locales.includes(locale) ? locale : inv.draft.defaultLocale;
+  const name = hostsLine(inv.draft.hosts, l) || t.eventTypes[inv.eventType];
+  if (access === 'plan')
+    return (
+      <AiUpsellPage
+        tool="agent"
+        back={`/app/invitations/${id}`}
+        event={{ name, date: inv.draft.event.date }}
+      />
+    );
   return (
     <>
       {/* the designs' posters the chat offers write the names in each design's display face */}
@@ -52,7 +60,7 @@ export default async function EventAgentPage({ params }: { params: Params }) {
       <AgentChat
         mode="page"
         invitationId={inv.id}
-        eventName={hostsLine(inv.draft.hosts, l) || t.eventTypes[inv.eventType]}
+        eventName={name}
         aside={
           <StudioCanvas
             invitationId={inv.id}

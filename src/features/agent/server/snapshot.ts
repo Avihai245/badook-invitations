@@ -1,5 +1,5 @@
 import 'server-only';
-import { PLAN_LIMITS } from '@/features/billing/plans';
+import { PLAN_LIMITS, eventLimits } from '@/features/billing/plans';
 import { whyOff } from '@/features/flags/features';
 import { featureInput } from '@/features/flags/server';
 import type { InvitationDocument, Locale } from '@/features/invitations/contracts/types';
@@ -67,7 +67,7 @@ export async function loadSnapshot(
     guestsDb.list(event.id, ownerId).catch(() => null),
   ]);
   const plan = input?.plan ?? 'free';
-  const limits = PLAN_LIMITS[plan];
+  const limits = eventLimits(PLAN_LIMITS[plan], !!input?.gift);
   const seatingWhy = input ? whyOff('seating', input) : 'unavailable';
   const seatingOn = seatingWhy === null;
   const seatingAuto = !!input && whyOff('seating_auto', input) === null;

@@ -34,6 +34,7 @@ import { blockedLocales, type TranslationRow } from '../translate/fields';
 export { isPremiumTemplate };
 import type { HostDb } from './host-db';
 import { NOTIFY_MODES } from '../lib/responses';
+import { withoutRsvp } from '../lib/rsvp-access';
 import { hasUnpublishedChanges, VERSIONS } from '../lib/versions';
 
 export type ApiResult<T = unknown> = { status: number; body: T };
@@ -62,6 +63,8 @@ export interface HostDeps {
   now(): number;
   /** the host's plan limits (absent: nothing is limited) */
   entitlements?(): Promise<Entitlements>;
+  /** the event has a venue's gift in force: every design is its to publish. Absent: it hasn't */
+  gift?(invitationId: string): Promise<boolean>;
   /**
    * What an event may use (features/flags) — or, with null, a new event of this host. Absent:
    * everything (tests, scripts).
@@ -434,7 +437,12 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
   const draft = { ...inv.draft, share: { ...inv.draft.share, slug } };
   // Validate first, so a failed publish never leaves a half-applied slug change behind.
   // (share.slug is checked here too — the schema's slug format rule.)
-  const { errors, warnings } = validateDocument(draft, entry.manifest, { mode: 'publish', now: deps.now() });
+  // an RSVP form the plan keeps off isn't shown, so what is missing in it doesn't hold the invitation back
+  const replies = !deps.features || (await deps.features(id)).has('rsvp');
+  const { errors, warnings } = validateDocument(replies ? draft : withoutRsvp(draft), entry.manifest, {
+    mode: 'publish',
+    now: deps.now(),
+  });
   if (errors.length) return fail(422, 'invalid', { issues: errors, warnings });
   const refused = await languagesRefused(draft.locales, id, deps);
   if (refused) return refused;
@@ -445,9 +453,12 @@ export async function publish(userId: string, id: string, raw: unknown, deps: Ho
   }
   if (deps.entitlements) {
     const e = await deps.entitlements();
-    if (isPremiumTemplate(entry.manifest) && !e.premiumTemplates) return fail(402, 'premium_template');
+    const needsPremium = isPremiumTemplate(entry.manifest);
+    const animated = sceneOn(draft, entry.manifest, true);
+    const premium = e.premiumTemplates || ((needsPremium || animated) && ((await deps.gift?.(id)) ?? false));
+    if (needsPremium && !premium) return fail(402, 'premium_template');
     // an animated invitation (the scroll scene) is part of the paid plans too, on any design
-    if (sceneOn(draft, entry.manifest, true) && !e.premiumTemplates) return fail(402, 'premium_scene');
+    if (animated && !premium) return fail(402, 'premium_scene');
     // the credit is the footer's: a footer turned off (the editor never does that — an API call can)
     // takes the credit with it, which is the paid plans' too
     const creditOff = draft.sections.some((s) => s.type === 'footer' && (!s.enabled || !s.data.showCredit));

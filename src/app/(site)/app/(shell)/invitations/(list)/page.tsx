@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { loadAccount } from '@/features/billing/server/account';
+import { isStarting } from '@/features/billing/server/starting';
 import { redirect } from 'next/navigation';
 import { agentHere } from '@/features/agent-exec/server/access';
 import {
@@ -17,6 +18,7 @@ import { featureInput } from '@/features/flags/server';
 import { planningOverview, readPlanOverview } from '@/features/planning/server/badge';
 import { POSTER_FONT_CSS } from '@/features/invitations/app/poster-fonts';
 import { ItemPoster } from '@/features/invitations/app/ItemPoster';
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import { ownerInvitations } from '@/features/invitations/app/workspace/data';
 import { getUi } from '@/lib/i18n/server';
 import { requireUser } from '@/lib/supabase/session';
@@ -92,10 +94,11 @@ async function cardFacts(ownerId: string, items: InvitationSummary[]) {
         tools.includes('plan') && t && t.totalBudget
           ? { total: t.totalBudget, committed: t.committed, paid: t.paid, planned: t.planned }
           : null;
-      return { id: item.id, tools, planning, budget };
+      return { id: item.id, tools, planning, budget, rsvp: rsvpOffer(input) };
     }),
   );
   return {
+    noReplies: rows.filter((r) => r.rsvp === 'plan').map((r) => r.id),
     tools: Object.fromEntries(rows.map((r) => [r.id, r.tools])) as Record<string, ToolKey[]>,
     planning: Object.fromEntries(rows.map((r) => [r.id, r.planning])) as Record<string, CardPlanning | null>,
     budgets: Object.fromEntries(rows.flatMap((r) => (r.budget ? [[r.id, r.budget]] : []))) as Record<
@@ -123,7 +126,7 @@ export default async function InvitationsPage({
   const active = items.filter((i) => i.status !== 'archived');
   if (active.length === 1 && query.all === undefined)
     redirect(`/app/invitations/${active[0]!.id}?via=single`);
-  const { tools, planning, budgets } = await cardFacts(user.id, items);
+  const { tools, planning, budgets, noReplies } = await cardFacts(user.id, items);
   // the days to each event as the server sees them (the cards move to the visitor's own day once known)
   const today = todayIn(DEFAULT_ZONE);
   const days = Object.fromEntries(items.map((i) => [i.id, daysBetween(today, i.date)]));
@@ -134,6 +137,7 @@ export default async function InvitationsPage({
     (typeof meta.full_name === 'string' ? meta.full_name : null) ??
     (typeof meta.name === 'string' ? meta.name : null);
   const first = full?.trim().split(/\s+/)[0] || null;
+  const [agent, starting] = await Promise.all([agentHere(), isStarting(user)]);
   const { locale, t } = await getUi();
   const name = first ? localFirstName(first, locale, items) : null;
   return (
@@ -141,12 +145,13 @@ export default async function InvitationsPage({
       {/* the cards' posters write the names in their designs' fonts */}
       <style dangerouslySetInnerHTML={{ __html: POSTER_FONT_CSS }} />
       <InvitationsList
-        agent={(await agentHere()) !== 'off'}
+        agent={agent === 'on' || (agent === 'plan' && !starting)}
         items={items}
         name={name}
         budgets={budgets}
         tools={tools}
         planning={planning}
+        noReplies={noReplies}
         days={days}
         posters={Object.fromEntries(
           items.map((item) => [

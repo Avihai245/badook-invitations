@@ -48,7 +48,7 @@ import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import { hostsLine } from '../../lib/text';
-import { lockedTools, usableTools } from '../../lib/tools';
+import { lockedTools, offeredTools, usableTools } from '../../lib/tools';
 import type { InvitationSummary } from '../../server/host-db';
 import { CountdownChip, daysUntilEvent, useToday } from '../countdown';
 import { journey, type JourneyStep } from '../home/journey';
@@ -276,6 +276,7 @@ const lockedOf = (key: NavKey, caps: WorkspaceCaps) =>
   (key === 'seating' && caps.seating === 'plan') ||
   (key === 'live' && caps.eventDay === 'plan') ||
   (key === 'insights' && caps.insights === 'plan') ||
+  (key === 'responses' && caps.rsvp === 'plan') ||
   (STAGE_ITEMS.plan.includes(key) && caps.planning === 'plan');
 
 type StagePrefs = Partial<Record<StageKey, boolean>>;
@@ -378,6 +379,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
 
       <nav
         aria-label={N.label}
+        data-clarity-unmask="true"
         className="mt-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-2 [scrollbar-width:thin]"
       >
         {agent && item.status !== 'archived' ? (
@@ -487,7 +489,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
             );
           })}
         </ol>
-        <AddToolsButton />
+        {offeredTools(caps).length > 1 ? <AddToolsButton /> : null}
       </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-line px-3 pt-2 pb-3">
@@ -700,6 +702,7 @@ function useBarNow(d: EventSpaceData, pathname: string): JourneyStep | null {
       seating: caps.seating === 'on' ? d.seating : null,
       eventDay: caps.eventDay === 'on',
       gallery: caps.gallery,
+      rsvp: caps.rsvp !== 'plan',
     },
   );
   return barNow(journey(item.id, facts, usableTools(caps.tools, lockedTools(caps))), {
@@ -797,7 +800,9 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
                 </li>
               ))}
             </ul>
-            <AddToolsButton size="lg" onOpen={() => setSheet(null)} />
+            {offeredTools(caps).length > 1 ? (
+              <AddToolsButton size="lg" onOpen={() => setSheet(null)} />
+            ) : null}
           </>
         ) : null}
       </Sheet>

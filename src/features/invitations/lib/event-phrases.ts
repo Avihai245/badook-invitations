@@ -117,3 +117,14 @@ export const GUEST_MESSAGE: Record<Locale, string> = {
   es: '¡Hola, {name}!\nTienes una invitación {event} de {hosts}.\n📅 {date}\nDetalles y confirmación: {url}',
   am: 'ሰላም {name}!\n{hosts} {event} ጋብዘውዎታል።\n📅 {date}\nዝርዝሮችና የመገኘት ማረጋገጫ፦ {url}',
 };
+
+/** The same message for an invitation that takes no replies (they aren't in the event's plan). */
+export const GUEST_MESSAGE_NO_RSVP: Record<Locale, string> = {
+  he: 'שלום {name}!\n{hosts} מזמינים אותך {event} ב{date}.\nלכל הפרטים: {url}',
+  en: 'Hi {name}!\n{hosts} invite you {event} on {date}.\nAll the details: {url}',
+  ru: 'Здравствуйте, {name}!\nВас приглашают {event}: {hosts}.\n📅 {date}\nПодробности: {url}',
+  ar: 'مرحبًا {name}!\nيسرّ {hosts} دعوتكم {event} يوم {date}.\nللتفاصيل: {url}',
+  fr: 'Bonjour {name} !\nVous êtes invités {event} : {hosts}.\n📅 {date}\nTous les détails : {url}',
+  es: '¡Hola, {name}!\nTienes una invitación {event} de {hosts}.\n📅 {date}\nTodos los detalles: {url}',
+  am: 'ሰላም {name}!\n{hosts} {event} ጋብዘውዎታል።\n📅 {date}\nዝርዝሮች፦ {url}',
+};

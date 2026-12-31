@@ -19,7 +19,9 @@ import { Field } from '@/components/app/Field';
 import { Input } from '@/components/app/Input';
 import type { AppDict } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
+import type { EmailLinkType } from '@/lib/supabase/auth-paths';
 import {
+  confirmEmailLink,
   continueWithLink,
   requestPasswordReset,
   signIn,
@@ -94,7 +96,15 @@ function GoogleSignIn({ next }: { next: string }) {
   );
 }
 
-function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+function AuthCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="w-full max-w-[420px] rounded-[20px] border border-line/80 bg-surface/95 p-7 shadow-[0_24px_48px_-24px_rgba(60,35,15,0.25)] backdrop-blur sm:p-9">
       <h1 className="font-display text-[30px] leading-tight font-bold tracking-[-0.01em]">{title}</h1>
@@ -375,7 +385,9 @@ export function SignupForm({
     return (
       <AuthCard
         title={t.auth.checkEmailTitle}
-        subtitle={fmt(t.auth.checkEmail, { email: state.email ?? '' })}
+        subtitle={
+          <span data-clarity-mask="true">{fmt(t.auth.checkEmail, { email: state.email ?? '' })}</span>
+        }
       >
         <Button asChild variant="secondary" fullWidth>
           <Link href={toLogin}>{t.auth.toLogin}</Link>
@@ -563,6 +575,45 @@ export function ContinueForm({ tokenHash, next }: { tokenHash: string; next: str
         <input type="hidden" name="next" value={next} />
         <PendingSubmit>{c.button}</PendingSubmit>
         <p className="text-center text-[12.5px] text-muted">{c.note}</p>
+      </form>
+    </AuthCard>
+  );
+}
+
+/**
+ * The button in our sign-up and password reset emails opens this: it goes on by itself, once, when the
+ * page is really in front of someone. The button is for when that didn't happen.
+ */
+export function ConfirmForm({
+  tokenHash,
+  type,
+  next,
+}: {
+  tokenHash: string;
+  type: EmailLinkType;
+  next: string;
+}) {
+  const { t } = useUi();
+  const c = t.accountPage.auth.confirm;
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    let sent = false;
+    const go = () => {
+      if (sent || document.visibilityState !== 'visible') return;
+      sent = true;
+      form.current?.requestSubmit();
+    };
+    go();
+    document.addEventListener('visibilitychange', go);
+    return () => document.removeEventListener('visibilitychange', go);
+  }, []);
+  return (
+    <AuthCard title={c.title} subtitle={c.subtitle}>
+      <form ref={form} action={confirmEmailLink}>
+        <input type="hidden" name="token_hash" value={tokenHash} />
+        <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="next" value={next} />
+        <PendingSubmit>{type === 'recovery' ? c.recoveryButton : c.button}</PendingSubmit>
       </form>
     </AuthCard>
   );

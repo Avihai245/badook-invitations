@@ -7,7 +7,7 @@ export const helpEn: typeof helpHe = {
     items: {
       newInvitation: {
         label: 'New event',
-        text: 'Three short questions — the kind of event, what you need (an invitation, planning, seating, the event day — only what’s relevant) and details.',
+        text: 'A few short questions — the kind of event, what you need (on Pro and Business: an invitation, planning, seating, the event day) and details.',
       },
       card: {
         label: 'Clicking an event',

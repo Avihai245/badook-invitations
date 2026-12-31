@@ -31,6 +31,8 @@ export interface TicketDeps {
   realtime(channel: string): RealtimeInfo | null;
   /** runs a job after the answer is sent (the route's `after`) */
   later(job: () => Promise<unknown>): void;
+  /** a new ticket of a customer with priority support (Business) is marked urgent */
+  prioritize(userId: string, ticketId: string): Promise<unknown>;
   /** the team's email: a new ticket, or the customer answered */
   notifyTeam(ticketId: string, kind: 'opened' | 'answered'): Promise<unknown>;
   /** the console's open pages refresh */
@@ -104,7 +106,11 @@ export async function openTicket(userId: string, raw: unknown, deps: TicketDeps)
   }
   if (!row) return notFound;
   const id = row.id;
-  deps.later(() => Promise.all([deps.notifyTeam(id, 'opened'), deps.nudge()]));
+  // the priority first: the console's open pages refresh with it
+  deps.later(async () => {
+    await deps.prioritize(userId, id);
+    await Promise.all([deps.notifyTeam(id, 'opened'), deps.nudge()]);
+  });
   return ok({ ticket: customerView(row, deps) }, 201);
 }
 

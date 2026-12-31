@@ -1,5 +1,5 @@
 import 'server-only';
-import { PLAN_LIMITS } from '@/features/billing/plans';
+import { PLAN_LIMITS, eventLimits } from '@/features/billing/plans';
 import { effectiveFeatures } from '@/features/flags/features';
 import { accountFeatures, featureInput } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
@@ -29,7 +29,10 @@ export function artDeps(): ArtDeps {
         if (!on.has('art_direction')) return { status: 'off' };
         return {
           status: 'ok',
-          access: { admin: input.admin, premium: input.admin || PLAN_LIMITS[input.plan].premiumTemplates },
+          access: {
+            admin: input.admin,
+            premium: input.admin || eventLimits(PLAN_LIMITS[input.plan], !!input.gift).premiumTemplates,
+          },
           cinematic: on.has('cinematic'),
         };
       }

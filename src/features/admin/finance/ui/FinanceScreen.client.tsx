@@ -358,7 +358,10 @@ function Subscriptions({ data }: { data: FinancePageData }) {
   const f = useReportFormat();
   const S = t.finance.subscriptions;
   const subs = data.view.subscriptions;
-  const rows = (['pro', 'business'] as const).map((plan) => ({ plan, ...subs[plan] }));
+  const rows = (['pro', 'business', 'memories'] as const).flatMap((plan) => {
+    const sums = subs[plan];
+    return sums ? [{ plan, ...sums }] : [];
+  });
   return (
     <Section id="subscriptions" title={S.title}>
       <ScrollRegion label={S.title}>

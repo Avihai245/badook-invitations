@@ -648,6 +648,9 @@ describe('RSVP form: how many come', () => {
     // not sent: they are asked how many
     expect(sent).toEqual([]);
     expect(screen.getByTestId('rsvp-count-error').textContent).toBe(t('he', 'rsvp.error.count'));
+    // only that: not also "couldn't save, refresh the page", and the focus is where they choose
+    expect(screen.queryByText(t('he', 'rsvp.error.changed'))).toBeNull();
+    expect(document.activeElement).toBe(screen.getAllByRole('button', { name: t('he', 'rsvp.increase') })[0]);
     press(0, 1);
     expect(count(0)).toBe(1);
     expect(screen.queryByTestId('rsvp-count-error')).toBeNull();

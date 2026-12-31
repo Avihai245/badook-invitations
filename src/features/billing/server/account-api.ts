@@ -8,7 +8,9 @@ import { hostDb } from '@/features/invitations/server/host-db';
 import { serviceDb } from '@/lib/supabase/server';
 import { accountDb, loadAccount } from './account';
 import { alertSupport } from './alert';
+import { stripeProviderOf } from './memories';
 import { cancelRecurring } from './payplus';
+import { isStripe, stopStripeSubscriptions, stripeCustomerOf } from './stripe';
 
 const ok = <T>(body: T, status = 200): ApiResult<T> => ({ status, body });
 const fail = (status: number, code: string, extra: Record<string, unknown> = {}): ApiResult => ({
@@ -58,7 +60,7 @@ async function removeFolder(bucketId: string, prefix: string, depth = 0): Promis
  * POST /api/account/delete — { confirm: true }: closes the account for good. The monthly charge
  * stops, uploaded files are deleted, and deleting the user removes everything else it owns (the
  * database cascades: invitations, guests, replies, credits, payments' records keep no card data).
- * Published invitations stop answering at once. When PayPlus refuses to stop the monthly charge,
+ * Published invitations stop answering at once. When PayPlus or Stripe refuses to stop the monthly charge,
  * support is alerted to stop it by hand and the answer says so (`chargeStopped: false`) — the
  * account screen tells the host.
  */
@@ -79,6 +81,23 @@ export async function deleteAccount(user: Pick<User, 'id' | 'email'>, raw: unkno
         plan: account.plan,
         subscription: account.billingSubscriptionId,
       });
+  }
+  // every Stripe subscription of the account, before its customer's record goes with it
+  const provider = await stripeProviderOf(account);
+  if (isStripe(provider)) {
+    try {
+      const customer = await stripeCustomerOf(user.id, provider);
+      if (customer) await stopStripeSubscriptions(provider, customer, null);
+    } catch (err) {
+      chargeStopped = false;
+      await alertSupport('Stop a monthly charge in Stripe by hand (the account was deleted)', {
+        userId: user.id,
+        email: user.email,
+        plan: account.plan,
+        subscription: account.billingSubscriptionId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
   const invitations = (await hostDb.list(user.id)) ?? [];
   for (const bucketId of USER_BUCKETS) await removeFolder(bucketId, user.id);

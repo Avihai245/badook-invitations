@@ -5,6 +5,8 @@ import { uiDir, type UiLocale } from '@/lib/i18n/app';
 import { UiProvider } from '@/lib/i18n/provider-lazy';
 import { marketingConfig } from '@/features/marketing/config';
 import { Marketing } from '@/features/marketing/Marketing.client';
+import { recordingConfig } from '@/features/recording/config';
+import { Recording } from '@/features/recording/Recording.client';
 import { A11Y_BOOT } from '@/features/site/a11y';
 import { AccessibilityMenu } from '@/features/site/AccessibilityMenu.client';
 import { StaleBuildGuard } from '@/features/site/StaleBuildGuard.client';
@@ -40,6 +42,7 @@ export async function SiteRoot({
       : [appFaceUrl('Inter Variable', 'latin-basic')];
   for (const href of faces) if (href) preload(href, { as: 'font', type: 'font/woff2', crossOrigin: '' });
   const marketing = marketingConfig();
+  const recording = recordingConfig();
   return (
     <html lang={locale} dir={uiDir(locale)} suppressHydrationWarning>
       {/* a root layout's <head> (this is its body, shared by the layouts) */}
@@ -48,13 +51,15 @@ export async function SiteRoot({
         {/* the accessibility menu's settings and the system's look (light / dark), before the first paint */}
         <script dangerouslySetInnerHTML={{ __html: A11Y_BOOT + THEME_BOOT + (boot ?? '') }} />
       </head>
-      <body>
+      {/* hidden in session recordings, but for the parts marked otherwise (docs/session-recording.md) */}
+      <body data-clarity-mask="true">
         <UiProvider locale={locale} scope="site">
           {children}
           <AccessibilityMenu />
           <ThemeSync />
           <StaleBuildGuard />
-          {marketing ? <Marketing gtmId={marketing.gtmId} /> : null}
+          {marketing ? <Marketing gtmId={marketing.gtmId} gaId={marketing.gaId} /> : null}
+          {recording ? <Recording projectId={recording.projectId} /> : null}
         </UiProvider>
       </body>
     </html>

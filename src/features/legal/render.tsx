@@ -2,10 +2,12 @@ import 'server-only';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { marketingConfig } from '@/features/marketing/config';
+import { recordingConfig } from '@/features/recording/config';
 import { getUi } from '@/lib/i18n/server';
 import { effectiveOf, formatDate, legalContext, legalStatus } from './context';
 import { LegalPage, legalMetadata, type LegalVersionInfo } from './LegalPage';
 import { withMarketing } from './marketing';
+import { withRecording } from './recording';
 import { LEGAL_VERSIONS, versionInForce, visibleVersions } from './registry';
 import type { LegalDocKey } from './types';
 
@@ -75,22 +77,29 @@ export async function LegalDocPage({ docKey, version }: { docKey: LegalDocKey; v
       effective: iso2(effectiveOf(v.version), he),
       current: v.version === inForce.version,
     })),
-    related: chosen.version === '1' ? [] : RELATED[docKey],
+    related: chosen.version === '2' ? RELATED[docKey] : [],
   };
   // the stable route (no version asked for) also says what campaign measurement adds, while it is on
-  const marketing = version || (docKey !== 'cookies' && docKey !== 'privacy') ? null : marketingConfig();
-  const doc = chosen.build(context);
-  // while version 2 is not in force the page looks exactly as it always did ("last updated", no history)
+  // and what session recordings add
+  const states = !version && (docKey === 'cookies' || docKey === 'privacy');
+  const marketing = states ? marketingConfig() : null;
+  const recording = states ? recordingConfig() : null;
+  let doc = chosen.build(context);
+  if (marketing) doc = withMarketing(docKey, doc, context, !!marketing.gaId);
+  if (recording) doc = withRecording(docKey, doc, context);
+  const updated = [effectiveOf(chosen.version), marketing?.effective ?? '', recording?.effective ?? '']
+    .sort()
+    .at(-1)!;
+  // while version 2 is not in force the page in force looks exactly as it always did ("last updated", no
+  // history); an archived version always says that it is one
   return (
     <LegalPage
       t={t}
-      doc={marketing ? withMarketing(docKey, doc, context) : doc}
+      doc={doc}
       context={
-        marketing && marketing.effective > effectiveOf(chosen.version)
-          ? { ...context, updated: formatDate(marketing.effective, locale) }
-          : context
+        updated > effectiveOf(chosen.version) ? { ...context, updated: formatDate(updated, locale) } : context
       }
-      info={active ? info : undefined}
+      info={active || !info.current ? info : undefined}
     />
   );
 }

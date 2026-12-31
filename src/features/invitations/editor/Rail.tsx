@@ -71,7 +71,7 @@ import { HelpFor } from '../app/HelpFor';
 import { useUi } from '@/lib/i18n/client';
 import type { Section, V2_SECTION_TYPES } from '../contracts/types';
 import { validateDocument } from '../contracts/validate';
-import { availableEntries, insertionIndex, LOCKED_TYPES, newSection, type CatalogKey } from './catalog';
+import { availableEntries, insertionIndex, middleSections, newSection, type CatalogKey } from './catalog';
 import { sectionName } from './fields/fields';
 import { focusEditorForm } from './form-focus';
 import { insertAt, moveAt } from './paths';
@@ -412,6 +412,7 @@ function SortableRow({
   selected,
   onSelect,
   onToggle,
+  locked = false,
   flagged,
   comments,
 }: {
@@ -420,6 +421,8 @@ function SortableRow({
   selected: boolean;
   onSelect: () => void;
   onToggle: (on: boolean) => void;
+  /** not in the event's plan: a lock in place of its switch */
+  locked?: boolean;
   flagged?: IssueMark;
   comments?: number;
 }) {
@@ -432,7 +435,7 @@ function SortableRow({
   return (
     <RowShell
       selected={selected}
-      off={!section.enabled}
+      off={locked || !section.enabled}
       innerRef={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && 'z-10 bg-surface shadow-lg')}
@@ -459,15 +462,21 @@ function SortableRow({
         onClick={onSelect}
         flagged={flagged}
         comments={comments}
-        off={!section.enabled}
+        off={locked || !section.enabled}
       />
       <SectionHelp helpKey={sectionHelpKey(section)} name={name} className={COMPACT_HIDE} />
-      <Switch
-        label={fmt(r.toggle, { name })}
-        checked={section.enabled}
-        onCheckedChange={onToggle}
-        className={COMPACT_HIDE}
-      />
+      {locked ? (
+        <span className={cn('grid w-9 shrink-0 place-items-center', COMPACT_HIDE)}>
+          <Lock role="img" aria-label={r.upgrade} size={16} strokeWidth={1.75} className="text-brand-deep" />
+        </span>
+      ) : (
+        <Switch
+          label={fmt(r.toggle, { name })}
+          checked={section.enabled}
+          onCheckedChange={onToggle}
+          className={COMPACT_HIDE}
+        />
+      )}
     </RowShell>
   );
 }
@@ -481,7 +490,7 @@ function SectionList({
   onNavigate?: () => void;
   onDragging?: (on: boolean) => void;
 }) {
-  const { doc, template, selection, select, apply, issues, showIssues } = useEditor();
+  const { doc, guestDoc, template, selection, select, apply, issues, showIssues, features } = useEditor();
   const { t, locale } = useUi();
   const e = t.editor;
   const dir = useDir();
@@ -492,13 +501,13 @@ function SectionList({
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const middle = doc.sections.filter((s) => !LOCKED_TYPES.includes(s.type));
+  const middle = middleSections(doc, features);
   const hero = doc.sections.find((s) => s.type === 'hero');
   const footer = doc.sections.find((s) => s.type === 'footer');
   // Yellow: the section has something to check (anything the publish window would list — an empty
   // field, a missing translation, a warning). Red, once a publish was tried: something in it blocks
   // publishing (the publish rules, exactly as the publish window applies them).
-  const deferred = useDeferredValue(doc);
+  const deferred = useDeferredValue(guestDoc);
   const blocking = useMemo(
     () => (showIssues ? validateDocument(deferred, template, { mode: 'publish' }).errors : []),
     [showIssues, deferred, template],
@@ -586,6 +595,7 @@ function SectionList({
                 key={s.id}
                 section={s}
                 name={sectionName(s, e, locale)}
+                locked={s.type === 'rsvp' && features.rsvp === 'plan'}
                 selected={isSelected(s.id)}
                 onSelect={() => go(() => select({ kind: 'section', id: s.id }))}
                 onToggle={(on) =>

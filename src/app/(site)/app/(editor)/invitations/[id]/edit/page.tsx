@@ -1,6 +1,9 @@
+import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadAccount } from '@/features/billing/server/account';
+import { isStarting, withoutLocked } from '@/features/billing/server/starting';
+import { eventLimits } from '@/features/billing/plans';
 import { effectiveFeatures, whyOff, type Feature } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { assistAvailable } from '@/features/invitations/assist/deps';
@@ -38,7 +41,7 @@ export default async function EditInvitationPage({ params }: { params: Params })
   const entry = getTemplate(inv.templateId);
   if (!entry) notFound();
   const env = serverEnv();
-  const [uiLocale, account, publicBaseUrl, input, gallery] = await Promise.all([
+  const [uiLocale, account, publicBaseUrl, eventInput, gallery, starting] = await Promise.all([
     getUiLocale(),
     loadAccount(user),
     // the address the host sees and copies (the site's own domain, not a placeholder)
@@ -52,7 +55,10 @@ export default async function EditInvitationPage({ params }: { params: Params })
     }),
     // the gallery section's form says when the event's gallery isn't on yet
     galleryDb.invitationLink(inv.id).catch(() => null),
+    isStarting(user),
   ]);
+  // before the first invitation is out, the tools only a higher plan opens aren't in the editor
+  const input = eventInput && starting ? withoutLocked(eventInput) : eventInput;
   const features = input ? effectiveFeatures(input) : deploymentFeatures();
   const studio = (feature: Feature): StudioAccess | undefined => {
     if (!input) return undefined;
@@ -94,13 +100,15 @@ export default async function EditInvitationPage({ params }: { params: Params })
         uiLocale={uiLocale}
         features={{
           removeBranding: account.limits.removeBranding,
-          premiumTemplates: account.limits.premiumTemplates,
+          premiumTemplates: eventLimits(account.limits, !!input?.gift).premiumTemplates,
           cinematic: features.has('cinematic'),
           languages: features.has('languages'),
           liveGallery: features.has('live_gallery'),
           galleryOn: !!gallery?.enabled,
-          assist: assistAvailable(),
+          assist: assistAvailable() && (account.limits.aiTools || !starting),
           assistLocked: !account.limits.aiTools,
+          rsvp: rsvpOffer(input),
+          starting,
           draftReview: studio('draft_review'),
           artDirection: studio('art_direction'),
           // the voice card carries the event's own switch: shown also while the host has it off

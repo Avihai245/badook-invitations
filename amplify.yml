@@ -53,6 +53,21 @@ frontend:
               echo "INVITES_MARKETING_EFFECTIVE=$INVITES_MARKETING_EFFECTIVE" >> .env.production
             fi
           fi
+          # Google Analytics beside it, the property "Badook RSVP" (INVITES_GA_ID=off turns it off).
+          if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_GA_ID:-}" ]; then
+            export INVITES_GA_ID=G-GX30JS6KTB
+            echo "INVITES_GA_ID=$INVITES_GA_ID" >> .env.production
+          fi
+          # Session recordings (docs/session-recording.md): on for the production branch. The Clarity project id is
+          # public (it is in every page that loads it). A value set in the console wins (INVITES_CLARITY_ID=off).
+          if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_CLARITY_ID:-}" ]; then
+            export INVITES_CLARITY_ID=100wkbw1qjt
+            echo "INVITES_CLARITY_ID=$INVITES_CLARITY_ID" >> .env.production
+            if [ -z "${INVITES_CLARITY_EFFECTIVE:-}" ]; then
+              export INVITES_CLARITY_EFFECTIVE=2026-12-30
+              echo "INVITES_CLARITY_EFFECTIVE=$INVITES_CLARITY_EFFECTIVE" >> .env.production
+            fi
+          fi
           # The type check inside `next build` outgrew Node's default heap (about 2 GB) and the build died
           # with "JavaScript heap out of memory" (deployments 173-175). The build machine has 8 GB.
           export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144"

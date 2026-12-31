@@ -48,9 +48,13 @@ function page(
     prices: { free: 0, pro: 49, business: 149 },
     discount: null,
     packs: [],
+    packsNeedPlan: false,
     messagePrice: 0.16,
     mode: 'test',
+    stripeTest: false,
     history: { checkouts: [], renewals: [], credits: [] },
+    documents: {},
+    memories: { price: 22.9, offer: null, subscription: null },
     returned: null,
     ...more,
   };
@@ -112,6 +116,35 @@ describe('a plan the Badook team gave as a gift', () => {
   });
 });
 
+describe('invoices', () => {
+  it('a payment with an invoice links to it; one without doesn’t', () => {
+    const checkout = (id: string) => ({
+      id,
+      userId: 'u',
+      product: 'credits_100' as const,
+      amount: 16,
+      provider: 'stripe',
+      providerRef: null,
+      status: 'paid' as const,
+      createdAt: '2026-12-30T10:00:00Z',
+      completedAt: '2026-12-30T10:01:00Z',
+    });
+    const html = render(
+      page(
+        {},
+        {
+          history: { checkouts: [checkout('a'), checkout('b')], renewals: [], credits: [] },
+          documents: { a: 'https://pay.stripe.com/invoice/a/pdf' },
+        },
+      ),
+    );
+    expect(html.match(/href="https:\/\/pay\.stripe\.com[^"]*"/g)).toEqual([
+      'href="https://pay.stripe.com/invoice/a/pdf"',
+    ]);
+    expect(html).toContain('aria-label="Invoice: 100 WhatsApp messages, ');
+  });
+});
+
 describe('the team’s credits and discounts', () => {
   it('credits the team added or removed say so', () => {
     const html = render(
@@ -164,7 +197,7 @@ const pro = (over: Partial<BillingPageData['account']> = {}, more: Partial<Billi
       plan: 'pro',
       planStatus: 'active',
       planRenewsAt: at(16),
-      billingProvider: 'tranzila',
+      billingProvider: 'stripe',
       hasSubscription: true,
       ...over,
     },

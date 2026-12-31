@@ -303,19 +303,22 @@ export function BillingSkeleton() {
   return (
     <div aria-busy="true" className="mx-auto max-w-[1760px] px-4 pt-8 pb-16 sm:px-6">
       <ScreenHead />
-      <div className="mt-6 rounded-card border border-line bg-surface p-5 shadow-sm">
+      <div className="mt-4 rounded-card border border-line bg-surface p-[18px] shadow-sm">
         <Line w={90} h={12} />
         <Line w={140} h={26} className="mt-2" />
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid gap-x-6 gap-y-2 border-t border-line pt-3 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <KpiCard key={i} label={<Skeleton className="h-3 w-20" />} loading />
+            <div key={i}>
+              <Line w={100} h={12} />
+              <Line w={70} h={18} className="mt-2" />
+            </div>
           ))}
         </div>
       </div>
-      <Line w={120} h={20} className="mt-10" />
+      <Line w={120} h={20} className="mt-6" />
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} height={300} radius={16} />
+          <Skeleton key={i} height={400} radius={18} />
         ))}
       </div>
     </div>

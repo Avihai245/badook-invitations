@@ -1,14 +1,12 @@
 import { createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAN_LIMITS, effectivePlan } from '@/features/billing/plans';
-import type { DueRenewal } from '@/features/billing/server/billing';
 
-// Does cancelling really stop the billing? What cancelPlan does for an account billed through Tranzila
-// (we charge its stored token ourselves) and through PayPlus (its own monthly charge, stopped at PayPlus),
+// Does cancelling really stop the billing? What cancelPlan does for an account with no provider
+// subscription to stop and through PayPlus (its own monthly charge, stopped at PayPlus),
 // what happens when PayPlus will not stop it, a second cancel, a plan whose time is already up, and —
-// pinned as they are today, not as they should be — the two places where a cancel is not the end of it
-// (see the DEFECT / DECISION tests).
-// The Tranzila side of "a canceled plan is never charged" is the database's rule: tests/db/billing-cancel.test.ts.
+// pinned as it is today, not as it should be — where a cancel is not the end of it (see the DEFECT /
+// DECISION tests). Stripe's cancel: stripe.test.ts.
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -39,8 +37,6 @@ type Account = {
 const state = {
   account: null as Account | null,
   events: new Map<string, Record<string, unknown>>(),
-  claims: new Set<string>(),
-  due: [] as DueRenewal[],
   calls: [] as [string, Record<string, unknown>][],
 };
 const calls = (fn: string) => state.calls.filter(([name]) => name === fn).map(([, args]) => args);
@@ -58,13 +54,6 @@ const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
           : null;
       case 'account_note_limit':
         return null;
-      case 'billing_claim': {
-        const fresh = !state.claims.has(String(args.p_id));
-        state.claims.add(String(args.p_id));
-        return fresh;
-      }
-      case 'billing_renewals_due':
-        return state.due;
       case 'billing_apply': {
         const id = String(args.p_event_id);
         if (state.events.has(id)) return false;
@@ -96,12 +85,6 @@ const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
     if (payplus.cancel === 'down') throw new Error('network down');
     return answer({ results: { status: payplus.cancel } });
   }
-  if (url.endsWith('/v1/transaction/credit_card/create'))
-    return answer({
-      error_code: 0,
-      message: 'Success',
-      transaction_result: { processor_response_code: '000', transaction_id: 9001, auth_number: '0123456' },
-    });
   return answer({ error_code: 404 }, 404);
 });
 const providerCalls = () => fetchMock.mock.calls.map(([url]) => String(url));
@@ -115,8 +98,8 @@ function account(over: Partial<Account> = {}): Account {
     plan: 'pro',
     planStatus: 'active',
     planRenewsAt: at(10),
-    billingProvider: 'tranzila',
-    billingSubscriptionId: 'tranzila:22222222-2222-4222-8222-222222222222',
+    billingProvider: 'test',
+    billingSubscriptionId: 'test:22222222-2222-4222-8222-222222222222',
     hasSubscription: true,
     credits: 0,
     source: 'signup',
@@ -134,9 +117,6 @@ beforeAll(() => {
   vi.stubEnv('INVITES_PAYPLUS_SECRET_KEY', SECRET);
   vi.stubEnv('INVITES_PAYPLUS_PAGE_UID', 'pp-page');
   vi.stubEnv('INVITES_PAYPLUS_API_BASE', 'https://payplus.test/api/v1.0/');
-  vi.stubEnv('INVITES_TRANZILA_APP_KEY', 'tz-app-key');
-  vi.stubEnv('INVITES_TRANZILA_SECRET', 'tz-secret');
-  vi.stubEnv('INVITES_TRANZILA_API_BASE', 'https://tranzila.test/');
   vi.stubEnv('INVITES_PUBLIC_BASE_URL', 'https://invitations.example.com');
   vi.stubEnv('INVITES_SUPPORT_EMAIL', 'support@example.com');
   vi.stubEnv('INVITES_PRICE_PRO', '49');
@@ -152,8 +132,6 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   state.account = account();
   state.events = new Map();
-  state.claims = new Set();
-  state.due = [];
   state.calls = [];
   payplus.cancel = 'success';
   fetchMock.mockClear();
@@ -166,7 +144,7 @@ const billing = () => import('@/features/billing/server/billing');
 const accountApi = () => import('@/features/billing/server/account');
 const alerts = () => sendEmail.mock.calls.map(([email]) => email.subject);
 
-describe('cancelling a plan billed through Tranzila', () => {
+describe('cancelling a plan with no provider subscription', () => {
   it('the plan is canceled at once; the renewal date is not touched; no provider is called', async () => {
     const renews = state.account!.planRenewsAt;
     const { cancelPlan } = await billing();
@@ -177,12 +155,12 @@ describe('cancelling a plan billed through Tranzila', () => {
     expect(rest).toEqual([]);
     expect(apply).toMatchObject({
       p_type: 'plan.canceled',
-      p_provider: 'tranzila',
+      p_provider: 'test',
       p_user_id: USER,
       p_patch: { planStatus: 'canceled' },
       p_credits: 0,
     });
-    // Tranzila has no subscription to stop (we hold the token and charge it ourselves): nothing is sent
+    // no provider holds a subscription: nothing is sent
     expect(providerCalls()).toEqual([]);
     expect(alerts()).toEqual([]);
   });
@@ -388,41 +366,5 @@ describe('DEFECT / DECISION (pinned as it is, not as it should be): a PayPlus no
     await payplusCallback(raw, sign(raw));
     await payplusCallback(raw, sign(raw));
     expect(state.account!.credits).toBe(PLAN_LIMITS.pro.monthlyCredits);
-  });
-});
-
-describe('DECISION (pinned): the stored Tranzila token', () => {
-  it('cancelling keeps the card’s token (billing_cards): no call removes it', async () => {
-    const { cancelPlan } = await billing();
-    await cancelPlan(user);
-    // the only calls cancelPlan makes: read the account, apply the cancel event
-    expect([...new Set(state.calls.map(([fn]) => fn))].sort()).toEqual(['account_get', 'billing_apply']);
-    expect(state.calls.some(([fn]) => /card/.test(fn))).toBe(false);
-  });
-});
-
-describe('the daily run looks at the account again before it charges', () => {
-  it('a plan canceled after the due list was read is not charged in that run', async () => {
-    // billing_renewals_due is the first guard (a canceled plan is not in it: tests/db/billing-cancel.test.ts);
-    // a run can take minutes, so chargeRenewals reads the account again before it charges the token
-    state.account = account({ planStatus: 'canceled', planRenewsAt: at(-1) });
-    state.due = [
-      {
-        userId: USER,
-        email: 'dana@example.com',
-        fullName: 'Dana',
-        plan: 'pro',
-        planStatus: 'active',
-        planRenewsAt: at(-1),
-        planPrice: null,
-        token: 'Z5f3c1a2b3c4d5e6f71234',
-        expireMonth: 8,
-        expireYear: 2029,
-      },
-    ];
-    const { chargeRenewals } = await billing();
-    expect(await chargeRenewals(NOW)).toEqual({ paid: 0, failed: 0 });
-    expect(providerCalls().filter((u) => u.endsWith('/v1/transaction/credit_card/create'))).toHaveLength(0);
-    expect(calls('billing_apply')).toEqual([]);
   });
 });

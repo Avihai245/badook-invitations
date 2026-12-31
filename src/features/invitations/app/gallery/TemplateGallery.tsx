@@ -202,6 +202,8 @@ export function TemplateGallery({
   devPreviews = null,
   moreLanguages = true,
   aiLocked = false,
+  aiHidden = false,
+  premiumLocked = false,
   admin = false,
   studio = null,
   initialTemplateId = null,
@@ -214,6 +216,10 @@ export function TemplateGallery({
   moreLanguages?: boolean;
   /** the host's plan doesn't include "quick create with AI": its button opens the upgrade pitch */
   aiLocked?: boolean;
+  /** …and it isn't mentioned at all (a host with nothing published yet) */
+  aiHidden?: boolean;
+  /** the plan doesn't publish premium designs: they come after the others, under their own heading */
+  premiumLocked?: boolean;
   /** the platform's admins also see the unlisted designs (manifest `listed: false`), marked */
   admin?: boolean;
   /** "design it from my photos" (feature `art_direction`): on, offered as an upgrade, or not shown */
@@ -263,10 +269,14 @@ export function TemplateGallery({
     [bases, previewLocale, devPreviews, admin],
   );
   const visible = templates.filter(({ manifest }) => matchesFilter(manifest, filter));
+  // the designs this host can publish first; the premium ones apart, so nobody fills one in unknowingly
+  const apart = (x: (typeof templates)[number]) => premiumLocked && x.manifest.tier === 'premium';
+  const groups = [visible.filter((x) => !apart(x)), visible.filter(apart)] as const;
   // the "?" names the buttons the previews end with
   const helpHide = useMemo(
-    () => createHelpHide(templates.map(({ manifest }) => offersAi(manifest.id, locale as UiLocale))),
-    [templates, locale],
+    () =>
+      createHelpHide(templates.map(({ manifest }) => !aiHidden && offersAi(manifest.id, locale as UiLocale))),
+    [templates, locale, aiHidden],
   );
   const chips = useMemo(() => {
     const animated = templates.filter((x) => isAnimated(x.manifest)).length;
@@ -343,30 +353,49 @@ export function TemplateGallery({
         {plural(t.gallery.results, visible.length, { n: number(visible.length) })}
       </p>
       {visible.length ? (
-        <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-          {visible.map(({ manifest, image, video, sample }) => (
-            <li key={manifest.id}>
-              <GalleryCard
-                name={manifest.name[locale as UiLocale] ?? manifest.name.en ?? manifest.id}
-                premium={manifest.tier === 'premium'}
-                animated={isAnimated(manifest)}
-                unlisted={!manifest.listed}
-                categories={manifest.categories.map((c) => t.eventTypes[c]).join(' · ')}
-                palette={manifest.tokens.palette}
-                template={manifest}
-                locale={previewLocale}
-                image={image}
-                video={video}
-                sample={sample}
-                videos={videos}
-                onOpen={(card) => {
-                  opener.current = card;
-                  openPreview(manifest.id);
-                }}
-              />
-            </li>
-          ))}
-        </ul>
+        groups.map((group, i) =>
+          group.length ? (
+            <section
+              key={i}
+              aria-labelledby={i ? 'gallery-premium' : undefined}
+              data-gallery-group={i ? 'premium' : 'plan'}
+            >
+              {i ? (
+                <div className="mt-10 border-t border-line pt-6">
+                  <h2 id="gallery-premium" className="flex items-center gap-1.5 text-[18px] font-bold">
+                    <Crown aria-hidden className="size-4.5 text-brand" />
+                    {t.gallery.premiumTitle}
+                  </h2>
+                  <p className="mt-0.5 text-[13.5px] text-muted">{t.gallery.premiumHint}</p>
+                </div>
+              ) : null}
+              <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+                {group.map(({ manifest, image, video, sample }) => (
+                  <li key={manifest.id}>
+                    <GalleryCard
+                      name={manifest.name[locale as UiLocale] ?? manifest.name.en ?? manifest.id}
+                      premium={manifest.tier === 'premium'}
+                      animated={isAnimated(manifest)}
+                      unlisted={!manifest.listed}
+                      categories={manifest.categories.map((c) => t.eventTypes[c]).join(' · ')}
+                      palette={manifest.tokens.palette}
+                      template={manifest}
+                      locale={previewLocale}
+                      image={image}
+                      video={video}
+                      sample={sample}
+                      videos={videos}
+                      onOpen={(card) => {
+                        opener.current = card;
+                        openPreview(manifest.id);
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null,
+        )
       ) : (
         <p className="mt-10 text-center text-muted">{t.gallery.noResults}</p>
       )}
@@ -377,7 +406,9 @@ export function TemplateGallery({
           onLocaleChange={setPreviewLocale}
           onClose={closePreview}
           returnFocus={opener}
-          ai={offersAi(preview, locale as UiLocale)}
+          ai={!aiHidden && offersAi(preview, locale as UiLocale)}
+          premiumLocked={premiumLocked}
+          aiLocked={aiLocked}
           onUse={(choice, how) =>
             startWizard({
               mode: how,

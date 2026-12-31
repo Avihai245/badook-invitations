@@ -10,6 +10,8 @@ const shimPort = Number(process.env.PW_SHIM_PORT || 54329);
 const whatsappPort = Number(process.env.PW_WHATSAPP_PORT || 54340);
 // the text-to-speech stand-in (tests/support/mock-tts.mjs, features/voice)
 const ttsPort = Number(process.env.PW_TTS_PORT || 55041);
+// Stripe's stand-in (tests/support/mock-stripe.mjs), for PW_STRIPE=1
+const stripePort = Number(process.env.PW_STRIPE_PORT || 55060);
 const baseURL = process.env.PW_BASE_URL || `http://127.0.0.1:${port}`;
 const admin = new URL(
   process.env.TEST_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/postgres',
@@ -84,6 +86,20 @@ export default defineConfig({
           env: { MOCK_TTS_PORT: String(ttsPort), MOCK_TTS_KEY: 'e2e-tts-key' },
           timeout: 30_000,
         },
+        ...(process.env.PW_STRIPE
+          ? [
+              {
+                command: 'node tests/support/mock-stripe.mjs',
+                url: `http://127.0.0.1:${stripePort}/test/state`,
+                reuseExistingServer: false,
+                env: {
+                  MOCK_STRIPE_PORT: String(stripePort),
+                  MOCK_STRIPE_WEBHOOK: `${baseURL}/api/billing/stripe/webhook`,
+                },
+                timeout: 30_000,
+              },
+            ]
+          : []),
         {
           command: `node tests/support/clear-isr-cache.mjs && npx next start -p ${port}`,
           url: `${baseURL}/`,
@@ -160,10 +176,28 @@ export default defineConfig({
                   INVITES_SUPPORT_EMAIL: 'support@example.test',
                 }
               : {}),
+            // PW_STRIPE=1: payments through Stripe, the stand-in above (tests/e2e/stripe.spec.ts)
+            ...(process.env.PW_STRIPE
+              ? {
+                  INVITES_BILLING_TEST_MODE: 'false',
+                  INVITES_STRIPE: 'all',
+                  INVITES_STRIPE_SECRET_KEY: 'rk_test_mock',
+                  INVITES_STRIPE_WEBHOOK_SECRET: 'whsec_mock',
+                  INVITES_STRIPE_API_BASE: `http://127.0.0.1:${stripePort}`,
+                }
+              : {}),
             // PW_MARKETING=1: marketing measurement on, with a made-up container the test answers itself
             // (tests/e2e/marketing.spec.ts); every other run keeps it off
             ...(process.env.PW_MARKETING
-              ? { INVITES_GTM_ID: 'GTM-TEST000', INVITES_MARKETING_EFFECTIVE: '2026-12-31' }
+              ? {
+                  INVITES_GTM_ID: 'GTM-TEST000',
+                  INVITES_GA_ID: 'G-TEST000000',
+                  INVITES_MARKETING_EFFECTIVE: '2026-12-31',
+                }
+              : {}),
+            // PW_RECORDING=1: session recordings on, with a made-up project (tests/e2e/recording.spec.ts)
+            ...(process.env.PW_RECORDING
+              ? { INVITES_CLARITY_ID: 'testproject', INVITES_CLARITY_EFFECTIVE: '2026-12-31' }
               : {}),
           },
           timeout: 120_000,

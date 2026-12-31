@@ -88,6 +88,7 @@ export function InvitationsList({
   budgets = {},
   tools = {},
   planning = {},
+  noReplies = [],
   days = {},
   posters = {},
   agent = false,
@@ -98,6 +99,8 @@ export function InvitationsList({
   /** each event's tools (invitations/lib/tools) */
   tools?: Record<string, ToolKey[]>;
   planning?: Record<string, CardPlanning>;
+  /** the events whose plan doesn't have the guests' replies */
+  noReplies?: readonly string[];
   /** the days to each event as the server saw them (until the visitor's own day is known) */
   days?: Record<string, number>;
   /** each invitation's poster, drawn on the server (app/ItemPoster) */
@@ -245,6 +248,7 @@ export function InvitationsList({
                 busy={busy === item.id}
                 tools={tools[item.id] ?? ['invite']}
                 planning={planning[item.id] ?? null}
+                rsvp={!noReplies.includes(item.id)}
                 daysLeft={today ? daysUntilEvent(item.date, today) : (days[item.id] ?? 30)}
                 onDuplicate={() => void duplicate(item.id)}
                 onArchive={(on, opener) =>
@@ -365,6 +369,7 @@ function InvitationCard({
   busy,
   tools,
   planning,
+  rsvp,
   daysLeft,
   onDuplicate,
   onArchive,
@@ -376,6 +381,8 @@ function InvitationCard({
   busy: boolean;
   tools: ToolKey[];
   planning: CardPlanning;
+  /** the event takes its guests' replies (its plan has them) */
+  rsvp: boolean;
   /** the days to the event (the visitor's own day once known) */
   daysLeft: number;
   onDuplicate: () => void;
@@ -390,7 +397,9 @@ function InvitationCard({
   const base = `/app/invitations/${item.id}`;
   const archived = item.status === 'archived';
   const invite = tools.includes('invite');
-  const path = archived ? null : journey(item.id, summaryFacts(item, daysLeft, planning), new Set(tools));
+  const path = archived
+    ? null
+    : journey(item.id, summaryFacts(item, daysLeft, planning, { rsvp }), new Set(tools));
   const next = path?.current ?? null;
   const shortDate = date(item.date, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
   const enter = (via: 'card' | 'button') => track('event_enter', { invitationId: item.id, props: { via } });
@@ -514,7 +523,7 @@ function InvitationCard({
                     total: number(path.total),
                   })}
                 </span>
-                {invite && item.guests ? (
+                {invite && item.guests && (rsvp || item.responses > 0) ? (
                   <span className="font-semibold text-success">
                     {fmt(t.list.repliedOf, {
                       n: number(item.answered ?? Math.min(item.responses, item.guests)),

@@ -1,10 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { stubExternalMedia } from '../support/external';
+import { setPlan, sql } from '../support/phase5b';
 
 // Marketing measurement (docs/marketing-tracking.md) on the local stack with a made-up container: nothing
 // loads before the visitor allows it, on guests' pages or under Global Privacy Control; every step of the
-// funnel reaches the data layer once. The home page is prerendered, so build with the same two values:
-//   INVITES_GTM_ID=GTM-TEST000 INVITES_MARKETING_EFFECTIVE=2026-12-31 npm run build
+// funnel reaches the data layer once, and Google Analytics' own queue once. The home page is prerendered, so build with the same two values:
+//   INVITES_GTM_ID=GTM-TEST000 INVITES_GA_ID=G-TEST000000 INVITES_MARKETING_EFFECTIVE=2026-12-31 npm run build
 //   PW_MARKETING=1 npx playwright test tests/e2e/marketing.spec.ts
 
 test.skip(
@@ -16,11 +17,22 @@ type Sent = { event: string; id: string; params: Record<string, unknown>; path: 
 
 /** Google's script answered here: it reports each of the site's events back, across pages. */
 async function container(context: BrowserContext) {
-  const seen = { loads: 0, events: [] as Sent[], other: [] as string[] };
+  const seen = { loads: 0, events: [] as Sent[], other: [] as string[], ga: [] as unknown[][] };
   await stubExternalMedia(context);
   await context.exposeFunction('__sent', (e: Sent) => void seen.events.push(e));
+  await context.exposeFunction('__ga', (call: unknown[]) => void seen.ga.push(call));
   await context.route(/googletagmanager\.com|facebook\.(com|net)|google-analytics\.com/, (route) => {
     const url = route.request().url();
+    if (url === 'https://www.googletagmanager.com/gtag/js?id=G-TEST000000&l=gaLayer')
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: `(() => {
+          const layer = window.gaLayer, push = layer.push.bind(layer);
+          const read = (c) => window.__ga(JSON.parse(JSON.stringify(Array.from(c))));
+          layer.forEach(read);
+          layer.push = (...a) => { a.forEach(read); return push(...a); };
+        })()`,
+      });
     if (!url.startsWith('https://www.googletagmanager.com/gtm.js?id=GTM-TEST000')) {
       seen.other.push(url);
       return route.abort();
@@ -44,6 +56,11 @@ const ready = (page: Page) => page.locator('html[data-hydrated]').waitFor({ stat
 const banner = (page: Page) => page.getByTestId('cookie-banner');
 const names = (events: Sent[]) => events.map((e) => e.event);
 
+// where a permission is needed first (features/site/region.ts); the last test is everywhere else
+const EUROPE = { timezoneId: 'Europe/Paris' };
+const ISRAEL = { timezoneId: 'Asia/Jerusalem' };
+test.use(EUROPE);
+
 test('nothing loads before permission, when refused, or under Global Privacy Control', async ({
   page,
   context,
@@ -61,9 +78,9 @@ test('nothing loads before permission, when refused, or under Global Privacy Con
   await ready(page);
   await expect(banner(page)).toHaveCount(0);
   await page.waitForTimeout(500);
-  expect(seen).toEqual({ loads: 0, events: [], other: [] });
+  expect(seen).toEqual({ loads: 0, events: [], other: [], ga: [] });
 
-  const gpc = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const gpc = await browser.newContext({ baseURL: new URL(page.url()).origin, ...EUROPE });
   const quiet = await container(gpc);
   await gpc.addInitScript(() =>
     Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true }),
@@ -92,21 +109,21 @@ test('the funnel: each step once, and none of it on a guest’s page', async ({ 
 
   // sign-up: counted on the page it leads to
   await page.goto('/signup');
-  await page.fill(
-    'input[name=email]',
-    `mkt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`,
-  );
+  const email = `mkt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  await page.fill('input[name=email]', email);
   await page.fill('input[name=password]', 'a-good-password');
   await page.click('form:has(input[name=password]) button[type=submit]');
   await page.waitForURL(/\/app\/invitations$/);
   await expect.poll(() => names(seen.events).filter((n) => n === 'inv_sign_up')).toHaveLength(1);
 
-  // an event from the start wizard
+  // an event from the start wizard (planning needs Pro; the upgrade below is made from the free plan)
+  await setPlan(email, 'pro');
   await page.goto('/app/invitations/new');
   await ready(page);
   const wizard = page.getByTestId('start-wizard');
   await wizard.locator('[data-type="wedding"]').click();
-  await wizard.getByRole('checkbox', { name: /הזמנה דיגיטלית ואישורי הגעה/ }).click();
+  // the invitation is ticked already; without it the event is made at once, with its plan
+  await wizard.getByRole('checkbox', { name: /הזמנה דיגיטלית ומוזמנים/ }).click();
   await wizard.getByRole('checkbox', { name: /תכנון האירוע/ }).click();
   await wizard.getByRole('button', { name: 'המשך' }).click();
   await wizard.getByLabel('שם 1').fill('נועה');
@@ -119,6 +136,10 @@ test('the funnel: each step once, and none of it on a guest’s page', async ({ 
   await expect.poll(() => names(seen.events).filter((n) => n === 'inv_create_invitation')).toHaveLength(1);
 
   // a purchase, and its page opened again
+  await sql(
+    `update accounts set plan = 'free' where user_id = (select id from auth.users where email = $1)`,
+    [email],
+  );
   await page.goto('/app/billing');
   await ready(page);
   await page.getByRole('button', { name: 'שדרוג ל־Pro' }).click();
@@ -150,11 +171,26 @@ test('the funnel: each step once, and none of it on a guest’s page', async ({ 
   expect(JSON.stringify(seen.events)).not.toMatch(/@example\.com|נועה|איתי/);
   expect(seen.other).toEqual([]);
 
+  // the same steps in Google Analytics, and the event's own screen by an address without its id
+  const ga = seen.ga.filter((c) => c[0] === 'event');
+  for (const name of ['view_pricing', 'sign_up', 'create_invitation', 'begin_checkout', 'purchase'])
+    expect(
+      ga.filter((c) => c[1] === name),
+      name,
+    ).toHaveLength(1);
+  const pages = ga
+    .filter((c) => c[1] === 'page_view')
+    .map((c) => (c[2] as { page_title: string }).page_title);
+  expect(pages).toContain('/app/invitations/:id');
+  expect(JSON.stringify(seen.ga)).not.toMatch(/@example\.com|נועה|איתי|\/app\/invitations\/[0-9a-f]{8}-/);
+
   // a guest's page: no container, though this browser allowed it on the site
   const loads = seen.loads;
+  const gaCalls = seen.ga.length;
   await page.goto('/i/noa-and-itay');
   await page.waitForTimeout(500);
   expect(seen.loads).toBe(loads);
+  expect(seen.ga).toHaveLength(gaCalls);
 
   // taking it back: the page comes back without it
   await page.goto('/cookies');
@@ -174,8 +210,63 @@ test('the funnel: each step once, and none of it on a guest’s page', async ({ 
 test('the policies say what is used', async ({ page }) => {
   await page.goto('/cookies');
   await expect(page.locator('#marketing')).toContainText('הפיקסל של Meta');
+  await expect(page.locator('#marketing')).toContainText('Google Analytics');
   await expect(page.getByText('אנחנו לא משתמשים בעוגיות פרסום')).toHaveCount(0);
   await expect(page.getByText('31 בדצמבר 2026').first()).toBeVisible();
   await page.goto('/privacy');
   await expect(page.locator('#cookies')).toContainText('Google (Tag Manager)');
+});
+
+test.describe('in Israel', () => {
+  test.use(ISRAEL);
+
+  test('runs from the first moment, whatever was chosen, and the notice only informs', async ({
+    page,
+    context,
+  }) => {
+    const seen = await container(context);
+    // a refusal from the time the notice still asked
+    await context.addCookies([
+      {
+        name: 'cookie_consent',
+        value: encodeURIComponent(JSON.stringify({ v: 2, media: true, marketing: false, recording: false })),
+        url: test.info().project.use.baseURL!,
+      },
+    ]);
+    await page.goto('/');
+    await ready(page);
+    await expect.poll(() => names(seen.events)).toContain('inv_page_view');
+    await expect.poll(() => seen.ga.filter((c) => c[1] === 'page_view')).toHaveLength(1);
+    await expect(banner(page)).toContainText('האתר משתמש בעוגיות');
+    await expect(banner(page).getByRole('button')).toHaveCount(1);
+    await banner(page).getByRole('button', { name: 'הבנתי' }).click();
+    await expect(banner(page)).toHaveCount(0);
+    await page.reload();
+    await ready(page);
+    await expect.poll(() => seen.loads).toBe(2);
+    await expect(banner(page)).toHaveCount(0);
+    // the settings: measurement is listed as always on, external content can still be turned off
+    await page.goto('/cookies');
+    await ready(page);
+    await page.getByRole('button', { name: 'הגדרות עוגיות' }).click();
+    await expect(banner(page)).toContainText('מדידה, הקלטה ופרסום');
+    await expect(banner(page).getByRole('switch')).toHaveCount(1);
+  });
+
+  test('on the sign-up page nothing covers the notice, wide screens’ side panel included', async ({
+    page,
+    context,
+  }) => {
+    await container(context);
+    if (test.info().project.name === 'desktop') await page.setViewportSize({ width: 1904, height: 905 });
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path);
+      await ready(page);
+      await banner(page).getByRole('link').click({ trial: true });
+      await banner(page).getByRole('button', { name: 'הבנתי' }).click({ trial: true });
+    }
+    await page.screenshot({ path: test.info().outputPath('notice.png') });
+    await banner(page).getByRole('button', { name: 'הבנתי' }).click();
+    await expect(banner(page)).toHaveCount(0);
+  });
 });

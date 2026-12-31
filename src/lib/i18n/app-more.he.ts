@@ -50,7 +50,7 @@ export const heMore = {
       },
       stageHint: {
         plan: 'משימות, תקציב וספקים',
-        invite: 'עיצוב, מוזמנים, שליחה ואישורי הגעה',
+        invite: 'עיצוב, מוזמנים, שליחה ותשובות',
         arrange: 'שולחנות והושבה',
         celebrate: 'עמדת כניסה, גלריה וסרט',
       },
@@ -142,7 +142,7 @@ export const heMore = {
     skip: 'דילוג לגלריית העיצובים',
     back: 'חזרה',
     next: 'המשך',
-    progress: 'שלב {n} מתוך 3',
+    progress: 'שלב {n} מתוך {total}',
     type: {
       title: 'איזה אירוע חוגגים?',
       body: 'נתאים את העיצובים, המשימות והתקציב לסוג האירוע.',
@@ -373,6 +373,7 @@ export const heMore = {
             body: 'אפשר לחזור לתשובות ולברכות.',
             cta: 'אישורי הגעה',
           },
+          overGuests: { title: 'האירוע התקיים', body: 'רשימת המוזמנים נשארת כאן.', cta: 'לרשימת המוזמנים' },
         },
       },
     },
@@ -392,8 +393,8 @@ export const heMore = {
       chosen: 'נבחר',
       items: {
         invite: {
-          title: 'הזמנה דיגיטלית ואישורי הגעה',
-          body: 'עיצוב מונפש, רשימת מוזמנים, שליחה בוואטסאפ ומעקב מי מגיע.',
+          title: 'הזמנה דיגיטלית ומוזמנים',
+          body: 'עיצוב מונפש, רשימת מוזמנים וקישור אישי לכל אחד. אישורי הגעה מחבילת Pro.',
         },
         plan: { title: 'תכנון האירוע', body: 'משימות לפי לוח זמנים, תקציב וספקים.' },
         seating: { title: 'סידור שולחנות', body: 'שולחנות, הושבה אוטומטית והדפסה.' },
@@ -658,6 +659,10 @@ export const heMore = {
     playPreview: 'הצגת התצוגה המקדימה של {name}',
     noResults: 'אין עיצובים לסוג האירוע הזה עדיין.',
     premium: 'פרימיום',
+    /** the premium designs' own part of the gallery, on a plan that doesn't publish them */
+    premiumTitle: 'עיצובי פרימיום',
+    premiumHint: 'אפשר לנסות ולערוך כל עיצוב. הפרסום שלהם כלול בחבילת Pro.',
+    premiumNote: 'עיצוב פרימיום: עורכים בחינם, והפרסום כלול בחבילת Pro.',
     /** an unlisted design, shown to the platform's admins only */
     unlisted: 'לא בגלריה הציבורית',
     preview: {

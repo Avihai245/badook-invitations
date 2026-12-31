@@ -25,8 +25,14 @@ before it.
 | Package | Adds |
 |---|---|
 | Basic | `cinematic`, `languages`, `draft_review` |
-| Premium | `seating`, `planning`, `analytics`, `seating_auto`, `seating_guide`, `live_gallery`, `gallery_ai`, `album`, `translate_ai`, `voice`, `planning_ai`, `planning_export` |
+| Premium | `rsvp`, `seating`, `planning`, `analytics`, `seating_auto`, `seating_guide`, `live_gallery`, `gallery_ai`, `album`, `translate_ai`, `voice`, `planning_ai`, `planning_export` |
 | VIP | `checkin`, `projector`, `auto_reel`, `face_albums`, `ai_photos`, `art_direction`, `planning_templates` |
+
+**A venue's gift** (`*_event_gifts.sql`, `src/features/gifts`): a customer who closed an event with a venue
+through Badook Events gets `rsvp`, `seating` and `planning` (`GIFT_FEATURES`), every design and 300 guests
+(`eventLimits`) for one event, until 30 days after it. The venue sends a personal link (`/gift/:token`),
+opened by the partner API (`POST /api/partner/v1/gifts`). The host takes it for an event they have, or for
+the next one they create. Apply the migration *before* deploying the code.
 
 Changing a package is one line in `PACKAGE_FEATURES` (`src/features/flags/features.ts`).
 
@@ -82,6 +88,14 @@ nothing.
 write through owner-checked functions (service role only), money computed in the database
 (`planning_totals`), files in the private `plan-files` bucket (`<owner>/<invitation>/…`). The weekly email
 is part of the daily run (`sendPlanReminders`), once in six days per plan, owner only.
+
+## The locked tools' screens
+
+A tool the free plan doesn't include opens a screen (or a dialog) that sells it (`src/features/billing/AiUpsell.client.tsx`):
+its promise, a small demo the host plays with, and the upgrade with its price, renewal and cancelling. The demos
+(`src/features/billing/demos`) are about the host's own event (its names and date), are marked as an example, and run
+in the browser alone: no AI, no request, nothing saved, so they cost nothing. Their texts are in
+`src/lib/i18n/upsell.{he,en}.ts`. Keep them true to what the tool does.
 
 ## Per event
 
@@ -325,8 +339,8 @@ the button isn't there. While the cover is up only it takes the keyboard's focus
 
 ## The free plan is the invitation
 
-Creating the digital invitation, its guest list and its RSVPs are free. `seating`, `planning` and
-`analytics` need Premium: on the free plan their entries stay with a lock and open the upgrade pitch
+Creating the digital invitation, its guest list (up to 150) and each guest's personal link are free. `rsvp`,
+`seating`, `planning` and `analytics` need Premium: on the free plan their entries stay with a lock and open the upgrade pitch
 (`ToolUpsell` in `billing/AiUpsell.client.tsx`), the start wizard offers them the same way, and their APIs
 refuse (403 `feature_off`). Nothing the host made is deleted, and visits are not counted without
 `analytics`.
@@ -334,6 +348,16 @@ refuse (403 `feature_off`). Nothing the host made is deleted, and visits are not
 `20261229000200_free_plan_tools.sql` keeps `seating` or `planning` open for the free events that already
 used them (a grant on the event). Apply it *before* the code that locks them is deployed: until then the
 grant changes nothing, and after a deploy without it those events are locked.
+
+**The replies (`rsvp`).** Without them an event is treated as if the host had turned the RSVP section off
+(`withoutRsvp`, `invitations/lib/rsvp-access.ts`): the guests' page, the family's review and the editor's
+preview come without the form, a reply is refused, and publishing doesn't ask for a deadline. The document
+itself keeps the section, so an upgrade brings the form back at once. WhatsApp's `invitation` and `reminder`
+messages have approved words that ask for an answer, so they aren't sent without `rsvp`; hosts send the
+personal links from their own WhatsApp. Replies already received stay readable after a plan ends. The
+gallery's demos always have the form (`featureInput` grants it to their owner), and when an event's
+features can't be read guests get the form. `20261229000300_free_plan_rsvp.sql` keeps `rsvp` open for free
+events that were published or had replies: apply it once, *before* the deploy.
 
 ## The free plan's costs (every package)
 

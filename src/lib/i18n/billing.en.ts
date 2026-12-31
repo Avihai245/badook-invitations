@@ -1,4 +1,5 @@
 import type { billingHe } from './billing.he';
+import { upsellEn } from './upsell.en';
 
 /** The billing screen (/app/billing) and the upgrade prompts — English. */
 export const billingEn: typeof billingHe = {
@@ -65,12 +66,53 @@ export const billingEn: typeof billingHe = {
       'There will be no more charges. The last charge didn’t go through, so your account moves to the free plan right away. Published invitations keep working.',
     doneNow: 'Your subscription was canceled. Your account is on the free plan.',
   },
+  memories: {
+    name: 'Keeping the memories',
+    title: 'Keep the memories of your event?',
+    cardTitle: 'Your event’s Instagram can stay open',
+    body: 'When your plan ends, on {date}, your event’s Instagram closes for guests. You can keep it open without paying for the whole plan.',
+    closed:
+      'Your plan has ended and your event’s Instagram is closed for guests. You can open it again without paying for the whole plan.',
+    points: [
+      'Every photo and video stays open for you and your guests, at the same link',
+      'The event’s album stays open too, with photo downloads',
+      'View only: no new photos can be uploaded',
+      'Open for as long as this subscription runs; stop it whenever you like',
+    ],
+    either:
+      'Either way your current subscription is canceled, and the plan stays active until {date}. Without keeping the memories your photos are not deleted: they stay on your gallery screen.',
+    keep: 'Keep the memories for {price} a month',
+    decline: 'Cancel without keeping',
+    item: 'One photo or video',
+    items: '{n} photos and videos',
+    more: 'And {n} more events',
+    untitled: 'Your event',
+    active: 'Your event’s Instagram is open to view. {price} a month, next charge on {date}.',
+    pastDue:
+      'The last charge didn’t go through. Update your card under “Card and invoices” so your event’s Instagram doesn’t close.',
+    canceled: 'There will be no more charges. Your event’s Instagram is open until {date}.',
+    stop: 'Stop keeping',
+    switchTitle: 'Confirm keeping the memories',
+    firstCharge: 'Nothing is charged today. The first charge is on {date}, to your saved card.',
+    confirm: 'Confirm',
+    done: 'Your memories are kept. Your event’s Instagram stays open.',
+    stopTitle: 'Stop keeping the memories?',
+    stopBody:
+      'There will be no more charges. Your event’s Instagram stays open until {date}, then closes for guests. The photos are not deleted.',
+    stopBodyNow:
+      'There will be no more charges. The last charge didn’t go through, so your event’s Instagram closes for guests right away. The photos are not deleted.',
+    stopKeep: 'Keep them',
+    stopped: 'Stopped. There will be no more charges.',
+  },
   packs: {
     title: 'Credits for WhatsApp messages',
     subtitle: 'For sending the invitation from the official number. One-time purchase; credits don’t expire.',
     count: '{n} messages',
     per: '{price} per message',
     buy: 'Buy',
+    needPlan:
+      'Sending invitations and reminders from the official number comes with Pro and Business, so message packs can be bought after an upgrade. Pro already includes {n} messages a month.',
+    seePlans: 'See the plans',
   },
   returned: {
     success: 'Payment received, thank you! Your plan and credits are updated.',
@@ -88,6 +130,8 @@ export const billingEn: typeof billingHe = {
     none: 'No payments yet.',
     noCredits: 'No credit movements yet.',
     renewal: 'Monthly renewal',
+    invoice: 'Invoice',
+    invoiceOf: 'Invoice: {item}, {date} (PDF, opens in a new tab)',
     date: 'Date',
     item: 'Item',
     amount: 'Amount',
@@ -106,12 +150,17 @@ export const billingEn: typeof billingHe = {
   products: {
     pro: 'Pro plan (monthly)',
     business: 'Business plan (monthly)',
+    memories: 'Keeping the memories (monthly)',
     credits_100: '100 WhatsApp messages',
     credits_300: '300 WhatsApp messages',
     credits_1000: '1,000 WhatsApp messages',
   },
   errors: {
     already: 'That’s already your plan.',
+    memories_changed:
+      'Your subscription has changed since this page was opened. Please look at the options again.',
+    needs_plan:
+      'Sending invitations from the official number needs Pro or Business. You can buy messages after an upgrade.',
     not_configured: 'Online payment isn’t enabled yet.',
     provider_unavailable:
       'The payment company’s page isn’t available right now. Let us know and we’ll fix it, or try again later.',
@@ -124,6 +173,12 @@ export const billingEn: typeof billingHe = {
     renews: 'The plan renews automatically every month on the same date until you cancel.',
     cancel:
       'To cancel: {where} → {button}. Cancelling takes effect immediately and stops future charges; the plan stays active until the end of the period you paid for.',
+    /** through Stripe no VAT is added or included */
+    renewsMemories: 'The payment renews automatically every month, on the same date, until you stop it.',
+    cancelMemories:
+      'How to stop: {where} → {button}. It stops the next charges at once, and your event’s Instagram stays open until the end of the paid period.',
+    priceNoVat: '{product}: {price} a month.',
+    packNoVat: '{product}: {price}. Paid once; the credits don’t expire.',
     pack: '{product}: {price}, VAT included. A one-time purchase; credits do not expire.',
     read: 'You can read:',
     terms: 'Terms of use',
@@ -136,13 +191,15 @@ export const billingEn: typeof billingHe = {
     back: 'Back',
   },
   going: 'Going to payment…',
-  pay: {
-    title: 'Secure payment',
-    body: '{product}: {price}. Type your card details in Tranzila’s secure form; the charge is made right after.',
-    frame: 'Tranzila’s payment form',
-    secure: 'Payments are secured by Tranzila. Card details never reach us.',
-  },
   secure: 'You pay on PayPlus’s secure page. Card details never reach us.',
+  /** Stripe's payment page and its customer portal */
+  stripe: {
+    secure: 'You pay in shekels on Stripe’s secure page. Card details never reach us.',
+    test: 'Stripe test mode: no card is charged. Only the platform’s admins see this.',
+    card: 'Card and invoices',
+    cardHelp:
+      'Opens Stripe’s secure page: change the card your plan renews with, and see the monthly charges’ invoices.',
+  },
   help: {
     choose:
       'Opens a secure payment page. The plan starts right after payment and renews every month until you cancel.',
@@ -157,7 +214,7 @@ export const billingEn: typeof billingHe = {
     usage:
       'The cards under your plan: how many invitations are active out of what the plan allows (archiving one frees a place), how many guests each invitation’s list can have, and how many credits are left for sending on WhatsApp (one message = one credit).',
     history:
-      'Payments: every purchase and monthly charge, with its amount and status. Credit movements: credits added (purchases, the plan’s monthly credits) and used (messages you sent, refunds for messages that weren’t sent).',
+      'Payments: every purchase and monthly charge, with its amount, status and invoice to download. Credit movements: credits added (purchases, the plan’s monthly credits) and used (messages you sent, refunds for messages that weren’t sent).',
   },
   disabled: {
     off: 'These buttons work once online payment is enabled. Until then, write to us to upgrade or buy credits.',
@@ -190,62 +247,5 @@ export const billingEn: typeof billingHe = {
     planNames: { free: 'Free', pro: 'Pro', business: 'Business' },
     to: 'Upgrade to {plan}',
   },
-  aiUpsell: {
-    needs: 'This is part of the {plan} plan. Upgrade your plan to use it.',
-    back: 'Back',
-    agent: {
-      title: 'A smart agent that does the work for you',
-      body: 'Tell it what you need in plain words, and it gets it done.',
-      points: [
-        'Builds and designs your invitation from a short chat',
-        'Adds and updates guests, from a file too',
-        'Arranges tables and prepares messages. Nothing is sent without your approval',
-      ],
-    },
-    create: {
-      title: 'One click, and the AI builds your invitation',
-      body: 'Tell it about your event, and it prepares the invitation on the design you picked.',
-      points: [
-        'Write everything in one message, or answer a few short questions',
-        'The names, date, place and texts go into place by themselves',
-        'You get an invitation that’s ready to look over and publish',
-      ],
-    },
-    edit: {
-      title: 'Write what to change, and the invitation updates',
-      body: 'No looking for where each thing is changed in the editor.',
-      points: [
-        '“Make the opening more festive”, “Move the ceremony to 19:30”, “Switch to shades of green”',
-        'See what will change first, and approve it with a click',
-        'Don’t like it? One undo brings everything back',
-      ],
-    },
-    planning: {
-      title: 'All your event planning in one place',
-      body: 'Tasks, budget, vendors and ideas, arranged by your event’s date.',
-      points: [
-        'A ready task list for your type of event, with due dates',
-        'A budget that shows what you committed, what you paid and what’s left',
-        'Compare vendors’ quotes, and get a weekly email reminder',
-      ],
-    },
-    seating: {
-      title: 'Seat your guests without the headache',
-      body: 'The hall map beside your guest list, so you see at once who has no seat yet.',
-      points: [
-        'Ready-made halls, with tables for your number of guests',
-        'Drag guests to a table, or let auto-seating place everyone',
-        'Print, export to Excel and send each guest their table number',
-      ],
-    },
-    insights: {
-      title: 'See how guests use your invitation',
-      body: 'How many opened it, read to the end and replied.',
-      points: [
-        'Where they came from: a personal link, the shared link or a QR code',
-        'A chart by day, language and device',
-        'Counting starts after you upgrade',
-      ],
-    },
-  },
+  aiUpsell: upsellEn,
 };

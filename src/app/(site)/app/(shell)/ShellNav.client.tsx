@@ -79,6 +79,7 @@ export function AppSidebar({
       <div className="hidden px-4 lg:block">
         <Link
           href="/app/invitations/new"
+          data-clarity-unmask="true"
           aria-current={current === 'new' ? 'page' : undefined}
           className="group flex h-11 items-center justify-center gap-2 rounded-[12px] bg-linear-to-br from-brand to-brand-strong px-4 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(122,82,48,0.9)] transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-[0_14px_28px_-12px_rgba(122,82,48,0.95)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         >
@@ -90,7 +91,11 @@ export function AppSidebar({
         </Link>
       </div>
 
-      <nav aria-label={n.label} className="mt-5 hidden flex-col gap-1 px-3 lg:flex">
+      <nav
+        data-clarity-unmask="true"
+        aria-label={n.label}
+        className="mt-5 hidden flex-col gap-1 px-3 lg:flex"
+      >
         <SideLink href="/app/invitations?all=1" icon={LayoutGrid} active={current === 'invitations'}>
           {n.invitations}
         </SideLink>
@@ -192,6 +197,7 @@ export function MobileTabBar({ unread = 0 }: { unread?: number }) {
     <nav
       aria-label={s.label}
       data-tabbar=""
+      data-clarity-unmask="true"
       data-toast-above
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgba(28,25,23,0.25)] backdrop-blur lg:hidden"
     >

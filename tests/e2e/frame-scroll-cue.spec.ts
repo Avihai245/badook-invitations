@@ -1,4 +1,5 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
+import { takesReplies } from '../support/phase5b';
 
 // The phone frame's "scroll down" arrow (renderer/FrameScrollCue.client.tsx) floats at the bottom of
 // the screen. Where the reply's choices pass under it, it steps aside: a click on "not coming" there
@@ -37,6 +38,7 @@ async function editorFrame(page: Page): Promise<Frame> {
     });
     return (await res.json()) as { id: string };
   });
+  await takesReplies(id);
   await page.goto(`/app/invitations/${id}/edit`);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   const iframe = page.locator('iframe').first();

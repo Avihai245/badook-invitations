@@ -106,6 +106,14 @@ test('the free plan’s limit, upgrading, credits, a failed payment, a renewal a
     await expect(help.getByText(label, { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
+  // Free couldn't send an invitation from the official number: it can't buy messages for that
+  await expect(page.getByTestId('packs-need-plan')).toContainText('Pro');
+  await expect(page.locator('[data-pack="100"]').getByRole('button', { name: 'קנייה' })).toBeDisabled();
+  expect(await api(page, '/api/billing/checkout', { product: 'credits_100' })).toMatchObject({
+    status: 402,
+    body: { code: 'needs_plan' },
+  });
+
   // Pro: the payment page, then back with the plan and its monthly credits
   await pay(page, page.getByRole('button', { name: 'שדרוג ל־Pro' }), 'תשלום (בדיקה)');
   await expect(page.getByTestId('billing-returned')).toContainText('התשלום התקבל');
@@ -121,6 +129,7 @@ test('the free plan’s limit, upgrading, credits, a failed payment, a renewal a
   });
 
   // a message pack
+  await expect(page.getByTestId('packs-need-plan')).toHaveCount(0);
   await pay(page, page.locator('[data-pack="100"]').getByRole('button', { name: 'קנייה' }), 'תשלום (בדיקה)');
   await expect(kpi(page, 'קרדיטים לוואטסאפ')).toContainText('150');
   // a failed payment changes nothing

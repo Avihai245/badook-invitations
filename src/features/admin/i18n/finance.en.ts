@@ -159,11 +159,12 @@ export const financeEn: typeof financeHe = {
   products: {
     pro: 'Pro',
     business: 'Business',
+    memories: 'Keeping the memories',
     credits_100: '100 messages',
     credits_300: '300 messages',
     credits_1000: '1,000 messages',
   },
-  plans: { pro: 'Pro', business: 'Business' },
+  plans: { pro: 'Pro', business: 'Business', memories: 'Keeping the memories' },
   deletedAccount: 'Deleted account',
   csv: {
     date: 'Date',
@@ -181,7 +182,7 @@ export const financeEn: typeof financeHe = {
     title: 'How the numbers are counted',
     lines: [
       'Income: purchases paid (by when they were paid) and monthly charges paid, Israel time, VAT included.',
-      'New plans: the first payment of Pro or Business. Renewals: the monthly charges after it. Message packs: WhatsApp credits.',
+      'New plans: the first payment of Pro, Business or keeping the memories. Renewals: the monthly charges after it. Message packs: WhatsApp credits.',
       'Without VAT: the amount divided by 1.18 (18% VAT). VAT: the difference.',
       'MRR: the subscriptions renewing through the payment provider (active, not lapsed), at the price they were bought at with any discount, or at the list price when it wasn’t kept.',
       'ARPU: this month’s income divided by the number of customers who paid this month.',

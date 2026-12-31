@@ -6,6 +6,7 @@ import {
   CircleArrowDown,
   Coins,
   CreditCard,
+  FileText,
   Gauge,
   History,
   PercentCircle,
@@ -16,10 +17,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { marketing } from '@/features/marketing/events';
-import { AreaHelp, Badge, Button, Card, Dialog, Hint, KpiCard, PageTitle, useToast } from '@/components/app';
+import { AreaHelp, Badge, Button, Card, Dialog, Hint, PageTitle, useToast } from '@/components/app';
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
-import { GIFT_PROVIDER, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
+import { CancelWithMemories, MemoriesCard } from './Memories.client';
+import { GIFT_PROVIDER, PLAN_LIMITS, RENEWAL_GRACE_DAYS, planRank, type PlanId, type Product } from './plans';
 import type { BillingPageData } from './server/billing';
 
 const DAY = 86_400_000;
@@ -63,8 +65,11 @@ function PurchaseReview({
   product,
   price,
   plan,
+  vat,
   busy,
   returnFocus,
+  firstCharge = null,
+  accept = true,
   onConfirm,
   onClose,
 }: {
@@ -72,9 +77,15 @@ function PurchaseReview({
   /** shown price, shekels incl. VAT: monthly for a plan, once for a pack */
   price: string;
   plan: boolean;
+  /** the price includes VAT (not through Stripe) */
+  vat: boolean;
   busy: boolean;
   /** the button the purchase started from: the focus goes back to it when this closes */
   returnFocus?: RefObject<HTMLElement | null>;
+  /** nothing is paid now and no payment page opens: when the first charge comes, as a sentence */
+  firstCharge?: string | null;
+  /** the terms are accepted here (version 2) */
+  accept?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -97,20 +108,23 @@ function PurchaseReview({
     </Link>
   );
   const confirm = () => {
-    if (!ticked) {
+    if (accept && !ticked) {
       setMissing(true);
       box.current?.focus();
       return;
     }
     onConfirm();
   };
-  const line = fmt(plan ? r.price : r.pack, { product: b.products[product], price });
+  const line = fmt(vat ? (plan ? r.price : r.pack) : plan ? r.priceNoVat : r.packNoVat, {
+    product: b.products[product],
+    price,
+  });
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       returnFocus={returnFocus}
-      title={r.title}
+      title={firstCharge ? b.memories.switchTitle : r.title}
       description={line}
       closeLabel={t.common.close}
       className="max-w-[520px]"
@@ -120,7 +134,7 @@ function PurchaseReview({
             {r.back}
           </Button>
           <Button loading={busy} onClick={confirm}>
-            {r.continue}
+            {firstCharge ? b.memories.confirm : r.continue}
           </Button>
         </>
       }
@@ -128,14 +142,20 @@ function PurchaseReview({
       <div className="mt-4 flex flex-col gap-3 text-[14px]" data-testid="purchase-review">
         {plan ? (
           <>
-            <p>{r.renews}</p>
-            <p>{fmt(r.cancel, { where: b.title, button: b.cancel.button })}</p>
+            {firstCharge ? <p className="font-semibold">{firstCharge}</p> : null}
+            <p>{product === 'memories' ? r.renewsMemories : r.renews}</p>
+            <p>
+              {fmt(product === 'memories' ? r.cancelMemories : r.cancel, {
+                where: b.title,
+                button: product === 'memories' ? b.memories.stop : b.cancel.button,
+              })}
+            </p>
           </>
         ) : null}
         <p className="text-[13px] text-muted">
           {r.read} {link('/terms', r.terms)} · {link('/refunds', r.refunds)} · {link('/privacy', r.privacy)}
         </p>
-        <div>
+        <div hidden={!accept}>
           <label className="flex items-start gap-2.5 text-[13.5px]">
             <input
               ref={box}
@@ -165,9 +185,7 @@ function PurchaseReview({
 /**
  * /app/billing: the plan in force and what it allows, the plans side by side (upgrade, switch, cancel),
  * message packs, and the history. Coming back from the payment page it says how the payment ended —
- * and while the provider's notice is still on its way, it checks again by itself. With Tranzila the
- * card is typed in Tranzila's own form, in an iframe here; when it is done, the page inside the iframe
- * brings this screen to the result. `start`: the plan chosen on the home page (?plan=), on to its
+ * and while the provider's notice is still on its way, it checks again by itself. `start`: the plan chosen on the home page (?plan=), on to its
  * payment page right away.
  */
 export function BillingScreen({
@@ -186,12 +204,11 @@ export function BillingScreen({
   const b = t.billing;
   const router = useRouter();
   const { toast } = useToast();
-  const [busy, setBusy] = useState<Product | 'cancel' | null>(null);
+  const [busy, setBusy] = useState<Product | 'cancel' | 'card' | 'memories-stop' | null>(null);
+  const [confirmStop, setConfirmStop] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   // the purchase whose terms the buyer is reading (legal)
   const [review, setReview] = useState<Product | null>(null);
-  // Tranzila's card form for the purchase just opened
-  const [payFrame, setPayFrame] = useState<{ url: string; product: Product; amount: number } | null>(null);
   const a = data.account;
   const off = data.mode === 'off';
   const money = (v: number, digits = 0) =>
@@ -288,9 +305,11 @@ export function BillingScreen({
 
   // what a purchase costs this account today (a plan's month, a pack)
   const priceOf = (product: Product) =>
-    product === 'pro' || product === 'business'
-      ? (discount?.prices ?? data.prices)[product]
-      : (data.packs.find((p) => p.product === product)?.price ?? 0);
+    product === 'memories'
+      ? data.memories.price
+      : product === 'pro' || product === 'business'
+        ? (discount?.prices ?? data.prices)[product]
+        : (data.packs.find((p) => p.product === product)?.price ?? 0);
 
   // the purchase the buyer just came back from, once it is paid (our record decides) — counted once
   // however often this address is opened, and not when an old one is opened again
@@ -307,19 +326,18 @@ export function BillingScreen({
 
   const buy = async (product: Product, accepted = false) => {
     setBusy(product);
+    setConfirmCancel(false);
     const res = await post('/api/billing/checkout', accepted ? { product, accepted: true } : { product });
     setReview(null);
     if (res.status === 401)
       return window.location.assign(`/login?next=${encodeURIComponent('/app/billing')}`);
-    if (res.ok && (res.body?.url || res.body?.iframe))
+    if (res.ok && res.body?.url)
       marketing('inv_begin_checkout', {
         value: Number(res.body.amount ?? 0) || priceOf(product),
         currency: 'ILS',
         content_name: product,
       });
     if (res.ok && res.body?.url) return window.location.assign(res.body.url);
-    if (res.ok && res.body?.iframe)
-      return setPayFrame({ url: res.body.iframe, product, amount: Number(res.body.amount ?? 0) });
     setBusy(null);
     toast({
       title:
@@ -331,7 +349,11 @@ export function BillingScreen({
               ? b.errors.provider_unavailable
               : res.body?.code === 'terms_not_accepted'
                 ? b.errors.terms_not_accepted
-                : b.errors.server,
+                : res.body?.code === 'not_offered'
+                  ? b.errors.memories_changed
+                  : res.body?.code === 'needs_plan'
+                    ? b.errors.needs_plan
+                    : b.errors.server,
       variant: 'danger',
     });
   };
@@ -343,6 +365,43 @@ export function BillingScreen({
     if (legal) setReview(product);
     else void buy(product);
   };
+  // keeping the event's memories: the running monthly charge becomes theirs (agreed to in a dialog, as no
+  // payment page opens), or, when it is over, they are bought like a plan
+  const { offer: memoriesOffer, subscription: kept } = data.memories;
+  const switching = memoriesOffer?.how === 'switch';
+  const keepMemories = () => {
+    setConfirmCancel(false);
+    if (switching) {
+      openedFrom.current = openedFrom.current ?? 'memories';
+      setReview('memories');
+    } else choose('memories');
+  };
+  const switchToMemories = async () => {
+    setBusy('memories');
+    const res = await post('/api/billing/memories', legal ? { accepted: true } : {});
+    setBusy(null);
+    setReview(null);
+    if (res.ok) toast({ title: b.memories.done, variant: 'success' });
+    else
+      toast({
+        title: res.status === 409 ? b.errors.memories_changed : b.errors.server,
+        variant: 'danger',
+      });
+    router.refresh();
+  };
+  const stopMemories = async () => {
+    setBusy('memories-stop');
+    const res = await post('/api/billing/memories/cancel', {});
+    setBusy(null);
+    setConfirmStop(false);
+    if (!res.ok && res.body?.code !== 'nothing_to_cancel')
+      return toast({ title: b.errors.server, variant: 'danger' });
+    toast({ title: b.memories.stopped, variant: 'success' });
+    router.refresh();
+  };
+  const longDate = (at: string | null) =>
+    at ? date(at, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const keptUntil = longDate(kept?.renewsAt ?? null);
   const askCancel = (from: 'cancel' | 'to-free') => {
     openedFrom.current = from;
     setConfirmCancel(true);
@@ -379,6 +438,16 @@ export function BillingScreen({
     // after a failed charge the period was never paid for: canceling ends the plan now
     toast({ title: pastDue ? b.cancel.doneNow : fmt(b.cancel.done, { date: renews }), variant: 'success' });
     router.refresh();
+  };
+
+  // Stripe's own page: another card for the monthly charge, and the past invoices
+  const byStripe = a.billingProvider === 'stripe' || a.billingProvider === 'stripe_test';
+  const changeCard = async () => {
+    setBusy('card');
+    const res = await post('/api/billing/portal', {});
+    if (res.ok && res.body?.url) return window.location.assign(res.body.url);
+    setBusy(null);
+    toast({ title: b.errors.server, variant: 'danger' });
   };
 
   const statusLine = a.admin
@@ -456,6 +525,7 @@ export function BillingScreen({
       amount: Number(c.amount) as number | null,
       status: c.status,
       at: c.completedAt ?? c.createdAt,
+      document: data.documents[c.id],
     })),
     ...data.history.renewals.map((r, i) => ({
       key: `renewal-${i}`,
@@ -464,6 +534,7 @@ export function BillingScreen({
       amount: r.amount === null ? null : Number(r.amount),
       status: r.status,
       at: r.at,
+      document: data.documents[r.at],
     })),
   ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
   // credit movements: a renewal's monthly credits named as the plan's, not as a purchase
@@ -534,11 +605,20 @@ export function BillingScreen({
         </p>
       ) : null}
 
-      <Card padding="lg" className="mt-6" data-testid="current-plan">
+      {data.stripeTest ? (
+        <p
+          className="mt-5 rounded-card border border-warning-line bg-warning-bg px-4 py-3 text-[14px] text-warning"
+          data-testid="stripe-test"
+        >
+          {b.stripe.test}
+        </p>
+      ) : null}
+
+      <Card padding="md" className="mt-4" data-testid="current-plan">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[13px] font-semibold text-muted">{b.current}</p>
-            <p className="mt-1 flex items-center gap-2 text-[26px] font-bold">
+            <p className="mt-1 flex items-center gap-2 text-[22px] font-bold">
               {t.site.plans.names[a.effective]}
               {gift ? (
                 <Badge variant="live" data-testid="plan-gift">
@@ -556,37 +636,85 @@ export function BillingScreen({
               </p>
             ) : null}
           </div>
-          {a.plan !== 'free' && a.planStatus !== 'canceled' && !a.admin && !gift && !lapsed ? (
-            <Hint text={b.help.cancel}>
-              <Button
-                variant="ghost"
-                icon={<XCircle />}
-                data-opener="cancel"
-                onClick={() => askCancel('cancel')}
-              >
-                {b.cancel.button}
-              </Button>
-            </Hint>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {byStripe ? (
+              <Hint text={b.stripe.cardHelp}>
+                <Button
+                  variant="ghost"
+                  icon={<CreditCard />}
+                  disabled={busy !== null}
+                  loading={busy === 'card'}
+                  onClick={() => void changeCard()}
+                >
+                  {b.stripe.card}
+                </Button>
+              </Hint>
+            ) : null}
+            {a.plan !== 'free' &&
+            a.planStatus !== 'canceled' &&
+            // an admin's plan is the top one anyway: only a Stripe subscription they tried is theirs to stop
+            (!a.admin || byStripe) &&
+            !gift &&
+            !lapsed ? (
+              <Hint text={b.help.cancel}>
+                <Button
+                  variant="ghost"
+                  icon={<XCircle />}
+                  data-opener="cancel"
+                  onClick={() => askCancel('cancel')}
+                >
+                  {b.cancel.button}
+                </Button>
+              </Hint>
+            ) : null}
+          </div>
         </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <KpiCard
-            label={b.usage.invitations}
-            value={
-              a.limits.activeInvitations === null
-                ? fmt(b.usage.unlimited, { used: number(a.activeInvitations) })
-                : fmt(b.usage.of, {
-                    used: number(a.activeInvitations),
-                    limit: number(a.limits.activeInvitations),
-                  })
-            }
-          />
-          <KpiCard label={b.usage.guests} value={number(a.limits.guestsPerInvitation)} />
-          <KpiCard label={b.usage.credits} value={number(a.credits)} sub={b.usage.creditsHint} />
+        <div className="mt-3 grid gap-x-6 gap-y-2 border-t border-line pt-3 sm:grid-cols-3">
+          {[
+            {
+              label: b.usage.invitations,
+              value:
+                a.limits.activeInvitations === null
+                  ? fmt(b.usage.unlimited, { used: number(a.activeInvitations) })
+                  : fmt(b.usage.of, {
+                      used: number(a.activeInvitations),
+                      limit: number(a.limits.activeInvitations),
+                    }),
+            },
+            { label: b.usage.guests, value: number(a.limits.guestsPerInvitation) },
+            { label: b.usage.credits, value: number(a.credits), sub: b.usage.creditsHint },
+          ].map((u) => (
+            <dl key={u.label}>
+              <dt className="text-[13px] text-muted">{u.label}</dt>
+              <dd className="text-[18px] font-bold tabular-nums">{u.value}</dd>
+              {u.sub ? <dd className="text-[12px] text-muted">{u.sub}</dd> : null}
+            </dl>
+          ))}
         </div>
       </Card>
 
-      <h2 className="mt-10 text-[20px] font-bold">{b.plans}</h2>
+      {kept || canceledRunning || lapsed || a.planStatus === 'canceled' ? (
+        <MemoriesCard
+          memories={data.memories}
+          price={shown(data.memories.price)}
+          paying={shown(kept?.price ?? data.memories.price)}
+          busy={busy === 'memories'}
+          disabled={busy !== null}
+          ends={canceledRunning ? renews : null}
+          onKeep={() => {
+            openedFrom.current = 'memories';
+            keepMemories();
+          }}
+          onStop={() => {
+            openedFrom.current = 'memories-stop';
+            setConfirmStop(true);
+          }}
+        />
+      ) : null}
+
+      <h2 id="plans" className="mt-6 scroll-mt-20 text-[20px] font-bold">
+        {b.plans}
+      </h2>
       {discount ? (
         <div
           data-testid="discount"
@@ -611,6 +739,7 @@ export function BillingScreen({
       ) : null}
       <div className="mt-4">
         <PlanCards
+          compact
           t={t}
           locale={locale}
           prices={discount?.prices ?? data.prices}
@@ -627,7 +756,7 @@ export function BillingScreen({
       ) : (
         <p className="mt-3 flex items-center gap-2 text-[13px] text-muted">
           <ShieldCheck aria-hidden className="size-4 text-success" />
-          {data.mode === 'tranzila' ? b.pay.secure : b.secure} {t.site.plans.vat}
+          {data.mode === 'stripe' ? b.stripe.secure : `${b.secure} ${t.site.plans.vat}`}
         </p>
       )}
 
@@ -654,6 +783,15 @@ export function BillingScreen({
       <section id="credits" className="mt-12 scroll-mt-20">
         <h2 className="text-[20px] font-bold">{b.packs.title}</h2>
         <p className="mt-1 text-[14px] text-muted">{b.packs.subtitle}</p>
+        {data.packsNeedPlan ? (
+          // why the buttons are off
+          <p className="mt-2 text-[14px]" data-testid="packs-need-plan">
+            {fmt(b.packs.needPlan, { n: number(PLAN_LIMITS.pro.monthlyCredits) })}{' '}
+            <a href="#plans" className="font-medium underline underline-offset-2 hover:text-brand-deep">
+              {b.packs.seePlans}
+            </a>
+          </p>
+        ) : null}
         <ul className="mt-4 grid gap-4 sm:grid-cols-3">
           {data.packs.map((p) => (
             <li key={p.product}>
@@ -672,7 +810,7 @@ export function BillingScreen({
                   <Button
                     className="mt-auto"
                     variant="secondary"
-                    disabled={off || busy !== null}
+                    disabled={off || data.packsNeedPlan || busy !== null}
                     loading={busy === p.product}
                     data-opener={p.product}
                     onClick={() => choose(p.product)}
@@ -705,6 +843,21 @@ export function BillingScreen({
                         {p.renewal ? `${b.history.renewal} · ` : ''}
                         {date(p.at, { day: 'numeric', month: 'short', year: 'numeric' })}
                       </p>
+                      {p.document ? (
+                        <a
+                          href={p.document}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex min-h-6 items-center gap-1 text-[13px] underline underline-offset-2"
+                          aria-label={fmt(b.history.invoiceOf, {
+                            item: p.label,
+                            date: date(p.at, { day: 'numeric', month: 'long', year: 'numeric' }),
+                          })}
+                        >
+                          <FileText aria-hidden className="size-3.5" />
+                          {b.history.invoice}
+                        </a>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {p.amount !== null ? <span className="tabular-nums">{money(p.amount, 2)}</span> : null}
@@ -755,54 +908,64 @@ export function BillingScreen({
         </div>
       </section>
 
-      {payFrame ? (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (open) return;
-            // closed before paying: nothing was charged (the purchase simply stays unfinished)
-            setPayFrame(null);
-            setBusy(null);
-          }}
-          keepOnOutside
-          returnFocus={opener}
-          title={b.pay.title}
-          description={fmt(b.pay.body, {
-            product: b.products[payFrame.product],
-            price: money(payFrame.amount, 2),
-          })}
-          closeLabel={t.common.close}
-          className="max-w-[480px]"
-        >
-          <iframe
-            src={payFrame.url}
-            title={b.pay.frame}
-            data-testid="payment-frame"
-            allow="payment"
-            // Apple Pay and Google Pay inside Tranzila's form (older browsers read this instead of allow)
-            {...{ allowpaymentrequest: 'true' }}
-            className="mt-4 block h-[560px] max-h-[70vh] w-full rounded-card border border-line bg-white"
-          />
-          <p className="mt-3 flex items-center gap-2 text-[12px] text-muted">
-            <ShieldCheck aria-hidden className="size-4 shrink-0 text-success" />
-            {b.pay.secure}
-          </p>
-        </Dialog>
-      ) : null}
-
       {review ? (
         <PurchaseReview
           product={review}
-          plan={review === 'pro' || review === 'business'}
+          plan={review === 'pro' || review === 'business' || review === 'memories'}
+          vat={data.mode !== 'stripe'}
           price={shown(priceOf(review))}
           busy={busy === review}
           returnFocus={opener}
-          onConfirm={() => void buy(review, true)}
+          accept={legal}
+          firstCharge={
+            review === 'memories' && switching
+              ? fmt(b.memories.firstCharge, { date: longDate(memoriesOffer?.firstCharge ?? null) })
+              : null
+          }
+          onConfirm={() =>
+            void (review === 'memories' && switching ? switchToMemories() : buy(review, legal))
+          }
           onClose={() => setReview(null)}
         />
       ) : null}
 
-      {confirmCancel ? (
+      {confirmStop && kept ? (
+        <Dialog
+          open
+          onOpenChange={(open) => !open && setConfirmStop(false)}
+          returnFocus={opener}
+          title={b.memories.stopTitle}
+          description={
+            kept.status === 'past_due'
+              ? b.memories.stopBodyNow
+              : fmt(b.memories.stopBody, { date: keptUntil })
+          }
+          closeLabel={t.common.close}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirmStop(false)}>
+                {b.memories.stopKeep}
+              </Button>
+              <Button variant="danger" loading={busy === 'memories-stop'} onClick={() => void stopMemories()}>
+                {b.memories.stop}
+              </Button>
+            </>
+          }
+        />
+      ) : null}
+
+      {confirmCancel && memoriesOffer ? (
+        <CancelWithMemories
+          memories={data.memories}
+          price={shown(data.memories.price)}
+          ends={renews}
+          busy={busy === 'cancel'}
+          returnFocus={opener}
+          onKeep={keepMemories}
+          onCancel={() => void cancel()}
+          onClose={() => setConfirmCancel(false)}
+        />
+      ) : confirmCancel ? (
         <Dialog
           open
           onOpenChange={(open) => !open && setConfirmCancel(false)}

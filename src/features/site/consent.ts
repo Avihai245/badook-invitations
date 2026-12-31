@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { CONSENT_COOKIE, parseConsent, type Consent } from './consent-cookie';
+import { asksFirst } from './region';
 
 /** The visitor's cookie choice in the browser (what it holds: consent-cookie.ts, which the server reads too). */
 export const CONSENT_CHANGED = 'cookies:change';
@@ -18,13 +19,22 @@ export function readConsent(): Consent | null {
 let cached: Consent | null | undefined;
 const snapshot = () => (cached === undefined ? (cached = readConsent()) : cached);
 
-/** Keeps a choice. Without `marketing`, what was chosen about it before stays as it was. */
-export function saveConsent(choice: { media: boolean; marketing?: boolean }) {
-  const marketing = choice.marketing ?? readConsent()?.marketing;
+/** Keeps a choice. What it doesn't mention stays as it was. */
+export function saveConsent(choice: {
+  media: boolean;
+  marketing?: boolean;
+  recording?: boolean;
+  seen?: true;
+}) {
+  const before = readConsent();
+  const marketing = choice.marketing ?? before?.marketing;
+  const recording = choice.recording ?? before?.recording;
   const value: Consent = {
     v: 2,
     media: choice.media,
     ...(marketing === undefined ? {} : { marketing }),
+    ...(recording === undefined ? {} : { recording }),
+    ...((choice.seen ?? before?.seen) ? { seen: true as const } : {}),
     at: new Date().toISOString(),
   };
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
@@ -44,6 +54,10 @@ export function useConsent(): Consent | null {
     () => null,
   );
 }
+
+/** Measurement or recordings may run: always, but where a permission is needed first (region.ts). */
+export const measureAllowed = (consent: Consent | null, what: 'marketing' | 'recording'): boolean =>
+  !asksFirst() || consent?.[what] === true;
 
 /** External content may load: on until the visitor turns it off. */
 export const mediaAllowed = (consent: Consent | null): boolean => consent?.media ?? true;

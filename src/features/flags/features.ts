@@ -8,6 +8,8 @@ import { PLAN_IDS, type PlanId } from '../billing/plans';
  * what is off. docs/features.md lists them.
  */
 export const FEATURES = [
+  /** guests answer in the invitation, and the host follows who is coming (invitations/lib/rsvp-access) */
+  'rsvp',
   /** per-section media, layouts and motion; the cinematic openings */
   'cinematic',
   /** the seating editor: floor plan, tables, guests at tables, print and export */
@@ -62,11 +64,12 @@ export type Package = (typeof PACKAGES)[number];
 /** The plans as packages: Free = Basic, Pro = Premium, Business = VIP. */
 export const PACKAGE_OF_PLAN: Record<PlanId, Package> = { free: 'basic', pro: 'premium', business: 'vip' };
 
-// the free plan is the digital invitation itself: seating, planning and insights need an upgrade (a free
-// event that already used seating or planning keeps it: *_free_plan_tools.sql)
+// the free plan is the digital invitation itself: the replies, seating, planning and insights need an
+// upgrade (a free event that already used one keeps it: *_free_plan_tools.sql, *_free_plan_rsvp.sql)
 const BASIC: readonly Feature[] = ['cinematic', 'languages', 'draft_review'];
 const PREMIUM: readonly Feature[] = [
   ...BASIC,
+  'rsvp',
   'seating',
   'analytics',
   'planning',
@@ -95,6 +98,19 @@ export const PACKAGE_FEATURES: Record<Package, readonly Feature[]> = {
   premium: PREMIUM,
   vip: VIP,
 };
+
+/**
+ * What the gift from a venue in Badook Events adds to its one event while it is in force ("event
+ * management": *_event_gifts.sql): the replies, seating by hand and the planning section. Nothing that costs
+ * us on every use. Its other half is billing/plans.ts GIFT_LIMITS.
+ */
+export const GIFT_FEATURES: readonly Feature[] = ['rsvp', 'seating', 'planning'];
+
+/**
+ * What stays open for an event that has been when its host keeps its memories (billing/server/memories.ts):
+ * the gallery and its album, to look at — nobody uploads any more (live-gallery/state.ts).
+ */
+export const MEMORIES_FEATURES: readonly Feature[] = ['live_gallery', 'album'];
 
 /** The first package that includes a feature (what an upgrade prompt offers). */
 export function packageFor(feature: Feature): Package {
@@ -147,6 +163,10 @@ export interface FeatureInput {
   plan: PlanId;
   admin: boolean;
   overrides: FeatureOverrides;
+  /** the event has a venue's gift in force (GIFT_FEATURES) */
+  gift?: boolean;
+  /** the event has been, and its host pays to keep its memories (MEMORIES_FEATURES) */
+  memories?: boolean;
   /** what this deployment offers (server: deploymentFeatures) */
   available: ReadonlySet<Feature>;
 }
@@ -155,17 +175,34 @@ export interface FeatureInput {
 const switchedOff = (f: Feature, overrides: FeatureOverrides) =>
   overrides.off.includes(f) || (isOptIn(f) && !(overrides.on ?? []).includes(f));
 
+/** What an event may use. `galleryKept`: its gallery is open only as a memory (galleryOnlyKept). */
+export type FeatureSet = Set<Feature> & { galleryKept?: boolean };
+
+/** The gallery is open only because its memories are kept: to look at, with no more uploads. */
+export const galleryOnlyKept = ({ plan, admin, overrides, memories }: FeatureInput): boolean =>
+  !!memories &&
+  !admin &&
+  !overrides.grant.includes('live_gallery') &&
+  !PACKAGE_FEATURES[PACKAGE_OF_PLAN[plan]].includes('live_gallery');
+
 /** What the event may use now. */
-export function effectiveFeatures({ plan, admin, overrides, available }: FeatureInput): Set<Feature> {
+export function effectiveFeatures(input: FeatureInput): FeatureSet {
+  const { plan, admin, overrides, gift, memories, available } = input;
   const pkg = PACKAGE_FEATURES[PACKAGE_OF_PLAN[plan]];
-  return new Set(
+  const features: FeatureSet = new Set(
     FEATURES.filter(
       (f) =>
         available.has(f) &&
         !switchedOff(f, overrides) &&
-        (admin || overrides.grant.includes(f) || pkg.includes(f)),
+        (admin ||
+          overrides.grant.includes(f) ||
+          pkg.includes(f) ||
+          (!!gift && GIFT_FEATURES.includes(f)) ||
+          (!!memories && MEMORIES_FEATURES.includes(f))),
     ),
   );
+  if (galleryOnlyKept(input)) features.galleryKept = true;
+  return features;
 }
 
 /**
