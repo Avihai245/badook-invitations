@@ -153,9 +153,11 @@ export function EventHome({
         <Button variant="secondary" icon={<Settings />} asChild>
           <Link href={`/app/invitations/${id}/settings`}>{t.workspace.nav.items.settings}</Link>
         </Button>
-        <Button variant="secondary" icon={<Plus />} onClick={openTools}>
-          {t.eventHome.tools.manage}
-        </Button>
+        {offeredTools(data.caps).length > 1 ? (
+          <Button variant="secondary" icon={<Plus />} onClick={openTools}>
+            {t.eventHome.tools.manage}
+          </Button>
+        ) : null}
       </nav>
     </div>
   );

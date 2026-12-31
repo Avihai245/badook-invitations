@@ -71,7 +71,7 @@ import { HelpFor } from '../app/HelpFor';
 import { useUi } from '@/lib/i18n/client';
 import type { Section, V2_SECTION_TYPES } from '../contracts/types';
 import { validateDocument } from '../contracts/validate';
-import { availableEntries, insertionIndex, LOCKED_TYPES, newSection, type CatalogKey } from './catalog';
+import { availableEntries, insertionIndex, middleSections, newSection, type CatalogKey } from './catalog';
 import { sectionName } from './fields/fields';
 import { focusEditorForm } from './form-focus';
 import { insertAt, moveAt } from './paths';
@@ -501,7 +501,7 @@ function SectionList({
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const middle = doc.sections.filter((s) => !LOCKED_TYPES.includes(s.type));
+  const middle = middleSections(doc, features);
   const hero = doc.sections.find((s) => s.type === 'hero');
   const footer = doc.sections.find((s) => s.type === 'footer');
   // Yellow: the section has something to check (anything the publish window would list — an empty

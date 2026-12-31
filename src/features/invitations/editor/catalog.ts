@@ -85,6 +85,19 @@ export const CATALOG: readonly CatalogEntry[] = [
 /** Section types that exist exactly once and can't be added, removed or moved. */
 export const LOCKED_TYPES: readonly SectionType[] = ['hero', 'footer'];
 
+/**
+ * The sections the host arranges, in order. The RSVP form the plan keeps off is one of them (shown
+ * locked) — except before the host's first invitation is out: then it isn't shown at all.
+ */
+export const middleSections = (
+  doc: Pick<InvitationDocument, 'sections'>,
+  features: { rsvp?: 'on' | 'plan'; starting?: boolean },
+) =>
+  doc.sections.filter(
+    (s) =>
+      !LOCKED_TYPES.includes(s.type) && !(s.type === 'rsvp' && features.starting && features.rsvp === 'plan'),
+  );
+
 /** Section types an invitation has at most once (not added a second time, not duplicated). */
 export const SINGLE: readonly SectionType[] = ['rsvp', 'live_gallery'];
 

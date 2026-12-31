@@ -48,7 +48,7 @@ import { AgentMark } from '@/features/agent/ui/AgentMark';
 import { openHelp } from '@/features/support/open';
 import { useUi } from '@/lib/i18n/client';
 import { hostsLine } from '../../lib/text';
-import { lockedTools, usableTools } from '../../lib/tools';
+import { lockedTools, offeredTools, usableTools } from '../../lib/tools';
 import type { InvitationSummary } from '../../server/host-db';
 import { CountdownChip, daysUntilEvent, useToday } from '../countdown';
 import { journey, type JourneyStep } from '../home/journey';
@@ -489,7 +489,7 @@ export function EventSidebar({ data, account }: { data: EventSpaceData; account:
             );
           })}
         </ol>
-        <AddToolsButton />
+        {offeredTools(caps).length > 1 ? <AddToolsButton /> : null}
       </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-line px-3 pt-2 pb-3">
@@ -800,7 +800,9 @@ export function EventBottomBar({ data }: { data: EventSpaceData }) {
                 </li>
               ))}
             </ul>
-            <AddToolsButton size="lg" onOpen={() => setSheet(null)} />
+            {offeredTools(caps).length > 1 ? (
+              <AddToolsButton size="lg" onOpen={() => setSheet(null)} />
+            ) : null}
           </>
         ) : null}
       </Sheet>

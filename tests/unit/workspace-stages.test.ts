@@ -46,6 +46,10 @@ describe('navKeyOf / stageOf — the event space grouped by stages (UX report §
     expect(stageItems('arrange', caps)).toEqual([]);
     expect(stageItems('celebrate', caps)).toEqual(['live']);
     expect(stageItems('invite', caps)).toEqual(['design', 'guests', 'share', 'responses']);
+    // before a free host's first invitation is out, the replies the plan keeps off aren't there
+    expect(stageItems('invite', { ...caps, rsvp: 'plan', starting: true })).not.toContain('responses');
+    expect(stageItems('invite', { ...caps, rsvp: 'plan' })).toContain('responses');
+    expect(stageItems('invite', { ...caps, rsvp: 'on', starting: true })).toContain('responses');
   });
 });
 

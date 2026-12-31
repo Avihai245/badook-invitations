@@ -386,6 +386,8 @@ test.describe('host editor on a phone', () => {
       });
       return (await res.json()) as { id: string };
     });
+    // the RSVP form is part of what is tried here: an event that takes replies
+    await takesReplies(created.id);
     await open(page, `/app/invitations/${created.id}/edit`);
     const tabs = page.getByRole('navigation', { name: 'מצב העורך' });
     await expect(tabs).toBeVisible();

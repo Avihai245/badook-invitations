@@ -334,6 +334,26 @@ describe('the preview’s choices', () => {
     gallery({ initialTemplateId: 'sahar-bordeaux', aiLocked: true });
     await waitFor(() => expect(main()).toEqual([t.gallery.preview.useManual]));
     expect(screen.getByRole('button', { name: t.gallery.preview.useAi })).toBeTruthy();
+    cleanup();
+    // nothing published yet: one way on, and the AI isn't mentioned
+    gallery({ initialTemplateId: 'sahar-bordeaux', aiLocked: true, aiHidden: true });
+    await waitFor(() => expect(main()).toEqual([t.gallery.preview.use]));
+    expect(screen.queryByRole('button', { name: t.gallery.preview.useAi })).toBeNull();
+  });
+
+  it('a premium design says so where the plan does not publish it, and stands after the others', async () => {
+    const premium = [...TEMPLATES.values()].find((x) => x.manifest.listed && x.manifest.tier === 'premium')!;
+    const note = () => document.querySelector('[data-preview-premium]');
+    gallery({ initialTemplateId: premium.manifest.id, premiumLocked: true });
+    await waitFor(() => expect(note()?.textContent).toBe(t.gallery.premiumNote));
+    const groups = [...document.querySelectorAll('[data-gallery-group]')];
+    expect(groups.map((g) => g.getAttribute('data-gallery-group'))).toEqual(['plan', 'premium']);
+    expect(groups[0]!.querySelector('[data-premium]')).toBeNull();
+    cleanup();
+    gallery({ initialTemplateId: premium.manifest.id });
+    await waitFor(() => expect(preview()).not.toBeNull());
+    expect(note()).toBeNull();
+    expect(document.querySelectorAll('[data-gallery-group]')).toHaveLength(1);
   });
 });
 

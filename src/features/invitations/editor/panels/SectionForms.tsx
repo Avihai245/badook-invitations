@@ -799,21 +799,24 @@ function FooterForm({ base }: { base: string }) {
       <BoolField path={`${base}.showDate`} label={ft.showDate} />
       <BoolField path={`${base}.showParents`} label={ft.showParents} help={f.hosts.parentsHelp} />
       <L10nField path={`${base}.closingLine`} label={ft.closingLine} multiline rows={2} nullable />
-      <BoolField
-        path={`${base}.showCredit`}
-        label={ft.showCredit}
-        disabled={locked}
-        help={
-          locked ? (
-            <>
-              {ft.creditPaid}{' '}
-              <a href="/app/billing" className="font-semibold underline">
-                {ft.creditUpgrade}
-              </a>
-            </>
-          ) : undefined
-        }
-      />
+      {/* before the first invitation is out the paid plans' switch isn't there, rather than locked */}
+      {locked && features.starting ? null : (
+        <BoolField
+          path={`${base}.showCredit`}
+          label={ft.showCredit}
+          disabled={locked}
+          help={
+            locked ? (
+              <>
+                {ft.creditPaid}{' '}
+                <a href="/app/billing" className="font-semibold underline">
+                  {ft.creditUpgrade}
+                </a>
+              </>
+            ) : undefined
+          }
+        />
+      )}
     </PanelCard>
   );
 }

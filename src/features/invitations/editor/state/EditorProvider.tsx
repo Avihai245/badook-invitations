@@ -116,6 +116,8 @@ export interface EditorFeatures {
   translate?: StudioAccess;
   /** the guests' replies (feature `rsvp`; absent: on): 'plan' — the section is shown locked */
   rsvp?: StudioAccess;
+  /** nothing published yet on the free plan: what only a higher plan opens is left out, not shown locked */
+  starting?: boolean;
   /** the event has the `live_gallery` feature: the gallery section can be added */
   liveGallery?: boolean;
   /** the event's live gallery is on (the gallery section's form says when it isn't) */

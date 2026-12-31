@@ -8,7 +8,7 @@ import { Button, Card, cn, IconButton, Menu, Switch, useMedia, useToast } from '
 import { fmt } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { borrowedCopy } from '../templates/seed-document';
-import { LOCKED_TYPES, placeOf, restoreSection, SINGLE } from './catalog';
+import { LOCKED_TYPES, middleSections, placeOf, restoreSection, SINGLE } from './catalog';
 import { AssistBar } from './AssistBar';
 import { sectionName, useFocusRequest } from './fields/fields';
 import { EDITOR_FORM_ID } from './form-focus';
@@ -70,7 +70,7 @@ export function FormPanel({ className }: { className?: string }) {
     sub = e.panels[section.type === 'text' ? 'text' : section.type];
     body = locked ? <RsvpLocked /> : <SectionForm section={section} index={index} />;
     if (!LOCKED_TYPES.includes(section.type)) {
-      const middle = doc.sections.filter((s) => !LOCKED_TYPES.includes(s.type));
+      const middle = middleSections(doc, features);
       const pos = middle.indexOf(section);
       const m = e.sectionMenu;
       const moveTo = (other: number) => {
