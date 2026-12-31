@@ -66,6 +66,8 @@ const ServerEnvSchema = z.object({
   INVITES_FACE_ALBUMS: flag(false),
   // the planning section (tasks, budget, vendors, ideas): off until its migrations are applied
   INVITES_PLANNING: flag(false),
+  // the guests' replies (feature rsvp) on the free plan too, within its guests; off: from Pro
+  INVITES_FREE_RSVP: flag(false),
   // the agent chat (features/agent): the assistant that acts in the host's account. Off until its
   // migration (supabase/migrations/*_agent.sql) is applied; "admins": the platform's admins only;
   // "all": every signed-in host. Needs ANTHROPIC_API_KEY, or else OPENAI_API_KEY.

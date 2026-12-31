@@ -142,6 +142,8 @@ export const siteEn: typeof siteHe = {
       pro: 'For couples and families who want it all',
       business: 'For planners, venues and businesses',
     },
+    /** the free plan's, where it has the replies too (INVITES_FREE_RSVP) */
+    freeRsvpBlurb: 'A digital invitation with RSVPs for one event',
     cta: { free: 'Start for free', pro: 'Choose Pro', business: 'Choose Business' },
     limits: {
       invitations: { one: 'One active invitation', other: 'Up to {n} active invitations' },
@@ -160,6 +162,9 @@ export const siteEn: typeof siteHe = {
   },
   faq: {
     title: 'Questions & answers',
+    /** the first question's answer (what it costs) where the free plan has the replies too (INVITES_FREE_RSVP) */
+    priceWithFreeRsvp:
+      'You can start for free: one active invitation with RSVPs, up to 150 guests, each with a personal link. Pro and Business add more guests, more invitations, premium designs, planning, seating and WhatsApp messages, billed monthly, cancel any time.',
     items: [
       {
         q: 'How much does it cost?',

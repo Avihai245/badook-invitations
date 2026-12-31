@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { GUIDE_ARTICLES, GUIDE_FAQ } from '@/features/guide/articles';
+import { guideFor } from '@/features/guide/free-rsvp';
 import { guideAsText } from '@/features/guide/search';
 import { CREDIT_PACKS, messagePriceIls, packPriceIls } from '@/features/billing/plans';
 import { planPrices } from '@/features/billing/server/account';
@@ -52,6 +52,7 @@ export function knowledgeContext(site?: string): KnowledgeContext {
       price: packPriceIls(count, env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS),
     })),
     supportEmail: env.INVITES_SUPPORT_EMAIL,
+    freeRsvp: env.INVITES_FREE_RSVP,
   };
 }
 
@@ -74,6 +75,7 @@ function templatesList(): string {
 
 /** The assistant's rules and the manual — the same for every question, so the API caches it. */
 export function systemPrompt(k: KnowledgeContext): string {
+  const guide = guideFor(!!k.freeRsvp);
   return `You are the support assistant of ${k.brand} (${k.site}), a web app for creating digital event invitations with RSVPs, a guest list and WhatsApp sending, in Hebrew and English (Israel).
 Your only job is to help people use ${k.brand}: creating and editing invitations, publishing and sharing, guest lists, WhatsApp sending, RSVPs, plans and billing, the account, accessibility and privacy settings.
 
@@ -110,7 +112,7 @@ ${knowledgeBase(k)}
 
 The written guide (the "מדריך" tab of the help panel, /app/guide): the same capabilities step by step, in the words the user sees there. When an article covers the question, answer in line with it and link it, [title](/app/guide/<slug>).
 <guide>
-${guideAsText(GUIDE_ARTICLES, GUIDE_FAQ, 'he')}
+${guideAsText(guide.articles, guide.faq, 'he')}
 </guide>`;
 }
 

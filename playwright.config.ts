@@ -176,6 +176,8 @@ export default defineConfig({
                   INVITES_SUPPORT_EMAIL: 'support@example.test',
                 }
               : {}),
+            // PW_FREE_RSVP=1: the guests' replies on the free plan too (tests/e2e/free-rsvp.spec.ts)
+            ...(process.env.PW_FREE_RSVP ? { INVITES_FREE_RSVP: 'true' } : {}),
             // PW_STRIPE=1: payments through Stripe, the stand-in above (tests/e2e/stripe.spec.ts)
             ...(process.env.PW_STRIPE
               ? {

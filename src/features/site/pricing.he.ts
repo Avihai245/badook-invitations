@@ -68,6 +68,7 @@ export const pricingHe = {
     free: 'בחינם',
     /** {guests} */
     oursNote: 'הזמנה מעוצבת, עד {guests} מוזמנים, ושולחים מהוואטסאפ שלכם',
+    oursNoteRsvp: 'הזמנה מעוצבת ואישורי הגעה, עד {guests} מוזמנים, ושולחים מהוואטסאפ שלכם',
     others: 'באתרי הזמנות בתשלום',
     from: 'החל מ־{price}',
     othersNote: 'להזמנה דיגיטלית אחת',

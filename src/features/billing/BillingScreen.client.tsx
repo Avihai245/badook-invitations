@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { marketing } from '@/features/marketing/events';
 import { AreaHelp, Badge, Button, Card, Dialog, Hint, PageTitle, useToast } from '@/components/app';
+import { useFreeRsvp } from './upsell-context';
 import { PlanCards } from '@/features/site/PlanCards';
 import { useUi } from '@/lib/i18n/client';
 import { CancelWithMemories, MemoriesCard } from './Memories.client';
@@ -201,6 +202,7 @@ export function BillingScreen({
   legal?: boolean;
 }) {
   const { t, locale, fmt, number, date } = useUi();
+  const freeRsvp = useFreeRsvp();
   const b = t.billing;
   const router = useRouter();
   const { toast } = useToast();
@@ -740,6 +742,7 @@ export function BillingScreen({
       <div className="mt-4">
         <PlanCards
           compact
+          freeRsvp={freeRsvp}
           t={t}
           locale={locale}
           prices={discount?.prices ?? data.prices}

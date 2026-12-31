@@ -658,6 +658,26 @@ describe('the support assistant knows every feature', () => {
     expect(FEATURES.filter((f) => !manual.includes(MANUAL_COVERAGE[f]))).toEqual([]);
   });
 
+  it('says who has the RSVPs as this deployment has it (INVITES_FREE_RSVP)', async () => {
+    const { knowledgeBase } = await import('@/features/support/knowledge');
+    const c = {
+      brand: 'Badook',
+      site: 'https://example.test',
+      prices: { pro: 1, business: 2, memories: 3 },
+      messagePrice: 1,
+      packs: [],
+      supportEmail: 'a@example.test',
+    };
+    const off = knowledgeBase(c);
+    expect(off).toContain('- זמינות: בחבילות Pro ו־Business (לא בחינם)');
+    expect(off).toContain('גם "אישורי הגעה", "תכנון האירוע"');
+    const on = knowledgeBase({ ...c, freeRsvp: true });
+    expect(on).toContain('- זמינות: בכל החבילות, גם בחינם (עד 150 מוזמנים ברשימה)');
+    expect(on).toContain('150 מוזמנים, אישורי הגעה,');
+    expect(on).not.toContain('גם "אישורי הגעה", "תכנון האירוע"');
+    expect(on).not.toContain('בחינם הקנייה סגורה');
+  });
+
   it('every product area (src/features/*) is accounted for in the manual', async () => {
     const { readdirSync } = await import('node:fs');
     const { join } = await import('node:path');

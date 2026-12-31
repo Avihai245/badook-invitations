@@ -8,7 +8,9 @@ import { Button, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
 import { NAV_PATHS, navKeyOf, type NavKey } from '@/features/invitations/app/workspace/stages';
 import { currentInvitationId, resolveSupportPath } from '@/features/support/pages';
-import { GUIDE_ARTICLES, GUIDE_FAQ } from './articles';
+import { useFreeRsvp } from '@/features/billing/upsell-context';
+import { GUIDE_ARTICLES } from './articles';
+import { guideFor } from './free-rsvp';
 import { articlesFor, searchFaq, searchGuide } from './search';
 import { GUIDE_SECTIONS, type GuideArticle } from './types';
 
@@ -35,10 +37,11 @@ export function GuideIndex({
 }) {
   const { t, locale, plural, number } = useUi();
   const H = t.helpCenter;
+  const { articles, faq } = guideFor(useFreeRsvp());
   const [query, setQuery] = useState('');
-  const hits = useMemo(() => searchGuide(GUIDE_ARTICLES, query, locale), [query, locale]);
-  const faqHits = useMemo(() => searchFaq(GUIDE_FAQ, query), [query]);
-  const here = articlesFor(GUIDE_ARTICLES, screen);
+  const hits = useMemo(() => searchGuide(articles, query, locale), [articles, query, locale]);
+  const faqHits = useMemo(() => searchFaq(faq, query), [faq, query]);
+  const here = articlesFor(articles, screen);
   const searching = query.trim().length > 0;
 
   return (
@@ -106,7 +109,7 @@ export function GuideIndex({
             </Section>
           ) : null}
           {GUIDE_SECTIONS.filter((s) => s !== 'faq').map((section) => {
-            const list = GUIDE_ARTICLES.filter((a) => a.section === section);
+            const list = articles.filter((a) => a.section === section);
             if (!list.length) return null;
             return (
               <Section key={section} title={H.sections[section]} grid={!compact}>
@@ -121,7 +124,7 @@ export function GuideIndex({
           <section>
             <h3 className="text-[13px] font-bold text-muted">{H.sections.faq}</h3>
             <div className="mt-2 flex flex-col gap-2">
-              {GUIDE_FAQ.map((f) => (
+              {faq.map((f) => (
                 <details
                   key={f.q.he}
                   className="group rounded-[12px] border border-line bg-surface px-3 py-2.5"
@@ -209,7 +212,7 @@ function useScreenOf(article: GuideArticle): string | null {
 }
 
 export function GuideArticleView({
-  article,
+  article: written,
   onOpen,
   onBack,
   onNavigate,
@@ -225,6 +228,8 @@ export function GuideArticleView({
 }) {
   const { t, locale, number } = useUi();
   const H = t.helpCenter;
+  const { articles } = guideFor(useFreeRsvp());
+  const article = articles.find((a) => a.slug === written.slug) ?? written;
   const there = useScreenOf(article);
   return (
     <article className="flex flex-col gap-4" data-testid="guide-article" data-slug={article.slug}>

@@ -35,4 +35,24 @@ describe('the pricing section', () => {
     expect(html).toContain(locale === 'he' ? 'בחינם' : 'Free');
     expect(planOfRow('invitation')).toBe('free');
   });
+
+  it.each(['he', 'en'] as const)('says the replies are free only where they are (%s)', (locale) => {
+    const t = dictFor(locale);
+    const rsvp = t.site.plans.limits.rsvp;
+    const cards = (freeRsvp: boolean) =>
+      renderToStaticMarkup(<PlanCards t={t} locale={locale} prices={PRICES} freeRsvp={freeRsvp} />)
+        .split('data-plan=')
+        .slice(1);
+    const [free, pro] = cards(false);
+    expect(free).not.toContain(rsvp);
+    expect(pro).toContain(rsvp);
+    const [freeOn, proOn] = cards(true);
+    expect(freeOn).toContain(rsvp);
+    expect(freeOn).toContain(t.site.plans.freeRsvpBlurb);
+    // said once, on the plan that first has it
+    expect(proOn).not.toContain(rsvp);
+    expect(planOfRow('rsvp')).toBe('pro');
+    expect(planOfRow('rsvp', true)).toBe('free');
+    expect(planOfRow('seating', true)).toBe('pro');
+  });
 });

@@ -6,13 +6,14 @@ import { LegalNoticesProvider } from '@/features/legal/notices/flag.client';
 import { legalStatus } from '@/features/legal/status';
 import { assertInvitationsEnabled } from '@/lib/feature';
 import { ActingAsBar } from '@/features/admin/ui/ActingAsBar.client';
+import { serverEnv } from '@/lib/env';
 import { UiProvider } from '@/lib/i18n/provider-lazy';
 import { getUiLocale } from '@/lib/i18n/server';
 import { getActingAs, requireUser } from '@/lib/supabase/session';
 import { SupportChat } from '@/features/support/SupportChat.client';
 import { AgentChat } from '@/features/agent-exec/client/AgentChat.client';
 import { planPrices } from '@/features/billing/server/account';
-import { UpsellPrice } from '@/features/billing/upsell-context';
+import { FreeRsvp, UpsellPrice } from '@/features/billing/upsell-context';
 import { agentHere } from '@/features/agent-exec/server/access';
 import { NavEffects } from '@/components/app/NavEffects.client';
 import { AppToasts } from '../AppProviders';
@@ -38,14 +39,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <UiProvider locale={locale}>
       <LegalNoticesProvider active={legalStatus().active}>
-        <AppToasts>
-          {acting ? <ActingAsBar who={acting.target.email ?? acting.target.id} /> : null}
-          <UpsellPrice price={planPrices().pro}>{children}</UpsellPrice>
-          {agent ? <AgentChat /> : <SupportChat />}
-          <Suspense>
-            <NavEffects />
-          </Suspense>
-        </AppToasts>
+        <FreeRsvp on={serverEnv().INVITES_FREE_RSVP}>
+          <AppToasts>
+            {acting ? <ActingAsBar who={acting.target.email ?? acting.target.id} /> : null}
+            <UpsellPrice price={planPrices().pro}>{children}</UpsellPrice>
+            {agent ? <AgentChat /> : <SupportChat />}
+            <Suspense>
+              <NavEffects />
+            </Suspense>
+          </AppToasts>
+        </FreeRsvp>
       </LegalNoticesProvider>
     </UiProvider>
   );

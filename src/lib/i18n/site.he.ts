@@ -140,6 +140,8 @@ export const siteHe = {
       pro: 'לזוגות ולמשפחות שרוצים את הכל',
       business: 'למפיקים, לאולמות ולעסקים',
     },
+    /** the free plan's, where it has the replies too (INVITES_FREE_RSVP) */
+    freeRsvpBlurb: 'הזמנה דיגיטלית ואישורי הגעה לאירוע אחד',
     cta: { free: 'מתחילים בחינם', pro: 'בחירה ב־Pro', business: 'בחירה ב־Business' },
     limits: {
       invitations: { one: 'הזמנה פעילה אחת', other: 'עד {n} הזמנות פעילות' },
@@ -158,6 +160,9 @@ export const siteHe = {
   },
   faq: {
     title: 'שאלות נפוצות',
+    /** the first question's answer (what it costs) where the free plan has the replies too (INVITES_FREE_RSVP) */
+    priceWithFreeRsvp:
+      'אפשר להתחיל בחינם: הזמנה פעילה אחת עם אישורי הגעה, עד 150 מוזמנים וקישור אישי לכל אחד. חבילות Pro ו־Business מוסיפות עוד מוזמנים, עוד הזמנות, עיצובי פרימיום, תכנון, סידור שולחנות והודעות וואטסאפ, בתשלום חודשי שאפשר לבטל בכל רגע.',
     items: [
       {
         q: 'כמה זה עולה?',

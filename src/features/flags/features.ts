@@ -167,6 +167,8 @@ export interface FeatureInput {
   gift?: boolean;
   /** the event has been, and its host pays to keep its memories (MEMORIES_FEATURES) */
   memories?: boolean;
+  /** this deployment gives the guests' replies on the free plan too (INVITES_FREE_RSVP) */
+  freeRsvp?: boolean;
   /** what this deployment offers (server: deploymentFeatures) */
   available: ReadonlySet<Feature>;
 }
@@ -187,7 +189,7 @@ export const galleryOnlyKept = ({ plan, admin, overrides, memories }: FeatureInp
 
 /** What the event may use now. */
 export function effectiveFeatures(input: FeatureInput): FeatureSet {
-  const { plan, admin, overrides, gift, memories, available } = input;
+  const { plan, admin, overrides, gift, memories, freeRsvp, available } = input;
   const pkg = PACKAGE_FEATURES[PACKAGE_OF_PLAN[plan]];
   const features: FeatureSet = new Set(
     FEATURES.filter(
@@ -197,6 +199,7 @@ export function effectiveFeatures(input: FeatureInput): FeatureSet {
         (admin ||
           overrides.grant.includes(f) ||
           pkg.includes(f) ||
+          (!!freeRsvp && f === 'rsvp') ||
           (!!gift && GIFT_FEATURES.includes(f)) ||
           (!!memories && MEMORIES_FEATURES.includes(f))),
     ),

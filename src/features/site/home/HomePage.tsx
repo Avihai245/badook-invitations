@@ -475,7 +475,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="mx-auto max-w-2xl text-center"
             />
             <Reveal className="mt-12" delay={100}>
-              <PlanCards t={t} locale={locale} prices={planPrices()} />
+              <PlanCards t={t} locale={locale} prices={planPrices()} freeRsvp={env.INVITES_FREE_RSVP} />
             </Reveal>
             <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] text-muted">
               {fmt(pricing.packs, {
@@ -494,7 +494,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="mx-auto mt-20 max-w-2xl text-center"
             />
             <Reveal className="mx-auto mt-10 max-w-[900px]" delay={100}>
-              <PriceCompare t={t} locale={locale} prices={planPrices()} />
+              <PriceCompare t={t} locale={locale} prices={planPrices()} freeRsvp={env.INVITES_FREE_RSVP} />
             </Reveal>
           </section>
         </Suspense>
@@ -518,7 +518,9 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
                           className="site-faq-icon size-5 shrink-0 text-brand transition-transform duration-300"
                         />
                       </summary>
-                      <p className="pb-5 text-[15px] text-pretty text-muted">{item.a}</p>
+                      <p className="pb-5 text-[15px] text-pretty text-muted">
+                        {env.INVITES_FREE_RSVP && i === 0 ? s.faq.priceWithFreeRsvp : item.a}
+                      </p>
                     </details>
                   </Reveal>
                 ))}

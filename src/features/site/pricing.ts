@@ -61,9 +61,13 @@ export const addedBy = (plan: PlanId): ExplainedFeature[] => EXPLAINED.filter((f
 export const OTHERS_INVITATION_FROM = 49;
 
 export type CompareRow = keyof PricingDict['compare']['rows'];
-/** The plan named beside a row: the invitation itself is free; replies and seating (the cards tell of it with its AI) are Pro's. */
-export const planOfRow = (row: CompareRow): PlanId =>
-  row === 'invitation' ? 'free' : row === 'rsvp' || row === 'seating' ? 'pro' : planWith(row);
+/** The plan named beside a row: the invitation itself is free; replies (unless `freeRsvp`: INVITES_FREE_RSVP) and seating (the cards tell of it with its AI) are Pro's. */
+export const planOfRow = (row: CompareRow, freeRsvp = false): PlanId =>
+  row === 'invitation' || (freeRsvp && row === 'rsvp')
+    ? 'free'
+    : row === 'rsvp' || row === 'seating'
+      ? 'pro'
+      : planWith(row);
 /** What the others have (seven RSVP services, checked 2026-12): all of them, some, or none we found. */
 export const COMPARE_ROWS: readonly { row: CompareRow; others: 'yes' | 'some' | 'none' }[] = [
   { row: 'invitation', others: 'yes' },

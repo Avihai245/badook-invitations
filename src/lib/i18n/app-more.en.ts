@@ -408,6 +408,8 @@ export const enMore: Pick<AppDict, MoreKey> = {
         invite: {
           title: 'Digital invitation & guests',
           body: 'An animated design, a guest list and a personal link for each guest. RSVPs from Pro.',
+          // where the free plan has the replies too (INVITES_FREE_RSVP)
+          bodyFreeRsvp: 'An animated design, a guest list, a personal link for each guest, and RSVPs.',
         },
         plan: { title: 'Event planning', body: 'Tasks on a timeline, a budget and vendors.' },
         seating: { title: 'Seating', body: 'Tables, auto-seating and printing.' },

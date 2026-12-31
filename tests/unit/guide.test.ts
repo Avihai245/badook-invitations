@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_ARTICLES, GUIDE_FAQ } from '@/features/guide/articles';
+import { FREE_RSVP_WORDS, guideFor } from '@/features/guide/free-rsvp';
 import { GUIDE_SCREEN_ARTICLE, GUIDE_SLUGS } from '@/features/guide/catalog';
 import { articlesFor, guideAsText, searchFaq, searchGuide } from '@/features/guide/search';
 import { GUIDE_SECTIONS } from '@/features/guide/types';
@@ -89,5 +90,22 @@ describe('the written guide (UX report §4.4)', () => {
     expect(guideAsText(GUIDE_ARTICLES, GUIDE_FAQ, 'he')).toContain('/app/guide/budget-gauge');
     expect(resolveSupportPath('/app/guide/budget-gauge', null)).toBe('/app/guide/budget-gauge');
     expect(resolveSupportPath('/app/guide/not-an-article', null)).toBeNull();
+  });
+});
+
+describe('the guide where the free plan has the replies (INVITES_FREE_RSVP)', () => {
+  it('is the written one while it is off, and says so in both languages while it is on', () => {
+    expect(guideFor(false).articles).toBe(GUIDE_ARTICLES);
+    for (const locale of ['he', 'en'] as const) {
+      const off = guideAsText(GUIDE_ARTICLES, GUIDE_FAQ, locale);
+      const { articles, faq } = guideFor(true);
+      const on = guideAsText(articles, faq, locale);
+      // a sentence that changed in articles.ts: change it in free-rsvp.ts too
+      for (const [from, to] of FREE_RSVP_WORDS) {
+        expect(off).toContain(from[locale]);
+        expect(on).not.toContain(from[locale]);
+        expect(on).toContain(to[locale]);
+      }
+    }
   });
 });
