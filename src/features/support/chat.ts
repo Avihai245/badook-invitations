@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { GUIDE_ARTICLES, GUIDE_FAQ } from '@/features/guide/articles';
 import { guideAsText } from '@/features/guide/search';
 import { CREDIT_PACKS, messagePriceIls, packPriceIls } from '@/features/billing/plans';
+import { publicPassPrice } from '@/features/billing/server/event-pass';
 import { planPrices } from '@/features/billing/server/account';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
 import { serverEnv, type ServerEnv } from '@/lib/env';
@@ -45,7 +46,12 @@ export function knowledgeContext(site?: string): KnowledgeContext {
   return {
     brand: env.INVITES_BRAND_NAME,
     site: site ?? env.INVITES_PUBLIC_BASE_URL,
-    prices: { pro: prices.pro, business: prices.business, memories: env.INVITES_PRICE_MEMORIES },
+    prices: {
+      pro: prices.pro,
+      business: prices.business,
+      memories: env.INVITES_PRICE_MEMORIES,
+      event: publicPassPrice(),
+    },
     messagePrice: messagePriceIls(env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS),
     packs: CREDIT_PACKS.map((count) => ({
       count,

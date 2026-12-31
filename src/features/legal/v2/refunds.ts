@@ -31,6 +31,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
             {
               list: [
                 `A monthly plan — Pro at ${money(c.prices.pro)} or Business at ${money(c.prices.business)} a month. It renews every month, on the date it started, until you cancel.`,
+                ...(c.prices.event === null
+                  ? []
+                  : [
+                      `A package for one event — ${money(c.prices.event)}, paid once. It does not renew, so there is nothing to cancel for it to stop being charged. A refund is asked for as section 4 says; after it the package ends, and what is left of its credits is taken back.`,
+                    ]),
                 'A credit pack — a one-time purchase of credits for sending invitations from the Service’s official WhatsApp number. A credit is used when a message is sent, a message that fails returns its credit, and credits do not expire.',
               ],
             },
@@ -140,6 +145,11 @@ export function refundsDoc(c: LegalContext): LegalDoc {
           {
             list: [
               `חבילה חודשית — Pro ב־${money(c.prices.pro)} או Business ב־${money(c.prices.business)} לחודש. היא מתחדשת בכל חודש, באותו תאריך שבו התחילה, עד שתבטלו.`,
+              ...(c.prices.event === null
+                ? []
+                : [
+                    `חבילה לאירוע אחד — ${money(c.prices.event)}, בתשלום אחד. היא לא מתחדשת, ולכן אין מה לבטל כדי לעצור חיוב. החזר מבקשים לפי סעיף 4; אחריו החבילה מסתיימת, ומה שנשאר מהקרדיטים שלה יורד מהיתרה.`,
+                  ]),
               'חבילת קרדיטים — רכישה חד־פעמית של קרדיטים לשליחת הזמנות מהמספר הרשמי של השירות בוואטסאפ. קרדיט נוצל כשהודעה נשלחת, הודעה שנכשלה מחזירה את הקרדיט, וקרדיטים לא פגים.',
             ],
           },

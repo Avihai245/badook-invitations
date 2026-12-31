@@ -702,6 +702,19 @@ describe('the plan’s limits', () => {
     expect((await publish(USER, ID, {}, withCredit)).status).toBe(200);
   });
 
+  it('a package bought for the event takes it off there; a venue’s gift doesn’t', async () => {
+    const noCredit = invitation({}, (doc) => {
+      for (const s of doc.sections) if (s.type === 'footer') s.data.showCredit = false;
+    });
+    const having = (extras: { gift: boolean; pass: boolean }) => ({
+      ...deps({ get: vi.fn(async () => noCredit) }),
+      entitlements: limits({ removeBranding: false }),
+      extras: async () => extras,
+    });
+    expect((await publish(USER, ID, {}, having({ gift: true, pass: false }))).status).toBe(402);
+    expect((await publish(USER, ID, {}, having({ gift: false, pass: true }))).status).toBe(200);
+  });
+
   it('turning the whole footer off doesn’t take the credit off for free', async () => {
     const noFooter = () =>
       invitation({}, (doc) => {

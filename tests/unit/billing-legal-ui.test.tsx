@@ -163,6 +163,7 @@ function page(
     history: { checkouts: [], renewals: [], credits: [] },
     documents: {},
     memories: { price: 22.9, offer: null, subscription: null },
+    pass: { price: null, events: [], passes: [] },
     returned: null,
     ...more,
   };

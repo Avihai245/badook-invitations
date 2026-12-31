@@ -186,6 +186,8 @@ export default defineConfig({
                   INVITES_STRIPE_API_BASE: `http://127.0.0.1:${stripePort}`,
                 }
               : {}),
+            // PW_EVENT_PASS=1 (with PW_STRIPE=1): the package for one event is sold (tests/e2e/event-pass.spec.ts)
+            ...(process.env.PW_EVENT_PASS ? { INVITES_EVENT_PASS: 'all' } : {}),
             // PW_MARKETING=1: marketing measurement on, with a made-up container the test answers itself
             // (tests/e2e/marketing.spec.ts); every other run keeps it off
             ...(process.env.PW_MARKETING

@@ -44,8 +44,8 @@ export interface AssistDeps {
   template(id: string): TemplateEntry | undefined;
   /** what the event's plan has: the live gallery (its section can be added), the cinematic looks */
   features(id: string): Promise<{ liveGallery: boolean; cinematic: boolean }>;
-  /** the host's plan includes the AI tools (billing/plans aiTools) */
-  allowed(): Promise<boolean>;
+  /** the host's plan includes the AI tools (billing/plans aiTools), or the event's own package does */
+  allowed(id: string): Promise<boolean>;
   /** null: no model is set up here — the editor doesn't offer it */
   ai: AssistAi | null;
   rateHit(key: string, limit: number, windowSeconds: number): Promise<boolean>;
@@ -105,7 +105,7 @@ export async function editInWords(
   if (!doc) return fail(404, 'not_found');
   const entry = deps.template(doc.templateId);
   if (!entry) return fail(404, 'not_found');
-  if (!(await deps.allowed())) return fail(402, 'plan');
+  if (!(await deps.allowed(id))) return fail(402, 'plan');
   if (!deps.ai) return fail(503, 'ai_unavailable');
   const locale =
     parsed.data.locale && doc.locales.includes(parsed.data.locale) ? parsed.data.locale : doc.defaultLocale;

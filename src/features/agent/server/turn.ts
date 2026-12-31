@@ -55,8 +55,8 @@ export interface AgentDeps {
     plan: { name: string; canCreate: boolean; publishesPremium: boolean };
     catalog: CatalogTemplate[];
   }>;
-  /** the host's plan includes the AI tools (billing/plans aiTools) */
-  paid(user: { id: string; email: string | null }): Promise<boolean>;
+  /** the host's plan includes the AI tools (billing/plans aiTools), or this event's own package does */
+  paid(user: { id: string; email: string | null }, eventId?: string): Promise<boolean>;
   /** a member of the team working in the host's account: their own id (their use isn't the host's) */
   actingStaff(): Promise<string | null>;
   rateHit(key: string, limit: number, windowSeconds: number): Promise<boolean>;
@@ -116,7 +116,7 @@ export async function agentTurn(
 
   // the team's own use, in a host's account, is counted on the member — never on the host
   const staff = await deps.actingStaff();
-  if (!staff && !(await deps.paid(user))) return fail(402, 'plan');
+  if (!staff && !(await deps.paid(user, event?.id))) return fail(402, 'plan');
   const who = staff ? `staff:${staff}` : user.id;
   if (!(await deps.rateHit(deps.rateKey('minute', who), deps.limits.perMinute, 60))) return fail(429, 'busy');
   if (!(await deps.rateHit(deps.rateKey('day', who), deps.limits.perDay, DAY)))

@@ -22,6 +22,7 @@ import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { Button } from '@/components/app/Button';
 import { CREDIT_PACKS } from '@/features/billing/plans';
 import { planPrices } from '@/features/billing/server/account';
+import { publicPassPrice } from '@/features/billing/server/event-pass';
 import { designsMoreUrl, posterFontsUrl } from '@/features/invitations/app/poster-art';
 import { PosterArtLoader } from '@/features/invitations/app/PosterArtLoader.client';
 import { LazyTemplatePoster } from '@/features/invitations/app/LazyTemplatePoster';
@@ -144,6 +145,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
   const s = t.site;
   const pricing = pricingDict(locale);
   const env = serverEnv();
+  const passPrice = publicPassPrice();
   const packs = packPrices(env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS);
   if (!invitationsEnabled()) {
     return (
@@ -475,7 +477,12 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="mx-auto max-w-2xl text-center"
             />
             <Reveal className="mt-12" delay={100}>
-              <PlanCards t={t} locale={locale} prices={planPrices()} />
+              <PlanCards
+                t={t}
+                locale={locale}
+                prices={planPrices()}
+                pass={passPrice ? { price: passPrice } : null}
+              />
             </Reveal>
             <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] text-muted">
               {fmt(pricing.packs, {

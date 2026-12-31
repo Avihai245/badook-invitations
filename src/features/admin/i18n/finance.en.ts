@@ -160,6 +160,7 @@ export const financeEn: typeof financeHe = {
     pro: 'Pro',
     business: 'Business',
     memories: 'Keeping the memories',
+    event: 'One event',
     credits_100: '100 messages',
     credits_300: '300 messages',
     credits_1000: '1,000 messages',

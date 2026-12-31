@@ -1,5 +1,6 @@
 import 'server-only';
 import { planPrices } from '@/features/billing/server/account';
+import { publicPassPrice } from '@/features/billing/server/event-pass';
 import { deploymentFeatures } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
 import type { UiLocale } from '@/lib/i18n/app';
@@ -61,7 +62,7 @@ export function legalContext(locale: UiLocale, version?: string): LegalContext {
         : '',
     },
     privacyEmail: env.INVITES_PRIVACY_EMAIL.trim() || env.INVITES_SUPPORT_EMAIL.trim(),
-    prices: { pro: prices.pro, business: prices.business },
+    prices: { pro: prices.pro, business: prices.business, event: publicPassPrice() },
     updated: formatDate(iso, locale),
     version: v,
     faceSearch: deploymentFeatures(env).has('face_albums'),

@@ -3,6 +3,7 @@ import { loadAccount } from '@/features/billing/server/account';
 import { hostDb } from '@/features/invitations/server/host-db';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
 import { isPremiumTemplate } from '@/features/invitations/templates/tier';
+import { eventExtras } from '@/features/flags/server';
 import { serverEnv } from '@/lib/env';
 import { rateKey } from '@/lib/links/tokens';
 import { getActingAs } from '@/lib/supabase/session';
@@ -108,7 +109,8 @@ export function agentDeps(ui: 'he' | 'en' = 'he'): AgentDeps {
         catalog: agentCatalog(ui),
       };
     },
-    paid: async (user) => (await accountOf(user)).limits.aiTools,
+    paid: async (user, eventId) =>
+      (await accountOf(user)).limits.aiTools || (!!eventId && (await eventExtras(eventId)).pass),
     actingStaff: async () => (await getActingAs())?.staff.id ?? null,
     async rateHit(key, limit, windowSeconds) {
       const { data, error } = await serviceDb().rpc('gallery_rate_hit', {

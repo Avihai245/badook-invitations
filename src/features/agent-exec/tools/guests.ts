@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { eventLimits } from '@/features/billing/plans';
 import { loadAccount } from '@/features/billing/server/account';
-import { giftOn } from '@/features/flags/server';
+import { eventExtras } from '@/features/flags/server';
 import { LOCALES, type Locale } from '@/features/invitations/contracts/types';
 import {
   MAX_IMPORT_ROWS,
@@ -942,8 +942,8 @@ async function prepareImport(
     ) as ToolError;
   // the plan's list size: what fits goes in now, the rest after an upgrade (the same import again)
   const account = await loadAccount({ id: ctx.userId, email: ctx.email ?? undefined }).catch(() => null);
-  const gift = await giftOn(input.invitationId).catch(() => false);
-  const max = account ? eventLimits(account.limits, gift).guestsPerInvitation : undefined;
+  const { gift, pass } = await eventExtras(input.invitationId).catch(() => ({ gift: false, pass: false }));
+  const max = account ? eventLimits(account.limits, gift, pass).guestsPerInvitation : undefined;
   if (!account || typeof max !== 'number' || !Number.isFinite(max))
     return { table, plan: planned, existing, overLimit: 0, limit: null };
   const fit = fitGuestLimit(planned, existing, max);

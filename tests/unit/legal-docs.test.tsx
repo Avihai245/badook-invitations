@@ -35,7 +35,7 @@ const ctx = (locale: 'he' | 'en', over: Partial<LegalContext> = {}): LegalContex
   },
   a11y: { name: 'Dana Test', phone: '03-1111111', email: 'access@example.test', manualReview: '' },
   privacyEmail: 'privacy@example.test',
-  prices: { pro: 49, business: 149 },
+  prices: { pro: 49, business: 149, event: null },
   updated: locale === 'he' ? '1 בנובמבר 2026' : '1 November 2026',
   version: '2',
   faceSearch: true,

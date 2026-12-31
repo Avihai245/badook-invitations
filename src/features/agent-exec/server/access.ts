@@ -1,6 +1,6 @@
 import 'server-only';
 import { adminDb } from '@/features/admin/server/db';
-import { aiToolsAllowed, isAdminEmail } from '@/features/billing/server/account';
+import { chatAllowed, isAdminEmail } from '@/features/billing/server/account';
 import { serverEnv } from '@/lib/env';
 import { cache } from 'react';
 import { invitationsEnabled } from '@/lib/feature';
@@ -11,7 +11,7 @@ import { agentModelConfigured } from './model';
  * Who may use the agent chat (INVITES_AGENT_EXEC): '' / 'off' — nobody (the migration isn't applied yet);
  * 'admins' — the platform's admins: INVITES_ADMIN_EMAILS, and the console's owners and admins (a
  * platform owner added in the console isn't in that list, and was left with the old assistant);
- * 'all' — every host whose plan includes the AI tools (billing/plans aiTools). It also needs a model key: Anthropic's, or else OpenAI's (model.ts). A staff member acting as a host counts as
+ * 'all' — every host whose plan includes the AI tools (billing/plans aiTools), or with a package for an event. It also needs a model key: Anthropic's, or else OpenAI's (model.ts). A staff member acting as a host counts as
  * themself for this check.
  */
 export function agentMode(): 'off' | 'admins' | 'all' {
@@ -29,7 +29,7 @@ export async function agentAccess(user: { id: string; email?: string | null }): 
   if (isAdminEmail(user.email)) return 'on';
   if (mode === 'all') {
     // the free plan doesn't include it; a plan that can't be read opens nothing (and sells nothing)
-    const included = await aiToolsAllowed({ id: user.id, email: user.email ?? undefined }).catch(
+    const included = await chatAllowed({ id: user.id, email: user.email ?? undefined }).catch(
       (err: unknown) => (console.error('[agent-exec] plan lookup', err), null),
     );
     if (included) return 'on';

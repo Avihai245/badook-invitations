@@ -299,7 +299,8 @@ async function context(id: string, userId: string, doc: InvitationDocument) {
   return {
     albumFeature,
     rsvp: rsvpOffer(input),
-    plan: account.effective,
+    // (at least Pro, for an event with a package of its own)
+    plan: input?.plan ?? account.effective,
     admin: account.admin,
     eventStart: start.getTime(),
     eventEnd: end.getTime(),

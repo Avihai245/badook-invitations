@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { featureInput } from '@/features/flags/server';
+import { PassNotice } from '@/features/billing/PassNotice';
 import { GiftNotice } from '@/features/gifts/GiftNotice';
 import { EventHome } from '@/features/invitations/app/home/EventHome';
 import { ItemPoster } from '@/features/invitations/app/ItemPoster';
@@ -44,6 +45,7 @@ export default async function EventHomePage({ params }: { params: Params }) {
   const tourDone = (user.user_metadata as Record<string, unknown> | null)?.[TOUR_DONE_META] === true;
   return (
     <>
+      {input?.eventPass ? <PassNotice until={input.eventPass.until} t={t} locale={locale} /> : null}
       {input?.eventGift ? <GiftNotice gift={input.eventGift} locale={locale} /> : null}
       <EventHome
         data={data}

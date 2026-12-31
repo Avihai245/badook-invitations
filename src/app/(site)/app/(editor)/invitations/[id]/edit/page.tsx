@@ -61,6 +61,7 @@ export default async function EditInvitationPage({ params }: { params: Params })
     const why = whyOff(feature, input);
     return why === null ? 'on' : why === 'plan' ? 'plan' : undefined;
   };
+  const limits = eventLimits(account.limits, !!input?.gift, !!input?.eventPass);
   const unpublishedChanges = hasUnpublishedChanges(inv);
   return (
     <>
@@ -95,14 +96,14 @@ export default async function EditInvitationPage({ params }: { params: Params })
         publicBaseUrl={publicBaseUrl}
         uiLocale={uiLocale}
         features={{
-          removeBranding: account.limits.removeBranding,
-          premiumTemplates: eventLimits(account.limits, !!input?.gift).premiumTemplates,
+          removeBranding: limits.removeBranding,
+          premiumTemplates: limits.premiumTemplates,
           cinematic: features.has('cinematic'),
           languages: features.has('languages'),
           liveGallery: features.has('live_gallery'),
           galleryOn: !!gallery?.enabled,
           assist: assistAvailable(),
-          assistLocked: !account.limits.aiTools,
+          assistLocked: !limits.aiTools,
           rsvp: rsvpOffer(input),
           draftReview: studio('draft_review'),
           artDirection: studio('art_direction'),

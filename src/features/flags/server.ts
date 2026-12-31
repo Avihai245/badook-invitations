@@ -2,8 +2,14 @@ import 'server-only';
 import type { User } from '@supabase/supabase-js';
 import { cache } from 'react';
 import { revalidateInvitationPageById } from '@/features/invitations/server/revalidate';
-import { isAdminEmail, loadAccount } from '@/features/billing/server/account';
-import { effectivePlan, isPlanId, type AccountPlanState, type PlanId } from '@/features/billing/plans';
+import { aiToolsAllowed, isAdminEmail, loadAccount } from '@/features/billing/server/account';
+import {
+  effectivePlan,
+  isPlanId,
+  planRank,
+  type AccountPlanState,
+  type PlanId,
+} from '@/features/billing/plans';
 import { DEMO_OWNER_ID } from '@/features/invitations/templates/demo-owner';
 import { readTools, type ToolKey } from '@/features/invitations/lib/tools';
 import { serverEnv, type ServerEnv } from '@/lib/env';
@@ -54,6 +60,8 @@ type Row = {
   planRenewsAt: string | null;
   /** the venue's gift on this event, while it is in force */
   gift?: EventGift | null;
+  /** the package bought for this event, while it is in force (absent in an older database) */
+  pass?: EventPass | null;
   /** the event has been and its memories are kept (absent in an older database) */
   memories?: boolean;
 };
@@ -64,15 +72,24 @@ export interface EventGift {
   until: string;
 }
 
+/** The package bought for an event (billing/plans EVENT_PASS), in force until this moment. */
+export interface EventPass {
+  until: string;
+}
+
 /**
- * An event's inputs: its owner's plan in force, the event's overrides, this deployment (null: no event) —
+ * An event's inputs: its owner's plan in force (at least Pro, with a package of its own), the event's overrides, this deployment (null: no event) —
  * and, beside them, the tools the host chose for the event (invitations/lib/tools; null: never chose) and
- * the venue's gift it has (null: none, or it ended).
+ * the venue's gift and the package it has (null: none, or it ended).
  */
-export async function featureInput(
-  invitationId: string,
-): Promise<
-  (FeatureInput & { ownerId: string; tools: ToolKey[] | null; eventGift?: EventGift | null }) | null
+export async function featureInput(invitationId: string): Promise<
+  | (FeatureInput & {
+      ownerId: string;
+      tools: ToolKey[] | null;
+      eventGift?: EventGift | null;
+      eventPass?: EventPass | null;
+    })
+  | null
 > {
   const { data, error } = await serviceDb().rpc('invitation_features', { p_id: invitationId });
   if (error) throw new Error(`invitation_features: ${error.message}`);
@@ -82,11 +99,12 @@ export async function featureInput(
   const overrides = readOverrides(r.overrides);
   // the site's sample invitations show the whole product, the RSVP form too
   if (r.ownerId === DEMO_OWNER_ID) overrides.grant = [...new Set([...overrides.grant, 'rsvp' as const])];
-  const plan = effectivePlan(
+  const own = effectivePlan(
     { plan: isPlanId(r.plan) ? r.plan : 'free', planStatus: r.planStatus, planRenewsAt: r.planRenewsAt },
     Date.now(),
     admin,
   );
+  const plan = r.pass && planRank(own) < planRank('pro') ? 'pro' : own;
   return {
     ownerId: r.ownerId,
     plan,
@@ -94,6 +112,7 @@ export async function featureInput(
     overrides,
     gift: !!r.gift,
     eventGift: r.gift ?? null,
+    eventPass: r.pass ?? null,
     memories: !!r.memories,
     available: deploymentFeatures(),
     tools: readTools(
@@ -129,9 +148,17 @@ export const featuresFor = cache(async (invitationId: string): Promise<FeatureSe
   return input ? effectiveFeatures(input) : new Set();
 });
 
-/** Whether an event has a venue's gift in force (its limits: billing/plans eventLimits). */
-export const giftOn = async (invitationId: string): Promise<boolean> =>
-  !!(await featureInput(invitationId))?.gift;
+/** The gift and the package an event has in force (its limits: billing/plans eventLimits). */
+export async function eventExtras(invitationId: string): Promise<{ gift: boolean; pass: boolean }> {
+  const input = await featureInput(invitationId);
+  return { gift: !!input?.gift, pass: !!input?.eventPass };
+}
+
+/** Whether the AI tools may be used on this event of the user's: their plan has them, or its package does. */
+export const eventAiAllowed = async (
+  user: Pick<User, 'id' | 'email'>,
+  invitationId: string,
+): Promise<boolean> => (await aiToolsAllowed(user)) || (await eventExtras(invitationId)).pass;
 
 /** A feature changed: the event's cached guest page shows the change now, not when its cache ends. */
 function refreshGuestPage(invitationId: string) {

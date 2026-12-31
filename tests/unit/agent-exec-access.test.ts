@@ -12,7 +12,7 @@ vi.mock('@/lib/env', () => ({ serverEnv: () => env }));
 vi.mock('@/lib/feature', () => ({ invitationsEnabled: () => true }));
 vi.mock('@/features/billing/server/account', () => ({
   isAdminEmail: (e: string | null | undefined) => !!e && env.INVITES_ADMIN_EMAILS.includes(e.toLowerCase()),
-  aiToolsAllowed: () => aiTools(),
+  chatAllowed: () => aiTools(),
 }));
 const whoami = vi.fn();
 vi.mock('@/features/admin/server/db', () => ({ adminDb: { whoami } }));
