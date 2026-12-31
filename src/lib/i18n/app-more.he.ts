@@ -659,6 +659,10 @@ export const heMore = {
     playPreview: 'הצגת התצוגה המקדימה של {name}',
     noResults: 'אין עיצובים לסוג האירוע הזה עדיין.',
     premium: 'פרימיום',
+    /** the premium designs' own part of the gallery, on a plan that doesn't publish them */
+    premiumTitle: 'עיצובי פרימיום',
+    premiumHint: 'אפשר לנסות ולערוך כל עיצוב. הפרסום שלהם כלול בחבילת Pro.',
+    premiumNote: 'עיצוב פרימיום: עורכים בחינם, והפרסום כלול בחבילת Pro.',
     /** an unlisted design, shown to the platform's admins only */
     unlisted: 'לא בגלריה הציבורית',
     preview: {

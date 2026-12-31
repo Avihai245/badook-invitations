@@ -96,6 +96,8 @@ export interface WorkspaceCaps {
   rsvp?: 'on' | 'plan';
   /** the tools the host asked for (lib/tools eventTools): the stages of the others are not shown */
   tools: readonly ToolKey[];
+  /** nothing published yet on the free plan: the replies' screen isn't shown while only the plan keeps it off */
+  starting?: boolean;
 }
 
 export function stageItems(stage: StageKey, caps: WorkspaceCaps): NavKey[] {
@@ -107,6 +109,7 @@ export function stageItems(stage: StageKey, caps: WorkspaceCaps): NavKey[] {
       : STAGE_ITEMS[stage];
   return items.filter((k) => {
     if (stage === 'plan') return caps.planning !== null;
+    if (k === 'responses') return !(caps.starting && caps.rsvp === 'plan');
     if (k === 'seating') return caps.seating !== null;
     if (k === 'live') return caps.eventDay !== null;
     if (k === 'gallery' || k === 'film') return caps.gallery;

@@ -49,6 +49,7 @@ export function PreviewDialog({
   onUse,
   ai = false,
   aiLocked = false,
+  premiumLocked = false,
   returnFocus,
 }: {
   templateId: string;
@@ -60,6 +61,8 @@ export function PreviewDialog({
   /** the host's plan doesn't include the questionnaire: filling in by hand is the main button, and the AI's
    *  (its crown says it is an upgrade) opens the pitch beside it */
   aiLocked?: boolean;
+  /** the plan doesn't publish premium designs: a premium one says so here, before it is filled in */
+  premiumLocked?: boolean;
   /** the card it was opened from (Dialog's `returnFocus`) */
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
@@ -218,6 +221,12 @@ export function PreviewDialog({
         data-preview-choices=""
         className="sticky -bottom-4 z-10 -mx-5 mt-6 -mb-5 flex flex-wrap items-center justify-end gap-2 rounded-b-dialog border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
+        {premiumLocked && manifest.tier === 'premium' ? (
+          <p data-preview-premium="" className="flex w-full items-center gap-1.5 text-[13px] text-muted">
+            <Crown aria-hidden className="size-4 shrink-0 text-brand" />
+            {t.gallery.premiumNote}
+          </p>
+        ) : null}
         {ai ? (
           // the main button is last, and is always one this host can use
           (aiLocked ? (['ai', 'manual'] as const) : (['manual', 'ai'] as const)).map((how, i) => (

@@ -123,11 +123,14 @@ export function GuestsScreen({
   data,
   open = null,
   tables = false,
+  starting = false,
 }: {
   data: GuestsPageData;
   open?: GuestsDeepLink;
   /** the event tells guests their table (seating_guide): "send guests their table" in the menu */
   tables?: boolean;
+  /** nothing published yet on the free plan: the way to the replies' upgrade isn't shown */
+  starting?: boolean;
 }) {
   const { t, number, plural, locale } = useUi();
   const g = t.guests;
@@ -661,7 +664,7 @@ export function GuestsScreen({
                     <span>{plural(g.noRsvp.invited, people.invited, { n: number(people.invited) })}</span>
                   )}
                 </p>
-                {noRsvp ? (
+                {noRsvp && !starting ? (
                   <button
                     type="button"
                     onClick={() => setRsvpUpsell(true)}
@@ -708,12 +711,18 @@ export function GuestsScreen({
                   >
                     {own ? g.own.cta : g.actions.whatsappAll}
                   </Button>
-                  {/* the WhatsApp section: every approved message now, and the smart scheduling */}
-                  <Button asChild variant="secondary" icon={<CalendarClock />}>
-                    <Link href={`/app/invitations/${data.id}/guests/whatsapp`} data-testid="guests-messages">
-                      {t.waMessages.open}
-                    </Link>
-                  </Button>
+                  {/* the WhatsApp section: every approved message now, and the smart scheduling (nothing goes
+                      out before the first publish, and most of it is a paid plan's) */}
+                  {starting ? null : (
+                    <Button asChild variant="secondary" icon={<CalendarClock />}>
+                      <Link
+                        href={`/app/invitations/${data.id}/guests/whatsapp`}
+                        data-testid="guests-messages"
+                      >
+                        {t.waMessages.open}
+                      </Link>
+                    </Button>
+                  )}
                 </div>
                 <p className="max-w-[440px] text-[12.5px] text-muted sm:text-end">
                   {(own ? (ownQueue.length ? null : g.own.none) : sendBlocked) ?? sendHint}

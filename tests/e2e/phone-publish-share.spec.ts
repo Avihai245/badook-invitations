@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { Client } from 'pg';
+import { takesReplies } from '../support/phase5b';
 
 // The phone flows that were only ever tested on a computer: reordering the sections by touch (a real
 // touch drag on the handle), the hero's background video (uploaded, or a YouTube link), the publish
@@ -160,6 +161,8 @@ test('publish from a phone: the deadline warning, then the share screen', async 
   test.setTimeout(150_000);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { id } = await signUpWithInvitation(page, 'share');
+  // the RSVP deadline is part of what is tried here: an event that takes replies
+  await takesReplies(id);
   await openEditor(page, id);
 
   // the RSVP deadline after the event's date

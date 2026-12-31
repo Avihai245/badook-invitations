@@ -676,6 +676,9 @@ export const enMore: Pick<AppDict, MoreKey> = {
     playPreview: 'Play the {name} preview',
     noResults: 'No designs for this event type yet.',
     premium: 'Premium',
+    premiumTitle: 'Premium designs',
+    premiumHint: 'Try and edit any of them. Publishing them is part of Pro.',
+    premiumNote: 'A premium design: editing is free, publishing it is part of Pro.',
     unlisted: 'Not in the public gallery',
     preview: {
       title: '{name}',

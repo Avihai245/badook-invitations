@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { loadAccount } from '@/features/billing/server/account';
+import { isStarting } from '@/features/billing/server/starting';
 import { redirect } from 'next/navigation';
 import { agentHere } from '@/features/agent-exec/server/access';
 import {
@@ -128,6 +129,7 @@ export default async function InvitationsPage({
     (typeof meta.full_name === 'string' ? meta.full_name : null) ??
     (typeof meta.name === 'string' ? meta.name : null);
   const first = full?.trim().split(/\s+/)[0] || null;
+  const [agent, starting] = await Promise.all([agentHere(), isStarting(user)]);
   const { locale, t } = await getUi();
   const name = first ? localFirstName(first, locale, items) : null;
   return (
@@ -135,7 +137,7 @@ export default async function InvitationsPage({
       {/* the cards' posters write the names in their designs' fonts */}
       <style dangerouslySetInnerHTML={{ __html: POSTER_FONT_CSS }} />
       <InvitationsList
-        agent={(await agentHere()) !== 'off'}
+        agent={agent === 'on' || (agent === 'plan' && !starting)}
         items={items}
         name={name}
         budgets={budgets}

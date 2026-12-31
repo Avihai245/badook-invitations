@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { isStarting } from '@/features/billing/server/starting';
 import { featureInput } from '@/features/flags/server';
 import { GiftNotice } from '@/features/gifts/GiftNotice';
 import { EventHome } from '@/features/invitations/app/home/EventHome';
@@ -36,7 +37,7 @@ export default async function EventHomePage({ params }: { params: Params }) {
   const item = await ownerInvitation(user.id, id);
   if (!item) notFound();
   const [data, input] = await Promise.all([
-    loadEventHome(user.id, item, await requestBaseUrl()),
+    loadEventHome(user.id, item, await requestBaseUrl(), Date.now(), await isStarting(user)),
     featureInput(id).catch(() => null),
   ]);
   if (!data) notFound();

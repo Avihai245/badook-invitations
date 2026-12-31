@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { agentHere } from '@/features/agent-exec/server/access';
 import { isAdminEmail } from '@/features/billing/server/account';
+import { isStarting } from '@/features/billing/server/starting';
 import { NO_OVERRIDES, whyOff } from '@/features/flags/features';
 import { PLAN_LIMITS } from '@/features/billing/plans';
 import { accountFeatures, deploymentFeatures } from '@/features/flags/server';
@@ -50,6 +51,8 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
   // straight away for a link to a design (?template=), a type (?type=) or "skip" (?gallery=1)
   // the host's plan in force and this deployment (before signing in: only what this deployment offers)
   const account = user ? await accountFeatures(user).catch(() => null) : null;
+  // nothing published yet on the free plan: no locks and no upgrades on the way to the first invitation
+  const starting = user ? await isStarting(user) : false;
   if (opensStartWizard(params)) {
     const offered = deploymentFeatures();
     const locked = (['planning', 'seating'] as const)
@@ -59,7 +62,14 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
     const inviteOnly =
       !!account &&
       !(['planning', 'seating', 'live_gallery', 'checkin'] as const).some((f) => account.features.has(f));
-    return <StartWizard agent={(await agentHere()) !== 'off'} locked={locked} inviteOnly={inviteOnly} />;
+    const agent = await agentHere();
+    return (
+      <StartWizard
+        agent={agent === 'on' || (agent === 'plan' && !starting)}
+        locked={locked}
+        inviteOnly={inviteOnly}
+      />
+    );
   }
   // languages beyond Hebrew and English (feature `languages`)
   const moreLanguages = (account ? account.features : deploymentFeatures()).has('languages');
@@ -77,7 +87,7 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
   const studio =
     why === null
       ? { access: 'on' as const, cinematic: account!.features.has('cinematic') }
-      : why === 'plan'
+      : why === 'plan' && !starting
         ? { access: 'plan' as const, cinematic: false }
         : null;
   const initialTemplateId = typeof template === 'string' ? template : null;
@@ -89,6 +99,8 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
       key={initialTemplateId ?? 'gallery'}
       moreLanguages={moreLanguages}
       aiLocked={aiLocked}
+      aiHidden={aiLocked && starting}
+      premiumLocked={!!account && !PLAN_LIMITS[account.plan].premiumTemplates}
       bases={assetBasesFromEnv({
         supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
         templateMediaBaseUrl: env.NEXT_PUBLIC_TEMPLATE_MEDIA_BASE_URL,

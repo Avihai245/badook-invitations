@@ -38,9 +38,13 @@ export function TemplatePanel() {
       [...TEMPLATES.values()]
         .map((e) => e.manifest)
         .filter((m) => m.listed && m.categories.includes(doc.eventType))
-        // the current one first, then the gallery's order
-        .sort((a, b) => Number(b.id === template.id) - Number(a.id === template.id)),
-    [doc.eventType, template.id],
+        // the current one first, then the ones this plan publishes, then the gallery's order
+        .sort(
+          (a, b) =>
+            Number(b.id === template.id) - Number(a.id === template.id) ||
+            (features.premiumTemplates ? 0 : Number(a.tier === 'premium') - Number(b.tier === 'premium')),
+        ),
+    [doc.eventType, template.id, features.premiumTemplates],
   );
 
   const loc = doc.locales.includes(locale) ? locale : doc.defaultLocale;
