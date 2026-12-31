@@ -322,6 +322,19 @@ describe('the preview’s choices', () => {
     const demo = within(dialog).getByRole('link', { name: t.gallery.preview.liveDemo });
     expect(demo.closest('[data-preview-choices]')).toBeNull();
   });
+
+  it('the main one is the AI’s, or filling in by hand where the plan locks the AI', async () => {
+    const main = () =>
+      [...document.querySelectorAll('[data-preview-choices] [data-variant="primary"]')].map(
+        (b) => b.textContent,
+      );
+    gallery({ initialTemplateId: 'sahar-bordeaux' });
+    await waitFor(() => expect(main()).toEqual([t.gallery.preview.useAi]));
+    cleanup();
+    gallery({ initialTemplateId: 'sahar-bordeaux', aiLocked: true });
+    await waitFor(() => expect(main()).toEqual([t.gallery.preview.useManual]));
+    expect(screen.getByRole('button', { name: t.gallery.preview.useAi })).toBeTruthy();
+  });
 });
 
 describe('quick create with AI: a name typed without the AI', () => {

@@ -378,6 +378,7 @@ export function TemplateGallery({
           onClose={closePreview}
           returnFocus={opener}
           ai={offersAi(preview, locale as UiLocale)}
+          aiLocked={aiLocked}
           onUse={(choice, how) =>
             startWizard({
               mode: how,
