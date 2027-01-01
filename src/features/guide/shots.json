@@ -1,0 +1,1570 @@
+{
+  "signup": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/signup-he-phone.6aa2e16954.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/signup-he-desktop.ddd0484443.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/signup-en-phone.75e451bbe8.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/signup-en-desktop.bf38aed748.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "new-event": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/new-event-he-phone.d91a161626.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/new-event-he-desktop.09152f21b1.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/new-event-en-phone.52cd872dfa.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/new-event-en-desktop.da777e669e.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "event-details-wizard": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/event-details-wizard-he-phone.e2e41b5ab7.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/event-details-wizard-he-desktop.1ee1164d6e.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/event-details-wizard-en-phone.09c703a581.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/event-details-wizard-en-desktop.2fe60efb3a.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "event-home": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/event-home-he-phone.de38aa9f5a.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/event-home-he-desktop.a6286eee3c.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/event-home-en-phone.f8cdbbbb6b.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/event-home-en-desktop.9a86f813a7.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "navigation": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/navigation-he-phone.f47c8c2136.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/navigation-he-desktop.0c5a8ac06d.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/navigation-en-phone.ac64d406c3.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/navigation-en-desktop.119c56047a.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "navigation-tool": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/navigation-tool-he-phone.03a19479b2.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/navigation-tool-he-desktop.a586c907d0.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/navigation-tool-en-phone.556b57bbc5.webp",
+        "width": 640,
+        "height": 1385
+      },
+      "desktop": {
+        "src": "/guides-media/navigation-tool-en-desktop.d6aadcb80b.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "help": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/help-he-desktop.a798dfc686.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/help-he-phone.1d9f7400af.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/help-en-desktop.831b5558de.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/help-en-phone.4ad8953524.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "designs": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/designs-he-desktop.70f6d2f5ae.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/designs-he-phone.494560f5cb.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/designs-en-desktop.798152c467.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/designs-en-phone.7eef5bf709.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "design-preview": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/design-preview-he-desktop.9c6ff5d6e0.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/design-preview-he-phone.4cbebfab34.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/design-preview-en-desktop.9349bef5e5.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/design-preview-en-phone.f7ab4e5d1f.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "editor": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/editor-he-desktop.cc7ae30e22.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/editor-he-phone.1a98deec49.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/editor-en-desktop.32828ff63a.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/editor-en-phone.976524f929.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "event-details": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/event-details-he-desktop.4e46bdf997.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/event-details-he-phone.fedc2ca767.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/event-details-en-desktop.dea52d9958.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/event-details-en-phone.077762117c.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "venue": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/venue-he-desktop.b6fd9c1277.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/venue-he-phone.3173ac2bc4.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/venue-en-desktop.3a6c974c65.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/venue-en-phone.26f98afb5b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "add-section": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/add-section-he-desktop.1c69195ede.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/add-section-he-phone.0903128bac.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/add-section-en-desktop.06d19501ce.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/add-section-en-phone.be9a76c930.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "opening": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/opening-he-desktop.64b237224b.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/opening-he-phone.0bab31099b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/opening-en-desktop.83b7113d5b.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/opening-en-phone.6b4e9559c6.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "music": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/music-he-desktop.f894821408.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/music-he-phone.5ca170d7f2.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/music-en-desktop.66010396a4.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/music-en-phone.79e5b201dd.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "hero-media": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/hero-media-he-desktop.16d93d8c36.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/hero-media-he-phone.76398efd08.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/hero-media-en-desktop.0bb1ff22a3.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/hero-media-en-phone.05f5921c9b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "colors": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/colors-he-desktop.8c446ea753.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/colors-he-phone.f595540f39.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/colors-en-desktop.c38d4155cb.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/colors-en-phone.168600ce43.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "fonts": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/fonts-he-desktop.4c3ab31497.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/fonts-he-phone.f737e108ba.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/fonts-en-desktop.d0f45e7a79.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/fonts-en-phone.e69a65dc5d.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "languages": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/languages-he-desktop.e20e7f0e2b.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/languages-he-phone.db1d6f9e06.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/languages-en-desktop.5a419d3dd2.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/languages-en-phone.5a7d997b79.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "gifts": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/gifts-he-desktop.daa285bdbc.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/gifts-he-phone.114ea471a6.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/gifts-en-desktop.01f85d70d9.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/gifts-en-phone.ba3d777d13.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "review": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/review-he-desktop.71a677c17b.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/review-he-phone.cfd22a9e38.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/review-en-desktop.4d6783d694.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/review-en-phone.1744a07b4e.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "versions": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/versions-he-desktop.67821e6439.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/versions-he-phone.74d25d1e1e.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/versions-en-desktop.fecd34d0db.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/versions-en-phone.ec0a86c88c.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "publish": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/publish-he-desktop.3179843479.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/publish-he-phone.04fe90e806.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/publish-en-desktop.ed492c5ebe.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/publish-en-phone.4e72db3781.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "share": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/share-he-desktop.1bcf285a60.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/share-he-phone.3c3f1689f7.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/share-en-desktop.136331ca25.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/share-en-phone.858df02098.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "event-menu": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/event-menu-he-desktop.9f80ed6325.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/event-menu-he-phone.f30eb6097b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/event-menu-en-desktop.66bc871ee4.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/event-menu-en-phone.576e054de3.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "guests": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/guests-he-desktop.8efc3d934d.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/guests-he-phone.4cf27cdc4b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/guests-en-desktop.8235935dc9.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/guests-en-phone.818fdb7329.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "add-guests": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/add-guests-he-desktop.206ac17bcb.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/add-guests-he-phone.2469813f78.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/add-guests-en-desktop.616ad0e2a5.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/add-guests-en-phone.0a24e8f3d4.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "import": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/import-he-desktop.ae9b972b4a.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/import-he-phone.470cfd5f3a.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/import-en-desktop.4bbe145a63.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/import-en-phone.3fb7ecf349.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "guest-menu": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/guest-menu-he-desktop.946fece00a.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/guest-menu-he-phone.069987c23d.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/guest-menu-en-desktop.8ec74ac2d5.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/guest-menu-en-phone.2f2eedcfce.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "guest-answer": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/guest-answer-he-desktop.346b89a323.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/guest-answer-he-phone.d327a535e1.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/guest-answer-en-desktop.15d4c95d0c.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/guest-answer-en-phone.71ee36b686.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "send-own": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/send-own-he-desktop.3e95c9695d.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/send-own-he-phone.63e4d411ec.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/send-own-en-desktop.8fb79c3053.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/send-own-en-phone.6107e33d06.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "send-queue": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/send-queue-he-desktop.ad298d70b9.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/send-queue-he-phone.b550b4824a.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/send-queue-en-desktop.a112c4715a.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/send-queue-en-phone.4f0346fe2e.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "messages": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/messages-he-desktop.c05ce1437e.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/messages-he-phone.95808b9a43.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/messages-en-desktop.0b1d243c96.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/messages-en-phone.521b44f074.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "smart-schedule": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/smart-schedule-he-desktop.b04770a96b.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/smart-schedule-he-phone.2ab0b9d656.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/smart-schedule-en-desktop.63af7d711b.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/smart-schedule-en-phone.2e8d380b1c.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "rsvp-form": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/rsvp-form-he-desktop.acff9d08dc.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/rsvp-form-he-phone.2e8d892352.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/rsvp-form-en-desktop.d7bca51a86.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/rsvp-form-en-phone.fd0395e87b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "responses": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/responses-he-desktop.9bffa6edc4.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/responses-he-phone.6b7c02090e.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/responses-en-desktop.5f82cb44d0.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/responses-en-phone.57ee175b7b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "guest-invitation": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/guest-invitation-he-phone.741550c301.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/guest-invitation-en-phone.784d97b05b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "guest-rsvp": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/guest-rsvp-he-phone.1860e41275.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/guest-rsvp-en-phone.62be871174.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "tasks": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/tasks-he-desktop.10624687a5.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/tasks-he-phone.ef75057d47.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/tasks-en-desktop.a05d9345c3.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/tasks-en-phone.1711bad346.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "task": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/task-he-desktop.e6f83bc045.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/task-he-phone.1503760123.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/task-en-desktop.0909177a77.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/task-en-phone.c6dd487268.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "budget": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/budget-he-desktop.4ef2021cb0.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/budget-he-phone.4e80ae1628.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/budget-en-desktop.23177e5c52.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/budget-en-phone.3e60a3c5e8.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "budget-what-if": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/budget-what-if-he-desktop.d053845700.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/budget-what-if-he-phone.9e38a697fd.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/budget-what-if-en-desktop.e11e867ef3.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/budget-what-if-en-phone.ef073af126.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "vendors": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/vendors-he-desktop.5bdc3693e0.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/vendors-he-phone.c4bc20b37c.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/vendors-en-desktop.25ba1fd3b9.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/vendors-en-phone.95898ca506.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "vendor": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/vendor-he-desktop.2483621359.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/vendor-he-phone.e3ab0ea292.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/vendor-en-desktop.2809b1e877.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/vendor-en-phone.f8d8e74537.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "ideas": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/ideas-he-desktop.85254436e4.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/ideas-he-phone.f10093c315.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/ideas-en-desktop.aaf08905a5.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/ideas-en-phone.a4beb4f9cf.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "seating": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/seating-he-desktop.cb47ed4e52.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/seating-he-phone.54b70c110b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/seating-en-desktop.b433cc7f68.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/seating-en-phone.d6c1430cc1.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "seating-family": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/seating-family-he-desktop.68273d0fd8.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/seating-family-he-phone.3d5191c12f.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/seating-family-en-desktop.dfd8e308b1.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/seating-family-en-phone.f1603abeae.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "auto-seat": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/auto-seat-he-desktop.ab25f42fa3.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/auto-seat-he-phone.9d6b3fb59a.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/auto-seat-en-desktop.2e94f1be4a.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/auto-seat-en-phone.5c48560f80.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "seating-print": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/seating-print-he-desktop.308c7ac7c0.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/seating-print-en-desktop.38e98b2438.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "send-table": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/send-table-he-desktop.1c13fb43f9.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/send-table-he-phone.62288bd8e7.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/send-table-en-desktop.fed98a70e0.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/send-table-en-phone.a4beb3f0d0.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "table-cards": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/table-cards-he-desktop.22bad0137b.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/table-cards-en-desktop.a33211f2e0.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "event-day": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/event-day-he-desktop.0ae2009230.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/event-day-he-phone.3e6723e5ef.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/event-day-en-desktop.f717c8cd9c.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/event-day-en-phone.18b44d0c37.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "check-in": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/check-in-he-phone.c19d91d583.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/check-in-en-phone.415e9bd1c7.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "gallery": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/gallery-he-desktop.5474ee2276.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/gallery-he-phone.d6b2ac21ae.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/gallery-en-desktop.e933f77dfe.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/gallery-en-phone.7052f44645.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "gallery-settings": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/gallery-settings-he-desktop.f4b0e5fbcc.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/gallery-settings-he-phone.35e81dbfbc.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/gallery-settings-en-desktop.752fa1a306.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/gallery-settings-en-phone.b9c96feb86.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "guest-gallery": {
+    "he": {
+      "phone": {
+        "src": "/guides-media/guest-gallery-he-phone.2f624addad.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "phone": {
+        "src": "/guides-media/guest-gallery-en-phone.cf973ba25b.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "hall-screen": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/hall-screen-he-desktop.11bf8a389c.webp",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/hall-screen-en-desktop.d57e27f614.webp",
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "album": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/album-he-desktop.a05f361dec.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/album-he-phone.a921784274.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/album-en-desktop.68a5e685e8.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/album-en-phone.a653637ad9.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "film": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/film-he-desktop.f7ad307239.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/film-he-phone.98894929fb.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/film-en-desktop.f1c1c2da5f.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/film-en-phone.ea3fdbbb83.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "insights": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/insights-he-desktop.e4ceaa8536.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/insights-he-phone.d1a09b7b28.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/insights-en-desktop.1947710515.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/insights-en-phone.9da9d84689.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "account": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/account-he-desktop.8117f8f254.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/account-he-phone.e17feddac4.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/account-en-desktop.ec088d21af.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/account-en-phone.040da197aa.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "settings": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/settings-he-desktop.23b7c51df8.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/settings-he-phone.a154a1f2d2.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/settings-en-desktop.8204b90fae.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/settings-en-phone.5cc0e931d8.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  },
+  "ticket": {
+    "he": {
+      "desktop": {
+        "src": "/guides-media/ticket-he-desktop.590eb15153.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/ticket-he-phone.cbc5ca1dec.webp",
+        "width": 640,
+        "height": 1385
+      }
+    },
+    "en": {
+      "desktop": {
+        "src": "/guides-media/ticket-en-desktop.0685d64a01.webp",
+        "width": 1440,
+        "height": 900
+      },
+      "phone": {
+        "src": "/guides-media/ticket-en-phone.b7f773c241.webp",
+        "width": 640,
+        "height": 1385
+      }
+    }
+  }
+}

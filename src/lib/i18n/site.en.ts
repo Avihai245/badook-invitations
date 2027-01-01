@@ -6,6 +6,9 @@ export const siteEn: typeof siteHe = {
     label: 'Main navigation',
     sample: 'Live sample',
     new: 'New',
+    guides: 'Guides',
+    /** the guides' own address in this language (features/guide/paths.ts) */
+    guidesHref: '/en/guides',
     designs: 'Designs',
     how: 'How it works',
     pricing: 'Pricing',
@@ -159,6 +162,8 @@ export const siteEn: typeof siteHe = {
     },
   },
   faq: {
+    /** under the questions: the link to the guides' page */
+    guides: 'All the guides and the 30 common questions',
     title: 'Questions & answers',
     items: [
       {

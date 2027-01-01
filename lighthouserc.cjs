@@ -46,7 +46,12 @@ module.exports = {
     collect: {
       startServerCommand: 'node scripts/lhci-server.mjs',
       startServerReadyPattern: 'Ready in https',
-      url: [`${base}/`, ...templates.map((id) => `${base}/dev/invitations/render/${id}/he/demo`)],
+      url: [
+        `${base}/`,
+        `${base}/guides`,
+        `${base}/guides/create-invitation`,
+        ...templates.map((id) => `${base}/dev/invitations/render/${id}/he/demo`),
+      ],
       numberOfRuns: Number(process.env.LHCI_RUNS || 1),
       settings: {
         // the mobile preset (Lighthouse's default): Moto G Power, Slow 4G, 4x CPU
@@ -58,7 +63,7 @@ module.exports = {
       assertMatrix: [
         // the public site is meant to be found: search engines too
         {
-          matchingUrlPattern: `^${base}/$`,
+          matchingUrlPattern: `^${base}/(guides.*)?$`,
           assertions: {
             ...perf,
             'categories:seo': ['error', { minScore: budget.seo }],

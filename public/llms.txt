@@ -6,6 +6,8 @@
 
 - [Home](https://rsvp.badooks.com/): what Badook does, sample invitations, designs, pricing and questions (Hebrew)
 - [Home in English](https://rsvp.badooks.com/en): the same page in English
+- [Guides](https://rsvp.badooks.com/guides): step-by-step guides to every feature and 30 common questions (Hebrew)
+- [Guides in English](https://rsvp.badooks.com/en/guides): the same guides in English
 - [Contact](https://rsvp.badooks.com/contact): questions and support
 - [Privacy policy](https://rsvp.badooks.com/privacy)
 - [Terms of use](https://rsvp.badooks.com/terms)

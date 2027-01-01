@@ -1,13 +1,9 @@
-import type { Metadata } from 'next';
-import { GuidePage } from '@/features/guide/GuidePage';
+import { redirect } from 'next/navigation';
+import { guideHref } from '@/features/guide/paths';
 import { getUi } from '@/lib/i18n/server';
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getUi();
-  return { title: t.helpCenter.pageTitle };
-}
-
-/** /app/guide — the written guide: every capability, by the event's stages, with search and the FAQ. */
-export default function Page() {
-  return <GuidePage />;
+/** /app/guide — where the guide used to be: now the public guides, in the host's language. */
+export default async function Page() {
+  const { locale } = await getUi();
+  redirect(guideHref(locale));
 }

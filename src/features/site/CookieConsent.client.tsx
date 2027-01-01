@@ -85,7 +85,11 @@ export function CookieConsent({
       >
         <p className="text-[13px] text-pretty text-muted">
           {c.notice}{' '}
-          <Link href="/cookies" className="font-semibold text-brand-deep underline underline-offset-2">
+          <Link
+            href="/cookies"
+            prefetch={false}
+            className="font-semibold text-brand-deep underline underline-offset-2"
+          >
             {c.policy}
           </Link>
         </p>
@@ -195,7 +199,11 @@ export function CookieConsent({
           ) : (
             <p className="mt-1 text-[14px] text-pretty text-muted">
               {offered ? c.bodyMarketing : c.body} {records ? `${c.bodyRecording} ` : ''}
-              <Link href="/cookies" className="font-semibold text-brand-deep underline underline-offset-2">
+              <Link
+                href="/cookies"
+                prefetch={false}
+                className="font-semibold text-brand-deep underline underline-offset-2"
+              >
                 {c.policy}
               </Link>
             </p>

@@ -52,6 +52,7 @@ import { SampleShowcase } from '@/features/site/SampleShowcase.client';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { SiteFooter } from '@/features/site/SiteFooter';
 import { SiteHeader } from '@/features/site/SiteHeader.client';
+import { guideHref } from '@/features/guide/paths';
 import { invitationsEnabled } from '@/lib/feature';
 import { serverEnv } from '@/lib/env';
 import { fmt, type UiLocale } from '@/lib/i18n/app';
@@ -523,6 +524,15 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
                   </Reveal>
                 ))}
               </div>
+              <p className="mt-6 text-center">
+                <a
+                  href={guideHref(locale)}
+                  className="inline-flex min-h-11 items-center gap-2 text-[16px] font-semibold text-brand-deep underline decoration-brand-line underline-offset-4 hover:decoration-brand"
+                >
+                  {s.faq.guides}
+                  <ArrowRight aria-hidden className="icon-dir size-4" />
+                </a>
+              </p>
             </div>
           </section>
         </Suspense>

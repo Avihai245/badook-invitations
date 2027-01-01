@@ -108,11 +108,13 @@ export const heMore = {
     forThisScreen: 'למסך הזה',
     sections: {
       start: 'התחלה מהירה',
+      design: 'מעצבים את ההזמנה',
       plan: 'מתכננים',
       invite: 'מזמינים',
       arrange: 'מסדרים',
       celebrate: 'חוגגים',
       account: 'החשבון והאירוע',
+      fix: 'משהו לא עובד?',
       faq: 'שאלות נפוצות',
     },
     what: 'מה זה',
@@ -125,8 +127,13 @@ export const heMore = {
     takeMeThere: 'קחו אותי לשם',
     back: 'לכל המדריך',
     readGuide: 'במדריך',
-    pageTitle: 'המדריך',
-    pageSubtitle: 'כל מה שהמערכת יודעת לעשות — לפי השלבים של האירוע. קצר, בצעדים.',
+    /** in the chat, under an answer: the guide on the same question */
+    guideFor: 'המדריך המלא, עם תמונות',
+    /** the public guide's "open in the app", for a host with several events (/app/go) */
+    pick: {
+      title: 'באיזה אירוע?',
+      body: 'יש לכם כמה אירועים. בחרו את זה שתרצו לפתוח בו את "{screen}".',
+    },
     contact: {
       title: 'מדברים עם הצוות',
       body: 'שאלה שהמדריך והעוזר לא פתרו? הצוות עונה בדרך כלל באותו יום, כאן ובמייל.',

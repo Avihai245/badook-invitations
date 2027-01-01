@@ -2,6 +2,7 @@
 
 import { useTransition } from 'react';
 import { Segmented } from '@/components/app/Segmented';
+import { otherLanguagePath } from '@/features/guide/paths';
 import type { UiLocale } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import { setUiLocale } from './ui-locale';
@@ -26,9 +27,10 @@ export function UiLanguageToggle({ className }: { className?: string }) {
           await setUiLocale(value);
           // a full load: the other language's dictionary is its own chunk (lib/i18n/provider-lazy),
           // and the page turns around (rtl ↔ ltr) — a soft refresh would blank it while that loads
-          // (the home page is one static page per language: the other language is its other address)
-          const path = window.location.pathname;
-          if (path === '/' || path === '/en') window.location.assign(value === 'en' ? '/en' : '/');
+          // (the home page and the guides are one static page per language: the other language is their
+          // other address)
+          const other = otherLanguagePath(window.location.pathname, value);
+          if (other) window.location.assign(other + window.location.hash);
           else window.location.reload();
         })
       }

@@ -9,8 +9,11 @@ import { useUi } from '@/lib/i18n/client';
 import { NAV_PATHS, navKeyOf, type NavKey } from '@/features/invitations/app/workspace/stages';
 import { currentInvitationId, resolveSupportPath } from '@/features/support/pages';
 import { GUIDE_ARTICLES, GUIDE_FAQ } from './articles';
+import { eventGoPath, isEventGo } from './go';
+import { GoChip, GuideShot, SeeChip, Words } from './GuideParts';
+import { guideHref } from './paths';
 import { articlesFor, searchFaq, searchGuide } from './search';
-import { GUIDE_SECTIONS, type GuideArticle } from './types';
+import { GUIDE_SECTIONS, type GuideArticle, type GuideStep } from './types';
 
 export const articleBySlug = (slug: string | null) =>
   slug ? (GUIDE_ARTICLES.find((a) => a.slug === slug) ?? null) : null;
@@ -36,7 +39,7 @@ export function GuideIndex({
   const { t, locale, plural, number } = useUi();
   const H = t.helpCenter;
   const [query, setQuery] = useState('');
-  const hits = useMemo(() => searchGuide(GUIDE_ARTICLES, query, locale), [query, locale]);
+  const hits = useMemo(() => searchGuide(GUIDE_ARTICLES, query), [query]);
   const faqHits = useMemo(() => searchFaq(GUIDE_FAQ, query), [query]);
   const here = articlesFor(GUIDE_ARTICLES, screen);
   const searching = query.trim().length > 0;
@@ -190,6 +193,29 @@ function ArticleLink({ article, onOpen }: { article: GuideArticle; onOpen: (slug
   );
 }
 
+/** Under a step or a tip: the screen it is done on, and the article that explains more. */
+function StepLinks({
+  step,
+  eventId,
+  onOpen,
+  onNavigate,
+}: {
+  step: GuideStep;
+  eventId: string | null;
+  onOpen: (slug: string) => void;
+  onNavigate?: () => void;
+}) {
+  const { locale } = useUi();
+  const see = articleBySlug(step.see ?? null);
+  if (!step.go && !see) return null;
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-1.5">
+      {step.go ? <GoChip to={step.go} locale={locale} eventId={eventId} onNavigate={onNavigate} /> : null}
+      {see ? <SeeChip title={see.title[locale]} locale={locale} onOpen={() => onOpen(see.slug)} /> : null}
+    </span>
+  );
+}
+
 /**
  * One article: what it is, why it helps, the numbered steps, what's good to know, and where to go next.
  * `onBack` (the panel) or a link back (the page); `full`: a link to the article's own page.
@@ -202,6 +228,11 @@ function useScreenOf(article: GuideArticle): string | null {
   const path = usePathname();
   const id = currentInvitationId(path);
   const screens = article.screens ?? [];
+  // a screen that isn't one of the event's main ones (the messages, the album) has its own address
+  if (id && article.go && isEventGo(article.go)) {
+    const there = eventGoPath(article.go, id);
+    return there === path ? null : there;
+  }
   if (!id || !screens.length) return null;
   const here = navKeyOf(path, id);
   if (here && screens.includes(here)) return null;
@@ -226,6 +257,7 @@ export function GuideArticleView({
   const { t, locale, number } = useUi();
   const H = t.helpCenter;
   const there = useScreenOf(article);
+  const eventId = currentInvitationId(usePathname());
   return (
     <article className="flex flex-col gap-4" data-testid="guide-article" data-slug={article.slug}>
       <div className="flex items-center justify-between gap-2">
@@ -242,14 +274,16 @@ export function GuideArticleView({
           <span />
         )}
         {full ? (
-          <Link
-            href={`/app/guide/${article.slug}`}
-            onClick={onNavigate}
+          // the public page, beside the app: what the host was doing stays open
+          <a
+            href={guideHref(locale, article.slug)}
+            target="_blank"
+            rel="noopener"
             className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-deep hover:underline"
           >
             {H.openFull}
             <ExternalLink aria-hidden className="icon-dir size-3.5" />
-          </Link>
+          </a>
         ) : null}
       </div>
       <header>
@@ -280,11 +314,19 @@ export function GuideArticleView({
             <li key={i} className="flex items-start gap-3">
               <span
                 aria-hidden
-                className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[13px] font-bold text-white"
+                className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-strong text-[13px] font-bold text-white"
               >
                 {number(i + 1)}
               </span>
-              <span className="pt-0.5 text-[14.5px] leading-[1.6]">{s[locale]}</span>
+              <div className="min-w-0 flex-1 pt-0.5 text-[14.5px] leading-[1.6]">
+                <Words text={s[locale]} />
+                <StepLinks step={s} eventId={eventId} onOpen={onOpen} onNavigate={onNavigate} />
+                {s.shot ? (
+                  <div className="mt-3">
+                    <GuideShot id={s.shot} locale={locale} phoneOnly />
+                  </div>
+                ) : null}
+              </div>
             </li>
           ))}
         </ol>
@@ -294,7 +336,10 @@ export function GuideArticleView({
           <h3 className="text-[13px] font-bold text-info">{H.tips}</h3>
           <ul className="mt-1.5 flex list-disc flex-col gap-1 ps-5 text-[13.5px] leading-[1.6]">
             {article.tips.map((tip, i) => (
-              <li key={i}>{tip[locale]}</li>
+              <li key={i}>
+                <Words text={tip[locale]} />
+                <StepLinks step={tip} eventId={eventId} onOpen={onOpen} onNavigate={onNavigate} />
+              </li>
             ))}
           </ul>
         </section>

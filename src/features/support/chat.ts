@@ -2,7 +2,9 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { GUIDE_ARTICLES, GUIDE_FAQ } from '@/features/guide/articles';
-import { guideAsText } from '@/features/guide/search';
+import { guideHref } from '@/features/guide/paths';
+import { guideAsText, guideContents, guidesFor } from '@/features/guide/search';
+import type { GuideArticle } from '@/features/guide/types';
 import { CREDIT_PACKS, messagePriceIls, packPriceIls } from '@/features/billing/plans';
 import { planPrices } from '@/features/billing/server/account';
 import { TEMPLATES } from '@/features/invitations/templates/registry';
@@ -10,7 +12,7 @@ import { serverEnv, type ServerEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
 import { knowledgeBase, type KnowledgeContext } from './knowledge';
 import { supportPagesList } from './pages';
-import { STOP, stem } from './words';
+import { STOP, stem } from '@/features/guide/words';
 
 /**
  * The support assistant: questions about the product only, answered from its manual (knowledge.ts) by
@@ -108,10 +110,12 @@ ${templatesList()}
 ${knowledgeBase(k)}
 </manual>
 
-The written guide (the "מדריך" tab of the help panel, /app/guide): the same capabilities step by step, in the words the user sees there. When an article covers the question, answer in line with it and link it, [title](/app/guide/<slug>).
-<guide>
-${guideAsText(GUIDE_ARTICLES, GUIDE_FAQ, 'he')}
-</guide>`;
+The guides: public step-by-step pages with screenshots, one per task (also the "מדריך" tab of the help panel). <guides> lists every one of them with its link, and the common questions; the ones closest to the current question come in full in the next message.
+- When a guide covers the question, give the short answer yourself first, in line with the guide, and then link that one guide as a clickable [its title](its path), with a word about what they will find there (for example "יש גם מדריך עם תמונות: [מעלים רשימה מאקסל](/guides/import-guests)"). At most two guides in an answer, never a list of them, and only paths that appear in <guides>.
+- Answering in any language but Hebrew: link the English guide, the same path after /en (/en/guides/<slug>).
+<guides>
+${guideContents(GUIDE_ARTICLES, GUIDE_FAQ, 'he')}
+</guides>`;
 }
 
 /** Where the question comes from (after the cached part, since it changes from page to page). */
@@ -120,6 +124,25 @@ export const screenNote = (screen: string) =>
   (screen.includes(':id')
     ? ' When you link to another tab of this same invitation, reuse ":id" exactly as it appears here — never a real id.'
     : '');
+
+/**
+ * The guides closest to what is being asked, in full — after the cached part, like the screen: the whole
+ * guide on every question would cost far more than the three articles that matter.
+ */
+export const guidesNote = (guides: readonly GuideArticle[]) =>
+  guides.length
+    ? `\n\nThe guides closest to this question, in full (link the one that answers it):\n${guideAsText(guides, 'he')}`
+    : '';
+
+/**
+ * What the last message is about, for finding its guides: a short follow-up ("and on a phone?") says
+ * little by itself, so the question before it counts too.
+ */
+function topicGuides(messages: ChatRequest['messages']): GuideArticle[] {
+  const asked = messages.filter((m) => m.role === 'user').map((m) => m.content);
+  const last = guidesFor(GUIDE_ARTICLES, asked.at(-1) ?? '');
+  return last.length || asked.length < 2 ? last : guidesFor(GUIDE_ARTICLES, asked.slice(-2).join(' '));
+}
 
 /**
  * Which provider answers the chat: OpenAI when it's set up for this chat (OPENAI_API_KEY,
@@ -150,7 +173,13 @@ async function rateHit(key: string, limit: number, windowSeconds: number): Promi
 }
 
 export type ChatResult =
-  { status: number; json: { ok: false; code: string } } | { status: 200; stream: ReadableStream<Uint8Array> };
+  | { status: number; json: { ok: false; code: string } }
+  | {
+      status: 200;
+      stream: ReadableStream<Uint8Array>;
+      /** the guide closest to the question: the chat offers it under the answer */
+      guide?: { href: string; title: string };
+    };
 
 /** The meaningful words of a text (Hebrew/English), for the manual search without the API. */
 const words = (text: string) =>
@@ -385,15 +414,20 @@ export async function supportChat(
   const question = messages.at(-1)!.content;
   // past the site's daily ceiling, same as with no provider at all: the guide answers instead
   const provider = chatProvider(env);
+  const guides = topicGuides(messages);
+  const guide = guides[0] && {
+    href: guideHref(locale, guides[0].slug),
+    title: guides[0].title[locale],
+  };
   if (!provider || !(await rateHit(rateKey('global'), env.INVITES_AI_DAILY_LIMIT, 24 * 3600)))
-    return { status: 200, stream: textStream(manualAnswer(question, k, locale)) };
+    return { status: 200, stream: textStream(manualAnswer(question, k, locale)), guide };
 
   // the contact form as a named link, like the chat's other links: never a bare address in the text
   const fallback = () =>
     locale === 'en'
       ? "Sorry, I couldn't answer right now. Please try again in a moment, or write to us through [the contact form](/contact)."
       : 'סליחה, לא הצלחתי לענות כרגע. נסו שוב בעוד רגע, או כתבו לנו ב[טופס יצירת הקשר](/contact).';
-  const screen = screenNote(screenOf(page));
+  const context = screenNote(screenOf(page)) + guidesNote(guides);
   let url: string;
   let init: RequestInit;
   let tokenParam: ReturnType<typeof openAiTokenParam> | null = null;
@@ -412,7 +446,7 @@ export async function supportChat(
         // the manual is the same for every question: OpenAI caches a long shared prefix on its own
         messages: [
           { role: 'system', content: systemPrompt(k) },
-          { role: 'system', content: screen },
+          { role: 'system', content: context },
           ...messages.map((m) => ({ role: m.role, content: m.content })),
         ],
       }),
@@ -434,7 +468,7 @@ export async function supportChat(
         // the manual is the same for every question: cached by the API
         system: [
           { type: 'text', text: systemPrompt(k), cache_control: { type: 'ephemeral' } },
-          { type: 'text', text: screen },
+          { type: 'text', text: context },
         ],
         messages: messages.map((m) => ({ role: m.role, content: m.content })),
       }),
@@ -486,5 +520,6 @@ export async function supportChat(
       provider === 'openai'
         ? textFromOpenAiEvents(res.body, fallback, cutNote)
         : textFromEvents(res.body, fallback, cutNote),
+    guide,
   };
 }

@@ -62,7 +62,7 @@ function streamingAnswer() {
         init?.signal?.addEventListener('abort', () => c.error(new DOMException('Aborted', 'AbortError')));
       },
     });
-    return { ok: true, body } as unknown as Response;
+    return { ok: true, body, headers: new Headers() } as unknown as Response;
   });
   vi.stubGlobal('fetch', fetchMock);
   return {
@@ -224,6 +224,44 @@ describe('links in an answer', () => {
     await ask('שאלה');
     await waitFor(() => expect(log().textContent).toContain('https://example.org/contact'));
     expect(within(log()).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('the chat and the guides', () => {
+  const reply = (headers: Record<string, string>) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('כך מעלים רשימה.', { headers })),
+    );
+
+  it('shows the guide the server found for the question, as a card under the answer', async () => {
+    reply({ 'x-badook-guide': `/guides/import-guests ${encodeURIComponent('מעלים רשימת מוזמנים')}` });
+    show(<SupportChat />);
+    act(() => openSupport());
+    await ask('איך מעלים אקסל?');
+    const card = await within(log()).findByTestId('support-guide');
+    expect(card.getAttribute('href')).toBe('/guides/import-guests');
+    expect(card.textContent).toContain('מעלים רשימת מוזמנים');
+  });
+
+  it('shows no card for an address that is not one of the guides', async () => {
+    reply({ 'x-badook-guide': `https://example.org/guides/import-guests ${encodeURIComponent('מדריך')}` });
+    show(<SupportChat />);
+    act(() => openSupport());
+    await ask('שאלה');
+    await waitFor(() => expect(log().textContent).toContain('כך מעלים רשימה.'));
+    expect(screen.queryByTestId('support-guide')).toBeNull();
+  });
+
+  it('opens with a question brought from the guides’ search, ready and not sent', async () => {
+    reply({});
+    window.location.hash = `#ask=${encodeURIComponent('איך משנים שיר?')}`;
+    show(<SupportChat />);
+    await waitFor(() =>
+      expect((screen.getByTestId('support-input') as HTMLTextAreaElement).value).toBe('איך משנים שיר?'),
+    );
+    expect(window.location.hash).toBe('');
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

@@ -25,6 +25,10 @@ export async function POST(request: Request) {
         headers: {
           'content-type': 'text/plain; charset=utf-8',
           'x-content-type-options': 'nosniff',
+          // the guide on this question, for the chat to offer under the answer (a header is ASCII)
+          ...(result.guide
+            ? { 'x-badook-guide': `${result.guide.href} ${encodeURIComponent(result.guide.title)}` }
+            : {}),
           ...NO_STORE,
         },
       });

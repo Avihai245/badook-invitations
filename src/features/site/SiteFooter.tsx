@@ -86,6 +86,7 @@ export function SiteFooter({ t, onHome = false }: { t: AppDict; onHome?: boolean
           <LinkGroup
             title={f.help}
             links={[
+              { href: n.guidesHref, label: n.guides },
               { href: '/contact', label: f.contact },
               { href: '/accessibility', label: f.accessibility },
               ...(v2

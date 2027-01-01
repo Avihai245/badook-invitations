@@ -52,6 +52,8 @@ interface Msg {
   content: string;
   /** streaming: being written; error: a local notice (never sent back); stopped: cut short */
   state?: 'streaming' | 'error' | 'stopped';
+  /** the guide on this question: its page and its title, offered under the answer */
+  guide?: { href: string; title: string };
 }
 
 type Area =
@@ -68,6 +70,18 @@ const STORE = 'badook:support';
 const MAX_MESSAGES = 20;
 const MAX_CHARS = 16_000;
 const MAX_QUESTION = 2000;
+
+/** The guide the server found for the question (its header: the path, then the encoded title). */
+function guideOf(res: Response): Msg['guide'] {
+  const [href, title] = (res.headers.get('x-badook-guide') ?? '').split(' ');
+  try {
+    return href && title && resolveSupportPath(href, null) === href
+      ? { href, title: decodeURIComponent(title) }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The screen the help was opened on, for the assistant's three ready questions. */
 const areaOf = (path: string): Area =>
@@ -160,7 +174,7 @@ function blocksOf(text: string): Block[] {
   return out;
 }
 
-const SITE_PATHS = '(?:app|contact|privacy|terms|cookies|accessibility|login|signup)';
+const SITE_PATHS = '(?:app|guides|en\\/guides|contact|privacy|terms|cookies|accessibility|login|signup)';
 const INLINE = new RegExp(
   [
     '\\*\\*([^*]+)\\*\\*', // **bold**
@@ -350,10 +364,11 @@ export function SupportChat() {
       const controller = new AbortController();
       abort.current = controller;
       let text = '';
+      let guide: Msg['guide'];
       const show = (content: string, state?: Msg['state']) => {
         // restart() let go of this answer: it must not land in the new conversation
         if (abort.current !== controller) return;
-        setMessages((list) => [...list.slice(0, -1), { role: 'assistant', content, state }]);
+        setMessages((list) => [...list.slice(0, -1), { role: 'assistant', content, state, guide }]);
       };
       try {
         const res = await fetch('/api/support/chat', {
@@ -370,6 +385,7 @@ export function SupportChat() {
           );
           return;
         }
+        guide = guideOf(res);
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         for (;;) {
@@ -411,6 +427,21 @@ export function SupportChat() {
     };
     window.addEventListener(SUPPORT_OPEN, onOpen);
     return () => window.removeEventListener(SUPPORT_OPEN, onOpen);
+  }, []);
+
+  // /app/…#ask or #ask=<question>, from the public guides: the chat opens with the question ready to
+  // send (never sent by itself — it costs one of the day's questions)
+  useEffect(() => {
+    const given = /^#ask(?:=(.*))?$/.exec(window.location.hash);
+    if (!given) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    setOpen(true);
+    setTab('assistant');
+    try {
+      setInput(decodeURIComponent(given[1] ?? '').slice(0, MAX_QUESTION));
+    } catch {
+      // a broken address: the chat, empty
+    }
   }, []);
 
   // stop an answer that is being written when the chat unmounts
@@ -763,6 +794,10 @@ export function SupportChat() {
                         {m.state === 'stopped' ? (
                           <p className="text-[12px] text-muted italic">{s.stopped}</p>
                         ) : null}
+                        {/* once it is written, and unless the answer already links it */}
+                        {m.guide && !m.state && !m.content.includes(m.guide.href) ? (
+                          <GuideCard guide={m.guide} />
+                        ) : null}
                       </>
                     )}
                   </Bubble>
@@ -858,6 +893,26 @@ export function SupportChat() {
         </>
       ) : null}
     </>
+  );
+}
+
+/** The guide that answers the question, under the answer: the same page the public guides show. */
+function GuideCard({ guide }: { guide: NonNullable<Msg['guide']> }) {
+  const { t } = useUi();
+  return (
+    <a
+      href={guide.href}
+      target="_blank"
+      rel="noopener"
+      data-testid="support-guide"
+      className="mt-1 flex items-center gap-2.5 rounded-[12px] border border-brand-line bg-brand-soft/60 px-3 py-2.5 hover:bg-brand-soft"
+    >
+      <BookOpen aria-hidden className="size-[18px] shrink-0 text-brand-deep" />
+      <span className="min-w-0">
+        <span className="block text-[12px] text-muted">{t.helpCenter.guideFor}</span>
+        <span className="block font-semibold text-brand-deep">{guide.title}</span>
+      </span>
+    </a>
   );
 }
 

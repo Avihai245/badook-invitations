@@ -153,8 +153,10 @@ describe('the support assistant', () => {
     expect(linkifyLabeledPaths(escaped, null)).toContain('לרשימת המוזמנים](/app/invitations/:id/guests/)');
     expect(normalizeAnswer('ב-`/app/billing`')).toBe('ב-/app/billing');
     expect(supportPageName('/app/invitations/:id/guests', 'he')).toBe('מוזמנים ושליחה');
+    expect(supportPageName('/guides/budget-gauge', 'he')).toBe('המדריך');
+    expect(supportPageName('/en/guides/budget-gauge', 'en')).toBe('The guide');
     expect(supportPageName('/app/guide/budget-gauge', 'he')).toBe('המדריך');
-    expect(supportPageName('/app/guide/no-such-article', 'he')).toBeNull();
+    expect(supportPageName('/guides/no-such-article', 'he')).toBeNull();
     expect(supportPageName('/app/billing', 'en')).toBe('Plans');
     expect(supportPageName('/app/admin', 'he')).toBeNull();
 
@@ -612,12 +614,12 @@ describe('the support assistant knows every screen', () => {
     const { readdirSync, statSync } = await import('node:fs');
     const { join } = await import('node:path');
     const { SUPPORT_PAGES } = await import('@/features/support/pages');
-    const root = join(process.cwd(), 'src/app/(site)');
+    const roots = ['(site)', '(guides-he)', '(guides-en)'].map((r) => join(process.cwd(), 'src/app', r));
     const found: string[] = [];
-    const walk = (dir: string) => {
+    const walk = (root: string, dir = root) => {
       for (const name of readdirSync(dir)) {
         const full = join(dir, name);
-        if (statSync(full).isDirectory()) walk(full);
+        if (statSync(full).isDirectory()) walk(root, full);
         else if (name === 'page.tsx')
           found.push(
             ('/' + dir.slice(root.length + 1))
@@ -627,13 +629,14 @@ describe('the support assistant knows every screen', () => {
           );
       }
     };
-    walk(root);
+    roots.forEach((r) => walk(r));
     // not for hosts: the staff console, dev tools, auth callbacks, the home redirect, one ticket by id,
     // the older assistant's pages (only redirects now: to the agent chat or the ordinary screens);
     // a venue's gift by its personal link (/gift/<secret>: only its owner has the address);
-    // one guide article by its slug is linked as /app/guide/<slug> (pages.ts checks the slug itself)
+    // one guide by its slug is linked as /guides/<slug> (pages.ts checks the slug itself); /app/guide is
+    // where the guides used to be and /app/go/<screen> is how they open a screen of the app (redirects)
     const internal =
-      /^\/(dev|auth|app\/admin)(\/|$)|^\/app$|^\/$|^\/app\/support\/:id$|^\/app\/guide\/:id$|^(\/app)?\/gift\/:id$|test-checkout|^\/app\/agent$|^\/app\/invitations\/:id\/agent$/;
+      /^\/(dev|auth|app\/admin)(\/|$)|^\/app$|^\/$|^\/app\/support\/:id$|^(\/en)?\/guides\/:id$|^\/app\/guide(\/:id)?$|^\/app\/go\/:id$|^(\/app)?\/gift\/:id$|test-checkout|^\/app\/agent$|^\/app\/invitations\/:id\/agent$/;
     const known = new Set(SUPPORT_PAGES.map((p) => p.path));
     // a new screen fails here until it's added to pages.ts — and its feature to knowledge.ts
     expect(found.filter((p) => !internal.test(p) && !known.has(p)).sort()).toEqual([]);

@@ -251,7 +251,8 @@ test.describe('the support assistant', () => {
     page,
   }) => {
     await signUp(page);
-    await open(page, '/app/invitations/new');
+    // (the new event's own steps fill the screen: the help opens from every other one)
+    await open(page, '/app/invitations');
     await openAssistant(page);
     const chat = page.getByRole('dialog', { name: 'העוזר של Badook' });
     const input = chat.getByRole('textbox', { name: 'כתבו שאלה…' });
