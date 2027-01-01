@@ -117,10 +117,12 @@ describe('the host schedules a send', () => {
     expect((await api.setSchedule(OWNER, INV, { ...body, timeZone: 'Mars/Olympus' }, deps())).body.code).toBe(
       'time_zone',
     );
+    // New York's clocks skip 02:00–03:00 on March's second Sunday
+    const march1 = new Date(Date.UTC(nextYear, 2, 1)).getUTCDay();
+    const skipped = `${nextYear}-03-${String(8 + ((7 - march1) % 7)).padStart(2, '0')}`;
     expect(
-      (await api.setSchedule(OWNER, INV, { ...body, date: `${nextYear}-03-14`, time: '02:30' }, deps())).body
-        .code,
-    ).toBe(nextYear === 2027 ? 'no_such_time' : expect.any(String));
+      (await api.setSchedule(OWNER, INV, { ...body, date: skipped, time: '02:30' }, deps())).body.code,
+    ).toBe('no_such_time');
     expect((await api.setSchedule(OWNER, INV, body, deps(false))).status).toBe(503);
     expect((await api.setSchedule('someone-else', INV, body, deps())).status).toBe(404);
     expect((await api.setSchedule(OWNER, INV, { ...body, time: '3pm' }, deps())).status).toBe(400);

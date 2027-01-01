@@ -102,11 +102,13 @@ export const enMore: Pick<AppDict, MoreKey> = {
     forThisScreen: 'For this screen',
     sections: {
       start: 'Quick start',
+      design: 'Design',
       plan: 'Plan',
       invite: 'Invite',
       arrange: 'Arrange',
       celebrate: 'Celebrate',
       account: 'Your account & event',
+      fix: 'Something not working?',
       faq: 'FAQ',
     },
     what: 'What it is',
@@ -119,8 +121,13 @@ export const enMore: Pick<AppDict, MoreKey> = {
     takeMeThere: 'Take me there',
     back: 'The whole guide',
     readGuide: 'In the guide',
-    pageTitle: 'The guide',
-    pageSubtitle: 'Everything the app can do — by the stages of your event. Short, in steps.',
+    /** in the chat, under an answer: the guide on the same question */
+    guideFor: 'The full guide, with pictures',
+    /** the public guide's "open in the app", for a host with several events (/app/go) */
+    pick: {
+      title: 'Which event?',
+      body: 'You have a few events. Choose the one to open “{screen}” in.',
+    },
     contact: {
       title: 'Talk to the team',
       body: 'A question the guide and the assistant didn’t solve? The team usually answers the same day, here and by email.',

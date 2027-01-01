@@ -10,7 +10,8 @@ import { UiLanguageToggle } from '@/app/(site)/UiLanguageToggle';
 import { useUi } from '@/lib/i18n/client';
 import { HOME_PATH, SIGNED_IN_COOKIE } from '@/lib/supabase/auth-paths';
 
-const SECTIONS = ['sample', 'new', 'how', 'designs', 'pricing', 'faq'] as const;
+/** The home page's sections, and the guides: a page of its own. */
+const LINKS = ['sample', 'new', 'how', 'designs', 'pricing', 'faq', 'guides'] as const;
 const SIGNED_IN = new RegExp(`(?:^|; )${SIGNED_IN_COOKIE}=1(?:;|$)`);
 
 /**
@@ -67,7 +68,8 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
   }, [open]);
 
   const light = overHero && !scrolled && !open;
-  const href = (id: (typeof SECTIONS)[number]) => (overHero ? `#${id}` : `${home}#${id}`);
+  const href = (id: (typeof LINKS)[number]) =>
+    id === 'guides' ? s.guidesHref : overHero ? `#${id}` : `${home}#${id}`;
   const label = {
     sample: s.sample,
     new: s.new,
@@ -75,6 +77,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
     how: s.how,
     pricing: s.pricing,
     faq: s.faq,
+    guides: s.guides,
   };
 
   return (
@@ -95,12 +98,12 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
         {t.shell.skipToContent}
       </a>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-5 sm:px-6">
-        <Link href={home} className="rounded-btn text-[19px]" onClick={() => setOpen(false)}>
+        <Link href={home} prefetch={false} className="rounded-btn text-[19px]" onClick={() => setOpen(false)}>
           <BrandLogo label={t.brand} tone={light ? 'onDark' : 'auto'} />
         </Link>
         <nav aria-label={s.label} className="max-lg:hidden">
           <ul className="flex items-center gap-1">
-            {SECTIONS.map((id) => (
+            {LINKS.map((id) => (
               <li key={id}>
                 <a
                   href={href(id)}
@@ -166,7 +169,7 @@ export function SiteHeader({ overHero = false }: { overHero?: boolean }) {
         >
           <nav aria-label={s.label}>
             <ul className="flex flex-col">
-              {SECTIONS.map((id) => (
+              {LINKS.map((id) => (
                 <li key={id}>
                   <a
                     href={href(id)}

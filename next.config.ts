@@ -245,8 +245,14 @@ const nextConfig: NextConfig = {
       // Files versioned by name or folder — safe to cache forever (Amplify's CDN reads the same rules
       // from customHttp.yml; these serve `next start` and any other host):
       //   /fonts/<family>/<version>/…   /video/<name>.<hash>.<ext>   /brand/<name>-<w>.<hash>.<ext>
-      //   /poster-art/<hash>/…
-      ...['/fonts/:path*', '/video/:path*', '/brand/:path*', '/poster-art/:path*'].map((source) => ({
+      //   /poster-art/<hash>/…   /guides-media/<name>.<hash>.webp
+      ...[
+        '/fonts/:path*',
+        '/video/:path*',
+        '/brand/:path*',
+        '/poster-art/:path*',
+        '/guides-media/:path*',
+      ].map((source) => ({
         source,
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       })),

@@ -18,6 +18,9 @@ describe('the files the public pages reach (public CSS sources)', () => {
     for (const path of [
       'src/app/(home-he)/page.tsx',
       'src/features/site/home/HomePage.tsx',
+      'src/app/(guides-he)/guides/[slug]/page.tsx',
+      'src/features/guide/GuideSearch.client.tsx',
+      'src/features/guide/GuideParts.tsx',
       'src/app/(site)/layout.tsx',
       'src/app/(site)/(auth)/layout.tsx',
       'src/app/(site)/contact/page.tsx',

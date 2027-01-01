@@ -30,8 +30,9 @@ export function publicSourceFiles(root) {
     }
   };
   collect(site);
-  // the home page: one static route group per language
-  for (const group of ['(home-he)', '(home-en)']) collect(join(src, 'app', group));
+  // the home page and the guides: one static route group per language
+  for (const group of ['(home-he)', '(home-en)', '(guides-he)', '(guides-en)'])
+    collect(join(src, 'app', group));
   // the page for an address that matches nothing (app/global-not-found.tsx)
   const notFound = join(src, 'app', 'global-not-found.tsx');
   if (existsSync(notFound)) entries.push(notFound);

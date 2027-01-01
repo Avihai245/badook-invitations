@@ -4,6 +4,9 @@ export const siteHe = {
     label: 'ניווט ראשי',
     sample: 'דוגמה חיה',
     new: 'מה חדש',
+    guides: 'מדריכים',
+    /** the guides' own address in this language (features/guide/paths.ts) */
+    guidesHref: '/guides',
     designs: 'עיצובים',
     how: 'איך זה עובד',
     pricing: 'מחירים',
@@ -157,6 +160,8 @@ export const siteHe = {
     },
   },
   faq: {
+    /** under the questions: the link to the guides' page */
+    guides: 'לכל המדריכים ו־30 השאלות הנפוצות',
     title: 'שאלות נפוצות',
     items: [
       {
