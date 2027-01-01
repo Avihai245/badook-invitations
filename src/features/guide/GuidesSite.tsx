@@ -17,6 +17,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { Fragment, type ReactNode } from 'react';
 import { SiteFooter } from '@/features/site/SiteFooter';
 import { SiteHeader } from '@/features/site/SiteHeader.client';
@@ -24,7 +25,6 @@ import { serverEnv } from '@/lib/env';
 import { fmt, type UiLocale } from '@/lib/i18n/app';
 import { dictFor } from '@/lib/i18n/dict';
 import { GUIDE_ARTICLES, GUIDE_FAQ, guideArticle } from './articles';
-import { GUIDE_SLUGS } from './catalog';
 import { GoButton, GoChip, GuideShot, SeeChip, Words } from './GuideParts';
 import { GuideSearch } from './GuideSearch.client';
 import { guideText } from './page-text';
@@ -53,8 +53,6 @@ const SECTIONS = GUIDE_SECTIONS.filter((s) => s !== 'faq');
 const inSection = (section: GuideSection) => GUIDE_ARTICLES.filter((a) => a.section === section);
 /** A newcomer's first guides, in the order of a first hour. */
 const PATH = ['quick-start', 'create-invitation', 'publish-and-share', 'import-guests', 'whatsapp-sending'];
-
-export const guideStaticParams = () => GUIDE_SLUGS.map((slug) => ({ slug }));
 
 const base = () => serverEnv().INVITES_PUBLIC_BASE_URL?.replace(/\/+$/, '');
 
@@ -374,7 +372,8 @@ function Contents({ article, locale }: { article: GuideArticle; locale: UiLocale
 /** /guides/<slug> */
 export function GuideArticlePage({ locale, slug }: { locale: UiLocale; slug: string }) {
   const a = guideArticle(slug);
-  if (!a) return null;
+  // an address that isn't a guide (mistyped, or one that is gone): all the guides and their search
+  if (!a) redirect(guideHref(locale));
   const t = guideText(locale);
   const at = GUIDE_ARTICLES.indexOf(a);
   const [previous, following] = [GUIDE_ARTICLES[at - 1], GUIDE_ARTICLES[at + 1]];

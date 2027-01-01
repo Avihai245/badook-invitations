@@ -65,7 +65,9 @@ test('an article: its pictures load in their own size, its links work, and it ha
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Upload your guest list from Excel');
   await expect(page.locator('link[hreflang="he"]')).toHaveAttribute('href', /\/guides\/import-guests$/);
-  expect((await page.request.get('/guides/no-such-guide')).status()).toBe(404);
+  // an address that isn't a guide: the search
+  await page.goto('/guides/no-such-guide');
+  await expect(page).toHaveURL(/\/guides$/);
 });
 
 test('a guide’s "open in the app" leads to that screen of the reader’s event', async ({ page }) => {

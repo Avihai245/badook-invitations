@@ -16,3 +16,9 @@ panel inside the app, and the support assistant. One edit updates all three.
 - **Search**: runs in the browser over `/guides-data/<language>`, downloaded only when someone searches.
 - **The assistant**: gets the list of all guides, and the full text of the three closest to each question
   (`src/features/support/chat.ts`). The closest one is shown as a card with a direct link under its answer.
+
+## The build's size
+
+A guide is made on its first visit and then kept (`generateStaticParams` returns nothing). Made in the build,
+the 116 pages add about 50 MB to it and Amplify refuses the deployment (220 MB limit): PR 94 was merged and never
+went live because of it. After a merge, open the live page before calling it done.
