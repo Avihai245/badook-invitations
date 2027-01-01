@@ -155,6 +155,13 @@ export const heCore = {
     checkEmailTitle: 'בדקו את תיבת המייל',
     checkEmail:
       'שלחנו מייל אל {email}. לחצו על הכפתור שבו, ותיכנסו ישר למערכת. לא רואים אותו? בדקו גם בספאם.',
+    resend: 'שליחת המייל שוב',
+    resendIn: 'אפשר לשלוח שוב בעוד {n} שניות',
+    resent: 'שלחנו שוב. זה יכול לקחת דקה.',
+    changeEmail: 'הכתובת לא נכונה? תיקון הכתובת',
+    didYouMean: 'התכוונתם ל־{email}?',
+    useSuggested: 'כן, לתקן',
+    keepTyped: 'לא, הכתובת נכונה',
     google: 'המשך עם Google',
     orEmail: 'או עם אימייל',
     errors: {

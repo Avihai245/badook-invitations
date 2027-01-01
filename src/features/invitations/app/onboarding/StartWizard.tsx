@@ -37,6 +37,9 @@ import {
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { openHelp } from '@/features/support/open';
 
+/** The hour an event starts with until the host changes it (on the screen, with the date). */
+export const USUAL_TIME = '19:00';
+
 const NONE_LOCKED: readonly ToolKey[] = [];
 
 /** The kinds of events a host starts from here (a save-the-date starts from the gallery). */
@@ -66,7 +69,7 @@ export function defaultTemplate(type: EventType, locale: Locale): { id: string; 
 /**
  * "New event" (UX report §4.2): three full screens, under a minute — what kind of event; what the host
  * needs for it (lib/tools: a digital invitation, planning, seating, the event day — any mix, nothing more
- * than asked for); then when, roughly how many guests, the budget (only with planning) and who it's for.
+ * than asked for); then who it's for and when — and with planning, roughly how many guests and the budget.
  * With the invitation the host goes on to the gallery, filtered by the type, carrying the answers;
  * without it the event is created at once with a design for its type (kept for later) and lands on the
  * event's home (its tour opens). "Skip" goes straight to the gallery from any screen.
@@ -96,6 +99,7 @@ export function StartWizard({
   useFollowAddress('wizard');
   const [type, setType] = useState<EventType | null>(null);
   const [date, setDate] = useState('');
+  const [time, setTime] = useState(USUAL_TIME);
   const [guests, setGuests] = useState('');
   const [budget, setBudget] = useState('');
   const [names, setNames] = useState<Record<NameKey, string>>({ primary: '', secondary: '', parents: '' });
@@ -138,6 +142,7 @@ export function StartWizard({
       setTools(inviteOnly ? ['invite'] : kept.tools.filter((k) => !locked.includes(k)));
       setNames(kept.names);
       setDate(kept.date);
+      setTime(kept.time || USUAL_TIME);
       setGuests(kept.guests);
       setBudget(kept.budget);
       return;
@@ -145,8 +150,8 @@ export function StartWizard({
     window.history.replaceState(null, '', stepHref(window.location.href, step));
   }, [asked, step, type, locked, inviteOnly]);
   useEffect(() => {
-    if (type) saveDraft({ eventType: type, tools, names, date, guests, budget });
-  }, [type, tools, names, date, guests, budget]);
+    if (type) saveDraft({ eventType: type, tools, names, date, time, guests, budget });
+  }, [type, tools, names, date, time, guests, budget]);
 
   /** On to the next screen: a step of the browser's history (marked as the wizard's own). */
   const forward = (to: Step) =>
@@ -169,14 +174,15 @@ export function StartWizard({
   const detailsValid =
     !!date &&
     !datePast &&
-    guestsN !== undefined &&
-    (!planning || budgetN !== undefined) &&
+    !!time &&
+    (!planning || (guestsN !== undefined && budgetN !== undefined)) &&
     !missingNames.length;
 
   const answers = (): StartAnswers => ({
     eventType: type!,
     date: date || null,
-    guests: guestsN ?? null,
+    time,
+    guests: planning ? (guestsN ?? null) : null,
     budget: planning ? (budgetN ?? null) : null,
     tools,
     names,
@@ -213,7 +219,7 @@ export function StartWizard({
     saveAnswers(answers());
     // answers() reads exactly these
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, tools, names, date, guests, budget, detailsValid]);
+  }, [type, tools, names, date, time, guests, budget, detailsValid]);
 
   async function finish() {
     const a = answers();
@@ -249,7 +255,7 @@ export function StartWizard({
             parents: fields.some((f) => f.key === 'parents') ? l10n(a.names.parents) : null,
           },
           date: a.date,
-          startTime: '19:00',
+          startTime: a.time,
           timezone,
         }),
       });
@@ -476,32 +482,47 @@ export function StartWizard({
                   <Input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
                 </Field>
                 <Field
-                  label={S.details.guests}
-                  help={S.details.guestsHint}
-                  error={guestsN === undefined ? S.details.invalidNumber : undefined}
+                  label={t.wizard.fields.startTime}
+                  required
+                  error={tried && !time ? t.wizard.errors.time : undefined}
                 >
                   <Input
-                    inputMode="numeric"
+                    type="time"
+                    step={300}
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
                     dir="ltr"
-                    value={guests}
-                    onChange={(e) => setGuests(e.target.value)}
-                    placeholder="150"
                   />
                 </Field>
                 {planning ? (
-                  <Field
-                    label={S.details.budget}
-                    help={S.details.budgetHint}
-                    error={budgetN === undefined ? S.details.invalidNumber : undefined}
-                  >
-                    <Input
-                      inputMode="numeric"
-                      dir="ltr"
-                      value={budget}
-                      onChange={(e) => setBudget(e.target.value)}
-                      placeholder="120,000"
-                    />
-                  </Field>
+                  <>
+                    <Field
+                      label={S.details.guests}
+                      help={S.details.guestsHint}
+                      error={guestsN === undefined ? S.details.invalidNumber : undefined}
+                    >
+                      <Input
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={guests}
+                        onChange={(e) => setGuests(e.target.value)}
+                        placeholder="150"
+                      />
+                    </Field>
+                    <Field
+                      label={S.details.budget}
+                      help={S.details.budgetHint}
+                      error={budgetN === undefined ? S.details.invalidNumber : undefined}
+                    >
+                      <Input
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={budget}
+                        onChange={(e) => setBudget(e.target.value)}
+                        placeholder="120,000"
+                      />
+                    </Field>
+                  </>
                 ) : null}
               </div>
               {error ? (

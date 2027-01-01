@@ -33,8 +33,8 @@ export const CORE_ARTICLES: GuideArticle[] = [
         en: 'On Pro and Business: in “What do you need for your event?” tick what you need: “Digital invitation & guests”, “Event planning”, “Seating”, “The event day” — one or more — and click “Next”.',
       },
       {
-        he: 'ב"ספרו לנו קצת" ממלאים שמות, תאריך וכמה אורחים בערך (ותקציב משוער — רק אם בחרתם בתכנון), ולוחצים "יוצאים לדרך".',
-        en: 'In “Tell us a little” fill in the names, the date and roughly how many guests (and an estimated budget — only if you chose planning), then click “Let’s go”.',
+        he: 'ב"ספרו לנו קצת" ממלאים שמות, תאריך ושעה (ומספר אורחים ותקציב משוערים — רק אם בחרתם בתכנון), ולוחצים "יוצאים לדרך".',
+        en: 'In “Tell us a little” fill in the names, the date and the time (and a rough guest count and budget — only if you chose planning), then click “Let’s go”.',
         shot: 'event-details-wizard',
       },
       {
@@ -202,8 +202,8 @@ export const CORE_ARTICLES: GuideArticle[] = [
     section: 'design',
     title: { he: 'יוצרים הזמנה מעיצוב', en: 'Create an invitation from a design' },
     what: {
-      he: 'בוחרים עיצוב מהגלריה, רואים אותו בתצוגה חיה, ממלאים שלושה שלבים קצרים — ומקבלים בעורך טיוטה עם טקסטים מוכנים.',
-      en: 'Pick a design from the gallery, see it live, fill in three short steps — and get a draft with ready texts in the editor.',
+      he: 'בוחרים עיצוב מהגלריה, רואים אותו בתצוגה חיה, ולוחצים — העורך נפתח עם הפרטים שלכם וטקסטים מוכנים.',
+      en: 'Pick a design from the gallery, see it live, and click — the editor opens with your details and ready texts.',
     },
     why: {
       he: 'כל עיצוב מגיע עם פתיחה מונפשת, מוזיקה וטקסטים מוכנים, כך שתוך דקות יש הזמנה שאפשר לפרסם.',
@@ -221,13 +221,13 @@ export const CORE_ARTICLES: GuideArticle[] = [
         shot: 'design-preview',
       },
       {
-        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? "יצירה מהירה עם AI" (בחבילות Pro ו־Business) שואל כמה שאלות קצרות ובונה את ההזמנה, ו"מילוי ידני" פותח אשף קצר.',
-        en: 'Want it full screen? “Live demo in a new tab”. Like it? “Quick create with AI” (on Pro and Business) asks a few short questions and builds the invitation; “Fill in manually” opens a short wizard.',
+        he: 'רוצים לראות במסך מלא? "דמו חי בלשונית חדשה". אהבתם? "יצירה מהירה עם AI" (בחבילות Pro ו־Business) שואל כמה שאלות קצרות ובונה את ההזמנה, ו"מילוי ידני" או "שימוש בעיצוב הזה" פותח את ההזמנה בעורך.',
+        en: 'Want it full screen? “Live demo in a new tab”. Like it? “Quick create with AI” (on Pro and Business) asks a few short questions and builds the invitation; “Fill in manually” or “Use this design” opens the invitation in the editor.',
         see: 'quick-create-ai',
       },
       {
-        he: 'במילוי ידני, בחלון של שלושה שלבים: "איזה אירוע חוגגים?", "פרטי האירוע" (שמות, תאריך ושעה) ו"באיזו שפה?" — ואז "יצירת ההזמנה".',
-        en: 'Filling in manually, the three-step window asks “What are you celebrating?”, “Event details” (names, date and time) and “Which language?” — then “Create invitation”.',
+        he: 'הגעתם לגלריה בלי למלא פרטים? חלון קצר שואל קודם: "איזה אירוע חוגגים?", "פרטי האירוע" (שמות, תאריך ושעה) ו"באיזו שפה?" — ואז "יצירת ההזמנה".',
+        en: 'Came to the gallery without filling in details? A short window asks first: “What are you celebrating?”, “Event details” (names, date and time) and “Which language?” — then “Create invitation”.',
       },
       {
         he: 'בעורך עוברים על הסקשנים ומשנים טקסטים, תמונות, צבעים ומוזיקה. כל שינוי נשמר לבד.',
@@ -251,8 +251,8 @@ export const CORE_ARTICLES: GuideArticle[] = [
         en: 'Open the editor again any time from “Invitation design” under “Invitation & guests”.',
       },
       {
-        he: 'מה שמילאתם באשף "אירוע חדש" (תאריך ושמות) כבר ממולא בחלון היצירה.',
-        en: 'What you typed in the “New event” wizard (the date and names) is already filled in the create window.',
+        he: 'מה שמילאתם באשף "אירוע חדש" (שמות, תאריך ושעה) נכנס ישר להזמנה, ואפשר לשנות אותו בעורך.',
+        en: 'What you typed in the “New event” wizard (names, date and time) goes straight into the invitation, and you can change it in the editor.',
       },
       {
         he: 'רוצים עיצוב אחר? בעורך, בלשונית "עיצוב" — "עיצוב אחר". השמות, התאריך, הטקסטים ואישורי ההגעה נשארים, ו"ביטול פעולה" מחזיר את הקודם.',

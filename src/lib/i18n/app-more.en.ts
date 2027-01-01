@@ -150,7 +150,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
     },
     details: {
       title: 'Tell us a little',
-      body: 'When and roughly how many — you can change everything later.',
+      body: 'The names, date and time go straight into the invitation. You can change everything later.',
       date: 'Event date',
       dateRequired: 'Choose a date',
       datePast: 'This date has passed. Choose today or a later date.',
@@ -697,6 +697,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
       useAi: 'Quick create with AI',
       useAiHint: 'A few short questions and it’s ready',
       useManual: 'Fill in manually',
+      ready: 'The invitation opens with the names, date and time you filled in. You can change everything.',
       phoneLabel: 'Live preview of {name}',
     },
   },

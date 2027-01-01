@@ -9,6 +9,8 @@ import { readTools, type ToolKey } from '../../lib/tools';
 export interface StartAnswers {
   eventType: EventType;
   date: string | null;
+  /** when it starts, HH:MM (none: answers kept from before it was asked) */
+  time?: string | null;
   guests: number | null;
   budget: number | null;
   /** what the host needs for the event (lib/tools) */
@@ -55,6 +57,8 @@ export interface StartDraft {
   tools: ToolKey[];
   names: { primary: string; secondary: string; parents: string };
   date: string;
+  /** HH:MM; empty: not typed */
+  time?: string;
   guests: string;
   budget: string;
 }
@@ -82,6 +86,7 @@ export function readDraft(): StartDraft | null {
       tools: readTools(d.tools) ?? [],
       names: { primary: text(names.primary), secondary: text(names.secondary), parents: text(names.parents) },
       date: text(d.date),
+      time: text(d.time),
       guests: text(d.guests),
       budget: text(d.budget),
     };

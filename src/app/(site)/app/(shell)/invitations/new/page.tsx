@@ -6,7 +6,8 @@ import { NO_OVERRIDES, whyOff } from '@/features/flags/features';
 import { PLAN_LIMITS } from '@/features/billing/plans';
 import { accountFeatures, deploymentFeatures } from '@/features/flags/server';
 import { TemplateGallery, type DevPreviews } from '@/features/invitations/app/gallery/TemplateGallery';
-import { GALLERY_FONT_CSS } from '@/features/invitations/app/poster-fonts';
+import { galleryFontUrls } from '@/features/invitations/app/poster-art';
+import { POSTER_FONT_CSS, PREVIEW_FONT_CSS } from '@/features/invitations/app/poster-fonts';
 import { assetBasesFromEnv } from '@/features/invitations/renderer/assets';
 import { devRoutesEnabled } from '@/lib/dev-routes';
 import { serverEnv } from '@/lib/env';
@@ -105,7 +106,7 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
         supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
         templateMediaBaseUrl: env.NEXT_PUBLIC_TEMPLATE_MEDIA_BASE_URL,
       })}
-      fontCss={GALLERY_FONT_CSS}
+      fonts={galleryFontUrls() ?? { css: `${POSTER_FONT_CSS}\n${PREVIEW_FONT_CSS}` }}
       devPreviews={devPreviews(previews)}
       // unlisted designs (manifest `listed: false`) are the platform admins' to try
       admin={isAdminEmail(user?.email)}

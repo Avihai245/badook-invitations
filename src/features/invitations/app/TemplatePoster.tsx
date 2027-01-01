@@ -28,7 +28,7 @@ export function TemplatePoster(props: TemplatePosterProps) {
   const { template, locale, frameless = false, className } = props;
   return (
     <PosterBox template={template} locale={locale} frameless={frameless} className={className}>
-      <TemplatePosterContent {...props} />
+      {props.frameOnly ? <PosterBadge badge={props.badge} /> : <TemplatePosterContent {...props} />}
     </PosterBox>
   );
 }
@@ -42,6 +42,8 @@ export interface TemplatePosterProps {
   play?: boolean;
   /** inside a frame (a phone): no radius or shadow of its own */
   frameless?: boolean;
+  /** the frame alone (the sky, the size, the tag): its contents come later */
+  frameOnly?: boolean;
   className?: string;
   children?: ReactNode;
   /** a tag in the top corner (the gallery's "Premium") */
@@ -82,6 +84,9 @@ export function PosterBox({
     </div>
   );
 }
+
+const PosterBadge = ({ badge }: { badge?: ReactNode }) =>
+  badge ? <span className="absolute start-[4cqw] top-[4cqw]">{badge}</span> : null;
 
 /** What a poster shows inside its frame (PosterBox): the scenery, the words, a picture or video. */
 export function TemplatePosterContent({
@@ -175,7 +180,7 @@ export function TemplatePosterContent({
           <Play size={14} />
         </span>
       ) : null}
-      {badge ? <span className="absolute start-[4cqw] top-[4cqw]">{badge}</span> : null}
+      <PosterBadge badge={badge} />
     </>
   );
 }

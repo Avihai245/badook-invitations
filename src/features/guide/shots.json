@@ -54,24 +54,24 @@
   "event-details-wizard": {
     "he": {
       "phone": {
-        "src": "/guides-media/event-details-wizard-he-phone.e2e41b5ab7.webp",
+        "src": "/guides-media/event-details-wizard-he-phone.ff90d98919.webp",
         "width": 640,
         "height": 1385
       },
       "desktop": {
-        "src": "/guides-media/event-details-wizard-he-desktop.1ee1164d6e.webp",
+        "src": "/guides-media/event-details-wizard-he-desktop.3a68684a3f.webp",
         "width": 1440,
         "height": 900
       }
     },
     "en": {
       "phone": {
-        "src": "/guides-media/event-details-wizard-en-phone.09c703a581.webp",
+        "src": "/guides-media/event-details-wizard-en-phone.69b230b4ca.webp",
         "width": 640,
         "height": 1385
       },
       "desktop": {
-        "src": "/guides-media/event-details-wizard-en-desktop.2fe60efb3a.webp",
+        "src": "/guides-media/event-details-wizard-en-desktop.ee62e1b410.webp",
         "width": 1440,
         "height": 900
       }

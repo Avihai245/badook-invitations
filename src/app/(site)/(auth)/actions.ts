@@ -10,7 +10,13 @@ import { leaveSignup } from '@/features/marketing/signup-cookie';
 import type { AppDict } from '@/lib/i18n/app';
 import { requestBaseUrl } from '@/lib/request-url';
 import { ACT_AS_COOKIE } from '@/lib/supabase/act-as-token';
-import { emailLinkType, loginPath, RESET_PATH, signedInTarget } from '@/lib/supabase/auth-paths';
+import {
+  emailLinkType,
+  loginPath,
+  newAccountTarget,
+  RESET_PATH,
+  signedInTarget,
+} from '@/lib/supabase/auth-paths';
 import { googleSignInEnabled } from '@/lib/supabase/providers';
 import { getActingAs, safeNext, sessionDb } from '@/lib/supabase/session';
 
@@ -107,6 +113,24 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
 }
 
 /**
+ * The sign-up email again (it went to spam, or never came). The same answer whether or not the address
+ * waits for one (no account enumeration) — except rate limits: Supabase sends one a minute.
+ */
+export async function resendSignup(_prev: AuthState, form: FormData): Promise<AuthState> {
+  const email = field(form, 'email').trim();
+  if (!EMAIL_RE.test(email)) return { error: 'invalid_email', email };
+  const next = signedInTarget(safeNext(form.get('next')));
+  const db = await sessionDb();
+  const { error } = await db.auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: await callbackUrl(next) },
+  });
+  if (error && errorKey(error) === 'rate_limited') return { error: 'rate_limited', email };
+  return { sent: true, email };
+}
+
+/**
  * "Continue with Google": Supabase sends the visitor to Google and back to /auth/callback with a code
  * (PKCE — the verifier waits in a cookie). A Google account with the email of an existing account
  * signs into that account. Checked first: the button may still be on a page from before Google was
@@ -199,7 +223,7 @@ export async function confirmEmailLink(form: FormData): Promise<void> {
       const { error } = await db.auth.verifyOtp({ type, token_hash: tokenHash });
       if (!error) {
         if (type === 'signup') nudgeAfter('user');
-        target = type === 'recovery' ? RESET_PATH : next;
+        target = type === 'recovery' ? RESET_PATH : newAccountTarget(next);
       } else if (error.code === 'user_banned') {
         target = loginPath({ error: 'suspended', next });
       } else if (type === 'signup' && (await db.auth.getUser()).data.user) {

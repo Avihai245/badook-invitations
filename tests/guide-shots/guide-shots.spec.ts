@@ -107,7 +107,7 @@ const PLANS: Partial<Record<ShotId, Plan>> = {
       await names.nth(0).fill(c.locale === 'he' ? 'נועה' : 'Noa');
       await names.nth(1).fill(c.locale === 'he' ? 'איתי' : 'Itay');
       await w.locator('input[type=date]').fill('2027-06-17');
-      await w.locator('input[type=number], input[inputmode=numeric]').first().fill('180');
+      await w.locator('input[type=time]').fill('19:30');
     },
   },
   'event-home': {

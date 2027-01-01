@@ -144,6 +144,13 @@ export const enCore: SiteDict = {
     checkEmailTitle: 'Check your inbox',
     checkEmail:
       'We sent an email to {email}. Press the button in it and you’re in. Can’t see it? Check your spam folder.',
+    resend: 'Send the email again',
+    resendIn: 'You can send it again in {n} seconds',
+    resent: 'Sent again. It can take a minute.',
+    changeEmail: 'Wrong address? Fix it',
+    didYouMean: 'Did you mean {email}?',
+    useSuggested: 'Yes, fix it',
+    keepTyped: 'No, it’s right',
     google: 'Continue with Google',
     orEmail: 'or with email',
     errors: {
