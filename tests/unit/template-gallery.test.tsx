@@ -87,7 +87,7 @@ function wrap(children: ReactNode) {
 }
 
 function gallery(props: Partial<Parameters<typeof TemplateGallery>[0]> = {}) {
-  return wrap(<TemplateGallery bases={BASES} fontCss="" {...props} />);
+  return wrap(<TemplateGallery bases={BASES} fonts={{ css: '' }} {...props} />);
 }
 
 const cards = () => screen.getAllByRole('button', { name: /^הצגת התצוגה המקדימה של / });

@@ -46,8 +46,8 @@ export const MORE_ARTICLES: GuideArticle[] = [
     ],
     tips: [
       l(
-        'לא רואים את המייל? בודקים בספאם ובקידומי מכירות, ומוודאים שהכתובת נכתבה נכון.',
-        'Can’t see the email? Check spam and promotions, and make sure the address is right.',
+        'לא רואים את המייל? בודקים בספאם ובקידומי מכירות. אפשר גם ללחוץ "שליחת המייל שוב", או "הכתובת לא נכונה? תיקון הכתובת".',
+        'Can’t see the email? Check spam and promotions. You can also click “Send the email again”, or “Wrong address? Fix it”.',
       ),
       l(
         'שכחתם סיסמה? מבקשים קישור חדש בעמוד האיפוס.',

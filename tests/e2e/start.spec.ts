@@ -198,6 +198,7 @@ test('on the free plan the start is two screens: the kind of event, then its det
 test('a new host who wants a digital invitation goes on to the designs, with only the invitation', async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const email = `start-inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   await page.goto('/signup');
   await page.fill('input[name=email]', email);
@@ -211,6 +212,8 @@ test('a new host who wants a digital invitation goes on to the designs, with onl
   // no planning: no budget to ask about
   await expect(wizard.getByRole('heading', { name: 'ספרו לנו קצת' })).toBeVisible();
   await expect(wizard.getByLabel('תקציב משוער (₪)')).toHaveCount(0);
+  await expect(wizard.getByLabel('כמה אורחים בערך?')).toHaveCount(0);
+  await expect(wizard.getByLabel('שעה')).toHaveValue('19:00');
   await wizard.getByLabel('תאריך האירוע').fill(inDays(40));
   for (const field of await wizard.locator('input:not([type=date]):not([inputmode=numeric])').all())
     if (!(await field.inputValue())) await field.fill('דנה');
@@ -219,6 +222,26 @@ test('a new host who wants a digital invitation goes on to the designs, with onl
   await page.waitForURL(/\/app\/invitations\/new\?gallery=1&type=birthday/, { waitUntil: 'commit' });
   const answers = await page.evaluate(() => JSON.parse(sessionStorage.getItem('badook:start') ?? '{}'));
   expect(answers.tools).toEqual(['invite']);
+
+  // a design, and "use this design": nothing is asked again — the editor opens with what was typed
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await expect(page.locator('[data-gallery-group="plan"] li').first()).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: test.info().outputPath('start-gallery.png') });
+  await page.locator('[data-gallery-group="plan"] li button').first().click();
+  const preview = page.getByRole('dialog');
+  await expect(preview.locator('[data-preview-ready]')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('start-preview.png') });
+  await preview.getByRole('button', { name: 'שימוש בעיצוב הזה' }).click();
+  await page.waitForURL(/\/app\/invitations\/[0-9a-f-]{36}\/edit/, { timeout: 30_000 });
+  const id = /invitations\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+  const [made] = await sql<{ type: string; primary: string; draft: string }>(
+    `select event_type as type, draft#>>'{hosts,primary,he}' as primary, draft::text as draft
+       from invitations where id = $1`,
+    [id],
+  );
+  expect([made!.type, made!.primary]).toEqual(['birthday', 'דנה']);
+  expect(made!.draft).toContain(inDays(40));
+  expect(made!.draft).toContain('19:00');
 });
 
 // s17-n0: Back from the designs within a few seconds of "let's go" leaves the host on the wizard — the

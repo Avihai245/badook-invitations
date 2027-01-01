@@ -23,6 +23,15 @@ export function designsMoreUrl(locale: UiLocale): string | null {
 }
 
 /**
+ * The design gallery's fonts as style sheets (app/poster-fonts.ts): the posters', and its previews' —
+ * some 550 KB of rules the gallery used to carry twice, in its HTML and in its RSC payload.
+ */
+export function galleryFontUrls(): { posters: string; previews: string } | null {
+  const v = version();
+  return v ? { posters: `/poster-art/${v}/posters.css`, previews: `/poster-art/${v}/previews.css` } : null;
+}
+
+/**
  * The posters' display and heading faces — { family: its @font-face rules } — fetched with the first
  * poster that nears the screen; each poster's own families are added as it does (`data-poster-fonts`),
  * so the fonts of posters far down the page are not downloaded with the first.

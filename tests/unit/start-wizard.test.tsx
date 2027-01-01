@@ -253,6 +253,7 @@ describe('the start wizard', () => {
       tools: ['plan'],
       names: { primary: '', secondary: '', parents: '' },
       date: '2031-01-01',
+      time: '',
       guests: '',
       budget: '',
     });
