@@ -22,6 +22,7 @@ export const siteEn: typeof siteHe = {
     stickyStart: 'Create your free invitation',
     /** over the title: leads to the new things (#new) */
     news: 'New: seating with AI and more',
+    pick: 'Tap a design to see it live:',
     pauseVideo: 'Pause the background video',
     playVideo: 'Play the background video',
     scroll: 'Scroll on',

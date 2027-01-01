@@ -14,7 +14,8 @@ import { browserTimezone, DEFAULT_TIMEZONE, timezoneOptions } from '../../lib/ti
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
 import { EVENT_ICONS } from '../event-icons';
 import { HelpFor } from '../HelpFor';
-import { readAnswers } from '../onboarding/answers';
+import { noteJustMade } from '../../editor/just-made';
+import { USUAL_TIME, readAnswers } from '../onboarding/answers';
 import { createInvitation } from './create';
 
 export interface WizardSeed {
@@ -108,7 +109,7 @@ export function CreateWizard({
   );
   const [age, setAge] = useState('');
   const [date, setDate] = useState(answers?.date ?? '');
-  const [startTime, setStartTime] = useState(answers?.time ?? '');
+  const [startTime, setStartTime] = useState(answers?.time || USUAL_TIME);
   // §7.2: Asia/Jerusalem for Hebrew, otherwise the browser's zone.
   const [timezone, setTimezone] = useState(() => (ui === 'he' ? DEFAULT_TIMEZONE : browserTimezone()));
   /** the chosen languages, in the order they were picked */
@@ -191,7 +192,10 @@ export function CreateWizard({
     );
     // The skeleton stays up until the editor replaces this page. The editor takes the wizard's
     // step of the history (TemplateGallery): Back from it is the gallery, not this wizard again.
-    if (made.kind === 'created') return router.replace(`/app/invitations/${made.id}/edit`);
+    if (made.kind === 'created') {
+      noteJustMade(made.id);
+      return router.replace(`/app/invitations/${made.id}/edit`);
+    }
     if (made.kind === 'signed_out')
       return router.push(`/login?next=${encodeURIComponent('/app/invitations/new')}`);
     setCreating(false);

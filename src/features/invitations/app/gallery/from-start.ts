@@ -4,7 +4,7 @@ import { todayIn } from '../../contracts/validate';
 import { isFreeLocale } from '../../lib/locales';
 import { browserTimezone, DEFAULT_TIMEZONE } from '../../lib/timezones';
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
-import type { StartAnswers } from '../onboarding/answers';
+import { USUAL_TIME, type StartAnswers } from '../onboarding/answers';
 import type { NewInvitation } from './create';
 import { nameFields, type WizardSeed } from './CreateWizard';
 
@@ -58,7 +58,7 @@ export function fromStart(
     paletteId: seed.paletteId,
     fontPairId: seed.fontPairId,
     date,
-    startTime: answers.time || '19:00',
+    startTime: answers.time || USUAL_TIME,
     timezone,
   };
 }

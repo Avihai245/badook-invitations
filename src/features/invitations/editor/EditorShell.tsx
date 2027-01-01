@@ -20,6 +20,7 @@ import { OPEN_ASSIST_EVENT, OPEN_PUBLISH_EVENT } from './events';
 import { PreviewControlsProvider } from './fields/fields';
 import { EDITOR_FORM_ID } from './form-focus';
 import { FormPanel } from './FormPanel';
+import { takeJustMade } from './just-made';
 import { usePreviewChannel } from './preview/usePreviewChannel';
 import { PublishDialog } from './PublishDialog';
 import { Rail } from './Rail';
@@ -103,6 +104,19 @@ export function EditorShell({
   // Below 1024px the form and the preview take turns (and the rail lives in the bottom sheet).
   const desktop = useMedia('(min-width: 1024px)', true);
   const [mobileView, setMobileView] = useState<MobileView>('edit');
+  // just made, on a phone: the invitation first (just-made.ts), and how to change it
+  useEffect(() => {
+    if (!takeJustMade(meta.id) || window.matchMedia('(min-width: 1024px)').matches) return;
+    setMobileView('preview');
+    toast({
+      id: 'just-made',
+      title: e.justMade.title,
+      description: e.justMade.body,
+      variant: 'success',
+      duration: 9_000,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the editor opens
+  }, []);
   // While the tab bar shows (below 1024px), toasts sit above it: a failed save's stays until the save
   // goes through, and would cover the tabs all that time.
   useEffect(() => {

@@ -1,7 +1,7 @@
 import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { serverEnv } from '../env';
@@ -14,6 +14,7 @@ import {
   signedInCookie,
 } from './auth-paths';
 import { serviceDb } from './server';
+import { VERIFIED_USER_HEADER, readVerifiedUser } from './verified-user';
 
 export { safeNext } from './auth-paths';
 
@@ -53,9 +54,15 @@ export async function sessionDb(): Promise<SupabaseClient> {
  * Who actually signed in on this browser, verified with Supabase Auth (not just decoded from the
  * cookie), or null — also for a user whose sign-in the team suspended (their session ends at once, not
  * when it expires). The admin console asks this one: a staff member acting as a customer is still
- * themself there.
+ * themself there. On a page of the app the middleware has just asked: its signed answer is taken
+ * (verified-user.ts) instead of a second trip to Supabase.
  */
 export const getRealUser = cache(async (): Promise<User | null> => {
+  const answered = readVerifiedUser(
+    serverEnv().SUPABASE_SECRET_KEY,
+    (await headers()).get(VERIFIED_USER_HEADER),
+  );
+  if (answered) return answered;
   const db = await sessionDb();
   const { data, error } = await db.auth.getUser();
   return error || isSuspended(data.user) ? null : data.user;

@@ -230,8 +230,8 @@ export const CORE_ARTICLES: GuideArticle[] = [
         en: 'Came to the gallery without filling in details? A short window asks first: “What are you celebrating?”, “Event details” (names, date and time) and “Which language?” — then “Create invitation”.',
       },
       {
-        he: 'בעורך עוברים על הסקשנים ומשנים טקסטים, תמונות, צבעים ומוזיקה. כל שינוי נשמר לבד.',
-        en: 'In the editor, go through the sections and change texts, photos, colors and music. Every change saves by itself.',
+        he: 'בטלפון העורך נפתח על ההזמנה עצמה: לוחצים על טקסט בה כדי לשנות אותו. בעורך עוברים על הסקשנים ומשנים טקסטים, תמונות, צבעים ומוזיקה. כל שינוי נשמר לבד.',
+        en: 'On a phone the editor opens on the invitation itself: tap a text on it to change it. In the editor, go through the sections and change texts, photos, colors and music. Every change saves by itself.',
         go: 'design',
         see: 'editor-basics',
       },

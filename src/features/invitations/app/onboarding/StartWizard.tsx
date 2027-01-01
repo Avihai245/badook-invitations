@@ -25,6 +25,7 @@ import { nameFields, type NameKey } from '../gallery/CreateWizard';
 import { stepFrom, stepHref, type Step } from './address';
 import { useFollowAddress } from './follow-address';
 import {
+  USUAL_TIME,
   clearDraft,
   parseWhole,
   planInit,
@@ -36,9 +37,6 @@ import {
 } from './answers';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { openHelp } from '@/features/support/open';
-
-/** The hour an event starts with until the host changes it (on the screen, with the date). */
-export const USUAL_TIME = '19:00';
 
 const NONE_LOCKED: readonly ToolKey[] = [];
 

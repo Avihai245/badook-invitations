@@ -110,10 +110,12 @@ export default async function InvitationsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser('/app/invitations');
-  const [items, account, query] = await Promise.all([
+  const [items, account, query, agent, starting] = await Promise.all([
     ownerInvitations(user.id),
     loadAccount(user),
     searchParams,
+    agentHere(),
+    isStarting(user),
   ]);
   const active = items.filter((i) => i.status !== 'archived');
   if (active.length === 1 && query.all === undefined)
@@ -129,7 +131,6 @@ export default async function InvitationsPage({
     (typeof meta.full_name === 'string' ? meta.full_name : null) ??
     (typeof meta.name === 'string' ? meta.name : null);
   const first = full?.trim().split(/\s+/)[0] || null;
-  const [agent, starting] = await Promise.all([agentHere(), isStarting(user)]);
   const { locale, t } = await getUi();
   const name = first ? localFirstName(first, locale, items) : null;
   return (

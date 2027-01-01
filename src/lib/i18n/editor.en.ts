@@ -104,6 +104,7 @@ export const editorEn: EditorDict = {
       cancelled: 'Move cancelled. {name} is back in place.',
     },
   },
+  justMade: { title: 'Your invitation is ready', body: 'Tap a text or a picture on it to change it.' },
   mobileTabs: {
     label: 'Editor mode',
     edit: 'Edit',

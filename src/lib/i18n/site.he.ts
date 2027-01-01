@@ -20,6 +20,8 @@ export const siteHe = {
     stickyStart: 'יוצרים הזמנה בחינם',
     /** over the title: leads to the new things (#new) */
     news: 'חדש: סידור שולחנות ב־AI ועוד',
+    /** phones: over the row of designs in the first screen */
+    pick: 'בוחרים עיצוב ורואים אותו חי:',
     pauseVideo: 'עצירת סרטון הרקע',
     playVideo: 'הפעלת סרטון הרקע',
     scroll: 'לגלול להמשך',

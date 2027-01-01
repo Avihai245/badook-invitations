@@ -100,6 +100,20 @@ html[data-section-jump] .site-deferred {
   animation: site-rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   animation-delay: var(--rise-delay, 0ms);
 }
+/* phones: the words are there at once. Most visitors come from an ad, in an app's own browser, and decide
+   in the first seconds: no blur to draw on a slow phone and no wait for the button */
+@media (max-width: 639px) {
+  .site-rise {
+    animation: site-rise-phone 0.45s ease-out both;
+    animation-delay: calc(var(--rise-delay, 0ms) / 4);
+  }
+}
+@keyframes site-rise-phone {
+  from {
+    opacity: 0.01;
+    transform: translateY(12px);
+  }
+}
 /* from 1% rather than 0: invisible all the same, but the first screen's words count as painted with
    the first frame (a browser leaves a fully transparent element out of the Largest Contentful Paint
    until it shows, which made the page's main heading its last paint) */
