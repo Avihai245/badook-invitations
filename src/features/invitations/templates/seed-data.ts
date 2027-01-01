@@ -13,14 +13,9 @@ import type { EventType, InvitationDocument, TemplateManifest } from '../contrac
 import { FIXTURES, SAMPLES, demoDocument, classicSampleDocument, videoSampleDocument } from './demo';
 import { DEMO_OWNER_ID } from './demo-owner';
 import { TEMPLATES } from './registry';
+import { idFor } from './seed-id';
 
-export { DEMO_OWNER_ID };
-
-/** Stable id per slug, so re-seeding updates rows in place. */
-export function idFor(slug: string): string {
-  const h = createHash('md5').update(`badook-invitations:${slug}`).digest('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
+export { DEMO_OWNER_ID, idFor };
 
 export interface SeedTemplate {
   id: string;

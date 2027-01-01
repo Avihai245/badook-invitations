@@ -114,6 +114,8 @@ export const editorHe = {
       cancelled: 'ההזזה בוטלה. {name} חזר למקומו.',
     },
   },
+  /** phones: the editor of an invitation just made opens on the invitation itself */
+  justMade: { title: 'ההזמנה שלכם מוכנה', body: 'לוחצים על טקסט או תמונה בהזמנה כדי לשנות אותם.' },
   mobileTabs: { label: 'מצב העורך', edit: 'עריכה', preview: 'תצוגה', design: 'עיצוב', publish: 'פרסום' },
   sectionsSheet: 'כל הסקשנים',
   names: {

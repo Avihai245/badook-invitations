@@ -51,10 +51,15 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
   // "New event" starts with three questions (the start wizard); the gallery is the next screen, or
   // straight away for a link to a design (?template=), a type (?type=) or "skip" (?gallery=1)
   // the host's plan in force and this deployment (before signing in: only what this deployment offers)
-  const account = user ? await accountFeatures(user).catch(() => null) : null;
-  // nothing published yet on the free plan: no locks and no upgrades on the way to the first invitation
-  const starting = user ? await isStarting(user) : false;
-  if (opensStartWizard(params)) {
+  // nothing published yet on the free plan (`starting`): no locks and no upgrades on the way to the first
+  // invitation. All asked at once: each is a trip to the database's region
+  const wizard = opensStartWizard(params);
+  const [account, starting, agent] = await Promise.all([
+    user ? accountFeatures(user).catch(() => null) : null,
+    user ? isStarting(user) : false,
+    wizard ? agentHere() : ('off' as const),
+  ]);
+  if (wizard) {
     const offered = deploymentFeatures();
     const locked = (['planning', 'seating'] as const)
       .filter((f) => account && offered.has(f) && !account.features.has(f))
@@ -63,7 +68,6 @@ export default async function NewInvitationPage({ searchParams }: { searchParams
     const inviteOnly =
       !!account &&
       !(['planning', 'seating', 'live_gallery', 'checkin'] as const).some((f) => account.features.has(f));
-    const agent = await agentHere();
     return (
       <StartWizard
         agent={agent === 'on' || (agent === 'plan' && !starting)}

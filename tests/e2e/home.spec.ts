@@ -81,8 +81,10 @@ test('the sample invitation in a phone: without and with the YouTube video; exte
 }) => {
   await page.goto('/');
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  // the first screen's link goes to the sample
-  await expect(page.getByRole('link', { name: 'לצפייה בהזמנה לדוגמה' })).toHaveAttribute('href', '#sample');
+  // the first screen's link goes to the sample (on a phone its designs are there instead)
+  const toSample = page.getByRole('link', { name: 'לצפייה בהזמנה לדוגמה' });
+  if ((page.viewportSize()?.width ?? 0) < 640) await expect(toSample).toHaveCount(0);
+  else await expect(toSample).toHaveAttribute('href', '#sample');
   // the first screen's background: its still, then the player by itself (nobody touched the page),
   // from 3:27 (YouTube's privacy-enhanced mode)
   await expect(page.getByTestId('site-hero-video')).toHaveAttribute(
@@ -176,7 +178,12 @@ test('what is new: AI seating, the event’s Instagram and the way to the table,
   await page.goto('/');
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.getByTestId('cookie-banner').getByRole('button', { name: 'אישור הכל' }).click();
-  await page.getByRole('main').getByRole('link', { name: 'חדש: סידור שולחנות' }).click();
+  // (not on a phone's first screen: there the menu leads to it)
+  if ((page.viewportSize()?.width ?? 0) < 640) {
+    const header = page.getByRole('banner');
+    await header.getByRole('button', { name: 'תפריט' }).click();
+    await header.getByRole('link', { name: 'מה חדש' }).filter({ visible: true }).click();
+  } else await page.getByRole('main').getByRole('link', { name: 'חדש: סידור שולחנות' }).click();
   const news = page.locator('#new');
   await expect(news.getByRole('heading', { level: 2, name: 'כזה אירוע עוד לא ראיתם' })).toBeInViewport();
   for (const [key, name] of [

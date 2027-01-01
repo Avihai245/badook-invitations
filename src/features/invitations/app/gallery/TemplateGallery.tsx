@@ -13,6 +13,7 @@ import type { AssetBases } from '../../renderer/assets';
 import { templateFileUrl } from '../../renderer/assets';
 import { TEMPLATES } from '../../templates/registry';
 import { opensStartWizard } from '../onboarding/address';
+import { noteJustMade } from '../../editor/just-made';
 import { readAnswers } from '../onboarding/answers';
 import { useFollowAddress } from '../onboarding/follow-address';
 import { posterImage, posterSample, type PosterText } from '../poster';
@@ -318,7 +319,10 @@ export function TemplateGallery({
     setFailed(false);
     const made = await createInvitation(invitation, readAnswers());
     // the button keeps turning until the editor replaces this page, on the preview's step of the history
-    if (made.kind === 'created') return router.replace(`/app/invitations/${made.id}/edit`);
+    if (made.kind === 'created') {
+      noteJustMade(made.id);
+      return router.replace(`/app/invitations/${made.id}/edit`);
+    }
     if (made.kind === 'signed_out')
       return router.push(`/login?next=${encodeURIComponent('/app/invitations/new')}`);
     setMaking(false);

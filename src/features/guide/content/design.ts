@@ -48,8 +48,8 @@ export const DESIGN_ARTICLES: GuideArticle[] = [
         'Go over the “Summary”. “Change” fixes one detail without starting over.',
       ),
       l(
-        'לוחצים "יצירת ההזמנה", והעורך נפתח עם הכול במקום.',
-        'Click “Create the invitation”, and the editor opens with everything in place.',
+        'לוחצים "יצירת ההזמנה", והעורך נפתח עם הכול במקום. בטלפון רואים קודם את ההזמנה עצמה: לוחצים על טקסט בה כדי לשנות אותו.',
+        'Click “Create the invitation”, and the editor opens with everything in place. On a phone you see the invitation itself first: tap a text on it to change it.',
       ),
     ],
     tips: [

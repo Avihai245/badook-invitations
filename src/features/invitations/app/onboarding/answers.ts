@@ -1,6 +1,9 @@
 import { EVENT_TYPES, type EventType } from '../../contracts/types';
 import { readTools, type ToolKey } from '../../lib/tools';
 
+/** The hour an event starts with until the host changes it (on the screen, with the date). */
+export const USUAL_TIME = '19:00';
+
 /**
  * What the host answered in the start wizard, kept for the next screen in this tab (the gallery's
  * create wizard reads it to prefill the date and names, and to set the plan up with the budget and the

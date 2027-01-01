@@ -5,6 +5,7 @@ import { t } from '@/features/invitations/i18n/dictionary';
 import { LOCALE_INFO, isLocale } from '@/features/invitations/lib/locales';
 import { pageDescription, pageTitle } from '@/features/invitations/renderer/calendar-event';
 import { buildRenderContext, type RenderContext } from '@/features/invitations/renderer/context';
+import { DemoCta } from '@/features/invitations/renderer/DemoCta';
 import { InvitationBody } from '@/features/invitations/renderer/InvitationBody';
 import { buildLivePayload } from '@/features/invitations/renderer/live/build';
 import { cinematicForPage } from '@/features/invitations/server/cinematic';
@@ -17,6 +18,7 @@ import {
   resolveLocale,
   type PublishedInvitation,
 } from '@/features/invitations/server/published';
+import { isSeedInvitation } from '@/features/invitations/templates/seed-id';
 import { voiceForPage } from '@/features/voice/server/page';
 
 type Params = Promise<{ slug: string; lang: string }>;
@@ -128,13 +130,16 @@ export default async function PublicInvitationPage({ params }: { params: Params 
     liveBodyPath(slug),
   );
   return (
-    <InvitationBody
-      ctx={context(invitation, locale, cinematic, extras)}
-      showCover
-      skipCoverFromUrl
-      langHrefs={Object.fromEntries(invitation.doc.locales.map((l) => [l, link(l)]))}
-      live={live}
-      voice={voice}
-    />
+    <>
+      <InvitationBody
+        ctx={context(invitation, locale, cinematic, extras)}
+        showCover
+        skipCoverFromUrl
+        langHrefs={Object.fromEntries(invitation.doc.locales.map((l) => [l, link(l)]))}
+        live={live}
+        voice={voice}
+      />
+      {isSeedInvitation(invitation) ? <DemoCta template={invitation.entry.manifest} /> : null}
+    </>
   );
 }

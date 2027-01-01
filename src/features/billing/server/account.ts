@@ -1,5 +1,6 @@
 import 'server-only';
 import type { User } from '@supabase/supabase-js';
+import { cache } from 'react';
 import type { Entitlements } from '@/features/invitations/server/host-api';
 import { serverEnv } from '@/lib/env';
 import { serviceDb } from '@/lib/supabase/server';
@@ -99,9 +100,15 @@ export function isAdminEmail(email: string | null | undefined): boolean {
   return !!email && serverEnv().INVITES_ADMIN_EMAILS.includes(email.toLowerCase());
 }
 
+/**
+ * The account as a page reads it: once per request, however many of its parts ask (outside a page's
+ * rendering — an API route, a server action — `cache` does nothing, and every call reads it afresh).
+ */
+const accountRecord = cache((userId: string) => accountDb.get(userId));
+
 /** The signed-in user's account with its plan in force and limits (created on first use). */
 export async function loadAccount(user: Pick<User, 'id' | 'email'>): Promise<AccountView> {
-  const record = await accountDb.get(user.id);
+  const record = await accountRecord(user.id);
   if (!record) throw new Error('account_get: no such user');
   const admin = isAdminEmail(user.email);
   const effective = effectivePlan(record, Date.now(), admin);

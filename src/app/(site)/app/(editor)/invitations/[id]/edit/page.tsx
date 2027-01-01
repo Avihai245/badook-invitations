@@ -1,6 +1,7 @@
 import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { loadAccount } from '@/features/billing/server/account';
 import { isStarting, withoutLocked } from '@/features/billing/server/starting';
 import { eventLimits } from '@/features/billing/plans';
@@ -24,9 +25,12 @@ import { getSessionUser, requireUser } from '@/lib/supabase/session';
 
 type Params = Promise<{ id: string }>;
 
+/** The host's own invitation (null: not theirs), read once for the title and the page. */
+const ownDraft = cache((id: string, ownerId: string) => hostDb.get(id, ownerId));
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const [{ id }, { t, locale }, user] = await Promise.all([params, getUi(), getSessionUser()]);
-  const inv = user ? await hostDb.get(id, user.id) : null;
+  const inv = user ? await ownDraft(id, user.id) : null;
   if (!inv) return { title: t.errorPages.notFound.metaTitle };
   const l = inv.draft.locales.includes(locale) ? locale : inv.draft.defaultLocale;
   return { title: hostsLine(inv.draft.hosts, l) || t.eventTypes[inv.eventType] };
@@ -36,12 +40,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function EditInvitationPage({ params }: { params: Params }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}/edit`);
-  const inv = await hostDb.get(id, user.id);
-  if (!inv) notFound();
-  const entry = getTemplate(inv.templateId);
-  if (!entry) notFound();
   const env = serverEnv();
-  const [uiLocale, account, publicBaseUrl, eventInput, gallery, starting] = await Promise.all([
+  const [inv, uiLocale, account, publicBaseUrl, eventInput, gallery, starting] = await Promise.all([
+    ownDraft(id, user.id),
     getUiLocale(),
     loadAccount(user),
     // the address the host sees and copies (the site's own domain, not a placeholder)
@@ -49,14 +50,17 @@ export default async function EditInvitationPage({ params }: { params: Params })
     // the event's features: what the preview shows (`cinematic`), the languages it may add
     // (`languages`), the gallery section (`live_gallery`) and the studio's capabilities (on, or offered
     // as an upgrade). A database hiccup: what this deployment offers, and no studio cards.
-    featureInput(inv.id).catch((err: unknown) => {
+    featureInput(id).catch((err: unknown) => {
       console.error('editor: the event’s features are unavailable', err);
       return null;
     }),
     // the gallery section's form says when the event's gallery isn't on yet
-    galleryDb.invitationLink(inv.id).catch(() => null),
+    galleryDb.invitationLink(id).catch(() => null),
     isStarting(user),
   ]);
+  if (!inv) notFound();
+  const entry = getTemplate(inv.templateId);
+  if (!entry) notFound();
   // before the first invitation is out, the tools only a higher plan opens aren't in the editor
   const input = eventInput && starting ? withoutLocked(eventInput) : eventInput;
   const features = input ? effectiveFeatures(input) : deploymentFeatures();

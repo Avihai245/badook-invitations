@@ -13,9 +13,9 @@ import { loadAccount } from './account';
  */
 const startingFor = cache(async (id: string, email: string | undefined): Promise<boolean> => {
   try {
-    const account = await loadAccount({ id, email });
+    const [account, invitations] = await Promise.all([loadAccount({ id, email }), ownerInvitations(id)]);
     if (account.admin || account.effective !== 'free') return false;
-    return !(await ownerInvitations(id)).some((i) => i.publishedAt);
+    return !invitations.some((i) => i.publishedAt);
   } catch (err) {
     console.error('[billing] starting', err);
     return false;

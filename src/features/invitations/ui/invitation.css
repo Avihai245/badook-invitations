@@ -1835,6 +1835,69 @@ html[data-framed] body::-webkit-scrollbar {
   border-color: var(--inv-accent);
   color: var(--inv-accent-text);
 }
+/* the site's demos: "create one like this" (renderer/DemoCta), between the two corner buttons, once the
+   cover is open; not inside another page's frame, and it takes the place of a scene's own "RSVP" */
+.demo-cta {
+  position: fixed;
+  z-index: 45;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  width: max-content;
+  max-width: calc(100vw - 136px);
+  padding: 6px 22px;
+  border-radius: 999px;
+  font-family: var(--f-ui);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  background: #1c1917;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  box-shadow: 0 14px 34px -8px rgb(0 0 0 / 0.55);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.45s 0.9s,
+    transform 0.6s 0.9s var(--spring-pop);
+  -webkit-tap-highlight-color: transparent;
+}
+:root[data-opened] .demo-cta {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+.demo-cta:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+:root[lang='he'] .demo-cta [data-l='en'],
+:root:not([lang='he']) .demo-cta [data-l='he'],
+html[data-framed] .demo-cta,
+body:has(.demo-cta) .sc-cta {
+  display: none;
+}
+/* over the cookie notice while it is there (recording/GuestNotice) */
+body:has([data-testid='guest-recording']) .demo-cta {
+  bottom: calc(86px + env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-cta {
+    transition: none;
+    transform: none;
+  }
+}
+@media print {
+  .demo-cta {
+    display: none;
+  }
+}
 /* paused: the countdown keeps counting, without its roll */
 :root[data-still] .cd-dv {
   animation: none !important;
