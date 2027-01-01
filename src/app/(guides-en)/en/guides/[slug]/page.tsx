@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { GuideArticlePage, guideMetadata, guideStaticParams } from '@/features/guide/GuidesSite';
+import { GuideArticlePage, guideMetadata } from '@/features/guide/GuidesSite';
 
-// Static: every guide is made at build time, and an address that isn't one is "not found".
+// Static, each made on its first visit and then kept: made in the build, the guides in both languages
+// add about 50 MB to its output, past the 220 MB Amplify accepts (scripts/trim-amplify-bundle.mjs).
 export const revalidate = 3600;
-export const dynamicParams = false;
-export const generateStaticParams = guideStaticParams;
+export const generateStaticParams = () => [];
 
 type Params = Promise<{ slug: string }>;
 

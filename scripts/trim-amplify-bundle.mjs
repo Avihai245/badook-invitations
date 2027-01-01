@@ -101,6 +101,9 @@ export function trimBundle(root) {
     rmSync(p, { recursive: true, force: true });
   }
   console.log(`sharp's musl (Alpine) build: ${mb(musl)} less`);
+  const cache = join(dist, 'cache');
+  const size = dirSize(dist) - (existsSync(cache) ? dirSize(cache) : 0);
+  console.log(`.next without its cache: ${mb(size)} (Amplify counts it with node_modules, up to 220 MB)`);
   return { trimmed, saved, musl };
 }
 
