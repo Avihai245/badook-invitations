@@ -4,6 +4,7 @@ import { privacyDoc as privacyV1 } from './v1/privacy';
 import { termsDoc as termsV1 } from './v1/terms';
 import { privacyDoc as privacyV11 } from './v1_1/privacy';
 import { termsDoc as termsV11 } from './v1_1/terms';
+import { termsDoc as termsV12 } from './v1_2/terms';
 import { V2_DOCS } from './v2';
 import type { LegalContext, LegalDoc, LegalDocKey } from './types';
 
@@ -12,7 +13,8 @@ import type { LegalContext, LegalDoc, LegalDocKey } from './types';
  * its own file (v1/, v2/), never edited afterwards — a change is a new version, and
  * tests/unit/legal-docs.test.tsx fails if a frozen file changes. Version 1 is the text that was live
  * before the compliance update; version 1.1 (terms and privacy only) is that text with the payments as
- * they are through Stripe — no VAT is added, and Stripe is the payment provider; version 2 is switched
+ * they are through Stripe — no VAT is added, and Stripe is the payment provider; version 1.2 (terms only)
+ * adds keeping an event's memories after canceling a plan; version 2 is switched
  * on by INVITES_LEGAL_V2 (legal/context.ts) after the owner approved it. `effective` is the ISO date it
  * took effect; null for version 2 means "the date the deployment sets" (INVITES_LEGAL_V2_EFFECTIVE) —
  * never invented in code.
@@ -28,6 +30,8 @@ type Registry = Record<LegalDocKey, readonly LegalVersion[]>;
 const V1_EFFECTIVE = '2026-10-10';
 /** the day version 1.1 goes live: set it to the day of the release */
 const V1_1_EFFECTIVE = '2026-12-30';
+/** the day version 1.2 goes live: set it to the day of the release */
+const V1_2_EFFECTIVE = '2026-12-30';
 
 const v2 = V2_DOCS;
 
@@ -35,6 +39,7 @@ export const LEGAL_VERSIONS: Registry = {
   terms: [
     { version: '1', effective: V1_EFFECTIVE, build: termsV1 },
     { version: '1.1', effective: V1_1_EFFECTIVE, build: termsV11 },
+    { version: '1.2', effective: V1_2_EFFECTIVE, build: termsV12 },
     { version: '2', effective: null, build: v2.terms },
   ],
   privacy: [

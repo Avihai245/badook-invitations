@@ -54,11 +54,15 @@ A paid plan renews automatically every month, on the date it started, and is cha
 
 An account opened through a partner (Badook Events) may get a discount on the plans from that partner. The discount is shown on the billing page, and a plan bought with it keeps renewing every month at the same price until you cancel or replace it. It does not apply to WhatsApp credits.
 
+If you cancel a paid plan after your event, you can keep the gallery and the album of your past events open to view, without new uploads, for ₪22.90 a month (“Keeping the memories”). It is charged every month until you stop it, and they stay open for as long as it is paid. If you choose it when you cancel the plan, the first charge is made when the period you paid for ends, to the payment method already saved; if you choose it after the plan has ended, on the day you buy it. Buying a plan again stops this charge.
+
 Payments are made through a payment provider; card details are entered on the provider’s page and never reach us.
 
 ## 8. Cancelling and refunds {#cancel}
 
 You can cancel a paid plan yourself at any time from the billing page; it takes effect at once, no further charge is made, and the plan stays active until the end of the period you paid for. The rights you have under the Consumer Protection Law, including the right to cancel a distance purchase within the period the law gives, and the rules for refunds and for WhatsApp credits, are set out in the refund and cancellation policy, which is part of these terms. Nothing in these terms limits a right the law gives you as a consumer.
+
+You can stop “Keeping the memories” at any time from the billing page. No further charges are made, and the gallery and the album stay open until the end of the period already paid for. After that they close to guests; the photos and videos are not deleted because of it.
 
 ## 9. Reports of infringement and requests to remove content {#reports}
 

@@ -31,7 +31,7 @@ function context(locale: 'he' | 'en', faceSearch: boolean): LegalContext {
       manualReview: '',
     },
     privacyEmail: '‹privacy email›',
-    prices: { pro: 49, business: 149 },
+    prices: { pro: 49, business: 149, memories: 22.9 },
     updated: ph('‹תאריך תחילה›', '‹effective date›'),
     version: '2',
     faceSearch,
