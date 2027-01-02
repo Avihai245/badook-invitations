@@ -25,6 +25,7 @@ import { serverEnv } from '@/lib/env';
 import { fmt, type UiLocale } from '@/lib/i18n/app';
 import { dictFor } from '@/lib/i18n/dict';
 import { GUIDE_ARTICLES, GUIDE_FAQ, guideArticle } from './articles';
+import { guideFor } from './free-rsvp';
 import { GoButton, GoChip, GuideShot, SeeChip, Words } from './GuideParts';
 import { GuideSearch } from './GuideSearch.client';
 import { guideText } from './page-text';
@@ -50,7 +51,10 @@ const ICONS: Record<GuideSection, ReactNode> = {
   faq: <CalendarHeart />,
 };
 const SECTIONS = GUIDE_SECTIONS.filter((s) => s !== 'faq');
-const inSection = (section: GuideSection) => GUIDE_ARTICLES.filter((a) => a.section === section);
+/** The guide as this deployment's plans are (INVITES_FREE_RSVP). */
+const guide = () => guideFor(serverEnv().INVITES_FREE_RSVP);
+const articleHere = (slug: string) => guide().articles.find((a) => a.slug === slug);
+const inSection = (section: GuideSection) => guide().articles.filter((a) => a.section === section);
 /** A newcomer's first guides, in the order of a first hour. */
 const PATH = ['quick-start', 'create-invitation', 'publish-and-share', 'import-guests', 'whatsapp-sending'];
 
@@ -81,7 +85,7 @@ export const guidesMetadata = (locale: UiLocale): Metadata =>
   metadataFor(locale, guideText(locale).metaTitle, guideText(locale).metaDescription);
 
 export function guideMetadata(locale: UiLocale, slug: string): Metadata {
-  const a = guideArticle(slug);
+  const a = articleHere(slug);
   return a ? metadataFor(locale, a.title[locale], a.what[locale], slug) : {};
 }
 
@@ -142,7 +146,7 @@ function Faq({
         return (
           <details
             key={f.q.he}
-            id={`q${GUIDE_FAQ.indexOf(f) + 1}`}
+            id={`q${GUIDE_FAQ.findIndex((x) => x.q === f.q) + 1}`}
             className="group scroll-mt-20 rounded-[16px] border border-line bg-surface px-4 sm:px-5"
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-[16px] font-semibold [&::-webkit-details-marker]:hidden">
@@ -213,7 +217,7 @@ export function GuidesIndexPage({ locale }: { locale: UiLocale }) {
           '@context': 'https://schema.org',
           '@type': 'FAQPage',
           inLanguage: locale,
-          mainEntity: GUIDE_FAQ.map((f) => ({
+          mainEntity: guide().faq.map((f) => ({
             '@type': 'Question',
             name: f.q[locale],
             acceptedAnswer: { '@type': 'Answer', text: f.a[locale] },
@@ -316,7 +320,7 @@ export function GuidesIndexPage({ locale }: { locale: UiLocale }) {
           <h2 id="faq-title" className="mb-6 text-center font-display text-[32px] leading-tight font-bold">
             {t.faqTitle}
           </h2>
-          <Faq items={GUIDE_FAQ} locale={locale} />
+          <Faq items={guide().faq} locale={locale} />
         </section>
         <div className="mx-auto mt-12 max-w-[820px]">
           <Stuck locale={locale} />
@@ -371,14 +375,14 @@ function Contents({ article, locale }: { article: GuideArticle; locale: UiLocale
 
 /** /guides/<slug> */
 export function GuideArticlePage({ locale, slug }: { locale: UiLocale; slug: string }) {
-  const a = guideArticle(slug);
+  const a = articleHere(slug);
   // an address that isn't a guide (mistyped, or one that is gone): all the guides and their search
   if (!a) redirect(guideHref(locale));
   const t = guideText(locale);
-  const at = GUIDE_ARTICLES.indexOf(a);
+  const at = GUIDE_ARTICLES.findIndex((x) => x.slug === slug);
   const [previous, following] = [GUIDE_ARTICLES[at - 1], GUIDE_ARTICLES[at + 1]];
   const go = a.go ?? a.screens?.[0];
-  const questions = GUIDE_FAQ.filter((f) => f.more === slug);
+  const questions = guide().faq.filter((f) => f.more === slug);
   const site = base() ?? '';
   const crumbs = [
     { name: t.guides, href: guideHref(locale) },

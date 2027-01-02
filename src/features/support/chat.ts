@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { GUIDE_ARTICLES, GUIDE_FAQ } from '@/features/guide/articles';
+import { guideFor } from '@/features/guide/free-rsvp';
 import { guideHref } from '@/features/guide/paths';
 import { guideAsText, guideContents, guidesFor } from '@/features/guide/search';
 import type { GuideArticle } from '@/features/guide/types';
@@ -54,6 +54,7 @@ export function knowledgeContext(site?: string): KnowledgeContext {
       price: packPriceIls(count, env.INVITES_WHATSAPP_PRICE_USD, env.INVITES_USD_TO_ILS),
     })),
     supportEmail: env.INVITES_SUPPORT_EMAIL,
+    freeRsvp: env.INVITES_FREE_RSVP,
   };
 }
 
@@ -76,6 +77,7 @@ function templatesList(): string {
 
 /** The assistant's rules and the manual — the same for every question, so the API caches it. */
 export function systemPrompt(k: KnowledgeContext): string {
+  const guide = guideFor(!!k.freeRsvp);
   return `You are the support assistant of ${k.brand} (${k.site}), a web app for creating digital event invitations with RSVPs, a guest list and WhatsApp sending, in Hebrew and English (Israel).
 Your only job is to help people use ${k.brand}: creating and editing invitations, publishing and sharing, guest lists, WhatsApp sending, RSVPs, plans and billing, the account, accessibility and privacy settings.
 
@@ -114,7 +116,7 @@ The guides: public step-by-step pages with screenshots, one per task (also the "
 - When a guide covers the question, give the short answer yourself first, in line with the guide, and then link that one guide as a clickable [its title](its path), with a word about what they will find there (for example "יש גם מדריך עם תמונות: [מעלים רשימה מאקסל](/guides/import-guests)"). At most two guides in an answer, never a list of them, and only paths that appear in <guides>.
 - Answering in any language but Hebrew: link the English guide, the same path after /en (/en/guides/<slug>).
 <guides>
-${guideContents(GUIDE_ARTICLES, GUIDE_FAQ, 'he')}
+${guideContents(guide.articles, guide.faq, 'he')}
 </guides>`;
 }
 
@@ -140,8 +142,9 @@ export const guidesNote = (guides: readonly GuideArticle[]) =>
  */
 function topicGuides(messages: ChatRequest['messages']): GuideArticle[] {
   const asked = messages.filter((m) => m.role === 'user').map((m) => m.content);
-  const last = guidesFor(GUIDE_ARTICLES, asked.at(-1) ?? '');
-  return last.length || asked.length < 2 ? last : guidesFor(GUIDE_ARTICLES, asked.slice(-2).join(' '));
+  const { articles } = guideFor(serverEnv().INVITES_FREE_RSVP);
+  const last = guidesFor(articles, asked.at(-1) ?? '');
+  return last.length || asked.length < 2 ? last : guidesFor(articles, asked.slice(-2).join(' '));
 }
 
 /**

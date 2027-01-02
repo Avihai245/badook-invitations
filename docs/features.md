@@ -28,6 +28,15 @@ before it.
 | Premium | `rsvp`, `seating`, `planning`, `analytics`, `seating_auto`, `seating_guide`, `live_gallery`, `gallery_ai`, `album`, `translate_ai`, `voice`, `planning_ai`, `planning_export` |
 | VIP | `checkin`, `projector`, `auto_reel`, `face_albums`, `ai_photos`, `art_direction`, `planning_templates` |
 
+**RSVPs for free** (`INVITES_FREE_RSVP`, off by default; `amplify.yml` turns it on for the production branch, and
+`INVITES_FREE_RSVP=false` in the console turns it off at the next build): the free plan has `rsvp` too, with its own limits
+(one active invitation, 150 guests on the list). `effectiveFeatures()` reads it from its input
+(`freeRsvp`); `PACKAGE_FEATURES` stays as it is. The texts that say what each plan has follow the switch:
+the plan cards, the home page (`src/features/site/home/free-rsvp.ts`), the guide (`src/features/guide/free-rsvp.ts`),
+the support chat's manual and the event's tools. Free accounts can then also buy message packs and send from
+the official number, as free events with RSVPs already do. Turning it off again takes the form off free
+invitations; the replies that came stay.
+
 **A venue's gift** (`*_event_gifts.sql`, `src/features/gifts`): a customer who closed an event with a venue
 through Badook Events gets `rsvp`, `seating` and `planning` (`GIFT_FEATURES`), every design and 300 guests
 (`eventLimits`) for one event, until 30 days after it. The venue sends a personal link (`/gift/:token`),

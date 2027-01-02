@@ -10,6 +10,16 @@ export function UpsellPrice({ price, children }: { price: number; children: Reac
   return <ProPrice.Provider value={price}>{children}</ProPrice.Provider>;
 }
 
+/** The free plan has the guests' replies too (INVITES_FREE_RSVP): what the screens say of the plans follows it. */
+const FreeRsvpContext = createContext(false);
+
+/** Mounted once for every /app page. */
+export function FreeRsvp({ on, children }: { on: boolean; children: ReactNode }) {
+  return <FreeRsvpContext.Provider value={on}>{children}</FreeRsvpContext.Provider>;
+}
+
+export const useFreeRsvp = () => useContext(FreeRsvpContext);
+
 export const useProPrice = () => useContext(ProPrice);
 
 /** The host's own event, for a locked tool's demo to be about: its names, and its date (YYYY-MM-DD). */

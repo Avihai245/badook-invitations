@@ -4,6 +4,8 @@ import { FEATURES, type FeatureInput } from '@/features/flags/features';
 // Who may buy a message pack (features/billing/server/packs.ts): never someone who couldn't send it.
 
 vi.mock('server-only', () => ({}));
+const env = { INVITES_FREE_RSVP: false };
+vi.mock('@/lib/env', () => ({ serverEnv: () => env }));
 const list = vi.fn(async (_: string): Promise<{ id: string; status: string }[]> => []);
 vi.mock('@/features/invitations/server/host-db', () => ({ hostDb: { list } }));
 const inputs = new Map<string, Partial<FeatureInput>>();
@@ -42,6 +44,13 @@ describe('buying a message pack', () => {
   it('Free may not: without an event, or with a plain one', async () => {
     expect(await packsUsable(account('free'))).toBe(false);
     list.mockResolvedValue([{ id: 'a', status: 'published' }]);
+    expect(await packsUsable(account('free'))).toBe(false);
+  });
+
+  it('Free may, with any event or none, where the free plan has the replies (INVITES_FREE_RSVP)', async () => {
+    env.INVITES_FREE_RSVP = true;
+    expect(await packsUsable(account('free'))).toBe(true);
+    env.INVITES_FREE_RSVP = false;
     expect(await packsUsable(account('free'))).toBe(false);
   });
 

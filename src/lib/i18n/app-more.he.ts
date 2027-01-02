@@ -402,6 +402,8 @@ export const heMore = {
         invite: {
           title: 'הזמנה דיגיטלית ומוזמנים',
           body: 'עיצוב מונפש, רשימת מוזמנים וקישור אישי לכל אחד. אישורי הגעה מחבילת Pro.',
+          // where the free plan has the replies too (INVITES_FREE_RSVP)
+          bodyFreeRsvp: 'עיצוב מונפש, רשימת מוזמנים, קישור אישי לכל אחד ואישורי הגעה.',
         },
         plan: { title: 'תכנון האירוע', body: 'משימות לפי לוח זמנים, תקציב וספקים.' },
         seating: { title: 'סידור שולחנות', body: 'שולחנות, הושבה אוטומטית והדפסה.' },

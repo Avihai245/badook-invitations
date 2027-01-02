@@ -51,7 +51,7 @@ import { track } from '@/features/analytics/track';
 import { TOOLS, type ToolKey } from '../../lib/tools';
 import { journey, type HomeFacts, type JourneyStep } from '../home/journey';
 import { summaryFacts } from '../home/now';
-import { TOOL_ICONS } from '../tools/ToolsPicker';
+import { TOOL_ICONS, useToolBody } from '../tools/ToolsPicker';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { FollowUpDialog, followUpTypes } from './FollowUpDialog';
 import { ArchiveConfirm } from '../ArchiveConfirm';
@@ -298,6 +298,7 @@ export function InvitationsList({
 function EmptyList({ agent, noActive }: { agent: boolean; noActive: boolean }) {
   const { t } = useUi();
   const T = t.eventHome.tools;
+  const bodyOf = useToolBody();
   return (
     <section
       className="mt-6 overflow-hidden rounded-[24px] border border-line bg-surface shadow-sm"
@@ -351,7 +352,7 @@ function EmptyList({ agent, noActive }: { agent: boolean; noActive: boolean }) {
                   <Icon aria-hidden className="size-5" />
                 </span>
                 <p className="mt-3 text-[14.5px] font-bold">{T.items[tool].title}</p>
-                <p className="mt-1 text-[13px] text-pretty text-muted">{T.items[tool].body}</p>
+                <p className="mt-1 text-[13px] text-pretty text-muted">{bodyOf(tool)}</p>
               </li>
             );
           })}

@@ -76,6 +76,23 @@ describe('what an event may use', () => {
     ).toBe(FEATURES.length);
   });
 
+  it('the free plan has the replies, and nothing more, where the deployment gives them (freeRsvp)', () => {
+    const free = effectiveFeatures(input());
+    expect(free.has('rsvp')).toBe(false);
+    const given = effectiveFeatures(input({ freeRsvp: true }));
+    expect([...given].filter((f) => !free.has(f))).toEqual(['rsvp']);
+    expect(whyOff('rsvp', input({ freeRsvp: true }))).toBeNull();
+    // the host's own switch, and a deployment without the feature, still win
+    expect(whyOff('rsvp', input({ freeRsvp: true, overrides: { off: ['rsvp'], grant: [] } }))).toBe(
+      'switched_off',
+    );
+    expect(effectiveFeatures(input({ freeRsvp: true, available: new Set() })).size).toBe(0);
+    // the paid plans are as they were
+    expect(effectiveFeatures(input({ plan: 'pro', freeRsvp: true }))).toEqual(
+      effectiveFeatures(input({ plan: 'pro' })),
+    );
+  });
+
   it('face search is never on by default: the host turns it on, and off again', () => {
     const business = input({ plan: 'business' });
     expect(OPT_IN).toEqual(['face_albums']);

@@ -57,7 +57,7 @@ import { guideHref } from '@/features/guide/paths';
 import { invitationsEnabled } from '@/lib/feature';
 import { serverEnv } from '@/lib/env';
 import { fmt, type UiLocale } from '@/lib/i18n/app';
-import { dictFor } from '@/lib/i18n/dict';
+import { homeDict } from './free-rsvp';
 import '@/styles/site-home.css';
 
 /** The designs fanned out in "how it works" (the last one is in front). */
@@ -84,7 +84,7 @@ const ALL_DESIGNS = `/signup?next=${encodeURIComponent('/app/invitations/new?gal
 const HERO_VIDEO = parseVideoLink('https://youtu.be/5GvcO2lufGU?t=207')!;
 
 export function homeMetadata(locale: UiLocale): Metadata {
-  const t = dictFor(locale);
+  const t = homeDict(locale, serverEnv().INVITES_FREE_RSVP);
   const base = serverEnv().INVITES_PUBLIC_BASE_URL?.replace(/\/+$/, '');
   const title = `${t.brand} — ${t.home.title} ${t.home.titleAccent}`;
   return {
@@ -141,7 +141,7 @@ function SectionTitle({
  * static: one page per language ((home-he) at /, (home-en) at /en), so the CDN holds it.
  */
 export async function HomePage({ locale }: { locale: UiLocale }) {
-  const t = dictFor(locale);
+  const t = homeDict(locale, serverEnv().INVITES_FREE_RSVP);
   const h = t.home;
   const s = t.site;
   const pricing = pricingDict(locale);
@@ -480,7 +480,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="mx-auto max-w-2xl text-center"
             />
             <Reveal className="mt-12" delay={100}>
-              <PlanCards t={t} locale={locale} prices={planPrices()} />
+              <PlanCards t={t} locale={locale} prices={planPrices()} freeRsvp={env.INVITES_FREE_RSVP} />
             </Reveal>
             <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] text-muted">
               {fmt(pricing.packs, {
@@ -499,7 +499,7 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
               className="mx-auto mt-20 max-w-2xl text-center"
             />
             <Reveal className="mx-auto mt-10 max-w-[900px]" delay={100}>
-              <PriceCompare t={t} locale={locale} prices={planPrices()} />
+              <PriceCompare t={t} locale={locale} prices={planPrices()} freeRsvp={env.INVITES_FREE_RSVP} />
             </Reveal>
           </section>
         </Suspense>

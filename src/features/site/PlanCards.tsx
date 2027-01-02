@@ -8,8 +8,11 @@ import { PACKAGE_FEATURES, PACKAGE_OF_PLAN, type Feature } from '@/features/flag
 import { fmt, plural, type AppDict, type UiLocale } from '@/lib/i18n/app';
 import { addedBy, money, pricingDict } from './pricing';
 
-/** A plan's sizes and basics, in words, from PLAN_LIMITS (the same table every server check reads). */
-export function planLines(t: AppDict, locale: UiLocale, plan: PlanId): string[] {
+/**
+ * A plan's sizes and basics, in words, from PLAN_LIMITS (the same table every server check reads).
+ * `freeRsvp`: the free plan has the replies too (INVITES_FREE_RSVP).
+ */
+export function planLines(t: AppDict, locale: UiLocale, plan: PlanId, freeRsvp = false): string[] {
   const p = t.site.plans.limits;
   const l = PLAN_LIMITS[plan];
   const n = (v: number) => new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-GB').format(v);
@@ -20,7 +23,7 @@ export function planLines(t: AppDict, locale: UiLocale, plan: PlanId): string[] 
       : plural(locale, p.invitations, l.activeInvitations, { n: n(l.activeInvitations) }),
     fmt(p.guests, { n: n(l.guestsPerInvitation) }),
     p.links,
-    ...(has('rsvp') ? [p.rsvp] : []),
+    ...(freeRsvp || has('rsvp') ? [p.rsvp] : []),
     l.monthlyCredits ? fmt(p.credits, { n: n(l.monthlyCredits) }) : p.noCredits,
     l.premiumTemplates ? p.premium : p.basic,
     ...(plan === 'free' ? [p.photos] : []),
@@ -45,6 +48,7 @@ export function PlanCards({
   current,
   action,
   compact = false,
+  freeRsvp = false,
 }: {
   t: AppDict;
   locale: UiLocale;
@@ -53,6 +57,7 @@ export function PlanCards({
   current?: PlanId;
   action?: (plan: PlanId) => ReactNode;
   compact?: boolean;
+  freeRsvp?: boolean;
 }) {
   const p = t.site.plans;
   const x = pricingDict(locale);
@@ -61,8 +66,8 @@ export function PlanCards({
       {PLAN_IDS.map((plan) => {
         const popular = plan === 'pro';
         const before = PLAN_IDS[PLAN_IDS.indexOf(plan) - 1];
-        const had = before ? planLines(t, locale, before) : [];
-        const lines = planLines(t, locale, plan).filter((line) => !had.includes(line));
+        const had = before ? planLines(t, locale, before, freeRsvp) : [];
+        const lines = planLines(t, locale, plan, freeRsvp).filter((line) => !had.includes(line));
         const cta =
           current === plan ? (
             <p
@@ -98,7 +103,7 @@ export function PlanCards({
             ) : null}
             <h3 className={cn('font-bold', compact ? 'text-[16px]' : 'text-[18px]')}>{p.names[plan]}</h3>
             <p className={cn('text-muted', compact ? 'mt-0.5 text-[13px]' : 'mt-1 text-[14px]')}>
-              {p.blurbs[plan]}
+              {plan === 'free' && freeRsvp ? p.freeRsvpBlurb : p.blurbs[plan]}
             </p>
             <p className={cn('flex items-baseline gap-1.5', compact ? 'mt-2.5' : 'mt-5')}>
               <span

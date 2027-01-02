@@ -2,6 +2,7 @@
 
 import { Armchair, Check, ClipboardList, PartyPopper, Send, type LucideIcon } from 'lucide-react';
 import { cn } from '@/components/app';
+import { useFreeRsvp } from '@/features/billing/upsell-context';
 import { useUi } from '@/lib/i18n/client';
 import { TOOLS, type ToolKey } from '../../lib/tools';
 
@@ -11,6 +12,13 @@ export const TOOL_ICONS: Record<ToolKey, LucideIcon> = {
   seating: Armchair,
   day: PartyPopper,
 };
+
+/** One line on what a tool does; the invitation's says where the replies come from (INVITES_FREE_RSVP). */
+export function useToolBody(): (tool: ToolKey) => string {
+  const items = useUi().t.eventHome.tools.items;
+  const freeRsvp = useFreeRsvp();
+  return (tool) => (tool === 'invite' && freeRsvp ? items.invite.bodyFreeRsvp : items[tool].body);
+}
 
 /**
  * The event's tools as big cards to tick (lib/tools): each with its icon, name and one line on what it
@@ -39,6 +47,7 @@ export function ToolsPicker({
 }) {
   const { t } = useUi();
   const T = t.eventHome.tools;
+  const bodyOf = useToolBody();
   const toggle = (k: ToolKey) =>
     onChange(TOOLS.filter((x) => (x === k ? !value.includes(k) : value.includes(x))));
   return (
@@ -80,7 +89,7 @@ export function ToolsPicker({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[16px] leading-snug font-bold">{T.items[k].title}</span>
-              <span className="mt-1 block text-[13.5px] text-muted">{T.items[k].body}</span>
+              <span className="mt-1 block text-[13.5px] text-muted">{bodyOf(k)}</span>
               {locked.includes(k) ? (
                 <span className="mt-2 inline-block rounded-full bg-subtle px-2 py-0.5 text-[11.5px] font-semibold text-muted">
                   {T.upgrade}

@@ -62,6 +62,7 @@ export const pricingEn: PricingDict = {
     ours: 'With Badook',
     free: 'Free',
     oursNote: 'A designed invitation, up to {guests} guests, sent from your own WhatsApp',
+    oursNoteRsvp: 'A designed invitation with RSVPs, up to {guests} guests, sent from your own WhatsApp',
     others: 'On paid invitation sites',
     from: 'From {price}',
     othersNote: 'for one digital invitation',

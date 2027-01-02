@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GUIDE_ARTICLES, GUIDE_FAQ } from '@/features/guide/articles';
+import { FREE_RSVP_WORDS, guideFor } from '@/features/guide/free-rsvp';
 import { GUIDE_SCREEN_ARTICLE, GUIDE_SLUGS } from '@/features/guide/catalog';
 import { GO_NAMES } from '@/features/guide/go';
 import {
@@ -211,5 +212,43 @@ describe('the guide’s screenshots', () => {
         expect(files.length, `${id} (${locale})`).toBeGreaterThan(0);
         for (const f of files) expect(existsSync(`public${f.src}`), f.src).toBe(true);
       }
+  });
+});
+
+describe('the guide where the free plan has the replies (INVITES_FREE_RSVP)', () => {
+  const words = (g: ReturnType<typeof guideFor>, locale: 'he' | 'en') =>
+    [
+      ...g.articles.flatMap((a) => [a.what, a.why, ...a.steps, ...(a.tips ?? [])]),
+      ...g.faq.map((f) => f.a),
+    ].map((t) => t[locale]);
+
+  it('is the written one while it is off, and says so in both languages while it is on', () => {
+    expect(guideFor(false).articles).toBe(GUIDE_ARTICLES);
+    for (const locale of ['he', 'en'] as const) {
+      const off = words(guideFor(false), locale).join('\n');
+      const on = words(guideFor(true), locale);
+      // a sentence that changed in the articles: change it in free-rsvp.ts too
+      for (const [from, to] of FREE_RSVP_WORDS) {
+        expect(off).toContain(from[locale]);
+        expect(on.join('\n')).not.toContain(from[locale]);
+        expect(on.join('\n')).toContain(to[locale]);
+      }
+      // and nothing else still says the replies are a paid plan's
+      const paid = on
+        .flatMap((t) => t.split(/(?<=[.!?])\s/))
+        .filter((t) => /אישורי? ה?הגעה|RSVP/.test(t) && /\bPro\b|בתשלום|paid|upgrade/.test(t));
+      expect(paid).toEqual([]);
+    }
+  });
+
+  it('the articles about the replies lose their plan; the others, their links and pictures keep', () => {
+    const plan = (on: boolean, slug: string) => guideFor(on).articles.find((a) => a.slug === slug)?.plan;
+    expect(plan(false, 'rsvp-and-notifications')).toBe('pro');
+    expect(plan(true, 'rsvp-and-notifications')).toBeUndefined();
+    expect(plan(true, 'rsvp-form')).toBeUndefined();
+    expect(plan(true, 'seating')).toBe('pro');
+    const tips = (on: boolean) =>
+      guideFor(on).articles.flatMap((a) => (a.tips ?? []).map((t) => [t.see, t.go, t.shot]));
+    expect(tips(true)).toEqual(tips(false));
   });
 });

@@ -12,10 +12,13 @@ export function PriceCompare({
   t,
   locale,
   prices,
+  freeRsvp = false,
 }: {
   t: AppDict;
   locale: UiLocale;
   prices: Record<PlanId, number>;
+  /** the free plan has the replies too (INVITES_FREE_RSVP) */
+  freeRsvp?: boolean;
 }) {
   const c = pricingDict(locale).compare;
   const names = t.site.plans.names;
@@ -30,7 +33,9 @@ export function PriceCompare({
             <dd>
               <span className="mt-1 block font-display text-[44px] leading-tight font-bold">{c.free}</span>
               <span className="mt-1 block text-[13px]">
-                {fmt(c.oursNote, { guests: number(PLAN_LIMITS.free.guestsPerInvitation) })}
+                {fmt(freeRsvp ? c.oursNoteRsvp : c.oursNote, {
+                  guests: number(PLAN_LIMITS.free.guestsPerInvitation),
+                })}
               </span>
             </dd>
           </div>
@@ -75,7 +80,7 @@ export function PriceCompare({
               <td className="bg-brand-soft px-2 py-3 text-center font-semibold text-brand-deep">
                 <span className="inline-flex flex-col items-center gap-1 sm:flex-row sm:gap-1.5">
                   <Check aria-hidden className="size-4 shrink-0" strokeWidth={3} />
-                  {names[planOfRow(row)]}
+                  {names[planOfRow(row, freeRsvp)]}
                 </span>
               </td>
               <td className="px-2 py-3 text-center text-muted">

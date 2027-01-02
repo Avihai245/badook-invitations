@@ -95,6 +95,7 @@ export async function featureInput(
     gift: !!r.gift,
     eventGift: r.gift ?? null,
     memories: !!r.memories,
+    freeRsvp: serverEnv().INVITES_FREE_RSVP,
     available: deploymentFeatures(),
     tools: readTools(
       r.overrides && typeof r.overrides === 'object' ? (r.overrides as Record<string, unknown>).tools : null,
@@ -114,6 +115,7 @@ export async function accountFeatures(
     plan: account.effective,
     admin: account.admin,
     overrides: NO_OVERRIDES,
+    freeRsvp: serverEnv().INVITES_FREE_RSVP,
     available: deploymentFeatures(),
   });
   return { features, admin: account.admin, plan: account.effective };
