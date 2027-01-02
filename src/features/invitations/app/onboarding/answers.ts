@@ -1,6 +1,9 @@
 import { EVENT_TYPES, type EventType } from '../../contracts/types';
 import { readTools, type ToolKey } from '../../lib/tools';
 
+/** The hour an event starts with until the host changes it (on the screen, with the date). */
+export const USUAL_TIME = '19:00';
+
 /**
  * What the host answered in the start wizard, kept for the next screen in this tab (the gallery's
  * create wizard reads it to prefill the date and names, and to set the plan up with the budget and the
@@ -9,6 +12,8 @@ import { readTools, type ToolKey } from '../../lib/tools';
 export interface StartAnswers {
   eventType: EventType;
   date: string | null;
+  /** when it starts, HH:MM (none: answers kept from before it was asked) */
+  time?: string | null;
   guests: number | null;
   budget: number | null;
   /** what the host needs for the event (lib/tools) */
@@ -55,6 +60,8 @@ export interface StartDraft {
   tools: ToolKey[];
   names: { primary: string; secondary: string; parents: string };
   date: string;
+  /** HH:MM; empty: not typed */
+  time?: string;
   guests: string;
   budget: string;
 }
@@ -82,6 +89,7 @@ export function readDraft(): StartDraft | null {
       tools: readTools(d.tools) ?? [],
       names: { primary: text(names.primary), secondary: text(names.secondary), parents: text(names.parents) },
       date: text(d.date),
+      time: text(d.time),
       guests: text(d.guests),
       budget: text(d.budget),
     };

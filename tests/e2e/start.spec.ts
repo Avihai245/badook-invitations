@@ -175,7 +175,7 @@ test('a new host: the three-screen start, only planning, the tour, and a budget 
     .toBe(`${next}|נועה`);
 });
 
-test('on the free plan the start offers planning and seating with an upgrade', async ({ page }) => {
+test('on the free plan the start is two screens: the kind of event, then its details', async ({ page }) => {
   const email = `start-free-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   await page.goto('/signup');
   await page.fill('input[name=email]', email);
@@ -184,24 +184,21 @@ test('on the free plan the start offers planning and seating with an upgrade', a
   await page.waitForURL(/\/app\/invitations$/);
   await open(page, '/app/invitations/new');
   const wizard = page.getByTestId('start-wizard');
+  await expect(wizard.getByText('שלב 1 מתוך 2')).toBeVisible();
   await wizard.locator('[data-type="wedding"]').click();
-  for (const [name, tool] of [
-    [/תכנון האירוע/, 'planning'],
-    [/סידור שולחנות/, 'seating'],
-  ] as const) {
-    const card = wizard.getByRole('checkbox', { name });
-    await card.click();
-    await expect(page.getByTestId(`ai-upsell-${tool}`)).toContainText('יש לשדרג את המסלול');
-    await page.screenshot({ path: test.info().outputPath(`start-${tool}.png`) });
-    await page.getByRole('button', { name: 'לא עכשיו' }).click();
-    await expect(card).toHaveAttribute('aria-checked', 'false');
-  }
-  await expect(wizard.getByRole('button', { name: 'המשך' })).toBeEnabled();
+  // nothing to choose on this plan but the invitation: "what do you need" isn't asked, nor any upgrade
+  await expect(wizard.getByRole('heading', { name: 'ספרו לנו קצת' })).toBeVisible();
+  await expect(wizard.getByText('שלב 2 מתוך 2')).toBeVisible();
+  await expect(wizard.getByRole('checkbox')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('start-free-details.png') });
+  await page.goBack();
+  await expect(wizard.getByRole('heading', { name: 'איזה אירוע חוגגים?' })).toBeVisible();
 });
 
 test('a new host who wants a digital invitation goes on to the designs, with only the invitation', async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const email = `start-inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   await page.goto('/signup');
   await page.fill('input[name=email]', email);
@@ -211,11 +208,12 @@ test('a new host who wants a digital invitation goes on to the designs, with onl
   await open(page, '/app/invitations/new');
   const wizard = page.getByTestId('start-wizard');
   await wizard.locator('[data-type="birthday"]').click();
-  // the invitation is already ticked: on, as it is
-  await wizard.getByRole('button', { name: 'המשך' }).click();
+  // (the free plan: the invitation is all there is to choose, so it goes on to the details)
   // no planning: no budget to ask about
   await expect(wizard.getByRole('heading', { name: 'ספרו לנו קצת' })).toBeVisible();
   await expect(wizard.getByLabel('תקציב משוער (₪)')).toHaveCount(0);
+  await expect(wizard.getByLabel('כמה אורחים בערך?')).toHaveCount(0);
+  await expect(wizard.getByLabel('שעה')).toHaveValue('19:00');
   await wizard.getByLabel('תאריך האירוע').fill(inDays(40));
   for (const field of await wizard.locator('input:not([type=date]):not([inputmode=numeric])').all())
     if (!(await field.inputValue())) await field.fill('דנה');
@@ -224,6 +222,26 @@ test('a new host who wants a digital invitation goes on to the designs, with onl
   await page.waitForURL(/\/app\/invitations\/new\?gallery=1&type=birthday/, { waitUntil: 'commit' });
   const answers = await page.evaluate(() => JSON.parse(sessionStorage.getItem('badook:start') ?? '{}'));
   expect(answers.tools).toEqual(['invite']);
+
+  // a design, and "use this design": nothing is asked again — the editor opens with what was typed
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await expect(page.locator('[data-gallery-group="plan"] li').first()).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: test.info().outputPath('start-gallery.png') });
+  await page.locator('[data-gallery-group="plan"] li button').first().click();
+  const preview = page.getByRole('dialog');
+  await expect(preview.locator('[data-preview-ready]')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('start-preview.png') });
+  await preview.getByRole('button', { name: 'שימוש בעיצוב הזה' }).click();
+  await page.waitForURL(/\/app\/invitations\/[0-9a-f-]{36}\/edit/, { timeout: 30_000 });
+  const id = /invitations\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+  const [made] = await sql<{ type: string; primary: string; draft: string }>(
+    `select event_type as type, draft#>>'{hosts,primary,he}' as primary, draft::text as draft
+       from invitations where id = $1`,
+    [id],
+  );
+  expect([made!.type, made!.primary]).toEqual(['birthday', 'דנה']);
+  expect(made!.draft).toContain(inDays(40));
+  expect(made!.draft).toContain('19:00');
 });
 
 // s17-n0: Back from the designs within a few seconds of "let's go" leaves the host on the wizard — the
@@ -240,7 +258,6 @@ test('Back from the designs right away stays on the wizard, and its corrections 
   await open(page, '/app/invitations/new');
   const wizard = page.getByTestId('start-wizard');
   await wizard.locator('[data-type="wedding"]').click();
-  await wizard.getByRole('button', { name: 'המשך' }).click();
   await expect(wizard.getByRole('heading', { name: 'ספרו לנו קצת' })).toBeVisible();
   await wizard.getByLabel('שם 1').fill('רון');
   await wizard.getByLabel('שם 2').fill('דנה');

@@ -99,9 +99,11 @@ export function EventSettingsScreen({
           title={T.title}
           body={tools.tools.map((k) => T.items[k].title).join(' · ')}
           action={
-            <Button variant="secondary" onClick={openTools} aria-haspopup="dialog">
-              {T.manage}
-            </Button>
+            tools.offered.length > 1 ? (
+              <Button variant="secondary" onClick={openTools} aria-haspopup="dialog">
+                {T.manage}
+              </Button>
+            ) : null
           }
         />
         {planning ? (

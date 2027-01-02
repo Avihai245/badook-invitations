@@ -34,6 +34,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "guide-shots": "playwright test --config playwright.guide.config.ts",
     "qa:screens": "tsx scripts/qa-screens.ts",
     "qa:app-ui": "node scripts/qa-app-ui.mjs",
     "db:seed": "tsx scripts/seed.ts",

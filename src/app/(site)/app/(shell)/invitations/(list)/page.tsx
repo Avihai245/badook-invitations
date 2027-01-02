@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { loadAccount } from '@/features/billing/server/account';
+import { isStarting } from '@/features/billing/server/starting';
 import { redirect } from 'next/navigation';
 import { agentHere } from '@/features/agent-exec/server/access';
 import {
@@ -109,10 +110,12 @@ export default async function InvitationsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser('/app/invitations');
-  const [items, account, query] = await Promise.all([
+  const [items, account, query, agent, starting] = await Promise.all([
     ownerInvitations(user.id),
     loadAccount(user),
     searchParams,
+    agentHere(),
+    isStarting(user),
   ]);
   const active = items.filter((i) => i.status !== 'archived');
   if (active.length === 1 && query.all === undefined)
@@ -135,7 +138,7 @@ export default async function InvitationsPage({
       {/* the cards' posters write the names in their designs' fonts */}
       <style dangerouslySetInnerHTML={{ __html: POSTER_FONT_CSS }} />
       <InvitationsList
-        agent={(await agentHere()) !== 'off'}
+        agent={agent === 'on' || (agent === 'plan' && !starting)}
         items={items}
         name={name}
         budgets={budgets}

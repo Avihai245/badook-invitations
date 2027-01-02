@@ -1,8 +1,10 @@
 'use client';
 
 import { Clapperboard, Crown, LayoutGrid } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { cn, PageHeader, PaletteDots, Segmented } from '@/components/app';
+import { UpgradeDialog, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { StudioEntry } from '@/features/art-direction/ui/StudioEntry';
 import type { UiLocale } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
@@ -11,12 +13,16 @@ import type { AssetBases } from '../../renderer/assets';
 import { templateFileUrl } from '../../renderer/assets';
 import { TEMPLATES } from '../../templates/registry';
 import { opensStartWizard } from '../onboarding/address';
+import { noteJustMade } from '../../editor/just-made';
+import { readAnswers } from '../onboarding/answers';
 import { useFollowAddress } from '../onboarding/follow-address';
 import { posterImage, posterSample, type PosterText } from '../poster';
 import { TemplatePoster, type PosterTemplate } from '../TemplatePoster';
 import { AssistantWizard, assistantLocale } from './AssistantWizard';
+import { createInvitation } from './create';
 import { CreateWizard, type WizardSeed } from './CreateWizard';
-import { PreviewDialog, createHelpHide, type CreateMode } from './PreviewDialog';
+import { fromStart } from './from-start';
+import { PreviewDialog, createHelpHide, type CreateMode, type DesignChoice } from './PreviewDialog';
 import { usePreviewVideos } from './preview-videos';
 import { EVENT_ICONS } from '../event-icons';
 import { HelpFor } from '../HelpFor';
@@ -185,6 +191,18 @@ export const matchesFilter = (manifest: Pick<TemplateManifest, 'categories' | 's
 /** Whether a design's preview offers "quick create with AI" (the questionnaire writes Hebrew or English). */
 export const offersAi = (templateId: string, ui: UiLocale) => assistantLocale(templateId, ui) !== null;
 
+/** The cards drawn with the page (the first screens, a phone's or a computer's); the rest as they near the screen. */
+const DRAWN_FIRST = 8;
+
+const never = () => () => undefined;
+
+/**
+ * The fonts a page of posters and previews writes in: the posters' own with the page, every design's and
+ * the font library's (the previews' "Fonts") once a preview opens. Files of the build (poster-art.ts); a
+ * build without them: the rules themselves.
+ */
+export type GalleryFonts = { posters: string; previews: string } | { css: string };
+
 /** Dev/QA: the same fixture files on every card instead of the templates' own previews. */
 export interface DevPreviews {
   image: string | null;
@@ -193,27 +211,33 @@ export interface DevPreviews {
 
 /**
  * Template gallery (§7.1, §9B.3-B): filter chips by event type, 9:16 posters (the preview video plays
- * muted on hover, or on touch screens when the card is in view), a preview dialog with a live phone,
- * then the 3-step wizard.
+ * muted on hover, or on touch screens when the card is in view), a preview dialog with a live phone, then
+ * the editor: at once with the start wizard's details in (./from-start), else after the 3-step wizard.
  */
 export function TemplateGallery({
   bases,
-  fontCss,
+  fonts,
   devPreviews = null,
   moreLanguages = true,
   aiLocked = false,
+  aiHidden = false,
+  premiumLocked = false,
   admin = false,
   studio = null,
   initialTemplateId = null,
   initialType = null,
 }: {
   bases: AssetBases;
-  fontCss: string;
+  fonts: GalleryFonts;
   devPreviews?: DevPreviews | null;
   /** the host may use languages beyond Hebrew and English (feature `languages`) */
   moreLanguages?: boolean;
   /** the host's plan doesn't include "quick create with AI": its button opens the upgrade pitch */
   aiLocked?: boolean;
+  /** …and it isn't mentioned at all (a host with nothing published yet) */
+  aiHidden?: boolean;
+  /** the plan doesn't publish premium designs: they come after the others, under their own heading */
+  premiumLocked?: boolean;
   /** the platform's admins also see the unlisted designs (manifest `listed: false`), marked */
   admin?: boolean;
   /** "design it from my photos" (feature `art_direction`): on, offered as an upgrade, or not shown */
@@ -228,6 +252,7 @@ export function TemplateGallery({
   initialType?: EventType | null;
 }) {
   const { t, locale, plural, number } = useUi();
+  const router = useRouter();
   const videos = usePreviewVideos();
   const [filter, setFilter] = useState<Filter>(initialType ?? 'all');
   const [previewLocale, setPreviewLocale] = useState<Locale>(locale);
@@ -249,6 +274,62 @@ export function TemplateGallery({
     if (chipRow.current) revealPressed(chipRow.current);
   }, []);
 
+  /** the invitation being made straight from a preview, and what stopped it */
+  const [making, setMaking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [upgrade, setUpgrade] = useState<UpgradeReason | null>(null);
+  // the previews' fonts, from the first one opened on
+  const [opened, setOpened] = useState(false);
+  if (preview && !opened) setOpened(true);
+
+  const seedFor = (templateId: string, choice: DesignChoice): WizardSeed => ({
+    templateId,
+    ...choice,
+    // the type the gallery was filtered by, when this design is made for it
+    eventType:
+      filter !== 'all' &&
+      filter !== 'animated' &&
+      TEMPLATES.get(templateId)?.manifest.categories.includes(filter)
+        ? filter
+        : null,
+  });
+  /** The invitation this design makes from the start wizard's details (null: the create wizard asks). */
+  const readyFor = (templateId: string, choice: DesignChoice) => {
+    const entry = TEMPLATES.get(templateId);
+    return entry
+      ? fromStart(readAnswers(), seedFor(templateId, choice), entry.manifest, {
+          ui: locale,
+          moreLanguages,
+          fields: t.wizard.fields,
+        })
+      : null;
+  };
+  // (this tab's storage: the server, and the page as it hydrates, know nothing of it)
+  const ready = useSyncExternalStore(
+    never,
+    () => !!preview && !!readyFor(preview, { paletteId: null, fontPairId: null }),
+    () => false,
+  );
+
+  /** "Use this design": the invitation, at once when its details are in; else the wizard that asks. */
+  async function use(templateId: string, choice: DesignChoice, mode: CreateMode) {
+    const invitation = mode === 'manual' ? readyFor(templateId, choice) : null;
+    if (!invitation) return startWizard({ mode, seed: seedFor(templateId, choice) });
+    setMaking(true);
+    setFailed(false);
+    const made = await createInvitation(invitation, readAnswers());
+    // the button keeps turning until the editor replaces this page, on the preview's step of the history
+    if (made.kind === 'created') {
+      noteJustMade(made.id);
+      return router.replace(`/app/invitations/${made.id}/edit`);
+    }
+    if (made.kind === 'signed_out')
+      return router.push(`/login?next=${encodeURIComponent('/app/invitations/new')}`);
+    setMaking(false);
+    if (made.kind === 'limit') setUpgrade(made.reason);
+    else setFailed(true);
+  }
+
   const templates = useMemo(
     () =>
       [...TEMPLATES.values()]
@@ -263,10 +344,14 @@ export function TemplateGallery({
     [bases, previewLocale, devPreviews, admin],
   );
   const visible = templates.filter(({ manifest }) => matchesFilter(manifest, filter));
+  // the designs this host can publish first; the premium ones apart, so nobody fills one in unknowingly
+  const apart = (x: (typeof templates)[number]) => premiumLocked && x.manifest.tier === 'premium';
+  const groups = [visible.filter((x) => !apart(x)), visible.filter(apart)] as const;
   // the "?" names the buttons the previews end with
   const helpHide = useMemo(
-    () => createHelpHide(templates.map(({ manifest }) => offersAi(manifest.id, locale as UiLocale))),
-    [templates, locale],
+    () =>
+      createHelpHide(templates.map(({ manifest }) => !aiHidden && offersAi(manifest.id, locale as UiLocale))),
+    [templates, locale, aiHidden],
   );
   const chips = useMemo(() => {
     const animated = templates.filter((x) => isAnimated(x.manifest)).length;
@@ -280,7 +365,14 @@ export function TemplateGallery({
 
   return (
     <div className="mx-auto max-w-[1760px] px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
-      <style dangerouslySetInnerHTML={{ __html: fontCss }} />
+      {'css' in fonts ? (
+        <style dangerouslySetInnerHTML={{ __html: fonts.css }} />
+      ) : (
+        <>
+          <link rel="stylesheet" href={fonts.posters} />
+          {opened ? <link rel="stylesheet" href={fonts.previews} /> : null}
+        </>
+      )}
       <PageHeader
         title={t.gallery.title}
         help={<HelpFor area="gallery" hide={helpHide} />}
@@ -343,30 +435,51 @@ export function TemplateGallery({
         {plural(t.gallery.results, visible.length, { n: number(visible.length) })}
       </p>
       {visible.length ? (
-        <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-          {visible.map(({ manifest, image, video, sample }) => (
-            <li key={manifest.id}>
-              <GalleryCard
-                name={manifest.name[locale as UiLocale] ?? manifest.name.en ?? manifest.id}
-                premium={manifest.tier === 'premium'}
-                animated={isAnimated(manifest)}
-                unlisted={!manifest.listed}
-                categories={manifest.categories.map((c) => t.eventTypes[c]).join(' · ')}
-                palette={manifest.tokens.palette}
-                template={manifest}
-                locale={previewLocale}
-                image={image}
-                video={video}
-                sample={sample}
-                videos={videos}
-                onOpen={(card) => {
-                  opener.current = card;
-                  openPreview(manifest.id);
-                }}
-              />
-            </li>
-          ))}
-        </ul>
+        groups.map((group, i) =>
+          group.length ? (
+            <section
+              key={i}
+              aria-labelledby={i ? 'gallery-premium' : undefined}
+              data-gallery-group={i ? 'premium' : 'plan'}
+            >
+              {i ? (
+                <div className="mt-10 border-t border-line pt-6">
+                  <h2 id="gallery-premium" className="flex items-center gap-1.5 text-[18px] font-bold">
+                    <Crown aria-hidden className="size-4.5 text-brand" />
+                    {t.gallery.premiumTitle}
+                  </h2>
+                  <p className="mt-0.5 text-[13.5px] text-muted">{t.gallery.premiumHint}</p>
+                </div>
+              ) : null}
+              <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+                {group.map(({ manifest, image, video, sample }, at) => (
+                  <li key={manifest.id}>
+                    <GalleryCard
+                      name={manifest.name[locale as UiLocale] ?? manifest.name.en ?? manifest.id}
+                      premium={manifest.tier === 'premium'}
+                      animated={isAnimated(manifest)}
+                      unlisted={!manifest.listed}
+                      categories={manifest.categories.map((c) => t.eventTypes[c]).join(' · ')}
+                      palette={manifest.tokens.palette}
+                      template={manifest}
+                      locale={previewLocale}
+                      image={image}
+                      video={video}
+                      sample={sample}
+                      videos={videos}
+                      first={(i ? groups[0].length : 0) + at < DRAWN_FIRST}
+                      onOpen={(card) => {
+                        opener.current = card;
+                        setFailed(false);
+                        openPreview(manifest.id);
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null,
+        )
       ) : (
         <p className="mt-10 text-center text-muted">{t.gallery.noResults}</p>
       )}
@@ -377,25 +490,16 @@ export function TemplateGallery({
           onLocaleChange={setPreviewLocale}
           onClose={closePreview}
           returnFocus={opener}
-          ai={offersAi(preview, locale as UiLocale)}
-          onUse={(choice, how) =>
-            startWizard({
-              mode: how,
-              seed: {
-                templateId: preview,
-                ...choice,
-                // the type the gallery was filtered by, when this design is made for it
-                eventType:
-                  filter !== 'all' &&
-                  filter !== 'animated' &&
-                  TEMPLATES.get(preview)?.manifest.categories.includes(filter)
-                    ? filter
-                    : null,
-              },
-            })
-          }
+          ai={!aiHidden && offersAi(preview, locale as UiLocale)}
+          premiumLocked={premiumLocked}
+          aiLocked={aiLocked}
+          ready={ready}
+          creating={making}
+          error={failed ? t.wizard.errors.create : null}
+          onUse={(choice, how) => void use(preview, choice, how)}
         />
       ) : null}
+      {upgrade ? <UpgradeDialog reason={upgrade} onClose={() => setUpgrade(null)} /> : null}
       {wizard?.mode === 'ai' ? (
         <AssistantWizard
           seed={wizard.seed}
@@ -416,6 +520,28 @@ export function TemplateGallery({
   );
 }
 
+/**
+ * True once the element is within a screen of view (or from the start, `first`): a poster's scenery runs
+ * to hundreds of SVG elements, and some 60 of them at once kept a phone from answering the first taps.
+ */
+function useNear(first: boolean) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [near, setNear] = useState(first);
+  useEffect(() => {
+    const el = ref.current;
+    if (near || !el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setNear(true);
+      },
+      { rootMargin: '100% 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
+  return { ref, near };
+}
+
 function GalleryCard({
   name,
   premium,
@@ -429,6 +555,7 @@ function GalleryCard({
   video,
   sample,
   videos,
+  first,
   onOpen,
 }: {
   name: string;
@@ -443,10 +570,13 @@ function GalleryCard({
   video: string | null;
   sample: PosterText;
   videos: ReturnType<typeof usePreviewVideos>;
+  /** drawn with the page, not as it nears the screen */
+  first: boolean;
   /** with the card's own button (the focus comes back to it) */
   onOpen: (card: HTMLElement) => void;
 }) {
   const { t, fmt } = useUi();
+  const { ref: card, near } = useNear(first);
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   // a preview that can't load (not produced yet, offline) leaves the poster
@@ -462,6 +592,7 @@ function GalleryCard({
   );
   return (
     <button
+      ref={card}
       type="button"
       onClick={(e) => onOpen(e.currentTarget)}
       onMouseEnter={() => videos.hover(ref.current, true)}
@@ -478,6 +609,7 @@ function GalleryCard({
         locale={locale}
         text={sample}
         image={image}
+        frameOnly={!near}
         play={!playing}
         badge={
           premium || animated || unlisted ? (
@@ -494,7 +626,7 @@ function GalleryCard({
         }
         className="transition-[transform,box-shadow] duration-250 group-hover:-translate-y-1 group-hover:shadow-lg motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
       >
-        {video && !failed ? (
+        {near && video && !failed ? (
           <video
             ref={attach}
             src={video}

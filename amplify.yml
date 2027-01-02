@@ -36,6 +36,13 @@ frontend:
           if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_PLANNING:-}" ]; then
             echo "INVITES_PLANNING=true" >> .env.production
           fi
+          # RSVPs on the free plan (INVITES_FREE_RSVP, docs/features.md): on for the production branch. A value
+          # set in the console wins (INVITES_FREE_RSVP=false turns it off). Exported too: the home page and the
+          # guides are made by this build.
+          if [ "${AWS_BRANCH:-}" = "main" ] && [ -z "${INVITES_FREE_RSVP:-}" ]; then
+            export INVITES_FREE_RSVP=true
+            echo "INVITES_FREE_RSVP=$INVITES_FREE_RSVP" >> .env.production
+          fi
           # The chat agent that acts for the host (INVITES_AGENT_EXEC, docs/chat-agent): on for admins
           # (INVITES_ADMIN_EMAILS) on the production branch, whose database has its migration
           # (20261218000300_agent_exec.sql). A value set in the console wins (off, admins, all).

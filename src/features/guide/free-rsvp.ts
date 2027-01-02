@@ -26,19 +26,43 @@ export const FREE_RSVP_WORDS: readonly [L2, L2][] = [
   ],
   [
     {
-      he: 'עד 150 מוזמנים, קישור אישי לכל מוזמן ושליחה מהוואטסאפ שלכם. Pro ו-Business פותחות עוד, כמו אישורי הגעה, תכנון האירוע',
-      en: 'up to 150 guests, a personal link for each of them, and sending from your own WhatsApp. Pro and Business open more, like RSVPs, event planning',
+      he: 'הזמנה דיגיטלית אחת פעילה, עד 150 מוזמנים, קישור',
+      en: 'one active digital invitation, up to 150 guests, a personal link',
     },
     {
-      he: 'עד 150 מוזמנים, אישורי הגעה, קישור אישי לכל מוזמן ושליחה מהוואטסאפ שלכם. Pro ו-Business פותחות עוד, כמו תכנון האירוע',
-      en: 'up to 150 guests, RSVPs, a personal link for each of them, and sending from your own WhatsApp. Pro and Business open more, like event planning',
+      he: 'הזמנה דיגיטלית אחת פעילה, עד 150 מוזמנים, אישורי הגעה, קישור',
+      en: 'one active digital invitation, up to 150 guests, RSVPs, a personal link',
+    },
+  ],
+  [
+    {
+      he: 'אישורי הגעה, סידור שולחנות, תכנון וגלריה חיה כלולים',
+      en: 'RSVPs, seating, planning and the live gallery come',
+    },
+    { he: 'סידור שולחנות, תכנון וגלריה חיה כלולים', en: 'Seating, planning and the live gallery come' },
+  ],
+  [
+    { he: ' אישורי הגעה כלולים בחבילת Pro.', en: ' RSVPs come with Pro.' },
+    { he: ' אישורי הגעה כלולים גם בחינם.', en: ' RSVPs come with the free plan too.' },
+  ],
+  [
+    {
+      he: 'אישורי הגעה כלולים בחבילת Pro. בלעדיה ההזמנה נפתחת רגיל, רק בלי הטופס.',
+      en: 'RSVPs come with Pro. Without it the invitation opens as usual, just without the form.',
+    },
+    {
+      he: 'אישורי הגעה כלולים גם בחינם, עם עד 150 מוזמנים ברשימה.',
+      en: 'RSVPs come with the free plan too, with up to 150 guests on the list.',
     },
   ],
 ];
 
-const said = (text: L2): L2 =>
+/** The articles about the replies themselves: no longer a paid plan's. */
+const RSVP_ARTICLES = ['rsvp-and-notifications', 'rsvp-form'];
+
+const said = <T extends L2>(text: T): T =>
   FREE_RSVP_WORDS.reduce(
-    (t, [from, to]) => ({ he: t.he.replace(from.he, to.he), en: t.en.replace(from.en, to.en) }),
+    (t, [from, to]) => ({ ...t, he: t.he.replace(from.he, to.he), en: t.en.replace(from.en, to.en) }),
     text,
   );
 
@@ -56,9 +80,10 @@ export function guideFor(freeRsvp: boolean): Guide {
   return (withFreeRsvp ??= {
     articles: GUIDE_ARTICLES.map((a) => ({
       ...a,
+      plan: RSVP_ARTICLES.includes(a.slug) ? undefined : a.plan,
       what: said(a.what),
       why: said(a.why),
-      ...(a.tips ? { tips: a.tips.map(said) } : {}),
+      ...(a.tips ? { tips: a.tips.map((tip) => said(tip)) } : {}),
     })),
     faq: GUIDE_FAQ.map((f) => ({ ...f, a: said(f.a) })),
   });

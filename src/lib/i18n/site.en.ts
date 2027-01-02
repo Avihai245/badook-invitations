@@ -6,6 +6,9 @@ export const siteEn: typeof siteHe = {
     label: 'Main navigation',
     sample: 'Live sample',
     new: 'New',
+    guides: 'Guides',
+    /** the guides' own address in this language (features/guide/paths.ts) */
+    guidesHref: '/en/guides',
     designs: 'Designs',
     how: 'How it works',
     pricing: 'Pricing',
@@ -19,6 +22,7 @@ export const siteEn: typeof siteHe = {
     stickyStart: 'Create your free invitation',
     /** over the title: leads to the new things (#new) */
     news: 'New: seating with AI and more',
+    pick: 'Tap a design to see it live:',
     pauseVideo: 'Pause the background video',
     playVideo: 'Play the background video',
     scroll: 'Scroll on',
@@ -44,7 +48,7 @@ export const siteEn: typeof siteHe = {
       classic: [
         'An envelope that opens with a tap, and a song of your choice that starts with it',
         'Venue, schedule, directions in Waze and Google Maps, add to calendar',
-        'RSVP in a few seconds, straight into your list',
+        'RSVP in a few seconds, straight into your list (with Pro)',
       ],
       video: [
         'A YouTube, Vimeo or your own video plays behind the names',
@@ -55,7 +59,7 @@ export const siteEn: typeof siteHe = {
   },
   more: {
     title: 'From the invitation to the big day',
-    subtitle: 'Not just a beautiful invitation: guest list, sending, tracking and replies, all in one place.',
+    subtitle: 'Not just a beautiful invitation: a guest list and sending for free, RSVPs with Pro.',
     items: {
       guests: {
         title: 'Guest list from Excel',
@@ -63,15 +67,15 @@ export const siteEn: typeof siteHe = {
       },
       personal: {
         title: 'A personal link with their name',
-        body: 'Every guest meets an invitation that greets them by name, with the form already filled in.',
+        body: 'Every guest meets an invitation that greets them by name.',
       },
       whatsapp: {
         title: 'Send to the whole list on WhatsApp',
-        body: 'From Badook’s official number in one click, or from your own WhatsApp.',
+        body: 'From your own WhatsApp for free, or in one click from Badook’s official number with Pro.',
       },
       statuses: {
         title: 'Know who got it and who replied',
-        body: 'Sent, delivered, read, opened, coming or not. It all updates by itself.',
+        body: 'See who opened the invitation. With Pro, also who got it and who is coming, updated by itself.',
       },
       assistant: {
         title: 'A smart assistant, right away',
@@ -161,6 +165,8 @@ export const siteEn: typeof siteHe = {
     },
   },
   faq: {
+    /** under the questions: the link to the guides' page */
+    guides: 'All the guides and the 30 common questions',
     title: 'Questions & answers',
     /** the first question's answer (what it costs) where the free plan has the replies too (INVITES_FREE_RSVP) */
     priceWithFreeRsvp:
@@ -184,7 +190,7 @@ export const siteEn: typeof siteHe = {
       },
       {
         q: 'How do we see who is coming?',
-        a: 'In the RSVP dashboard: who is coming, how many adults and children, dietary needs and messages. The guest list also shows who got it, who opened it and who hasn’t replied. Get an email for every reply or a daily summary, and export everything to Excel.',
+        a: 'On Pro and Business, in the RSVP dashboard: who is coming, how many adults and children, dietary needs and messages. The guest list also shows who got it, who opened it and who hasn’t replied. Get an email for every reply or a daily summary, and export everything to Excel.',
       },
       {
         q: 'Can the invitation be in Hebrew and English?',
@@ -323,7 +329,7 @@ export const siteEn: typeof siteHe = {
     },
   },
   footer: {
-    tagline: 'Digital invitations with RSVPs, in Hebrew and English.',
+    tagline: 'Digital invitations for every event, in Hebrew and English.',
     product: 'Product',
     legal: 'Policies',
     help: 'Help',

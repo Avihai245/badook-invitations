@@ -2,8 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { marketing } from '@/features/marketing/events';
-import { UpgradeDialog, upgradeReason, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
+import { UpgradeDialog, type UpgradeReason } from '@/features/billing/UpgradeDialog.client';
 import { Button, Dialog, Field, Input, Select, Skeleton, cn, rovingKeyDown } from '@/components/app';
 import type { AppDict } from '@/lib/i18n/app.he';
 import { useUi } from '@/lib/i18n/client';
@@ -15,10 +14,9 @@ import { browserTimezone, DEFAULT_TIMEZONE, timezoneOptions } from '../../lib/ti
 import { COUPLE_EVENTS } from '../../templates/seed-copy';
 import { EVENT_ICONS } from '../event-icons';
 import { HelpFor } from '../HelpFor';
-import { clearAnswers, planInit, readAnswers } from '../onboarding/answers';
-import { DEFAULT_TOOLS } from '../../lib/tools';
-import { saveEventTools } from '../tools/ToolsPicker';
-import { templateKeyFor } from '@/features/planning/templates';
+import { noteJustMade } from '../../editor/just-made';
+import { USUAL_TIME, readAnswers } from '../onboarding/answers';
+import { createInvitation } from './create';
 
 export interface WizardSeed {
   templateId: string;
@@ -111,7 +109,7 @@ export function CreateWizard({
   );
   const [age, setAge] = useState('');
   const [date, setDate] = useState(answers?.date ?? '');
-  const [startTime, setStartTime] = useState('');
+  const [startTime, setStartTime] = useState(answers?.time || USUAL_TIME);
   // §7.2: Asia/Jerusalem for Hebrew, otherwise the browser's zone.
   const [timezone, setTimezone] = useState(() => (ui === 'he' ? DEFAULT_TIMEZONE : browserTimezone()));
   /** the chosen languages, in the order they were picked */
@@ -172,63 +170,37 @@ export function CreateWizard({
     };
     setCreating(true);
     setError(null);
-    try {
-      const res = await fetch('/api/invitations', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          templateId: seed.templateId,
-          eventType,
-          locales,
-          defaultLocale: locales[0],
-          hosts: {
-            primary: l10n('primary') ?? {},
-            secondary: couple ? l10n('secondary') : null,
-            parents: fields.some((f) => f.key === 'parents') ? l10n('parents') : null,
-          },
-          age: eventType === 'birthday' ? ageValue : null,
-          paletteId: seed.paletteId,
-          fontPairId: seed.fontPairId,
-          date,
-          startTime,
-          timezone,
-        }),
-      });
-      if (res.status === 401) {
-        router.push(`/login?next=${encodeURIComponent('/app/invitations/new')}`);
-        return;
-      }
-      const body = (await res.json().catch(() => null)) as { ok?: boolean; id?: string } | null;
-      const limit = upgradeReason(res.status, body);
-      if (limit) {
-        setCreating(false);
-        setUpgrade(limit);
-        return;
-      }
-      if (res.ok && body?.ok && body.id) {
-        marketing('inv_create_invitation');
-        // what the host said they need (the start wizard; straight from the gallery: the invitation), and
-        // the plan when they asked for one — set up with the budget and guest count they gave (a convenience)
-        const fromStart = answers && answers.eventType === eventType ? answers : null;
-        const tools = fromStart?.tools ?? DEFAULT_TOOLS;
-        await saveEventTools(body.id, tools);
-        if (fromStart && tools.includes('plan'))
-          await fetch(`/api/invitations/${body.id}/planning`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(planInit(fromStart, templateKeyFor(eventType) ?? 'blank')),
-          }).catch(() => null);
-        clearAnswers();
-        // The skeleton stays up until the editor replaces this page. The editor takes the wizard's
-        // step of the history (TemplateGallery): Back from it is the gallery, not this wizard again.
-        router.replace(`/app/invitations/${body.id}/edit`);
-        return;
-      }
-      throw new Error(`create failed: ${res.status}`);
-    } catch {
-      setCreating(false);
-      setError(w.errors.create);
+    const made = await createInvitation(
+      {
+        templateId: seed.templateId,
+        eventType,
+        locales,
+        defaultLocale: locales[0]!,
+        hosts: {
+          primary: l10n('primary') ?? {},
+          secondary: couple ? l10n('secondary') : null,
+          parents: fields.some((f) => f.key === 'parents') ? l10n('parents') : null,
+        },
+        age: eventType === 'birthday' ? ageValue : null,
+        paletteId: seed.paletteId,
+        fontPairId: seed.fontPairId,
+        date,
+        startTime,
+        timezone,
+      },
+      answers,
+    );
+    // The skeleton stays up until the editor replaces this page. The editor takes the wizard's
+    // step of the history (TemplateGallery): Back from it is the gallery, not this wizard again.
+    if (made.kind === 'created') {
+      noteJustMade(made.id);
+      return router.replace(`/app/invitations/${made.id}/edit`);
     }
+    if (made.kind === 'signed_out')
+      return router.push(`/login?next=${encodeURIComponent('/app/invitations/new')}`);
+    setCreating(false);
+    if (made.kind === 'limit') setUpgrade(made.reason);
+    else setError(w.errors.create);
   }
 
   function submit(e: FormEvent) {

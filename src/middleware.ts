@@ -10,6 +10,7 @@ import {
   signedInCookie,
   signedInLanding,
 } from '@/lib/supabase/auth-paths';
+import { VERIFIED_USER_HEADER, signVerifiedUser } from '@/lib/supabase/verified-user';
 
 /**
  * Runs on the Node.js runtime — no Edge anywhere (MASTER_PROMPT §1.1 rule 4). Only the host app and the
@@ -98,7 +99,20 @@ export async function middleware(request: NextRequest) {
   }
   if (user && (pathname === '/' || pathname === '/login' || pathname === '/signup'))
     return redirectTo(signedInLanding(pathname, searchParams));
-  return marked(response);
+  // a page being read gets the answer with the request instead of asking Supabase again (verified-user.ts);
+  // never a server action's, which may change who is signed in
+  const verified =
+    user && request.method === 'GET' && pathname.startsWith('/app')
+      ? signVerifiedUser(runtimeEnv('SUPABASE_SECRET_KEY'), user)
+      : null;
+  if (!verified && !request.headers.has(VERIFIED_USER_HEADER)) return marked(response);
+  const headers = new Headers(request.headers);
+  // whatever the visitor sent under this name goes no further
+  headers.delete(VERIFIED_USER_HEADER);
+  if (verified) headers.set(VERIFIED_USER_HEADER, verified);
+  const forwarded = NextResponse.next({ request: { headers } });
+  for (const cookie of response.cookies.getAll()) forwarded.cookies.set(cookie);
+  return marked(forwarded);
 }
 
 export const config = {

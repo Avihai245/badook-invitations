@@ -5,6 +5,8 @@
  */
 
 export const HOME_PATH = '/app/invitations';
+/** "New event": where someone who just opened an account starts. */
+export const START_PATH = '/app/invitations/new';
 export const RESET_PATH = '/auth/update-password';
 
 /**
@@ -86,6 +88,12 @@ export function signedInLanding(pathname: string, query: URLSearchParams): strin
       : safeNext(query.get('next')),
   );
 }
+
+/**
+ * A new account's first screen: its events are an empty page with one thing to do on it, so it starts
+ * there. Anywhere else it was on its way to (paying for a plan, a venue's gift) stays.
+ */
+export const newAccountTarget = (next: string) => (next === HOME_PATH ? START_PATH : next);
 
 /** Where a signed-in visitor goes: never back to the sign-in or sign-up page (nor the bare root). */
 export function signedInTarget(target: string): string {

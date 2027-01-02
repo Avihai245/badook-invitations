@@ -52,7 +52,7 @@ test.describe('sign in with Google', () => {
 
     // and again: the same account
     await chooseGoogleAccount(page, email);
-    await page.waitForURL(/\/app\/invitations$/);
+    await page.waitForURL(/\/app\/invitations(\/new)?$/);
   });
 
   test('from the sign-up page; an existing email account gets Google too, with its invitations', async ({

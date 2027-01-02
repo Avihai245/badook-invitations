@@ -27,6 +27,7 @@ import {
 } from '../../assistant/model';
 import { EVENT_ICONS } from '../event-icons';
 import { DEFAULT_TOOLS } from '../../lib/tools';
+import { noteJustMade } from '../../editor/just-made';
 import { readAnswers } from '../onboarding/answers';
 import { saveEventTools } from '../tools/ToolsPicker';
 import type { WizardSeed } from './CreateWizard';
@@ -388,6 +389,7 @@ export function AssistantWizard({
         await saveEventTools(body.id, readAnswers()?.tools ?? DEFAULT_TOOLS);
         // The skeleton stays up until the editor replaces this page. The editor takes the wizard's
         // step of the history (TemplateGallery): Back from it is the gallery, not this wizard again.
+        noteJustMade(body.id);
         router.replace(`/app/invitations/${body.id}/edit`);
         return;
       }

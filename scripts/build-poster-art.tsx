@@ -10,6 +10,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { posterSample } from '../src/features/invitations/app/poster';
+import { POSTER_FONT_CSS, PREVIEW_FONT_CSS } from '../src/features/invitations/app/poster-fonts';
 import { posterArtVersion } from '../src/features/invitations/app/poster-art-version';
 import { TemplatePosterContent } from '../src/features/invitations/app/TemplatePoster';
 import { DesignCard } from '../src/features/site/home/DesignCard';
@@ -83,6 +84,10 @@ writeFileSync(
   join(out, 'fonts.json'),
   JSON.stringify(Object.fromEntries([...families].map((f) => [f, fontFaceCss([f], [400])]))),
 );
+
+// the design gallery's fonts (app/poster-art.ts: galleryFontUrls)
+writeFileSync(join(out, 'posters.css'), POSTER_FONT_CSS);
+writeFileSync(join(out, 'previews.css'), PREVIEW_FONT_CSS);
 
 console.log(
   `✓ poster art ${version}: ${manifests.length} posters + ${cards} more designs × ${UI_LOCALES.length} languages ` +

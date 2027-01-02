@@ -5,7 +5,7 @@ import { TOOLS, eventTools, shownTools, type ToolKey } from '../lib/tools';
 
 /** The insights' link: there while this deployment has them, with a lock when only the plan keeps them off. */
 export const insightsOffer = (input: FeatureInput | null): 'on' | 'plan' | null =>
-  !deploymentFeatures().has('analytics')
+  !(input?.available ?? deploymentFeatures()).has('analytics')
     ? null
     : input && whyOff('analytics', input) === 'plan'
       ? 'plan'
@@ -21,7 +21,7 @@ export function toolsView(
   planned: boolean,
 ): { tools: ToolKey[]; offered: ToolKey[]; locked: ToolKey[] } {
   const why = (f: Parameters<typeof whyOff>[0]) => (input ? whyOff(f, input) : 'unavailable');
-  const gallery = deploymentFeatures().has('live_gallery');
+  const gallery = (input?.available ?? deploymentFeatures()).has('live_gallery');
   const planning = item.eventType === 'save_the_date' ? 'unavailable' : why('planning');
   const seating = why('seating');
   const day = why('checkin');

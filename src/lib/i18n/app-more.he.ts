@@ -108,11 +108,13 @@ export const heMore = {
     forThisScreen: 'למסך הזה',
     sections: {
       start: 'התחלה מהירה',
+      design: 'מעצבים את ההזמנה',
       plan: 'מתכננים',
       invite: 'מזמינים',
       arrange: 'מסדרים',
       celebrate: 'חוגגים',
       account: 'החשבון והאירוע',
+      fix: 'משהו לא עובד?',
       faq: 'שאלות נפוצות',
     },
     what: 'מה זה',
@@ -125,8 +127,13 @@ export const heMore = {
     takeMeThere: 'קחו אותי לשם',
     back: 'לכל המדריך',
     readGuide: 'במדריך',
-    pageTitle: 'המדריך',
-    pageSubtitle: 'כל מה שהמערכת יודעת לעשות — לפי השלבים של האירוע. קצר, בצעדים.',
+    /** in the chat, under an answer: the guide on the same question */
+    guideFor: 'המדריך המלא, עם תמונות',
+    /** the public guide's "open in the app", for a host with several events (/app/go) */
+    pick: {
+      title: 'באיזה אירוע?',
+      body: 'יש לכם כמה אירועים. בחרו את זה שתרצו לפתוח בו את "{screen}".',
+    },
     contact: {
       title: 'מדברים עם הצוות',
       body: 'שאלה שהמדריך והעוזר לא פתרו? הצוות עונה בדרך כלל באותו יום, כאן ובמייל.',
@@ -142,14 +149,14 @@ export const heMore = {
     skip: 'דילוג לגלריית העיצובים',
     back: 'חזרה',
     next: 'המשך',
-    progress: 'שלב {n} מתוך 3',
+    progress: 'שלב {n} מתוך {total}',
     type: {
       title: 'איזה אירוע חוגגים?',
       body: 'נתאים את העיצובים, המשימות והתקציב לסוג האירוע.',
     },
     details: {
       title: 'ספרו לנו קצת',
-      body: 'מתי וכמה בערך — אפשר לשנות הכול אחר כך.',
+      body: 'השמות, התאריך והשעה ייכנסו ישר להזמנה. אפשר לשנות הכול אחר כך.',
       date: 'תאריך האירוע',
       dateRequired: 'בחרו תאריך',
       datePast: 'התאריך הזה כבר עבר. בחרו את היום או תאריך מאוחר יותר.',
@@ -661,6 +668,10 @@ export const heMore = {
     playPreview: 'הצגת התצוגה המקדימה של {name}',
     noResults: 'אין עיצובים לסוג האירוע הזה עדיין.',
     premium: 'פרימיום',
+    /** the premium designs' own part of the gallery, on a plan that doesn't publish them */
+    premiumTitle: 'עיצובי פרימיום',
+    premiumHint: 'אפשר לנסות ולערוך כל עיצוב. הפרסום שלהם כלול בחבילת Pro.',
+    premiumNote: 'עיצוב פרימיום: עורכים בחינם, והפרסום כלול בחבילת Pro.',
     /** an unlisted design, shown to the platform's admins only */
     unlisted: 'לא בגלריה הציבורית',
     preview: {
@@ -673,6 +684,7 @@ export const heMore = {
       useAi: 'יצירה מהירה עם AI',
       useAiHint: 'כמה שאלות קצרות, וההזמנה מוכנה',
       useManual: 'מילוי ידני',
+      ready: 'ההזמנה תיפתח עם השמות, התאריך והשעה שמילאתם. אפשר לשנות הכול.',
       phoneLabel: 'תצוגה חיה של {name}',
     },
   },

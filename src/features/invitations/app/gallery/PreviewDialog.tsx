@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Pencil, Sparkles } from 'lucide-react';
+import { Crown, ExternalLink, Pencil, Sparkles } from 'lucide-react';
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { Button, Dialog, PhoneFrame, Segmented, cn } from '@/components/app';
 import { useUi } from '@/lib/i18n/client';
@@ -37,7 +37,7 @@ export function createHelpHide(ai: readonly boolean[]): CreateButton[] {
 /**
  * Gallery preview (§9B.3-B): the template's demo invitation live in a phone, with its palette presets
  * and font pairs (its own, then the font library's) switching the preview instantly; then "Quick
- * create with AI" (a few questions: AssistantWizard) or "Fill in manually" (the wizard). `ai`: the
+ * create with AI" (a few questions: AssistantWizard) or "Fill in manually" (the wizard — or, with the start wizard's details in, the editor at once: `ready`). `ai`: the
  * questionnaire is offered (the design has Hebrew or English). Those choices stay at the bottom of the
  * screen while the colors and the font library scroll by (on a phone the window is some 1,800px tall).
  */
@@ -48,6 +48,11 @@ export function PreviewDialog({
   onClose,
   onUse,
   ai = false,
+  aiLocked = false,
+  premiumLocked = false,
+  ready = false,
+  creating = false,
+  error = null,
   returnFocus,
 }: {
   templateId: string;
@@ -56,6 +61,17 @@ export function PreviewDialog({
   onClose: () => void;
   onUse: (choice: DesignChoice, mode: CreateMode) => void;
   ai?: boolean;
+  /** the host's plan doesn't include the questionnaire: filling in by hand is the main button, and the AI's
+   *  (its crown says it is an upgrade) opens the pitch beside it */
+  aiLocked?: boolean;
+  /** the plan doesn't publish premium designs: a premium one says so here, before it is filled in */
+  premiumLocked?: boolean;
+  /** the start wizard's details are in: "use this design" makes the invitation at once, and says so */
+  ready?: boolean;
+  /** the invitation is being made: the button shows it, and the dialog stays */
+  creating?: boolean;
+  /** it couldn't be made */
+  error?: string | null;
   /** the card it was opened from (Dialog's `returnFocus`) */
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
@@ -86,11 +102,11 @@ export function PreviewDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && !creating && onClose()}
       returnFocus={returnFocus}
       title={fmt(t.gallery.preview.title, { name })}
       description={manifest.description[ui] ?? manifest.description.en}
-      closeLabel={t.common.close}
+      closeLabel={creating ? undefined : t.common.close}
       help={<HelpFor area="preview" inDialog hide={createHelpHide([ai])} />}
       className="max-w-[920px]!"
     >
@@ -214,25 +230,44 @@ export function PreviewDialog({
         data-preview-choices=""
         className="sticky -bottom-4 z-10 -mx-5 mt-6 -mb-5 flex flex-wrap items-center justify-end gap-2 rounded-b-dialog border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
+        {premiumLocked && manifest.tier === 'premium' ? (
+          <p data-preview-premium="" className="flex w-full items-center gap-1.5 text-[13px] text-muted">
+            <Crown aria-hidden className="size-4 shrink-0 text-brand" />
+            {t.gallery.premiumNote}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="w-full text-[13.5px] text-danger">
+            {error}
+          </p>
+        ) : ready ? (
+          <p data-preview-ready="" className="w-full text-[13px] text-pretty text-muted">
+            {t.gallery.preview.ready}
+          </p>
+        ) : null}
         {ai ? (
-          <>
+          // the main button is last, and is always one this host can use
+          (aiLocked ? (['ai', 'manual'] as const) : (['manual', 'ai'] as const)).map((how, i) => (
             <Button
-              variant="secondary"
-              icon={<Pencil />}
-              onClick={() => onUse({ paletteId, fontPairId }, 'manual')}
+              key={how}
+              variant={i === 0 ? 'secondary' : 'primary'}
+              icon={how === 'manual' ? <Pencil /> : aiLocked ? <Crown /> : <Sparkles />}
+              title={how === 'ai' ? t.gallery.preview.useAiHint : undefined}
+              loading={creating && how === 'manual'}
+              disabled={creating}
+              onClick={() => onUse({ paletteId, fontPairId }, how)}
             >
-              {t.gallery.preview.useManual}
+              {how === 'ai' ? t.gallery.preview.useAi : t.gallery.preview.useManual}
             </Button>
-            <Button
-              icon={<Sparkles />}
-              title={t.gallery.preview.useAiHint}
-              onClick={() => onUse({ paletteId, fontPairId }, 'ai')}
-            >
-              {t.gallery.preview.useAi}
-            </Button>
-          </>
+          ))
         ) : (
-          <Button onClick={() => onUse({ paletteId, fontPairId }, 'manual')}>{t.gallery.preview.use}</Button>
+          <Button
+            className="max-sm:w-full"
+            loading={creating}
+            onClick={() => onUse({ paletteId, fontPairId }, 'manual')}
+          >
+            {t.gallery.preview.use}
+          </Button>
         )}
       </div>
     </Dialog>

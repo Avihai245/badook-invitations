@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api, keepsTool, newHost, open, setPlan, sql } from '../support/phase5b';
+import { api, keepsTool, newHost, open, publish, setPlan, sql } from '../support/phase5b';
 
 // The free plan and the AI that costs us on every use (billing/plans aiTools): the entries are there,
 // each opens what the tool does and the way to upgrade, and the endpoints behind them refuse (402).
@@ -29,6 +29,58 @@ const post = (page: Page, url: string, body: unknown) =>
     [url, body] as const,
   );
 
+test('until the first invitation is out a free host meets no lock and no upgrade; then they are there', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const host = await newHost(page, 'free-start', 'free');
+  const base = `/app/invitations/${host.id}`;
+  const desktop = test.info().project.name === 'desktop';
+  const offers = page.locator(
+    '[data-testid="assist-bar"], [data-testid="ask-agent-input"], [data-testid="guests-rsvp-locked"], [data-testid="guests-messages"], [data-testid="ai-upsell-link"], [data-add-tools], [data-nav="agent"], [data-nav="insights"], [data-nav="responses"]',
+  );
+
+  // the gallery: the designs the plan publishes first, the premium ones apart; no Business card on top
+  await open(page, '/app/invitations/new?gallery=1&type=bat_mitzvah');
+  const groups = page.locator('[data-gallery-group]');
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(0).locator('[data-premium]')).toHaveCount(0);
+  await expect(groups.nth(1).getByRole('heading', { name: 'עיצובי פרימיום' })).toBeAttached();
+  expect(await groups.nth(1).locator('[data-premium]').count()).toBe(
+    await groups.nth(1).locator('li').count(),
+  );
+  await expect(page.locator('#main')).not.toContainText('Business');
+  await page.screenshot({ path: test.info().outputPath('gallery.png') });
+
+  // a premium design says so before it is filled in; one way on, without the AI
+  await groups.nth(1).locator('li button').first().click();
+  const preview = page.getByRole('dialog');
+  await expect(preview.locator('[data-preview-premium]')).toBeVisible();
+  await expect(preview.locator('[data-preview-choices] button')).toHaveText(['שימוש בעיצוב הזה']);
+  await page.screenshot({ path: test.info().outputPath('premium.png') });
+
+  await api(page, `/api/invitations/${host.id}/guests`, 'POST', {
+    guest: { name: 'דנה לוי', phone: '0501234567' },
+  });
+  for (const path of ['', '/guests', '/settings', '/edit']) {
+    await open(page, `${base}${path}`);
+    await expect(offers).toHaveCount(0);
+    if (path === '/edit' && desktop)
+      await expect(page.getByRole('button', { name: 'אישור הגעה', exact: true })).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath(`start${path.replace('/', '-')}.png`) });
+  }
+
+  await publish(host.id);
+  await open(page, `${base}/guests`);
+  await expect(page.getByTestId('guests-messages')).toBeVisible();
+  await expect(page.getByTestId('guests-rsvp-locked')).toBeVisible();
+  if (desktop) {
+    await expect(page.locator('[data-nav="insights"]').first()).toBeVisible();
+    await open(page, `${base}/edit`);
+    await expect(page.getByRole('button', { name: 'אישור הגעה', exact: true }).first()).toBeVisible();
+  }
+});
+
 test('on the free plan the AI tools open the upgrade pitch', async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -41,6 +93,20 @@ test('on the free plan the AI tools open the upgrade pitch', async ({ page }) =>
   await page.click('form:has(input[name=password]) button[type=submit]');
   await page.waitForURL(/\/app\/invitations$/);
 
+  // (its first invitation is out: before that these aren't shown, see the test above)
+  const first = await post(page, '/api/invitations', {
+    templateId: 'sahar-bordeaux',
+    eventType: 'wedding',
+    locales: ['he'],
+    defaultLocale: 'he',
+    hosts: { primary: { he: 'נועה' }, secondary: { he: 'איתי' } },
+    date: '2027-06-17',
+    startTime: '19:30',
+    timezone: 'Asia/Jerusalem',
+  });
+  const id = first.body.id!;
+  await publish(id);
+
   // quick create, from a design's preview; filling in by hand stays free
   await page.goto('/app/invitations/new?template=sahar-bordeaux');
   await hydrated(page);
@@ -52,18 +118,6 @@ test('on the free plan the AI tools open the upgrade pitch', async ({ page }) =>
   await page.getByRole('button', { name: 'מילוי ידני' }).click();
   await expect(create).toBeHidden();
   await expect(page.getByRole('dialog')).toBeVisible();
-
-  const made = await post(page, '/api/invitations', {
-    templateId: 'sahar-bordeaux',
-    eventType: 'wedding',
-    locales: ['he'],
-    defaultLocale: 'he',
-    hosts: { primary: { he: 'נועה' }, secondary: { he: 'איתי' } },
-    date: '2027-06-17',
-    startTime: '19:30',
-    timezone: 'Asia/Jerusalem',
-  });
-  const id = made.body.id!;
 
   // "write what to change" in the editor: the plans open beside it
   await page.goto(`/app/invitations/${id}/edit`);
@@ -151,6 +205,8 @@ test('on the free plan the invitation goes out without the RSVP form, and an upg
   test.setTimeout(150_000);
   const host = await newHost(page, 'free-rsvp', 'free');
   const base = `/app/invitations/${host.id}`;
+  // it went out before (what is locked shows only after the first publish)
+  await publish(host.id);
 
   // the editor: the section is there, locked, with what it does and the way to upgrade
   if (test.info().project.name === 'desktop') {

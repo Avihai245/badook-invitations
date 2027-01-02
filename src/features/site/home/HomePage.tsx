@@ -35,6 +35,7 @@ import { FeatureSpotlight } from '@/features/site/home/FeatureSpotlight.client';
 import { DesignCard } from '@/features/site/home/DesignCard';
 import { DesignsMore } from '@/features/site/home/DesignsMore.client';
 import { INITIAL_DESIGNS, listedDesigns } from '@/features/site/home/designs';
+import { HeroDesigns } from '@/features/site/home/HeroDesigns';
 import { HowItWorks } from '@/features/site/home/HowItWorks';
 import { Journey } from '@/features/site/home/Journey';
 import type { FeatureKey, MomentKey } from '@/features/site/home/scenes';
@@ -52,10 +53,11 @@ import { SampleShowcase } from '@/features/site/SampleShowcase.client';
 import { DemoVideo } from '@/features/site/DemoVideo.client';
 import { SiteFooter } from '@/features/site/SiteFooter';
 import { SiteHeader } from '@/features/site/SiteHeader.client';
+import { guideHref } from '@/features/guide/paths';
 import { invitationsEnabled } from '@/lib/feature';
 import { serverEnv } from '@/lib/env';
 import { fmt, type UiLocale } from '@/lib/i18n/app';
-import { dictFor } from '@/lib/i18n/dict';
+import { homeDict } from './free-rsvp';
 import '@/styles/site-home.css';
 
 /** The designs fanned out in "how it works" (the last one is in front). */
@@ -82,7 +84,7 @@ const ALL_DESIGNS = `/signup?next=${encodeURIComponent('/app/invitations/new?gal
 const HERO_VIDEO = parseVideoLink('https://youtu.be/5GvcO2lufGU?t=207')!;
 
 export function homeMetadata(locale: UiLocale): Metadata {
-  const t = dictFor(locale);
+  const t = homeDict(locale, serverEnv().INVITES_FREE_RSVP);
   const base = serverEnv().INVITES_PUBLIC_BASE_URL?.replace(/\/+$/, '');
   const title = `${t.brand} — ${t.home.title} ${t.home.titleAccent}`;
   return {
@@ -139,7 +141,7 @@ function SectionTitle({
  * static: one page per language ((home-he) at /, (home-en) at /en), so the CDN holds it.
  */
 export async function HomePage({ locale }: { locale: UiLocale }) {
-  const t = dictFor(locale);
+  const t = homeDict(locale, serverEnv().INVITES_FREE_RSVP);
   const h = t.home;
   const s = t.site;
   const pricing = pricingDict(locale);
@@ -206,49 +208,52 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
             }}
           />
           <Petals />
-          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-12 px-5 pt-28 pb-24 sm:px-6 lg:grid-cols-[1.08fr_1fr] lg:gap-8 lg:pt-32">
-            <div className="text-center lg:text-start">
+          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-12 px-5 pt-26 pb-24 sm:px-6 sm:pt-28 lg:grid-cols-[1.08fr_1fr] lg:gap-8 lg:pt-32">
+            <div className="min-w-0 text-center lg:text-start">
+              {/* not on phones, whose first screen is for what this is and how to start (#new is further down) */}
               <a
                 href="#new"
-                className="site-rise inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur transition-colors hover:bg-white/20"
+                className="site-rise hidden items-center gap-2 sm:inline-flex rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur transition-colors hover:bg-white/20"
                 style={{ '--rise-delay': '80ms' } as CSSProperties}
               >
                 <Sparkles aria-hidden className="size-3.5 text-[#f3c9a0]" />
                 {s.hero.news}
               </a>
               <h1
-                className="site-rise mt-6 font-display text-[40px] leading-[1.05] font-bold tracking-[-0.015em] text-balance drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)] sm:text-[64px]"
+                className="site-rise font-display text-[38px] sm:mt-6 leading-[1.05] font-bold tracking-[-0.015em] text-balance drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)] sm:text-[64px]"
                 style={{ '--rise-delay': '180ms' } as CSSProperties}
               >
                 {h.title} <br />
                 <span className="site-title-accent">{h.titleAccent}</span>
               </h1>
               <p
-                className="site-rise mx-auto mt-6 max-w-xl text-[17px] text-pretty text-white/85 sm:text-[19px] lg:mx-0"
+                className="site-rise mx-auto mt-4 max-w-xl text-[16px] text-pretty text-white/85 sm:mt-6 sm:text-[19px] lg:mx-0"
                 style={{ '--rise-delay': '300ms' } as CSSProperties}
               >
                 {h.subtitle}
               </p>
               <div
-                className="site-rise mt-9 flex flex-wrap items-center justify-center gap-3 lg:justify-start"
+                className="site-rise mt-6 flex flex-wrap items-center justify-center gap-3 sm:mt-9 lg:justify-start"
                 style={{ '--rise-delay': '420ms' } as CSSProperties}
               >
-                <Button asChild size="lg" variant="secondary">
+                <Button asChild size="lg" variant="secondary" className="max-sm:w-full max-sm:text-[17px]">
                   <Link id={SIGNUP_BAR_FROM} href="/signup">
                     {s.hero.startFree}
                     <ArrowRight className="icon-dir" aria-hidden />
                   </Link>
                 </Button>
+                {/* phones: the designs below are the samples */}
                 <a
                   href="#sample"
-                  className="inline-flex h-12 items-center gap-2 rounded-btn border border-white/40 px-5 text-[15px] font-semibold text-white backdrop-blur transition-colors hover:bg-white/10 [&_svg]:size-[18px]"
+                  className="hidden h-12 sm:inline-flex items-center gap-2 rounded-btn border border-white/40 px-5 text-[15px] font-semibold text-white backdrop-blur transition-colors hover:bg-white/10 [&_svg]:size-[18px]"
                 >
                   <Play aria-hidden />
                   {h.sample}
                 </a>
               </div>
+              <HeroDesigns locale={locale} label={s.hero.pick} eventTypes={t.eventTypes} />
               <ul
-                className="site-rise mt-9 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[14px] text-white/80 lg:justify-start"
+                className="site-rise mt-7 flex flex-wrap justify-center sm:mt-9 gap-x-6 gap-y-2 text-[14px] text-white/80 lg:justify-start"
                 style={{ '--rise-delay': '540ms' } as CSSProperties}
               >
                 {[
@@ -518,13 +523,20 @@ export async function HomePage({ locale }: { locale: UiLocale }) {
                           className="site-faq-icon size-5 shrink-0 text-brand transition-transform duration-300"
                         />
                       </summary>
-                      <p className="pb-5 text-[15px] text-pretty text-muted">
-                        {env.INVITES_FREE_RSVP && i === 0 ? s.faq.priceWithFreeRsvp : item.a}
-                      </p>
+                      <p className="pb-5 text-[15px] text-pretty text-muted">{item.a}</p>
                     </details>
                   </Reveal>
                 ))}
               </div>
+              <p className="mt-6 text-center">
+                <a
+                  href={guideHref(locale)}
+                  className="inline-flex min-h-11 items-center gap-2 text-[16px] font-semibold text-brand-deep underline decoration-brand-line underline-offset-4 hover:decoration-brand"
+                >
+                  {s.faq.guides}
+                  <ArrowRight aria-hidden className="icon-dir size-4" />
+                </a>
+              </p>
             </div>
           </section>
         </Suspense>

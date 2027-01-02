@@ -17,6 +17,7 @@ import { marketing } from '@/features/marketing/events';
 import { Button } from '@/components/app/Button';
 import { Field } from '@/components/app/Field';
 import { Input } from '@/components/app/Input';
+import { suggestEmail } from '@/lib/email-typo';
 import type { AppDict } from '@/lib/i18n/app';
 import { useUi } from '@/lib/i18n/client';
 import type { EmailLinkType } from '@/lib/supabase/auth-paths';
@@ -24,6 +25,7 @@ import {
   confirmEmailLink,
   continueWithLink,
   requestPasswordReset,
+  resendSignup,
   signIn,
   signInWithGoogle,
   signUp,
@@ -285,6 +287,80 @@ function AcceptTerms({
   );
 }
 
+/** Supabase sends one email a minute to an address: the button waits it out instead of failing. */
+const RESEND_SECONDS = 60;
+
+/** "Send the email again" after signing up. `waiting`: one has just gone out. */
+function ResendEmail({ email, next, waiting }: { email: string; next: string; waiting: boolean }) {
+  const { t, fmt } = useUi();
+  const [state, action, pending] = useActionState<AuthState, FormData>(resendSignup, null);
+  const [left, setLeft] = useState(waiting ? RESEND_SECONDS : 0);
+  // another one went out: wait again
+  const [seen, setSeen] = useState<AuthState>(null);
+  if (state !== seen) {
+    setSeen(state);
+    if (state?.sent) setLeft(RESEND_SECONDS);
+  }
+  const counting = left > 0;
+  useEffect(() => {
+    if (!counting) return;
+    const timer = window.setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [counting, seen]);
+  const error = useAuthError(state?.error);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <input type="hidden" name="email" value={email} data-clarity-mask="true" />
+      <input type="hidden" name="next" value={next} />
+      <Button type="submit" size="lg" fullWidth loading={pending} disabled={counting}>
+        {counting ? fmt(t.auth.resendIn, { n: left }) : t.auth.resend}
+      </Button>
+      <p role="status" className="text-center text-[13px] text-muted empty:hidden">
+        {error ?? (state?.sent ? t.auth.resent : null)}
+      </p>
+    </form>
+  );
+}
+
+/** "Did you mean …@gmail.com?" under the address, for a mail provider that looks mistyped. */
+function EmailSuggestion({
+  email,
+  onUse,
+  onKeep,
+  buttonRef,
+}: {
+  email: string;
+  onUse: () => void;
+  onKeep: () => void;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const { t } = useUi();
+  const [before, after] = t.auth.didYouMean.split('{email}');
+  return (
+    <div
+      role="alert"
+      data-testid="email-suggestion"
+      className="-mt-2 rounded-card border border-brand-line bg-brand-soft/60 px-3.5 py-3 text-[14px]"
+    >
+      <p data-clarity-mask="true">
+        {before}
+        <bdi dir="ltr" className="font-semibold break-all">
+          {email}
+        </bdi>
+        {after}
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button ref={buttonRef} type="button" size="sm" onClick={onUse}>
+          {t.auth.useSuggested}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onKeep}>
+          {t.auth.keepTyped}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function LoginForm({
   next,
   initialError,
@@ -336,6 +412,12 @@ export function LoginForm({
           {t.auth.login}
         </Button>
       </form>
+      {/* signed up, and the email never came: another one, from here */}
+      {state?.error === 'email_not_confirmed' && state.email ? (
+        <div className="mt-3">
+          <ResendEmail key={state.email} email={state.email} next={next} waiting={false} />
+        </div>
+      ) : null}
       <p className="mt-6 text-center text-[13px] text-muted">
         {t.auth.noAccount}{' '}
         <Link
@@ -381,7 +463,19 @@ export function SignupForm({
     if (sent) marketing('inv_sign_up', { method: 'email' });
   }, [sent]);
   const toLogin = next === '/app/invitations' ? '/login' : `/login?next=${encodeURIComponent(next)}`;
-  if (state?.sent) {
+  // "wrong address? fix it": back to the form, with what was typed
+  const [fixing, setFixing] = useState<AuthState>(null);
+  // the likely address, offered as the visitor leaves the field or presses the button; one they said is
+  // right isn't asked about again
+  const [suggested, setSuggested] = useState<string | null>(null);
+  const suggestion = useRef<HTMLButtonElement>(null);
+  const kept = useRef<string | null>(null);
+  const check = (typed: string) => {
+    const better = kept.current === typed.trim() ? null : suggestEmail(typed);
+    setSuggested(better);
+    return better;
+  };
+  if (state?.sent && fixing !== state) {
     return (
       <AuthCard
         title={t.auth.checkEmailTitle}
@@ -389,9 +483,25 @@ export function SignupForm({
           <span data-clarity-mask="true">{fmt(t.auth.checkEmail, { email: state.email ?? '' })}</span>
         }
       >
-        <Button asChild variant="secondary" fullWidth>
-          <Link href={toLogin}>{t.auth.toLogin}</Link>
-        </Button>
+        <div className="flex flex-col gap-3">
+          <ResendEmail key={state.email} email={state.email ?? ''} next={next} waiting />
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => {
+              setFixing(state);
+              setSuggested(null);
+            }}
+          >
+            {t.auth.changeEmail}
+          </Button>
+          <Link
+            href={toLogin}
+            className="text-center text-[13px] text-muted underline-offset-2 hover:underline"
+          >
+            {t.auth.toLogin}
+          </Link>
+        </div>
       </AuthCard>
     );
   }
@@ -403,6 +513,11 @@ export function SignupForm({
         className="flex flex-col gap-4"
         noValidate
         onSubmit={(e) => {
+          if (check(emailRef.current?.value ?? '')) {
+            e.preventDefault();
+            window.setTimeout(() => suggestion.current?.focus(), 0);
+            return;
+          }
           if (!legal || acceptRef.current?.checked) return;
           e.preventDefault();
           setUnticked(true);
@@ -422,9 +537,27 @@ export function SignupForm({
             autoComplete="email"
             inputMode="email"
             defaultValue={state?.email}
+            onBlur={(e) => check(e.target.value)}
+            onChange={() => setSuggested(null)}
             required
           />
         </Field>
+        {suggested ? (
+          <EmailSuggestion
+            email={suggested}
+            buttonRef={suggestion}
+            onUse={() => {
+              if (emailRef.current) emailRef.current.value = suggested;
+              setSuggested(null);
+              emailRef.current?.focus();
+            }}
+            onKeep={() => {
+              kept.current = emailRef.current?.value.trim() ?? null;
+              setSuggested(null);
+              emailRef.current?.focus();
+            }}
+          />
+        ) : null}
         <Field label={t.auth.password} required help={t.auth.passwordHint} error={passwordError}>
           <Input
             ref={passwordRef}

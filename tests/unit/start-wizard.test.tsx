@@ -253,8 +253,52 @@ describe('the start wizard', () => {
       tools: ['plan'],
       names: { primary: '', secondary: '', parents: '' },
       date: '2031-01-01',
+      time: '',
       guests: '',
       budget: '',
     });
+  });
+});
+
+describe('a plan with the invitation alone (the free one)', () => {
+  const free = () =>
+    render(
+      <UiProvider locale="he">
+        <ToastProvider label="t" viewportLabel="t" closeLabel="x">
+          <HintProvider>
+            <StartWizard locked={['plan', 'seating']} inviteOnly />
+          </HintProvider>
+        </ToastProvider>
+      </UiProvider>,
+    );
+  const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+  it('goes from the kind of event to the details: two screens, and Back returns to the first', async () => {
+    free();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuemax')).toBe('2');
+    fireEvent.click(document.querySelector('[data-type="birthday"]')!);
+    await waitFor(() => expect(heading()).toBe(S.details.title));
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('2');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: S.back }));
+    await waitFor(() => expect(heading()).toBe(S.type.title));
+  });
+
+  it('an address or a draft from the longer wizard still lands on the details, with the invitation', async () => {
+    saveDraft({
+      eventType: 'birthday',
+      tools: ['day'],
+      names: { primary: 'דנה', secondary: '', parents: '' },
+      date: '',
+      guests: '',
+      budget: '',
+    });
+    window.history.replaceState(null, '', '/app/invitations/new?step=2');
+    free();
+    await waitFor(() => expect(heading()).toBe(S.details.title));
+    await waitFor(() => expect(readDraft()?.tools).toEqual(['invite']));
+    // opened here, not reached from the first screen: Back still leads to it
+    fireEvent.click(screen.getByRole('button', { name: S.back }));
+    await waitFor(() => expect(heading()).toBe(S.type.title));
   });
 });

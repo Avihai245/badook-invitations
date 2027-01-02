@@ -102,11 +102,13 @@ export const enMore: Pick<AppDict, MoreKey> = {
     forThisScreen: 'For this screen',
     sections: {
       start: 'Quick start',
+      design: 'Design',
       plan: 'Plan',
       invite: 'Invite',
       arrange: 'Arrange',
       celebrate: 'Celebrate',
       account: 'Your account & event',
+      fix: 'Something not working?',
       faq: 'FAQ',
     },
     what: 'What it is',
@@ -119,8 +121,13 @@ export const enMore: Pick<AppDict, MoreKey> = {
     takeMeThere: 'Take me there',
     back: 'The whole guide',
     readGuide: 'In the guide',
-    pageTitle: 'The guide',
-    pageSubtitle: 'Everything the app can do — by the stages of your event. Short, in steps.',
+    /** in the chat, under an answer: the guide on the same question */
+    guideFor: 'The full guide, with pictures',
+    /** the public guide's "open in the app", for a host with several events (/app/go) */
+    pick: {
+      title: 'Which event?',
+      body: 'You have a few events. Choose the one to open “{screen}” in.',
+    },
     contact: {
       title: 'Talk to the team',
       body: 'A question the guide and the assistant didn’t solve? The team usually answers the same day, here and by email.',
@@ -136,14 +143,14 @@ export const enMore: Pick<AppDict, MoreKey> = {
     skip: 'Skip to the design gallery',
     back: 'Back',
     next: 'Next',
-    progress: 'Step {n} of 3',
+    progress: 'Step {n} of {total}',
     type: {
       title: 'What are you celebrating?',
       body: 'We’ll fit the designs, tasks and budget to your kind of event.',
     },
     details: {
       title: 'Tell us a little',
-      body: 'When and roughly how many — you can change everything later.',
+      body: 'The names, date and time go straight into the invitation. You can change everything later.',
       date: 'Event date',
       dateRequired: 'Choose a date',
       datePast: 'This date has passed. Choose today or a later date.',
@@ -678,6 +685,9 @@ export const enMore: Pick<AppDict, MoreKey> = {
     playPreview: 'Play the {name} preview',
     noResults: 'No designs for this event type yet.',
     premium: 'Premium',
+    premiumTitle: 'Premium designs',
+    premiumHint: 'Try and edit any of them. Publishing them is part of Pro.',
+    premiumNote: 'A premium design: editing is free, publishing it is part of Pro.',
     unlisted: 'Not in the public gallery',
     preview: {
       title: '{name}',
@@ -689,6 +699,7 @@ export const enMore: Pick<AppDict, MoreKey> = {
       useAi: 'Quick create with AI',
       useAiHint: 'A few short questions and it’s ready',
       useManual: 'Fill in manually',
+      ready: 'The invitation opens with the names, date and time you filled in. You can change everything.',
       phoneLabel: 'Live preview of {name}',
     },
   },

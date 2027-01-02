@@ -1,4 +1,6 @@
 import { GUIDE_SLUGS as SLUGS } from '@/features/guide/catalog';
+import { guideHref } from '@/features/guide/paths';
+
 /**
  * Every screen of the app the support assistant may point someone to — always as a real link, never
  * just named in words. chat.ts's systemPrompt() renders SUPPORT_PAGES under a `<pages>` block and tells
@@ -117,7 +119,12 @@ export const SUPPORT_PAGES: SupportPage[] = [
     he: 'הגדרות האירוע',
     label: 'Event settings: details, planning settings, package, duplicate, archive',
   },
-  { path: '/app/guide', he: 'המדריך', label: 'The written guide (all articles, search, FAQ)' },
+  {
+    path: '/guides',
+    he: 'המדריכים',
+    label: 'The guides, in Hebrew (all articles, search, 30 common questions)',
+  },
+  { path: '/en/guides', he: 'המדריכים באנגלית', label: 'The guides, in English' },
   { path: '/app/account', he: 'הגדרות החשבון', label: 'Account settings' },
   { path: '/app/billing', he: 'חבילות ותשלומים', label: 'Plans, billing and invoices' },
   { path: '/app/support', he: 'תמיכה', label: 'Support tickets' },
@@ -152,6 +159,7 @@ export function supportPagesList(): string {
 
 const BY_PATH = new Map(SUPPORT_PAGES.map((p) => [p.path, p]));
 const GUIDE_SLUGS = new Set<string>(SLUGS);
+const GUIDE_PATH = /^(\/en|\/app)?\/guides?\/([a-z0-9-]+)\/?$/;
 
 /** The invitation id in a real (unmasked) pathname, when the visitor is on one of its own pages. */
 export function currentInvitationId(pathname: string): string | null {
@@ -185,9 +193,10 @@ export function resolveSupportPath(candidate: string, invitationId: string | nul
       ? `/app/invitations/new?template=${id}`
       : null;
   }
-  // one article of the written guide: /app/guide/<slug>, when that article exists
-  const guide = /^\/app\/guide\/([a-z0-9-]+)\/?$/.exec(path)?.[1];
-  if (guide) return GUIDE_SLUGS.has(guide) ? `/app/guide/${guide}` : null;
+  // one guide: /guides/<slug> or /en/guides/<slug>, when it exists (/app/guide/<slug>: where the guides
+  // used to be, in a saved chat)
+  const guide = GUIDE_PATH.exec(path);
+  if (guide) return GUIDE_SLUGS.has(guide[2]!) ? guideHref(guide[1] === '/en' ? 'en' : 'he', guide[2]) : null;
   const page = BY_PATH.get(path.replace(/\/+$/, ''));
   if (!page) return null;
   if (!page.path.includes(':id')) return page.path;
@@ -209,7 +218,7 @@ export function supportPageName(candidate: string, locale: 'he' | 'en'): string 
   const bare = candidate.split('?')[0]!.replace(/\/+$/, '');
   const page = BY_PATH.get(bare);
   // one of the guide's articles: named as the guide
-  if (!page && GUIDE_SLUGS.has(/^\/app\/guide\/([a-z0-9-]+)$/.exec(bare)?.[1] ?? ''))
+  if (!page && GUIDE_SLUGS.has(GUIDE_PATH.exec(bare)?.[2] ?? ''))
     return locale === 'en' ? 'The guide' : 'המדריך';
   if (!page)
     return candidate.startsWith('/app/invitations/new?')

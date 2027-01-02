@@ -183,9 +183,21 @@ describe('/auth/callback', () => {
     expect(await callback('token_hash=t1&type=recovery')).toBe(
       'https://invitations.example.com/auth/update-password',
     );
+    // a new account starts at "new event", not on its empty list of events — unless it was on its way elsewhere
     expect(await callback('token_hash=t1&type=signup')).toBe(
-      'https://invitations.example.com/app/invitations',
+      'https://invitations.example.com/app/invitations/new',
     );
+    expect(await callback('token_hash=t1&type=signup&next=%2Fapp%2Fbilling%3Fplan%3Dpro')).toBe(
+      'https://invitations.example.com/app/billing?plan=pro',
+    );
+    const google = (created_at: string) => ({
+      data: { session: {}, redirectType: null, user: { created_at, app_metadata: { provider: 'google' } } },
+      error: null,
+    });
+    auth.exchangeCodeForSession.mockResolvedValue(google(new Date().toISOString()));
+    expect(await callback('code=c3')).toBe('https://invitations.example.com/app/invitations/new');
+    auth.exchangeCodeForSession.mockResolvedValue(google('2026-01-01T00:00:00Z'));
+    expect(await callback('code=c4')).toBe('https://invitations.example.com/app/invitations');
   });
 
   it('a different message for each failure', async () => {
@@ -322,6 +334,7 @@ describe('the sign-in actions', () => {
       '/app/billing?plan=pro',
     );
     expect(auth.verifyOtp).toHaveBeenCalledWith({ type: 'signup', token_hash: token });
+    expect(await go({ token_hash: token, type: 'signup' })).toBe('/app/invitations/new');
     expect(await go({ token_hash: token, type: 'recovery', next: '/app/account' })).toBe(
       '/auth/update-password',
     );

@@ -28,6 +28,11 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: public, max-age=31536000, immutable
+  # the guides' screenshots: /guides-media/<name>.<hash>.webp (tests/guide-shots)
+  - pattern: '/guides-media/**'
+    headers:
+      - key: Cache-Control
+        value: public, max-age=31536000, immutable
   # the face search's model: /face-models/<version>/… (scripts/copy-face-models.mjs)
   - pattern: '/face-models/**'
     headers:

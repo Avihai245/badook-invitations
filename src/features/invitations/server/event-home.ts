@@ -1,4 +1,5 @@
 import 'server-only';
+import { withoutLocked } from '@/features/billing/server/starting';
 import { whyOff } from '@/features/flags/features';
 import { deploymentFeatures, featureInput } from '@/features/flags/server';
 import { readIntegrations } from '@/features/planning/model/integrations';
@@ -74,14 +75,18 @@ export async function loadEventHome(
   item: InvitationSummary,
   publicBase: string,
   now = Date.now(),
+  /** the host hasn't published an invitation yet (billing/server/starting) */
+  starting = false,
 ): Promise<EventHomeData | null> {
-  const [inv, guests, replies, input] = await Promise.all([
+  const [inv, guests, replies, eventInput] = await Promise.all([
     hostDb.get(item.id, ownerId),
     guestsDb.list(item.id, ownerId),
     hostDb.responses(item.id, ownerId),
     featureInput(item.id).catch(() => null),
   ]);
   if (!inv || !replies) return null;
+  // before the host's first invitation is out, what only a higher plan opens isn't offered here
+  const input = eventInput && starting ? withoutLocked(eventInput) : eventInput;
   const doc = inv.draft;
   const zone = doc.timezone || DEFAULT_ZONE;
   const today = todayIn(zone, new Date(now));
@@ -93,7 +98,7 @@ export async function loadEventHome(
 
   const offer = (why: ReturnType<typeof whyOff> | 'unavailable') =>
     why === null ? ('on' as const) : why === 'plan' ? ('plan' as const) : null;
-  const features = deploymentFeatures();
+  const features = input?.available ?? deploymentFeatures();
   const planningOffer =
     item.eventType === 'save_the_date' || !input ? null : offer(whyOff('planning', input));
   const planningOn = planningOffer === 'on';
@@ -105,6 +110,7 @@ export async function loadEventHome(
     // switched off by the host it stays in the navigation: its page switches it back on
     insights: insightsOffer(input),
     rsvp: rsvpOffer(input),
+    starting,
   };
 
   let planning: EventHomeData['planning'] = null;

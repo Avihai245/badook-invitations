@@ -4,7 +4,13 @@ import { nudgeAfter } from '@/features/admin/server/nudge';
 import { isNewGoogleAccount } from '@/features/marketing/signup';
 import { leaveSignup } from '@/features/marketing/signup-cookie';
 import { requestBaseUrl } from '@/lib/request-url';
-import { callbackError, failedLinkPath, loginPath, RESET_PATH } from '@/lib/supabase/auth-paths';
+import {
+  callbackError,
+  failedLinkPath,
+  loginPath,
+  newAccountTarget,
+  RESET_PATH,
+} from '@/lib/supabase/auth-paths';
 import { safeNext, sessionDb } from '@/lib/supabase/session';
 
 // Not 'magiclink' or 'invite': a link that signs a person in to an account that may not be theirs
@@ -44,16 +50,17 @@ export async function GET(request: NextRequest) {
       // a sign-in through Google (maybe a new account) or a confirmed email: the admin console's
       // numbers and feed
       nudgeAfter('user');
-      if (isNewGoogleAccount(data.user, Date.now())) await leaveSignup('google');
+      const isNew = isNewGoogleAccount(data.user, Date.now());
+      if (isNew) await leaveSignup('google');
       // a recovery code says so even when `next` was lost on the way (Supabase's Site URL fallback)
       const recovery = (data as { redirectType?: string | null }).redirectType === 'recovery';
-      return go(recovery ? RESET_PATH : next);
+      return go(recovery ? RESET_PATH : isNew ? newAccountTarget(next) : next);
     }
     const { error } = await db.auth.verifyOtp({ type: type!, token_hash: tokenHash! });
     if (error?.code === 'user_banned') return go(loginPath({ error: 'suspended', next }));
     if (error) return go(loginPath({ error: 'link_expired', next }));
     if (type === 'signup' || type === 'email') nudgeAfter('user');
-    return go(type === 'recovery' ? RESET_PATH : next);
+    return go(type === 'recovery' ? RESET_PATH : type === 'signup' ? newAccountTarget(next) : next);
   } catch (err) {
     console.error('[auth callback]', err);
     return go(loginPath({ error: 'generic', next }));

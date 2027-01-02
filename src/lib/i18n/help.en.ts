@@ -7,7 +7,7 @@ export const helpEn: typeof helpHe = {
     items: {
       newInvitation: {
         label: 'New event',
-        text: 'Three short questions — the kind of event, what you need (an invitation, planning, seating, the event day — only what’s relevant) and details.',
+        text: 'A few short questions — the kind of event, what you need (on Pro and Business: an invitation, planning, seating, the event day) and details.',
       },
       card: {
         label: 'Clicking an event',
@@ -118,11 +118,11 @@ export const helpEn: typeof helpHe = {
       },
       manual: {
         label: 'Fill in manually',
-        text: 'A short wizard instead of the questions: event type, names and date, and language. Then the editor opens with everything ready.',
+        text: 'No questions: when you already gave the names and date in “New event”, the editor opens at once with everything ready. If not, a short wizard asks for them first.',
       },
       use: {
         label: 'Use this design',
-        text: 'A short wizard: event type, names and date, and language. Then the editor opens with everything ready.',
+        text: 'When you already gave the names and date in “New event”, the editor opens at once with everything ready. If not, a short wizard asks for them first.',
       },
     },
   },
@@ -152,11 +152,11 @@ export const helpEn: typeof helpHe = {
       },
       manual: {
         label: 'Fill in manually',
-        text: 'Continues to the short wizard (event type, names and date, and language), with the colors and fonts you picked here.',
+        text: 'Opens the invitation in the editor, with the colors and fonts you picked here. If you haven’t given the names and date yet, a short wizard asks for them first.',
       },
       use: {
         label: 'Use this design',
-        text: 'Continues to the short wizard, with the colors and fonts you picked here.',
+        text: 'Opens the invitation in the editor, with the colors and fonts you picked here. If you haven’t given the names and date yet, a short wizard asks for them first.',
       },
     },
   },

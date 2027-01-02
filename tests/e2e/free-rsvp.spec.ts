@@ -75,14 +75,11 @@ test('a free host publishes with the RSVP form, a guest answers, and the host se
   });
   expect(over.status, JSON.stringify(over.body)).toBeGreaterThanOrEqual(400);
 
-  // the packages, and the guide
+  // the packages
   await open(page, '/app/billing');
   await expect(page.locator('[data-plan="free"]')).toContainText('אישורי הגעה');
   await page.locator('[data-plan="free"]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('billing.png') });
-  await open(page, '/app/guide');
-  await page.getByTestId('guide-search').fill('זה בחינם');
-  await expect(page.getByTestId('guide-index')).toContainText('עד 150 מוזמנים, אישורי הגעה, קישור אישי');
 });
 
 test('the home page says the replies are free, up to 150 guests', async ({ page }) => {
@@ -96,4 +93,11 @@ test('the home page says the replies are free, up to 150 guests', async ({ page 
   await page.getByTestId('price-compare').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('price-compare')).toContainText('הזמנה מעוצבת ואישורי הגעה, עד 150 מוזמנים');
   await page.screenshot({ path: test.info().outputPath('home-compare.png') });
+  await expect(page.locator('main')).toContainText('וייצוא לאקסל בלחיצה.');
+  await expect(page.locator('main')).not.toContainText('בלחיצה. בחבילת Pro');
+  await open(page, '/guides');
+  await expect(page.locator('#q1')).toContainText('עד 150 מוזמנים, אישורי הגעה, קישור');
+  await open(page, '/guides/rsvp-and-notifications');
+  await expect(page.locator('main')).toContainText('אישורי הגעה כלולים בכל החבילות, גם בחינם');
+  await expect(page.locator('main')).not.toContainText('כלול בחבילת Pro');
 });

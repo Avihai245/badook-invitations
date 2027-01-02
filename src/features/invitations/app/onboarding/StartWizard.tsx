@@ -25,6 +25,7 @@ import { nameFields, type NameKey } from '../gallery/CreateWizard';
 import { stepFrom, stepHref, type Step } from './address';
 import { useFollowAddress } from './follow-address';
 import {
+  USUAL_TIME,
   clearDraft,
   parseWhole,
   planInit,
@@ -66,10 +67,13 @@ export function defaultTemplate(type: EventType, locale: Locale): { id: string; 
 /**
  * "New event" (UX report §4.2): three full screens, under a minute — what kind of event; what the host
  * needs for it (lib/tools: a digital invitation, planning, seating, the event day — any mix, nothing more
- * than asked for); then when, roughly how many guests, the budget (only with planning) and who it's for.
+ * than asked for); then who it's for and when — and with planning, roughly how many guests and the budget.
  * With the invitation the host goes on to the gallery, filtered by the type, carrying the answers;
  * without it the event is created at once with a design for its type (kept for later) and lands on the
  * event's home (its tour opens). "Skip" goes straight to the gallery from any screen.
+ *
+ * A plan with the invitation alone (`inviteOnly`: the free one) has nothing to choose on the second
+ * screen — every other card on it is an upgrade — so it isn't asked: two screens, the kind and the details.
  *
  * Each screen is a step of the browser's history (`?step=`, ./address): Back and Forward move between
  * them, and a screen opened afresh on a later step's address gets this tab's answers back (./answers).
@@ -77,10 +81,13 @@ export function defaultTemplate(type: EventType, locale: Locale): { id: string; 
 export function StartWizard({
   agent = false,
   locked = NONE_LOCKED,
+  inviteOnly = false,
 }: {
   /** the smart agent is offered (feature agent) */ agent?: boolean;
   /** the tools the host's plan doesn't include: they open the upgrade pitch instead of being ticked */
   locked?: readonly ToolKey[];
+  /** the host's plan has none of the other tools: "what do you need" isn't asked, the event is an invitation */
+  inviteOnly?: boolean;
 }) {
   const { t, locale, number, fmt } = useUi();
   const S = t.start;
@@ -90,6 +97,7 @@ export function StartWizard({
   useFollowAddress('wizard');
   const [type, setType] = useState<EventType | null>(null);
   const [date, setDate] = useState('');
+  const [time, setTime] = useState(USUAL_TIME);
   const [guests, setGuests] = useState('');
   const [budget, setBudget] = useState('');
   const [names, setNames] = useState<Record<NameKey, string>>({ primary: '', secondary: '', parents: '' });
@@ -104,7 +112,18 @@ export function StartWizard({
   const form = useRef<HTMLFormElement>(null);
   const formId = useId();
   // the screen the address asks for, once its answers are there (a type; for the last, a tool)
-  const step: Step = !type ? 1 : asked === 3 && !tools.length ? 2 : asked;
+  const step: Step = !type
+    ? 1
+    : inviteOnly
+      ? asked === 1
+        ? 1
+        : 3
+      : asked === 3 && !tools.length
+        ? 2
+        : asked;
+  // the screens this host goes through, and where this one is among them
+  const screens: readonly Step[] = inviteOnly ? [1, 3] : [1, 2, 3];
+  const place = screens.indexOf(step) + 1;
   const moved = useRef(false);
   useEffect(() => {
     if (moved.current) heading.current?.focus();
@@ -118,18 +137,19 @@ export function StartWizard({
     const kept = type ? null : readDraft();
     if (kept) {
       setType(kept.eventType);
-      setTools(kept.tools.filter((k) => !locked.includes(k)));
+      setTools(inviteOnly ? ['invite'] : kept.tools.filter((k) => !locked.includes(k)));
       setNames(kept.names);
       setDate(kept.date);
+      setTime(kept.time || USUAL_TIME);
       setGuests(kept.guests);
       setBudget(kept.budget);
       return;
     }
     window.history.replaceState(null, '', stepHref(window.location.href, step));
-  }, [asked, step, type, locked]);
+  }, [asked, step, type, locked, inviteOnly]);
   useEffect(() => {
-    if (type) saveDraft({ eventType: type, tools, names, date, guests, budget });
-  }, [type, tools, names, date, guests, budget]);
+    if (type) saveDraft({ eventType: type, tools, names, date, time, guests, budget });
+  }, [type, tools, names, date, time, guests, budget]);
 
   /** On to the next screen: a step of the browser's history (marked as the wizard's own). */
   const forward = (to: Step) =>
@@ -137,7 +157,7 @@ export function StartWizard({
   /** "Back": the browser's own step back when this screen was one ahead of the one before; else in place. */
   const back = () => {
     if (window.history.state?.startStep === step) window.history.back();
-    else window.history.replaceState(null, '', stepHref(window.location.href, (step - 1) as Step));
+    else window.history.replaceState(null, '', stepHref(window.location.href, screens[place - 2] ?? 1));
   };
 
   const fields = type ? nameFields(type, t.wizard.fields) : [];
@@ -152,14 +172,15 @@ export function StartWizard({
   const detailsValid =
     !!date &&
     !datePast &&
-    guestsN !== undefined &&
-    (!planning || budgetN !== undefined) &&
+    !!time &&
+    (!planning || (guestsN !== undefined && budgetN !== undefined)) &&
     !missingNames.length;
 
   const answers = (): StartAnswers => ({
     eventType: type!,
     date: date || null,
-    guests: guestsN ?? null,
+    time,
+    guests: planning ? (guestsN ?? null) : null,
     budget: planning ? (budgetN ?? null) : null,
     tools,
     names,
@@ -196,7 +217,7 @@ export function StartWizard({
     saveAnswers(answers());
     // answers() reads exactly these
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, tools, names, date, guests, budget, detailsValid]);
+  }, [type, tools, names, date, time, guests, budget, detailsValid]);
 
   async function finish() {
     const a = answers();
@@ -232,7 +253,7 @@ export function StartWizard({
             parents: fields.some((f) => f.key === 'parents') ? l10n(a.names.parents) : null,
           },
           date: a.date,
-          startTime: '19:00',
+          startTime: a.time,
           timezone,
         }),
       });
@@ -266,7 +287,7 @@ export function StartWizard({
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (step === 1 && type) return forward(2);
+    if (step === 1 && type) return forward(screens[1]!);
     if (step === 2) {
       if (tools.length) forward(3);
       return;
@@ -290,21 +311,23 @@ export function StartWizard({
       <div className="mx-auto flex min-h-dvh max-w-[920px] flex-col px-4 pt-5 pb-6 sm:px-8 sm:pt-8 sm:pb-10">
         <header className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-semibold text-muted">{fmt(S.progress, { n: number(step) })}</p>
+            <p className="text-[12.5px] font-semibold text-muted">
+              {fmt(S.progress, { n: number(place), total: number(screens.length) })}
+            </p>
             <div
               role="progressbar"
               aria-valuemin={1}
-              aria-valuemax={3}
-              aria-valuenow={step}
-              aria-label={fmt(S.progress, { n: number(step) })}
+              aria-valuemax={screens.length}
+              aria-valuenow={place}
+              aria-label={fmt(S.progress, { n: number(place), total: number(screens.length) })}
               className="mt-1.5 flex gap-1.5"
             >
-              {[1, 2, 3].map((n) => (
+              {screens.map((screen, i) => (
                 <span
-                  key={n}
+                  key={screen}
                   className={cn(
                     'h-1.5 flex-1 rounded-full transition-colors duration-300 motion-reduce:transition-none',
-                    n <= step ? 'bg-brand' : 'bg-line',
+                    i < place ? 'bg-brand' : 'bg-line',
                   )}
                 />
               ))}
@@ -350,7 +373,7 @@ export function StartWizard({
                       data-roving-item=""
                       onClick={() => {
                         setType(k);
-                        forward(2);
+                        forward(screens[1]!);
                       }}
                       className={cn(
                         'group flex flex-col items-center gap-3 rounded-[22px] border-2 bg-surface px-3 py-6 text-center shadow-sm transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0',
@@ -457,32 +480,47 @@ export function StartWizard({
                   <Input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
                 </Field>
                 <Field
-                  label={S.details.guests}
-                  help={S.details.guestsHint}
-                  error={guestsN === undefined ? S.details.invalidNumber : undefined}
+                  label={t.wizard.fields.startTime}
+                  required
+                  error={tried && !time ? t.wizard.errors.time : undefined}
                 >
                   <Input
-                    inputMode="numeric"
+                    type="time"
+                    step={300}
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
                     dir="ltr"
-                    value={guests}
-                    onChange={(e) => setGuests(e.target.value)}
-                    placeholder="150"
                   />
                 </Field>
                 {planning ? (
-                  <Field
-                    label={S.details.budget}
-                    help={S.details.budgetHint}
-                    error={budgetN === undefined ? S.details.invalidNumber : undefined}
-                  >
-                    <Input
-                      inputMode="numeric"
-                      dir="ltr"
-                      value={budget}
-                      onChange={(e) => setBudget(e.target.value)}
-                      placeholder="120,000"
-                    />
-                  </Field>
+                  <>
+                    <Field
+                      label={S.details.guests}
+                      help={S.details.guestsHint}
+                      error={guestsN === undefined ? S.details.invalidNumber : undefined}
+                    >
+                      <Input
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={guests}
+                        onChange={(e) => setGuests(e.target.value)}
+                        placeholder="150"
+                      />
+                    </Field>
+                    <Field
+                      label={S.details.budget}
+                      help={S.details.budgetHint}
+                      error={budgetN === undefined ? S.details.invalidNumber : undefined}
+                    >
+                      <Input
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={budget}
+                        onChange={(e) => setBudget(e.target.value)}
+                        placeholder="120,000"
+                      />
+                    </Field>
+                  </>
                 ) : null}
               </div>
               {error ? (
