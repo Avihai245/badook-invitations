@@ -16,7 +16,7 @@ import {
   Sun,
   type LucideIcon,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app/IntentLink.client';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { BrandLogo, cn, Menu, useMedia, type MenuItem } from '@/components/app';

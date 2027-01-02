@@ -11,7 +11,7 @@ import { ownerInvitation, ownerInvitationZone } from '@/features/invitations/app
 import { InvitationWorkspace } from '@/features/invitations/app/workspace/InvitationWorkspace';
 import { rsvpOffer } from '@/features/invitations/server/rsvp-access';
 import { insightsOffer, toolsView } from '@/features/invitations/server/tools';
-import { planningTab } from '@/features/planning/server/badge';
+import { planningTab, readPlanOverviewOnce } from '@/features/planning/server/badge';
 import { ticketsDb } from '@/features/support/tickets/server/db';
 import { getUiLocale } from '@/lib/i18n/server';
 import { requireUser } from '@/lib/supabase/session';
@@ -34,6 +34,8 @@ export default async function InvitationLayout({
 }) {
   const { id } = await params;
   const user = await requireUser(`/app/invitations/${id}`);
+  // the plan's numbers for the navigation, read beside the event (used only when the event plans)
+  const planRead = readPlanOverviewOnce(user.id, id);
   const [agent, item, eventInput, starting, admin, unread, uiLocale, timeZone] = await Promise.all([
     agentHere(),
     ownerInvitation(user.id, id),
@@ -66,6 +68,7 @@ export default async function InvitationLayout({
       responses: item.responses,
     },
     input,
+    planRead,
   );
   const features = input?.available ?? deploymentFeatures();
   const gallery = features.has('live_gallery');

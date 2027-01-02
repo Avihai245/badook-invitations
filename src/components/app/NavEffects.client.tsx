@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
  * What every move between the app's screens does, whatever started it:
  * - the new screen starts at its top (the router keeps the window's scroll when the next screen's top
  *   is already on screen, or while a loading skeleton stands in) — not for a hash, nor for a change of
- *   the query alone (a tab, a dialog's ?param);
+ *   the query alone (a tab, a dialog's ?param), nor for Back and Forward (the screen as it was left);
  * - a thin bar at the top of the window the moment an internal link is clicked (or a screen calls
  *   startNavProgress() before its own router.push), until the next screen is there, so a click always
  *   shows it was heard (a server-rendered screen can take a moment).
@@ -44,10 +44,25 @@ export function NavEffects() {
   const first = useRef(true);
   const timer = useRef<number | null>(null);
 
+  // Back and Forward (the browser's buttons, a swipe): the screen comes back where the host left it,
+  // as the router restores it. Only a move forward starts at the top.
+  const restoring = useRef(false);
+  useEffect(() => {
+    const onPop = () => {
+      restoring.current = true;
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   // a new screen: at its top, and the bar done
   useEffect(() => {
     if (first.current) {
       first.current = false;
+      return;
+    }
+    if (restoring.current) {
+      restoring.current = false;
       return;
     }
     if (!window.location.hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -55,6 +70,8 @@ export function NavEffects() {
   useEffect(() => {
     setBusy(false);
     if (timer.current) window.clearTimeout(timer.current);
+    // a Back that changed only the query: nothing left to restore
+    restoring.current = false;
   }, [path, search]);
 
   // an internal link clicked (the plain way: no new tab, no download, no modifier key). Heard on the
