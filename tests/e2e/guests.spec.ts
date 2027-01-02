@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { navTo } from '../support/event-nav';
 import { xlsx } from '../support/xlsx';
-import { takesReplies } from '../support/phase5b';
+import { keepsTool, takesReplies } from '../support/phase5b';
 
 // The guest list: upload it from Excel (and again, without doubling anyone), a personal link per
 // guest (their name greets them, the RSVP form comes prefilled, the reply is linked to them and
@@ -458,6 +458,80 @@ test.describe('guest list', () => {
     // no horizontal scroll on a phone
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('deleting a guest who answered: the answer goes too and nobody is left in the seating, unless the host keeps it', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await signUp(page);
+    const { id } = await createInvitation(page);
+    // the replies and the seating, both read below, are the plan's
+    await takesReplies(id);
+    await keepsTool(id, 'seating');
+    expect(
+      await addGuests(page, id, [{ name: 'משפחת אלון' }, { name: 'משפחת ברק' }, { name: 'משפחת גל' }]),
+    ).toBe(200);
+    const guests = await listGuests(page, id);
+    for (const [name, count] of [
+      ['משפחת אלון', 5],
+      ['משפחת ברק', 4],
+    ] as const)
+      expect(
+        await page.evaluate(
+          async (url: { path: string; count: number }) =>
+            (
+              await fetch(url.path, {
+                method: 'PUT',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ kind: 'answer', attending: true, count: url.count }),
+              })
+            ).status,
+          { path: `/api/invitations/${id}/guests/${guests.find((g) => g.name === name)!.id}/answer`, count },
+        ),
+      ).toBe(200);
+    const seated = () =>
+      page.evaluate(async (invitationId) => {
+        const res = await fetch(`/api/invitations/${invitationId}/seating`);
+        const body = JSON.stringify(await res.json());
+        return ['משפחת אלון', 'משפחת ברק', 'משפחת גל'].filter((name) => body.includes(name));
+      }, id);
+    expect(await seated()).toEqual(['משפחת אלון', 'משפחת ברק', 'משפחת גל']);
+
+    await open(page, `/app/invitations/${id}/guests`);
+    await expect(page.getByTestId('guests-summary')).toContainText('9 אנשים מגיעים');
+    const dialog = page.getByRole('dialog', { name: 'למחוק את המוזמן?' });
+    const box = dialog.getByRole('checkbox', { name: 'למחוק גם את התשובה שהתקבלה' });
+
+    // with the answer (the box starts ticked): out of the list, the count and the seating
+    await moreOf(page, 'משפחת אלון');
+    await page.getByRole('menuitem', { name: 'מחיקה' }).click();
+    await expect(box).toBeChecked();
+    await dialog.getByRole('button', { name: 'מחיקה' }).click();
+    await expect(row(page, 'משפחת אלון')).toHaveCount(0);
+    await expect(page.getByTestId('guests-summary')).toContainText('4 אנשים מגיעים');
+    expect(await seated()).toEqual(['משפחת ברק', 'משפחת גל']);
+
+    // the answer kept: the dialog says that they still count, and they do
+    await moreOf(page, 'משפחת ברק');
+    await page.getByRole('menuitem', { name: 'מחיקה' }).click();
+    await box.click();
+    await expect(dialog.getByRole('status')).toContainText('4 אנשים ימשיכו להיספר כמגיעים');
+    await dialog.getByRole('button', { name: 'מחיקה' }).click();
+    await expect(row(page, 'משפחת ברק')).toHaveCount(0);
+    await expect(page.getByTestId('guests-summary')).toContainText('4 אנשים מגיעים');
+    expect(await seated()).toEqual(['משפחת ברק', 'משפחת גל']);
+
+    // nobody answered: nothing to choose
+    await moreOf(page, 'משפחת גל');
+    await page.getByRole('menuitem', { name: 'מחיקה' }).click();
+    await expect(dialog).toBeVisible();
+    await expect(box).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'מחיקה' }).click();
+    await expect(row(page, 'משפחת גל')).toHaveCount(0);
+    expect(await seated()).toEqual(['משפחת ברק']);
     expect(errors).toEqual([]);
   });
 

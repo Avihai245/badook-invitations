@@ -218,6 +218,53 @@ describe('units: families that sit together', () => {
     expect(s.assignments.find((a) => a.unitId === perez.id)).toBeUndefined();
   });
 
+  it('the host deletes a seated guest: kept replies go on counting, deleted with the guest nothing is left', async () => {
+    const seatOne = async (name: string) => {
+      const id = await guest(name, 2);
+      await reply({ attending: true, adults: 2, name, guestId: id });
+      const s = await state();
+      const unit = unitOf(s, name);
+      expect(
+        await save(
+          s.layout.version,
+          plan({ tables: [table(T1, 1)], assignments: [{ unitId: unit.id, tableId: T1 }] }),
+        ),
+      ).toMatchObject({ ok: true });
+      return { id, unit: unit.id };
+    };
+    const replies = async (name: string) =>
+      (
+        await one<{ n: number }>(`select count(*)::int as n from rsvp_responses where primary_name = $1`, [
+          name,
+        ])
+      ).n;
+
+    // a page from before the choice doesn't send it: the reply stays, and so does the seat
+    const kept = await seatOne('משפחת אלון');
+    expect(await commit('delete_guests', [inv, OWNER, [kept.id]])).toBe(1);
+    expect((await state()).units.find((u) => u.id === kept.unit)).toMatchObject({
+      guestId: null,
+      status: 'confirmed',
+      seats: 2,
+    });
+    await c.query(`delete from rsvp_responses where primary_name = 'משפחת אלון'`);
+
+    const gone = await seatOne('משפחת ברק');
+    const before = (await state()).units.map((u) => u.name).sort();
+    // somebody else can't, and nothing of it is deleted
+    expect(await commit('delete_guests', [inv, OTHER, [gone.id], true])).toBeNull();
+    expect(await commit('delete_guests', [other, OTHER, [gone.id], true])).toBe(0);
+    expect(await replies('משפחת ברק')).toBe(1);
+
+    expect(await commit('delete_guests', [inv, OWNER, [gone.id], true])).toBe(1);
+    const s = await state();
+    // only that family is gone: its reply, its place in the plan and its seat
+    expect(s.units.map((u) => u.name).sort()).toEqual(before.filter((n) => n !== 'משפחת ברק'));
+    expect(s.assignments.find((a) => a.unitId === gone.unit)).toBeUndefined();
+    expect(await replies('משפחת ברק')).toBe(0);
+    expect(await replies('יעל מזרחי')).toBe(1);
+  });
+
   it('someone else’s event: nothing', async () => {
     expect(await state(inv, OTHER)).toBeNull();
     expect(await save(0, plan(), inv, OTHER)).toBeNull();
